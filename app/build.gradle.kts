@@ -94,7 +94,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.15.0"))
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-appcheck-debug")
-    implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-config")
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
@@ -127,9 +126,6 @@ dependencies {
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.8.7")
 
-    // Paging
-    implementation("androidx.paging:paging-runtime:3.3.6")
-    implementation("androidx.paging:paging-compose:3.3.6")
 
     // Icons & Fonts
     implementation("br.com.devsrsouza.compose.icons:font-awesome:1.1.1")
@@ -140,7 +136,6 @@ dependencies {
     val roomVersion = "2.7.0-alpha13"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
-    implementation("androidx.room:room-paging:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
     // DataStore & Serialization
@@ -150,7 +145,6 @@ dependencies {
     // Media
     implementation("androidx.exifinterface:exifinterface:1.4.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("com.airbnb.android:lottie-compose:6.6.2")
 
     // Security
     implementation("androidx.biometric:biometric:1.2.0-alpha05")
@@ -161,10 +155,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.google.android.material:material:1.12.0")
 
-    // Google API
-    implementation("com.google.apis:google-api-services-calendar:v3-rev20220715-2.0.0")
-    implementation("com.google.api-client:google-api-client-android:2.7.0")
-    implementation("com.google.auth:google-auth-library-oauth2-http:1.30.1")
 
     // Hilt
     implementation("com.google.dagger:hilt-android:2.60")
