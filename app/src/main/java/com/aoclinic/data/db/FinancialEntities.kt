@@ -13,7 +13,7 @@ enum class TransactionType {
 
 @Serializable
 enum class TransactionSource {
-    CASH, WALLET, BANK_TRANSFER, VISA, OTHER, UNKNOWN
+    CASH, WALLET, BANK_TRANSFER, VISA, OTHER, UNKNOWN, INSTAPAY, VODAFONE_CASH
 }
 
 @Serializable
