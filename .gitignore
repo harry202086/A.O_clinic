@@ -1,36 +1,23 @@
-# Android & Gradle
+# Android and Gradle
 local.properties
 *.jks
 *.keystore
 google-services.json
 build/
 .gradle/
+.kotlin/
 .idea/
 captures/
 *.apk
 *.aab
 *.hprof
-
-# Node & Firebase temporary files
+*.log
+# Node and Firebase temporary files
 node_modules/
 .firebase/
-*.log
-
+# Large files and docs
+app/src.zip
+docs/
 # Keep Room schema exports
 !app/schemas/
 !app/schemas/**
-
-# Ignore large source zip and docs
-app/src.zip
-docs/
-build/
-.gradle/
-.idea/
-node_modules/
-*.apk
-*.aab
-*.hprof
-google-services.json
-local.properties
-*.jks
-*.keystore
