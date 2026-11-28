@@ -129,6 +129,43 @@ class LedgerEngine @Inject constructor(
 
         db.withTransaction {
             if (cost > 0.01) {
+                val existingRev = db.ledgerDao().getById("REV_$recordId")
+                if (existingRev != null && !existingRev.isDeleted) {
+                    val now = System.currentTimeMillis()
+                    val softDeletedRev = existingRev.copy(
+                        isDeleted = true,
+                        deletedAt = now,
+                        updatedAt = now,
+                        version = existingRev.version + 1
+                    )
+                    db.ledgerDao().upsert(softDeletedRev)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = softDeletedRev.id,
+                            collection = "ledger_entries",
+                            documentId = softDeletedRev.id,
+                            clinicId = targetClinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = true
+                        )
+                    )
+                    db.auditLogDao().insert(
+                        AuditLogEntity(
+                            id = "AUD_${now}_REV_$recordId",
+                            clinicId = targetClinicId,
+                            doctorId = doctorId,
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = "SOFT_DELETE_REVERSAL",
+                            entityType = "LedgerEntry",
+                            entityId = "REV_$recordId",
+                            newValue = "DELETED",
+                            timestamp = now
+                        )
+                    )
+                }
+
                 val entry = LedgerEntry(
                     id = "CHG_$recordId",
                     clinicId = targetClinicId, patientId = patientId,
@@ -671,6 +708,7 @@ class LedgerEngine @Inject constructor(
         val targetClinicId = getAuthenticatedClinicId()
         val now = System.currentTimeMillis()
         db.withTransaction {
+            val existingRev = db.ledgerDao().getById("REV_$procedureId")
             val entry = LedgerEntry(
                 id = "REV_$procedureId",
                 clinicId = targetClinicId,
@@ -682,7 +720,9 @@ class LedgerEngine @Inject constructor(
                 note = "Reversal for cancelled procedure",
                 date = now,
                 doctorId = doctorId,
+                isDeleted = false,
                 updatedAt = now,
+                version = (existingRev?.version ?: 0) + 1,
                 deviceId = deviceId
             )
             db.ledgerDao().upsert(entry)
