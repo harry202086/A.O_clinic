@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aoclinic.data.coordination.TransactionCoordinator
+import com.aoclinic.data.coordination.CoordinationResult
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
@@ -56,7 +58,8 @@ class ProcedureWorkspaceVm @Inject constructor(
     private val sessionManager: SessionManager,
     private val accessPolicy: AccessPolicy,
     private val db: AppDatabase,
-    private val clinicalContextRegistry: ClinicalContextRegistry = ClinicalContextRegistry()
+    private val clinicalContextRegistry: ClinicalContextRegistry = ClinicalContextRegistry(),
+    private val transactionCoordinator: TransactionCoordinator
 ) : ViewModel() {
 
     private var labOrderCreateInFlight = false
@@ -74,12 +77,14 @@ class ProcedureWorkspaceVm @Inject constructor(
             val canView = accessPolicy.can(Capability.PROCEDURE_VIEW, session)
             val canCreate = accessPolicy.can(Capability.PROCEDURE_CREATE, session)
             val canEdit = accessPolicy.can(Capability.PROCEDURE_EDIT, session)
+            val isDoctor = session.role == UserRole.OWNER || session.role == UserRole.SPECIALIST
             _uiState.update { 
                 it.copy(
                     canView = canView,
                     canCreate = canCreate,
                     canEdit = canEdit,
-                    canDelete = canEdit
+                    canDelete = canEdit,
+                    canCancelCompleted = isDoctor
                 )
             }
         }.launchIn(viewModelScope)
@@ -658,7 +663,7 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
-    fun cancelProcedure(onSuccess: () -> Unit = {}) {
+    fun cancelProcedure(retainedAmount: Double = 0.0, reasonNote: String = "", onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, validationError = null) }
             try {
@@ -668,25 +673,36 @@ class ProcedureWorkspaceVm @Inject constructor(
                     return@launch
                 }
 
-                // LOCKED PRODUCT RULE: COMPLETED procedures CANNOT be cancelled in Procedure Workspace!
-                if (record.status == RecordStatus.COMPLETED) {
-                    _uiState.update { 
-                        it.copy(
-                            validationError = "Completed clinical procedures cannot be cancelled directly. To make financial adjustments, use the Patient Financial Ledger.",
-                            isLoading = false
-                        )
-                    }
+                if (record.status == RecordStatus.COMPLETED && !_uiState.value.canCancelCompleted) {
+                    _uiState.update { it.copy(validationError = "Only a doctor can cancel a completed procedure.", isLoading = false) }
+                    return@launch
+                }
+                if (record.status == RecordStatus.COMPLETED && reasonNote.isBlank()) {
+                    _uiState.update { it.copy(validationError = "A reason is required to cancel a completed procedure.", isLoading = false) }
                     return@launch
                 }
 
-                val res = deleteToothRecordUseCase(record.id)
+                val res = transactionCoordinator.cancelProcedure(
+                    operationId = IdGenerator.transaction(),
+                    procedureId = record.id,
+                    visitId = record.visitId,
+                    patientId = _uiState.value.patient?.id ?: "",
+                    originalChargeAmount = 0.0,
+                    reason = RefundReason.TREATMENT_CANCELLED,
+                    refundAmount = 0.0,
+                    retainedAmount = retainedAmount,
+                    cancelCompleted = record.status == RecordStatus.COMPLETED,
+                    reasonNote = reasonNote,
+                    doctorId = currentUserUid ?: "",
+                    doctorIdActor = currentUserUid ?: "SYSTEM"
+                )
                 when (res) {
-                    is AppResult.Success -> {
+                    is CoordinationResult.Success, is CoordinationResult.IdempotentReplay -> {
                         _uiState.update { it.copy(currentRecord = record.copy(isDeleted = true, status = RecordStatus.CANCELLED), isLoading = false) }
                         onSuccess()
                     }
-                    is AppResult.Error -> {
-                        _uiState.update { it.copy(validationError = res.error.message, isLoading = false) }
+                    is CoordinationResult.Error -> {
+                        _uiState.update { it.copy(validationError = res.message, isLoading = false) }
                     }
                 }
             } catch (e: Exception) {
