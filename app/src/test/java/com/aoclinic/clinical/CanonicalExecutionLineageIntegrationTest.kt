@@ -57,6 +57,11 @@ class CanonicalExecutionLineageIntegrationTest {
             accessPolicy = accessPolicy
         )
 
+        val syncManagerMock = mockk<SyncManager>(relaxed = true)
+        val syncManagerLazyMock = mockk<dagger.Lazy<SyncManager>>(relaxed = true) {
+            every { get() } returns syncManagerMock
+        }
+
         clinicalRepo = ClinicalRepository(
             db = db,
             visitDao = db.visitDao(),
@@ -68,7 +73,7 @@ class CanonicalExecutionLineageIntegrationTest {
             toothDao = db.toothRecordDao(),
             mediaDao = mockk(relaxed = true),
             mediaManager = mockk(relaxed = true),
-            syncManagerLazy = mockk(relaxed = true),
+            syncManagerLazy = syncManagerLazyMock,
             clock = mockk(relaxed = true) { every { now() } returns 1000L },
             logicalClockProvider = mockk(relaxed = true),
             ledgerEngine = mockk(relaxed = true),
@@ -78,6 +83,7 @@ class CanonicalExecutionLineageIntegrationTest {
         )
 
         saveUseCase = SaveProcedureUseCase(clinicalRepo)
+        runBlocking { db.visitDao().upsert(VisitEntity(id = "VIS_1", patientId = "PAT_1", clinicId = "clinic-A", visitDate = 1000L)) }
     }
 
     @After
@@ -156,24 +162,8 @@ class CanonicalExecutionLineageIntegrationTest {
             throw RuntimeException("INJECTED_FAILURE_AFTER_LINEAGE")
         }
 
-        var exceptionThrown = false
-        try {
-            saveUseCase(
-                patientId = "PAT_1",
-                explicitVisitId = "VIS_1",
-                toothNumber = 30,
-                procedureType = ProcedureType.IMPLANT_PLACEMENT,
-                status = RecordStatus.COMPLETED,
-                details = ProcedureDetails.GeneralProcedureDetails(),
-                cost = 1200.0,
-                plannedTreatmentId = trt.id
-            )
-        } catch (e: Exception) {
-            if (e.message?.contains("INJECTED_FAILURE_AFTER_LINEAGE") == true) {
-                exceptionThrown = true
-            }
-        }
-        assertTrue("Injected exception must be thrown", exceptionThrown)
+        val failRes = saveUseCase(patientId = "PAT_1", explicitVisitId = "VIS_1", toothNumber = 30, procedureType = ProcedureType.IMPLANT_PLACEMENT, status = RecordStatus.COMPLETED, details = ProcedureDetails.GeneralProcedureDetails(), cost = 1200.0, plannedTreatmentId = trt.id)
+        assertTrue("RESULT=" + (failRes as? AppResult.Error)?.error?.message, failRes is AppResult.Error && failRes.error.message.contains("INJECTED_FAILURE_AFTER_LINEAGE"))
 
         // Reload EVERYTHING from database and assert complete Room transaction rollback
         val rolledBackTrt = db.treatmentPlanningDao().getPlannedTreatmentByIdOnce("clinic-A", trt.id)!!
