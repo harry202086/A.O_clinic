@@ -187,6 +187,9 @@ fun AppNavGraph(
                     Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenChart (Read-Only) -> Routes.chart(patientId=$patientId, visitId=none) timestamp=${System.currentTimeMillis()}")
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
                 },
+                onOpenPrescription = {
+                    navController.navigate(Routes.procedureWorkspace("current", 0, "DRUG_PRESCRIPTION", patientId = patientId, appointmentId = appointmentId))
+                },
                 onOpenProcedure = { visitId, tooth, type -> 
                     Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId) timestamp=${System.currentTimeMillis()}")
                     handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId, appointmentId = appointmentId)) 
@@ -314,6 +317,9 @@ fun AppNavGraph(
                 appointmentId = aId,
                 existingRecordId = recId,
                 contextId = ctxId,
+                onOpenPrescription = { visitId ->
+                    navController.navigate(Routes.procedureWorkspace(visitId, 0, "DRUG_PRESCRIPTION", patientId = pId, appointmentId = aId))
+                },
                 onOpenLabOrder = { order ->
                     navController.navigate("${Routes.LAB_ORDERS}?patientId=${order.patientId}&labOrderId=${order.id}")
                 },

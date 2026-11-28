@@ -818,7 +818,7 @@ class ClinicalRepository @Inject constructor(
 
                     // 3. Financial Charge Creation via LedgerEngine
                     if (status == RecordStatus.ACTIVE || status == RecordStatus.COMPLETED) {
-                        if (cost > 0.01 || discount > 0.01) {
+                        if (procedureType != ProcedureType.DRUG_PRESCRIPTION && (cost > 0.01 || discount > 0.01)) {
                             ledgerEngine.chargeForProcedure(
                                 recordId = toothRecord.id,
                                 patientId = patientId,

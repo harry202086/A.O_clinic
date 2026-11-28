@@ -22,6 +22,7 @@ fun ProcedureWorkspaceScreen(
     plannedTreatmentId: String? = null,
     vm: ProcedureWorkspaceVm = hiltViewModel(),
     onOpenLabOrder: (LabOrderEntity) -> Unit = {},
+    onOpenPrescription: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val uiState by vm.uiState.collectAsState()
@@ -52,7 +53,12 @@ fun ProcedureWorkspaceScreen(
         onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
         onComplete = { vm.completeProcedure(onSuccess = onBack) },
         onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
-        onReactivate = { vm.reactivateProcedure(onSuccess = onBack) }
+        onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+        onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+            { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+        } else {
+            null
+        }
     ) {
         val readOnly = !uiState.canEdit
         when (val details = uiState.procedureDetails) {

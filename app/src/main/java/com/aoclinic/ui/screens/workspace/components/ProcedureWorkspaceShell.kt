@@ -3,6 +3,9 @@ package com.aoclinic.ui.screens.workspace.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -26,6 +29,7 @@ fun ProcedureWorkspaceShell(
     onComplete: () -> Unit,
     onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit,
+    onOpenPrescription: (() -> Unit)? = null,
     moduleContent: @Composable () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -108,6 +112,21 @@ fun ProcedureWorkspaceShell(
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
+                val L = com.aoclinic.ui.theme.LocalStrings.current
+                if (onOpenPrescription != null) {
+                    OutlinedButton(
+                        onClick = onOpenPrescription,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Description, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(L.prescription, fontWeight = FontWeight.Bold)
+                    }
+                }
+
                 when (selectedTab) {
                     0 -> {
                         // Tab 0: Active Clinical Module Form

@@ -53,6 +53,7 @@ fun PatientProfileScreen(
     appointmentId: String? = null,
     onBack: () -> Unit,
     onOpenChart: () -> Unit,
+    onOpenPrescription: () -> Unit,
     onOpenProcedure: (String, Int, String) -> Unit,
     onOpenFiles: (String) -> Unit,
     onEditPatient: (String) -> Unit,
@@ -204,6 +205,22 @@ fun PatientProfileScreen(
                                             Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
                                             Text(L.new_procedure, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    
+                                    // Prescription
+                                    SmallFloatingActionButton(
+                                        onClick = { 
+                                            fabExpanded = false
+                                            onOpenPrescription() 
+                                        },
+                                        containerColor = AOColors.AccentPurple,
+                                        contentColor = Color.White
+                                    ) {
+                                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Description, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(L.prescription, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }

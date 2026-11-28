@@ -22,6 +22,13 @@ class RoutesProcedureNavigationTest {
     }
 
     @Test
+    fun testDrugPrescriptionRouteCurrentZeroTooth() {
+        val route = Routes.procedureWorkspace("current", 0, "DRUG_PRESCRIPTION", patientId = "p1")
+        assertTrue(route.startsWith("procedure_workspace/current/0/DRUG_PRESCRIPTION"))
+        assertTrue(route.contains("patientId=p1"))
+    }
+
+    @Test
     fun testUnknownTypeStringNavigatesToWorkspace() {
         val route = Routes.resolveProcedureNavigation("v1", 16, "NOPE")
         assertTrue("Expected workspace route for NOPE but got $route", route.startsWith("procedure_workspace/"))

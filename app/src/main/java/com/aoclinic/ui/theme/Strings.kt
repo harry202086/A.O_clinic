@@ -159,6 +159,7 @@ data class ProcedureStrings(
     val chief_complaint: String,
     val treatment_plan_hint: String,
     val prescription_hint: String,
+    val prescription: String,
     val paid_now: String,
     val confirm_session: String,
     val clinical_entry: String,
@@ -491,6 +492,7 @@ class AppStrings(
     val chief_complaint: String get() = procedureGroup.chief_complaint
     val treatment_plan_hint: String get() = procedureGroup.treatment_plan_hint
     val prescription_hint: String get() = procedureGroup.prescription_hint
+    val prescription: String get() = procedureGroup.prescription
     val paid_now: String get() = procedureGroup.paid_now
     val confirm_session: String get() = procedureGroup.confirm_session
     val clinical_entry: String get() = procedureGroup.clinical_entry
@@ -692,7 +694,7 @@ val EnglishStrings = AppStrings(
         save_completed = "Finish & Close Treatment", total_billed = "Total Billed", total_due = "Total Due",
         edit_chart = "Edit Chart", no_visits = "No visits yet", add_payment = "Add Payment",
         save_payment = "Save Payment", session_entry = "Session Entry", chief_complaint = "Chief Complaint",
-        treatment_plan_hint = "Treatment Plan", prescription_hint = "Prescription / Home Care",
+        treatment_plan_hint = "Treatment Plan", prescription_hint = "Prescription / Home Care", prescription = "Prescription",
         paid_now = "Paid Now", confirm_session = "Confirm Session", clinical_entry = "Clinical Entry",
         forbidden_drugs_label = "FORBIDDEN DRUGS:", quick_session = "Quick Session"
     ),
@@ -832,7 +834,7 @@ val ArabicStrings = AppStrings(
         save_completed = "إنهاء وإغلاق المعالجة", total_billed = "إجمالي التكلفة", total_due = "إجمالي المتبقي",
         edit_chart = "تعديل الرسم", no_visits = "لا توجد زيارات بعد", add_payment = "إضافة دفعة",
         save_payment = "حفظ الدفعة", session_entry = "تسجيل جلسة", chief_complaint = "الشكوى الرئيسية",
-        treatment_plan_hint = "خطة العلاج", prescription_hint = "الروشتة / العناية المنزلية",
+        treatment_plan_hint = "خطة العلاج", prescription_hint = "الروشتة / العناية المنزلية", prescription = "روشتة",
         paid_now = "المدفوع الآن", confirm_session = "تأكيد الجلسة", clinical_entry = "البيانات العيادية",
         forbidden_drugs_label = "أدوية ممنوعة:", quick_session = "جلسة سريعة"
     ),
