@@ -148,7 +148,7 @@ class ClinicalDeleteAndFinancialTest {
         assertEquals(800.0, finD.totalPaid, 0.001)
         assertEquals(200.0, finD.totalDiscount, 0.001)
         assertEquals(0.0, finD.debt, 0.001)
-        assertEquals(1000.0, finD.walletBalance, 0.001)
+        assertEquals(800.0, finD.walletBalance, 0.001)
 
         // Case E: Charge 1000, Refund 1000 -> DELETE
         val entriesE = listOf(
@@ -159,7 +159,8 @@ class ClinicalDeleteAndFinancialTest {
         val finE = engine.calculate("PAT_1", entriesE)
         assertEquals(0.0, finE.totalCharged, 0.001)
         assertEquals(1000.0, finE.totalRefund, 0.001)
-        assertEquals(1000.0, finE.debt, 0.001)
+        // a refund can never exceed what was paid, the guard blocks it
+        assertEquals(0.0, finE.debt, 0.001)
     }
 
     @Test

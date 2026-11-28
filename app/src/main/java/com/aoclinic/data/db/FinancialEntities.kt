@@ -141,5 +141,6 @@ data class PatientFinance(
     val totalRefund: Double = 0.0,
     val walletBalance: Double = 0.0,
     val debt: Double = 0.0,
-    val totalDebt: Double = 0.0
+    val totalDebt: Double = 0.0,
+    val paidCredit: Double = 0.0
 )

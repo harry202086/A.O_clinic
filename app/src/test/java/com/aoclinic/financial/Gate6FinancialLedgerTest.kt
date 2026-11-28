@@ -556,4 +556,79 @@ class Gate6FinancialLedgerTest {
         assertEquals(800.0, exps[0].amount, 0.001)
         assertFalse(exps[0].id.startsWith("CHG_"))
     }
+
+    @Test
+    fun testDeletedPaidProcedureShowsCredit() = runBlocking<Unit> {
+        ledgerEngine.chargeForProcedure("rc1", "PAT_CR", "VIS_1", 1000.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAYC1", "PAT_CR", "VIS_1", 1000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge("rc1", "PAT_CR", "VIS_1", 1000.0, "doc_1")
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_CR")
+        val finance = ledgerEngine.calculate("PAT_CR", entries)
+        assertEquals(1000.0, finance.walletBalance, 0.001)
+        assertEquals(1000.0, finance.paidCredit, 0.001)
+        assertEquals(0.0, finance.debt, 0.001)
+    }
+
+    @Test
+    fun testCreditRefundCannotExceedPaid() = runBlocking<Unit> {
+        ledgerEngine.chargeForProcedure("rc1", "PAT_CR", "VIS_1", 1000.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAYC1", "PAT_CR", "VIS_1", 1000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge("rc1", "PAT_CR", "VIS_1", 1000.0, "doc_1")
+        ledgerEngine.recordRefund("RFC1", "PAT_CR", "VIS_1", 1000.0, source = TransactionSource.CASH)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_CR")
+        val finance = ledgerEngine.calculate("PAT_CR", entries)
+        assertEquals(0.0, finance.walletBalance, 0.001)
+        assertEquals(0.0, finance.paidCredit, 0.001)
+
+        var errorThrown = false
+        try {
+            ledgerEngine.recordRefund("RFC2", "PAT_CR", "VIS_1", 1.0, source = TransactionSource.CASH)
+        } catch (e: IllegalStateException) {
+            errorThrown = true
+            assertTrue(e.message!!.contains("REFUND_EXCEEDS_LIMIT"))
+        }
+        assertTrue(errorThrown)
+    }
+
+    @Test
+    fun testCreditRefundOverPaidRejected() = runBlocking<Unit> {
+        ledgerEngine.chargeForProcedure("rc1", "PAT_CR", "VIS_1", 1000.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAYC1", "PAT_CR", "VIS_1", 1000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge("rc1", "PAT_CR", "VIS_1", 1000.0, "doc_1")
+
+        var errorThrown = false
+        try {
+            ledgerEngine.recordRefund("RFC_OVER", "PAT_CR", "VIS_1", 1001.0, source = TransactionSource.CASH)
+        } catch (e: IllegalStateException) {
+            errorThrown = true
+            assertTrue(e.message!!.contains("REFUND_EXCEEDS_LIMIT"))
+        }
+        assertTrue(errorThrown)
+    }
+
+    @Test
+    fun testCreditAppliesToNextCharge() = runBlocking<Unit> {
+        ledgerEngine.chargeForProcedure("rc1", "PAT_CR2", "VIS_1", 1000.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAYC1", "PAT_CR2", "VIS_1", 1000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge("rc1", "PAT_CR2", "VIS_1", 1000.0, "doc_1")
+        ledgerEngine.chargeForProcedure("rc2", "PAT_CR2", "VIS_1", 400.0, 0.0, "doc_1", 0.0, null, 200L)
+
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_CR2")
+        val finance = ledgerEngine.calculate("PAT_CR2", entries)
+        assertEquals(600.0, finance.walletBalance, 0.001)
+        assertEquals(0.0, finance.debt, 0.001)
+    }
+
+    @Test
+    fun testRetainedAmountStaysAsIncomeAndRestIsCredit() = runBlocking<Unit> {
+        ledgerEngine.chargeForProcedure("rc1", "PAT_CR3", "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAYC1", "PAT_CR3", "VIS_1", 3000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge("rc1", "PAT_CR3", "VIS_1", 2600.0, "doc_1")
+
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_CR3")
+        val finance = ledgerEngine.calculate("PAT_CR3", entries)
+        assertEquals(2600.0, finance.walletBalance, 0.001)
+        assertEquals(0.0, finance.debt, 0.001)
+        assertEquals(400.0, finance.totalCharged, 0.001)
+    }
 }

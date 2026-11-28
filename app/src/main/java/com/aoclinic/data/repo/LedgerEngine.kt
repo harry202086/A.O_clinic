@@ -78,6 +78,11 @@ class LedgerEngine @Inject constructor(
             }
         }
 
+        val chargedFloor = netCharged.coerceAtLeast(0.0)
+        val cashRetained = (normalPaid - debtRefund).coerceAtLeast(0.0)
+        val paidCredit = (cashRetained - (chargedFloor - walletConsumed).coerceAtLeast(0.0)).coerceAtLeast(0.0)
+        walletBalance += paidCredit
+
         return PatientFinance(
             patientId = patientId,
             totalCharged = grossCharged,
@@ -85,7 +90,8 @@ class LedgerEngine @Inject constructor(
             totalDiscount = discount,
             totalRefund = debtRefund,
             walletBalance = walletBalance,
-            debt = debt
+            debt = debt,
+            paidCredit = paidCredit
         )
     }
 
@@ -568,7 +574,7 @@ class LedgerEngine @Inject constructor(
         db.withTransaction {
             val allEntries = db.ledgerDao().forPatientOnce(targetClinicId, patientId)
             val finance = calculate(patientId, allEntries)
-            val walletAvailable = finance.walletBalance
+            val walletAvailable = (finance.walletBalance - finance.paidCredit).coerceAtLeast(0.0)
 
             val totalNormalPaid = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amount }
             val totalDebtRefund = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { it.amount }
