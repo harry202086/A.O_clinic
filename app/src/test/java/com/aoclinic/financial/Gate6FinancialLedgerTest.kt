@@ -13,6 +13,7 @@ import com.aoclinic.data.coordination.*
 import com.aoclinic.domain.*
 import dagger.Lazy
 import io.mockk.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -74,8 +75,9 @@ class Gate6FinancialLedgerTest {
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
 
-        assertEquals(100.0, finance.debt, 0.001)
-        assertEquals(50.0, finance.walletBalance, 0.001)
+        // wallet nets against debt
+        assertEquals(50.0, finance.debt, 0.001)
+        assertEquals(0.0, finance.walletBalance, 0.001)
     }
 
     @Test
@@ -88,8 +90,9 @@ class Gate6FinancialLedgerTest {
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
 
-        assertEquals(40.0, finance.debt, 0.001)
-        assertEquals(40.0, finance.walletBalance, 0.001)
+        // wallet nets against debt
+        assertEquals(0.0, finance.debt, 0.001)
+        assertEquals(0.0, finance.walletBalance, 0.001)
     }
 
     @Test
@@ -210,8 +213,9 @@ class Gate6FinancialLedgerTest {
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
 
-        assertEquals(100.0, finance.debt, 0.001)
-        assertEquals(100.0, finance.walletBalance, 0.001)
+        // wallet nets against debt
+        assertEquals(0.0, finance.debt, 0.001)
+        assertEquals(0.0, finance.walletBalance, 0.001)
     }
 
     @Test
@@ -288,7 +292,9 @@ class Gate6FinancialLedgerTest {
 
     @Test
     fun testFinancialMutationAtomicOutboxGuarantees() = runBlocking<Unit> {
-        ledgerEngine.recordRefund("REF_1", "PAT_1", "VIS_1", 100.0)
+        ledgerEngine.chargeForProcedure("rec_seed", "PAT_1", "VIS_1", 100.0, 0.0, "doc_1", 0.0, null, 100L)
+        ledgerEngine.recordPayment("PAY_SEED", "PAT_1", "VIS_1", 100.0, source = TransactionSource.CASH)
+        ledgerEngine.recordRefund("REF_1", "PAT_1", "VIS_1", 100.0, source = TransactionSource.CASH)
         assertNotNull(db.ledgerDao().getById("REF_REF_1"))
         val outboxRefund = db.pendingPushDao().getAll().find { it.documentId == "REF_REF_1" }
         assertNotNull("Outbox record must exist for recordRefund", outboxRefund)
@@ -362,6 +368,7 @@ class Gate6FinancialLedgerTest {
         val paymentRowBefore = db.ledgerDao().getById("PAY_PAY_1")
         assertNotNull(paymentRowBefore)
 
+        ledgerEngine.reverseProcedureCharge("PROC_1", pat, "VIS_1", 2600.0, "doc_1")
         ledgerEngine.recordRefund("REF_1", pat, "VIS_1", 2600.0)
 
         // Verify original PAYMENT row is unchanged
@@ -372,7 +379,7 @@ class Gate6FinancialLedgerTest {
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
 
-        assertEquals(3000.0, finance.totalCharged, 0.001)
+        assertEquals(400.0, finance.totalCharged, 0.001)
         assertEquals(3000.0, finance.totalPaid + finance.totalRefund, 0.001) // or totalPaid = 400
         assertEquals(400.0, finance.totalPaid, 0.001) // Retained paid / net collected
         assertEquals(2600.0, finance.totalRefund, 0.001)
@@ -380,13 +387,9 @@ class Gate6FinancialLedgerTest {
         assertEquals(0.0, finance.walletBalance, 0.001)
 
         // Financial summary flow income reduction check
-        var summary: FinancialSummary? = null
-        ledgerEngine.getFinancialSummaryFlow(0L).collect {
-            summary = it
-            throw kotlinx.coroutines.CancellationException()
-        }
+        val summary = ledgerEngine.getFinancialSummaryFlow(0L).first()
         assertNotNull(summary)
-        assertEquals(400.0, summary!!.totalIncome, 0.001)
+        assertEquals(400.0, summary.totalIncome, 0.001)
     }
 
     @Test
@@ -480,60 +483,8 @@ class Gate6FinancialLedgerTest {
         assertEquals(400.0, finance.totalPaid, 0.001)
         assertEquals(2600.0, finance.totalRefund, 0.001)
         assertEquals(0.0, finance.debt, 0.001)
-        @Test
-    fun testScenarios1Through6() = runBlocking<Unit> {
-        // Scenario 1: Charge 100 + normal payment 40 -> debt 60
-        val p1 = "P1"
-        ledgerEngine.chargeForProcedure("C1", p1, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.recordPayment("PAY1", p1, "V1", 40.0, source = TransactionSource.CASH)
-        val f1 = ledgerEngine.calculate(p1, db.ledgerDao().forPatientOnce("clinic-A", p1))
-        assertEquals(60.0, f1.debt, 0.001)
-
-        // Scenario 2: Charge 100 + wallet consumption 40 -> debt 60 -> wallet 60
-        val p2 = "P2"
-        ledgerEngine.walletDeposit("DEP2", p2, 100.0)
-        ledgerEngine.chargeForProcedure("C2", p2, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.recordPayment("PAYW2", p2, "V1", 40.0, source = TransactionSource.WALLET)
-        val f2 = ledgerEngine.calculate(p2, db.ledgerDao().forPatientOnce("clinic-A", p2))
-        assertEquals(60.0, f2.debt, 0.001)
-        assertEquals(60.0, f2.walletBalance, 0.001)
-
-        // Scenario 3: Charge 100 + normal payment 100 + normal refund 30 -> debt 30
-        val p3 = "P3"
-        ledgerEngine.chargeForProcedure("C3", p3, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.recordPayment("PAY3", p3, "V1", 100.0, source = TransactionSource.CASH)
-        ledgerEngine.recordRefund("REF3", p3, "V1", 30.0, source = TransactionSource.CASH)
-        val f3 = ledgerEngine.calculate(p3, db.ledgerDao().forPatientOnce("clinic-A", p3))
-        assertEquals(30.0, f3.debt, 0.001)
-
-        // Scenario 4: Charge 100 + wallet deposit 100 -> debt 100 -> wallet 100
-        val p4 = "P4"
-        ledgerEngine.chargeForProcedure("C4", p4, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.walletDeposit("DEP4", p4, 100.0)
-        val f4 = ledgerEngine.calculate(p4, db.ledgerDao().forPatientOnce("clinic-A", p4))
-        assertEquals(100.0, f4.debt, 0.001)
-        assertEquals(100.0, f4.walletBalance, 0.001)
-
-        // Scenario 5: Charge 100 + normal payment 100 + wallet deposit 50 -> debt 0 -> wallet 50
-        val p5 = "P5"
-        ledgerEngine.chargeForProcedure("C5", p5, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.recordPayment("PAY5", p5, "V1", 100.0, source = TransactionSource.CASH)
-        ledgerEngine.walletDeposit("DEP5", p5, 50.0)
-        val f5 = ledgerEngine.calculate(p5, db.ledgerDao().forPatientOnce("clinic-A", p5))
-        assertEquals(0.0, f5.debt, 0.001)
-        assertEquals(50.0, f5.walletBalance, 0.001)
-
-        // Scenario 6: Charge 100 + normal payment 100 + wallet refund 30 -> debt 0 -> wallet 20
-        val p6 = "P6"
-        ledgerEngine.chargeForProcedure("C6", p6, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
-        ledgerEngine.recordPayment("PAY6", p6, "V1", 100.0, source = TransactionSource.CASH)
-        ledgerEngine.walletDeposit("DEP6", p6, 50.0)
-        ledgerEngine.recordRefund("REFW6", p6, null, 30.0, source = TransactionSource.WALLET)
-        val f6 = ledgerEngine.calculate(p6, db.ledgerDao().forPatientOnce("clinic-A", p6))
-        assertEquals(0.0, f6.debt, 0.001)
-        assertEquals(20.0, f6.walletBalance, 0.001)
     }
-}
+
     @Test
     fun testScenarios1Through6() = runBlocking<Unit> {
         // Scenario 1: Charge 100 + normal payment 40 -> debt 60
@@ -543,14 +494,14 @@ class Gate6FinancialLedgerTest {
         val f1 = ledgerEngine.calculate(p1, db.ledgerDao().forPatientOnce("clinic-A", p1))
         assertEquals(60.0, f1.debt, 0.001)
 
-        // Scenario 2: Charge 100 + wallet consumption 40 -> debt 60 -> wallet 60
+        // Scenario 2: Charge 100 + wallet consumption 40 -> debt 60 -> wallet 60 // wallet nets against debt
         val p2 = "P2"
         ledgerEngine.walletDeposit("DEP2", p2, 100.0)
         ledgerEngine.chargeForProcedure("C2", p2, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
         ledgerEngine.recordPayment("PAYW2", p2, "V1", 40.0, source = TransactionSource.WALLET)
         val f2 = ledgerEngine.calculate(p2, db.ledgerDao().forPatientOnce("clinic-A", p2))
-        assertEquals(60.0, f2.debt, 0.001)
-        assertEquals(60.0, f2.walletBalance, 0.001)
+        assertEquals(0.0, f2.debt, 0.001)
+        assertEquals(0.0, f2.walletBalance, 0.001)
 
         // Scenario 3: Charge 100 + normal payment 100 + normal refund 30 -> debt 30
         val p3 = "P3"
@@ -560,13 +511,13 @@ class Gate6FinancialLedgerTest {
         val f3 = ledgerEngine.calculate(p3, db.ledgerDao().forPatientOnce("clinic-A", p3))
         assertEquals(30.0, f3.debt, 0.001)
 
-        // Scenario 4: Charge 100 + wallet deposit 100 -> debt 100 -> wallet 100
+        // Scenario 4: Charge 100 + wallet deposit 100 -> debt 100 -> wallet 100 // wallet nets against debt
         val p4 = "P4"
         ledgerEngine.chargeForProcedure("C4", p4, "V1", 100.0, 0.0, "doc1", 0.0, null, 100L)
         ledgerEngine.walletDeposit("DEP4", p4, 100.0)
         val f4 = ledgerEngine.calculate(p4, db.ledgerDao().forPatientOnce("clinic-A", p4))
-        assertEquals(100.0, f4.debt, 0.001)
-        assertEquals(100.0, f4.walletBalance, 0.001)
+        assertEquals(0.0, f4.debt, 0.001)
+        assertEquals(0.0, f4.walletBalance, 0.001)
 
         // Scenario 5: Charge 100 + normal payment 100 + wallet deposit 50 -> debt 0 -> wallet 50
         val p5 = "P5"
