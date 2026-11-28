@@ -1,0 +1,17 @@
+package com.aoclinic.data.repo
+
+import com.aoclinic.data.db.AppointmentEntity
+import kotlinx.coroutines.flow.Flow
+
+interface AppointmentRepository {
+    fun allAppointmentsFlow(): Flow<List<AppointmentEntity>>
+    fun upcomingAppointmentsFlow(): Flow<List<AppointmentEntity>>
+    fun patientAppointmentsFlow(patientId: String): Flow<List<AppointmentEntity>>
+    fun waitingRoomQueueFlow(): Flow<List<AppointmentEntity>>
+    suspend fun getAllAppointmentsOnce(): List<AppointmentEntity>
+    suspend fun getAppointmentByIdOnce(id: String): AppointmentEntity?
+    suspend fun upsertAppointment(a: AppointmentEntity)
+    suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity)
+    suspend fun deleteAppointment(id: String)
+    suspend fun deleteAppointmentLocallyOnly(id: String)
+}

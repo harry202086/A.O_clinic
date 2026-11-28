@@ -1,0 +1,373 @@
+package com.aoclinic.ui.components.map
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aoclinic.domain.*
+import com.aoclinic.ui.components.AOClinicButton
+import com.aoclinic.ui.components.ButtonVariant
+import com.aoclinic.ui.components.SmartTextField
+import com.aoclinic.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FindingDetailSheet(
+    representation: ClinicalProcedureRepresentation,
+    onDismiss: () -> Unit,
+    onAddProcedure: (toothNumber: Int) -> Unit,
+    onEditFinding: (surfaces: List<String>, notes: String) -> Unit = { _, _ -> }
+) {
+    val df = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
+    var selectedSurfaces by remember { mutableStateOf(representation.surfaces.toSet()) }
+    var notes by remember { mutableStateOf("") }
+    val availableSurfaces = listOf("M", "O", "D", "B", "L", "I")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = GlassDesign.BackgroundColor,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Gold.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .border(1.dp, Gold.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = Gold)
+                    }
+                    Column {
+                        Text(
+                            text = "Clinical Finding — Tooth #${representation.anchorTooth}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = ToothInspectorIndex.getToothDisplayName(representation.anchorTooth),
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // Finding Type & Metadata
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = GlassDesign.SurfaceColor,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.1f))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Type: ${representation.procedureType.name.replace("_", " ")}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Gold
+                    )
+                    Text(
+                        text = "Recorded: ${df.format(Date(representation.creationTimestamp))}",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            // Surfaces Selection
+            Text("Affected Surfaces:", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                availableSurfaces.forEach { surf ->
+                    val isSelected = selectedSurfaces.contains(surf)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            selectedSurfaces = if (isSelected) selectedSurfaces - surf else selectedSurfaces + surf
+                        },
+                        label = { Text(surf, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Gold,
+                            selectedLabelColor = Color.Black,
+                            containerColor = GlassDesign.SurfaceColor,
+                            labelColor = Color.White
+                        )
+                    )
+                }
+            }
+
+            SmartTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = "Update Notes (Optional)"
+            )
+
+            // Actions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onAddProcedure(representation.anchorTooth)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)
+                ) {
+                    Icon(Icons.Rounded.Add, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Procedure", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+
+                Button(
+                    onClick = {
+                        onEditFinding(selectedSurfaces.toList(), notes)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
+                ) {
+                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save Changes", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConditionDetailSheet(
+    representation: ClinicalProcedureRepresentation,
+    onDismiss: () -> Unit,
+    onAddProcedure: (toothNumber: Int) -> Unit,
+    onEditCondition: (material: FillingMaterial, surfaces: List<String>, notes: String) -> Unit = { _, _, _ -> }
+) {
+    val df = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
+    var selectedMaterial by remember { mutableStateOf(FillingMaterial.COMPOSITE) }
+    var materialExpanded by remember { mutableStateOf(false) }
+    var selectedSurfaces by remember { mutableStateOf(representation.surfaces.toSet()) }
+    var notes by remember { mutableStateOf("") }
+    val availableSurfaces = listOf("M", "O", "D", "B", "L", "I")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = GlassDesign.BackgroundColor,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(ToothFilling.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .border(1.dp, ToothFilling.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = ToothFilling)
+                    }
+                    Column {
+                        Text(
+                            text = "Tooth Condition — Tooth #${representation.anchorTooth}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = ToothInspectorIndex.getToothDisplayName(representation.anchorTooth),
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // Condition Info
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = GlassDesign.SurfaceColor,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.1f))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Condition: ${representation.procedureType.name.replace("_", " ")}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ToothFilling
+                    )
+                    representation.material?.let {
+                        Text("Material: $it", fontSize = 11.sp, color = TextSecondary)
+                    }
+                    Text(
+                        text = "Recorded: ${df.format(Date(representation.creationTimestamp))}",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            if (representation.procedureType == ProcedureType.EXISTING_RESTO) {
+                ExposedDropdownMenuBox(
+                    expanded = materialExpanded,
+                    onExpandedChange = { materialExpanded = !materialExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedMaterial.label,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Restoration Material") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = materialExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = Cyan,
+                            unfocusedBorderColor = Layer3
+                        )
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = materialExpanded,
+                        onDismissRequest = { materialExpanded = false },
+                        modifier = Modifier.background(Layer1)
+                    ) {
+                        FillingMaterial.entries.forEach { mat ->
+                            DropdownMenuItem(
+                                text = { Text(mat.label, color = TextPrimary) },
+                                onClick = {
+                                    selectedMaterial = mat
+                                    materialExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Text("Restored Surface(s):", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    availableSurfaces.forEach { surf ->
+                        val isSelected = selectedSurfaces.contains(surf)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                selectedSurfaces = if (isSelected) selectedSurfaces - surf else selectedSurfaces + surf
+                            },
+                            label = { Text(surf, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ToothFilling,
+                                selectedLabelColor = Color.Black,
+                                containerColor = GlassDesign.SurfaceColor,
+                                labelColor = Color.White
+                            )
+                        )
+                    }
+                }
+            }
+
+            SmartTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = "Update Notes (Optional)"
+            )
+
+            // Actions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onAddProcedure(representation.anchorTooth)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)
+                ) {
+                    Icon(Icons.Rounded.Add, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Procedure", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+
+                Button(
+                    onClick = {
+                        onEditCondition(selectedMaterial, selectedSurfaces.toList(), notes)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ToothFilling, contentColor = Color.Black)
+                ) {
+                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save Changes", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}

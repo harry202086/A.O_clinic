@@ -1,0 +1,270 @@
+package com.aoclinic.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.ui.components.FormScaffold
+import com.aoclinic.ui.components.AOClinicCard
+import com.aoclinic.ui.theme.*
+import com.aoclinic.system.UserProfile
+import com.aoclinic.system.UserRole
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddAssistantScreen(
+    onBack: () -> Unit,
+    vm: ManageDoctorsVm = hiltViewModel()
+) {
+    val L = LocalStrings.current
+    val assistants by vm.assistants.collectAsState()
+    val uiState by vm.uiState.collectAsState()
+
+    var assistantEmail by remember { mutableStateOf("") }
+    var showDeleteConfirm by remember { mutableStateOf<UserProfile?>(null) }
+
+    FormScaffold(
+        title = if (L.save == "حفظ") "إدارة الفريق" else "Manage Staff",
+        subtitle = if (L.save == "حفظ") "إضافة وإدارة المساعدين" else "Add and manage assistants",
+        onBack = onBack,
+        hasUnsavedChanges = false
+    ) {
+        // Add assistant card
+        AOClinicCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PersonAdd, null, tint = PrimaryBlue, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (L.save == "حفظ") "ربط مساعد جديد" else "Link New Assistant",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (L.save == "حفظ") "أدخل الإيميل الخاص بالمساعد لربطه بالعيادة"
+                else "Enter the assistant's email to link them to your clinic.",
+                color = Color.Gray, fontSize = 12.sp
+            )
+            Spacer(Modifier.height(14.dp))
+
+            AOClinicTextField(
+                value = assistantEmail,
+                onValueChange = { 
+                    assistantEmail = it
+                    if (uiState.statusMessage != null) vm.clearStatus()
+                },
+                label = if (L.save == "حفظ") "إيميل المساعد" else "Assistant Email",
+                leadingIcon = { Icon(Icons.Rounded.Email, null, tint = PrimaryBlue) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+            )
+
+            if (uiState.statusMessage != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (uiState.isError) Color(0xFFF43F5E).copy(.08f) else Color(0xFF10B981).copy(.08f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .border(1.dp,
+                            if (uiState.isError) Color(0xFFF43F5E).copy(.2f) else Color(0xFF10B981).copy(.2f),
+                            RoundedCornerShape(10.dp))
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        if (uiState.isError) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
+                        null,
+                        tint = if (uiState.isError) Color(0xFFF43F5E) else Color(0xFF10B981),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(uiState.statusMessage!!, color = Color.White, fontSize = 12.sp)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    vm.linkStaff(assistantEmail, UserRole.ASSISTANT)
+                    assistantEmail = ""
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                shape = RoundedCornerShape(14.dp),
+                enabled = assistantEmail.isNotBlank() && !uiState.isLoading
+            ) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (L.save == "حفظ") "ربط المساعد" else "Link Assistant",
+                        fontWeight = FontWeight.ExtraBold, fontSize = 14.sp
+                    )
+                }
+            }
+        }
+
+        // Current assistants
+        if (assistants.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Group, null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (L.save == "حفظ") "المساعدون الحاليون" else "Current Assistants",
+                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .background(Color(0xFF3B82F6).copy(.15f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    Text("${assistants.size}", color = Color(0xFF3B82F6),
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            assistants.forEach { assistant ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(.04f),
+                    border = BorderStroke(1.dp, Color.White.copy(.07f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            Modifier.size(44.dp)
+                                .background(Color(0xFF8B5CF6).copy(.15f), RoundedCornerShape(13.dp))
+                                .border(1.dp, Color(0xFF8B5CF6).copy(.25f), RoundedCornerShape(13.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Person, null,
+                                tint = Color(0xFF8B5CF6), modifier = Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(assistant.email, color = Color.White,
+                                fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Row(
+                                Modifier.padding(top = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(Modifier.size(6.dp).background(Color(0xFF10B981), CircleShape))
+                                Text("Assistant", color = Color.Gray, fontSize = 10.sp)
+                            }
+                        }
+                        IconButton(
+                            onClick = { showDeleteConfirm = assistant },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, null,
+                                tint = Color(0xFFF43F5E).copy(.7f),
+                                modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White.copy(.02f), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color.White.copy(.05f), RoundedCornerShape(16.dp))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.GroupOff, null,
+                        tint = Color.White.copy(.15f), modifier = Modifier.size(32.dp))
+                    Text(
+                        if (L.save == "حفظ") "لا يوجد مساعدون حتى الآن" else "No assistants yet",
+                        color = Color.Gray, fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(40.dp))
+    }
+
+    // Delete confirm sheet
+    showDeleteConfirm?.let { assistant ->
+        ModalBottomSheet(
+            onDismissRequest = { showDeleteConfirm = null },
+            containerColor = Color(0xFF0C1828),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                Modifier.padding(24.dp).padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    Modifier.size(56.dp)
+                        .background(Color(0xFFF43F5E).copy(.12f), CircleShape)
+                        .border(1.dp, Color(0xFFF43F5E).copy(.25f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.PersonOff, null,
+                        tint = Color(0xFFF43F5E), modifier = Modifier.size(24.dp))
+                }
+                Text(
+                    if (L.save == "حفظ") "إزالة المساعد" else "Remove Assistant",
+                    fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White
+                )
+                Text(
+                    "${assistant.email}\n${if (L.save == "حفظ") "هل تريد إزالة هذا المساعد من العيادة؟" else "Remove this assistant from your clinic?"}",
+                    color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
+                )
+                Button(
+                    onClick = {
+                        vm.unlinkStaff(assistant.uid)
+                        showDeleteConfirm = null
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (L.save == "حفظ") "إزالة" else "Remove", fontWeight = FontWeight.ExtraBold)
+                }
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = null },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Gray),
+                    border = BorderStroke(1.dp, Color.White.copy(.08f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (L.save == "حفظ") "إلغاء" else "Cancel", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}

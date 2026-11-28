@@ -1,0 +1,53 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- خلفية متدرجة دائرية اختيارية داخل الفيكتور -->
+    <path
+        android:pathData="M50,50m-48,0a48,48 0,1 1,96 0a48,48 0,1 1,-96 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="50"
+                android:centerY="50"
+                android:gradientRadius="48"
+                android:type="radial">
+                <item android:offset="0" android:color="#1A3B82F6" />
+                <item android:offset="1" android:color="#003B82F6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- شكل السنة المحسن (Tooth Path) -->
+    <path
+        android:pathData="M50,22C35,15 20,25 20,45C20,65 35,85 45,88C48,89 49,85 50,80C51,85 52,89 55,88C65,85 80,65 80,45C80,25 65,15 50,22Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+
+    <!-- حرف A مدمج -->
+    <path
+        android:pathData="M35,65L48,35L58,58"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M40,55H52"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+
+    <!-- حرف O مدمج بشكل دائري ناعم -->
+    <path
+        android:pathData="M65,55m-12,0a12,12 0,1 1,24 0a12,12 0,1 1,-24 0"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+
+</vector>

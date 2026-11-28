@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer Blue Glow Circle (from image) -->
+    <path
+        android:pathData="M54,54m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0"
+        android:strokeWidth="1"
+        android:strokeColor="#3B82F6"
+        android:fillColor="#00000000" />
+
+    <!-- Inner Subtle Blue Circle -->
+    <path
+        android:pathData="M54,54m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0"
+        android:strokeWidth="0.3"
+        android:strokeColor="#3B82F6"
+        android:fillColor="#0D3B82F6" />
+
+    <!-- Exact Tooth Path from Image -->
+    <path
+        android:pathData="M54,34C48,31 43,34 44,40C45,52 54,56 54,54C54,56 63,52 64,40C65,34 60,31 54,34Z"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Letter A style from Image -->
+    <path
+        android:pathData="M44,58L51,41L56,53"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M46,51L53,51"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Letter O style from Image -->
+    <path
+        android:pathData="M53,52A6,5 0,1 1,67,52A6,5 0,1 1,53,52"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF" />
+
+</vector>

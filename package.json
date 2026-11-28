@@ -1,0 +1,13 @@
+{
+  "name": "ao-clinic-workspace",
+  "private": true,
+  "scripts": {
+    "firebase:build": "npm --prefix functions run build",
+    "firebase:deploy:functions": "npm --prefix functions run build && firebase deploy --only functions",
+    "firebase:emulators": "firebase emulators:start --only firestore,functions",
+    "firebase:validate": "firebase projects:list"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.31.0"
+  }
+}

@@ -1,0 +1,264 @@
+package com.aoclinic.system
+
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+enum class UserRole { OWNER, SPECIALIST, ASSISTANT, RECEPTION, NONE }
+
+data class ClinicInfo(
+    val id: String = "",
+    val name: String = "",
+    val inviteCode: String = ""
+)
+
+data class UserProfile(
+    val uid: String = "",
+    val email: String = "",
+    val name: String = "",
+    val clinicName: String = "",
+    val role: UserRole = UserRole.NONE,
+    val clinicId: String = "",
+    val inviteCode: String = "",
+    val standardShare: Double = 40.0,
+    val specialShare: Double = 50.0,
+    val profileImage: String? = null,
+    val availableClinics: List<ClinicInfo> = emptyList() 
+)
+
+class AuthManager(
+    private val auth: FirebaseAuth,
+    private val db: FirebaseFirestore,
+    val sessionManager: SessionManager? = null,
+    private val accessPolicy: AccessPolicy = DefaultAccessPolicy()
+) {
+    private val scope = CoroutineScope(Dispatchers.IO)
+    private var profileListener: ListenerRegistration? = null
+    private var staffListener: ListenerRegistration? = null
+
+    private val _userProfile = MutableStateFlow<UserProfile?>(null)
+    val userProfile: StateFlow<UserProfile?> = _userProfile
+
+    private val _isLoggedIn = MutableStateFlow(auth.currentUser != null)
+    val isLoggedInFlow: StateFlow<Boolean> = _isLoggedIn
+
+    val isLoggedIn: Boolean get() = auth.currentUser != null
+    val currentUid: String? get() = auth.currentUser?.uid
+
+    private val _clinicStaff = MutableStateFlow<List<UserProfile>>(emptyList())
+    val clinicStaff: StateFlow<List<UserProfile>> = _clinicStaff
+
+    fun startStaffSync(clinicId: String) {
+        staffListener?.remove()
+        staffListener = db.collection("clinics").document(clinicId).collection("members")
+            .addSnapshotListener { snapshot, e ->
+                if (e != null) return@addSnapshotListener
+                val staff = snapshot?.documents?.mapNotNull { doc ->
+                    val uid = doc.id
+                    val name = doc.getString("name") ?: ""
+                    val email = doc.getString("email") ?: ""
+                    val roleStr = doc.getString("role") ?: "NONE"
+                    val role = when(roleStr) {
+                        "OWNER" -> UserRole.OWNER
+                        "SPECIALIST" -> UserRole.SPECIALIST
+                        "ASSISTANT" -> UserRole.ASSISTANT
+                        "RECEPTION" -> UserRole.RECEPTION
+                        else -> UserRole.NONE
+                    }
+                    val profileImage = doc.getString("profileImage")
+                    UserProfile(
+                        uid = uid,
+                        email = email,
+                        name = name,
+                        role = role,
+                        clinicId = clinicId,
+                        profileImage = profileImage
+                    )
+                } ?: emptyList()
+                _clinicStaff.value = staff
+            }
+    }
+
+    init {
+        auth.addAuthStateListener {
+            _isLoggedIn.value = it.currentUser != null
+            if (it.currentUser == null) {
+                profileListener?.remove()
+                profileListener = null
+                _userProfile.value = null
+            }
+        }
+
+        scope.launch {
+            sessionManager?.session?.collect { session ->
+                val currentProfile = _userProfile.value
+                if (currentProfile != null && session.activeClinicId.isNotBlank()) {
+                    val updatedClinicId = if (session.activeClinicId.isNotBlank()) session.activeClinicId else currentProfile.clinicId
+                    val updatedRole = if (session.role != UserRole.NONE) session.role else currentProfile.role
+                    if (updatedClinicId != currentProfile.clinicId || updatedRole != currentProfile.role) {
+                        _userProfile.value = currentProfile.copy(
+                            clinicId = updatedClinicId,
+                            role = updatedRole
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun startProfileSync(mediaManager: MediaStoreManager? = null) {
+        val uid = auth.currentUser?.uid ?: return
+        
+        profileListener?.remove()
+        
+        profileListener = db.collection("users").document(uid)
+            .addSnapshotListener { snapshot, e ->
+                if (e != null) {
+                    Log.e("AuthManager", "Profile sync failed: ${e.message}", e)
+                    return@addSnapshotListener
+                }
+                if (snapshot == null || !snapshot.exists()) {
+                    Log.w("AuthManager", "Profile document does not exist for uid: $uid")
+                    return@addSnapshotListener
+                }
+
+                val currentSession = sessionManager?.session?.value
+
+                val roleStr = snapshot.getString("role") ?: "NONE"
+                val roleFromDb = when(roleStr) {
+                    "OWNER" -> UserRole.OWNER
+                    "SPECIALIST" -> UserRole.SPECIALIST
+                    "ASSISTANT" -> UserRole.ASSISTANT
+                    "RECEPTION" -> UserRole.RECEPTION
+                    else -> UserRole.NONE
+                }
+                val effectiveRole = if (currentSession != null && currentSession.role != UserRole.NONE) {
+                    currentSession.role
+                } else {
+                    roleFromDb
+                }
+
+                @Suppress("UNCHECKED_CAST")
+                val clinicsRaw = snapshot.get("availableClinics") as? List<Map<String, String>>
+                val availableClinics = clinicsRaw?.map { 
+                    ClinicInfo(it["id"] ?: "", it["name"] ?: "", it["inviteCode"] ?: "")
+                } ?: emptyList()
+
+                val clinicIdFromDb = snapshot.getString("clinicId")
+                val effectiveClinicId = if (currentSession != null && currentSession.activeClinicId.isNotBlank()) {
+                    currentSession.activeClinicId
+                } else if (!clinicIdFromDb.isNullOrBlank()) {
+                    clinicIdFromDb
+                } else {
+                    availableClinics.firstOrNull()?.id ?: ""
+                }
+
+                _userProfile.value = UserProfile(
+                    uid = uid,
+                    email = auth.currentUser?.email ?: "",
+                    name = snapshot.getString("name") ?: "",
+                    clinicName = snapshot.getString("clinicName") ?: "",
+                    role = effectiveRole,
+                    clinicId = effectiveClinicId,
+                    inviteCode = snapshot.getString("inviteCode") ?: "",
+                    standardShare = snapshot.getDouble("standardShare") ?: 40.0,
+                    specialShare = snapshot.getDouble("specialShare") ?: 50.0,
+                    profileImage = snapshot.getString("profileImage"),
+                    availableClinics = availableClinics
+                )
+            }
+    }
+
+    suspend fun checkUserByEmail(email: String): String? = null
+    suspend fun migrateProfile(oldUid: String, newUid: String) {}
+    fun isProfileComplete(uid: String): Boolean = true
+    suspend fun fetchOrCreateUserProfile() {}
+    suspend fun createOwnerProfile(uid: String, email: String, name: String, clinicName: String) {}
+    suspend fun createSpecialistProfile(uid: String, email: String, name: String, clinicId: String, clinicName: String, inviteCode: String) {}
+    suspend fun createAssistantProfile(uid: String, email: String, name: String, clinicId: String, clinicName: String, inviteCode: String) {}
+    suspend fun createNewClinic(uid: String, clinicName: String): String = ""
+    suspend fun joinClinicViaCode(uid: String, code: String): Boolean = false
+    suspend fun switchClinic(uid: String, targetClinicId: String, clinicName: String = "", inviteCode: String = "") {
+        sessionManager?.switchClinic(targetClinicId)
+    }
+    suspend fun linkStaffByEmail(email: String, clinicId: String, role: UserRole) {}
+    suspend fun unlinkStaff(uid: String) {}
+
+    fun logout() {
+        sessionManager?.logout() ?: auth.signOut()
+    }
+
+    suspend fun googleLogin(idToken: String): Boolean {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            auth.signInWithCredential(credential).await()
+            true
+        } catch (e: Exception) {
+            Log.e("AuthManager", "Google login failed", e)
+            false
+        }
+    }
+
+    suspend fun updateProfile(name: String, clinicName: String? = null, profileImage: String? = null) {
+        val uid = currentUid ?: return
+        val updates = mutableMapOf<String, Any>("name" to name)
+        clinicName?.let { updates["clinicName"] = it }
+        profileImage?.let { updates["profileImage"] = it }
+        db.collection("users").document(uid).update(updates).await()
+    }
+
+    suspend fun changePassword(newPassword: String): Boolean {
+        return try {
+            auth.currentUser?.updatePassword(newPassword)?.await()
+            true
+        } catch (e: Exception) {
+            Log.e("AuthManager", "Password change failed", e)
+            false
+        }
+    }
+
+    suspend fun getClinicStaff(clinicId: String): List<UserProfile> {
+        return try {
+            val snapshot = db.collection("clinics").document(clinicId).collection("members").get().await()
+            snapshot.documents.mapNotNull { doc ->
+                val uid = doc.id
+                val name = doc.getString("name") ?: ""
+                val email = doc.getString("email") ?: ""
+                val roleStr = doc.getString("role") ?: "NONE"
+                val role = when(roleStr) {
+                    "OWNER" -> UserRole.OWNER
+                    "SPECIALIST" -> UserRole.SPECIALIST
+                    "ASSISTANT" -> UserRole.ASSISTANT
+                    "RECEPTION" -> UserRole.RECEPTION
+                    else -> UserRole.NONE
+                }
+                UserProfile(uid = uid, email = email, name = name, role = role, clinicId = clinicId)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun hasAccess(requiredRole: UserRole): Boolean {
+        val session = sessionManager?.session?.value
+        if (session != null && session.isAuthorized) {
+            return accessPolicy.can(
+                when (requiredRole) {
+                    UserRole.OWNER -> Capability.PRICE_LIST_MANAGE
+                    UserRole.SPECIALIST -> Capability.CLINICAL_NOTE_EDIT
+                    UserRole.ASSISTANT -> Capability.PAYMENT_RECORD
+                    else -> Capability.SESSION_VIEW
+                },
+                session
+            )
+        }
+        return false
+    }
+}

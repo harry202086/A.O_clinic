@@ -1,0 +1,429 @@
+package com.aoclinic.ui.screens.patient
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.PatientAllergyEntity
+import com.aoclinic.data.db.PatientConditionEntity
+import com.aoclinic.domain.PatientLongitudinalSummary
+import com.aoclinic.ui.components.*
+import com.aoclinic.ui.theme.*
+
+@Composable
+fun PatientLongitudinalSummaryCard(
+    summary: PatientLongitudinalSummary,
+    canEdit: Boolean,
+    onAddAllergy: () -> Unit,
+    onAddMedication: () -> Unit,
+    onAddCondition: () -> Unit,
+    onAddRisk: () -> Unit,
+    onAddSurgery: () -> Unit,
+    onVerifyAllergy: ((String) -> Unit)? = null,
+    onRefuteAllergy: ((String) -> Unit)? = null,
+    onDeactivateAllergy: ((String) -> Unit)? = null,
+    onEditAllergy: ((PatientAllergyEntity) -> Unit)? = null,
+    onVerifyCondition: ((String) -> Unit)? = null,
+    onRefuteCondition: ((String) -> Unit)? = null,
+    onResolveCondition: ((String) -> Unit)? = null,
+    onInactivateCondition: ((String) -> Unit)? = null,
+    onReactivateCondition: ((String) -> Unit)? = null,
+    onEditCondition: ((PatientConditionEntity) -> Unit)? = null
+) {
+    var expanded by remember { mutableStateOf(true) }
+
+    val activeAllergies = summary.allergies.filter { !it.isDeleted && it.lifecycleState == "ACTIVE" }
+    val activeMeds = summary.medications.filter { !it.isDeleted && it.status == "ACTIVE" }
+    val activeConditions = summary.conditions.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" }
+    val activeRisks = summary.risks.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
+    val surgs = summary.surgicalHistories.filter { !it.isDeleted }
+
+    AOClinicCard(containerColor = Layer1) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.MedicalServices, null, tint = Cyan, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Longitudinal Summary",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    // Summary badge counts
+                    val totalActive = activeAllergies.size + activeMeds.size + activeConditions.size + activeRisks.size + surgs.size
+                    if (totalActive > 0) {
+                        StatusBadge(BadgeStyle.IN_PROGRESS, "$totalActive Active")
+                    }
+                }
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    null,
+                    tint = TextSecondary
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(color = Color.White.copy(0.05f))
+
+                    // 1. ALLERGIES SECTION
+                    LongitudinalDomainSection(
+                        title = "Allergies",
+                        items = summary.allergies,
+                        canEdit = canEdit,
+                        onAdd = onAddAllergy,
+                        itemContent = { alg ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(text = alg.allergen, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        Surface(
+                                            color = Cyan.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(text = alg.allergyType, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                        }
+                                        Surface(
+                                            color = Gold.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(text = alg.severity, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                    if (alg.reactionDescription.isNotBlank()) {
+                                        Text(text = alg.reactionDescription, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        if (alg.verificationState == "UNVERIFIED") {
+                                            StatusBadge(BadgeStyle.WARNING, "Unverified")
+                                        } else if (alg.verificationState == "CONFIRMED") {
+                                            StatusBadge(BadgeStyle.DONE, "Confirmed")
+                                        }
+                                        if (alg.verificationState == "REFUTED" || alg.lifecycleState == "REFUTED") {
+                                            StatusBadge(BadgeStyle.CANCELLED, "Refuted")
+                                        }
+                                        StatusBadge(if (alg.lifecycleState == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, alg.lifecycleState)
+                                    }
+                                    if (canEdit) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (alg.verificationState != "CONFIRMED" && alg.verificationState != "REFUTED" && onVerifyAllergy != null) {
+                                                TextButton(onClick = { onVerifyAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Verify", fontSize = 10.sp, color = Green)
+                                                }
+                                            }
+                                            if (alg.verificationState != "REFUTED" && onRefuteAllergy != null) {
+                                                TextButton(onClick = { onRefuteAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Refute", fontSize = 10.sp, color = AOColors.Error)
+                                                }
+                                            }
+                                            if (alg.lifecycleState == "ACTIVE" && onDeactivateAllergy != null) {
+                                                TextButton(onClick = { onDeactivateAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Inactivate", fontSize = 10.sp, color = TextSecondary)
+                                                }
+                                            }
+                                            if (onEditAllergy != null) {
+                                                TextButton(onClick = { onEditAllergy(alg) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Edit", fontSize = 10.sp, color = Cyan)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+                    // 2. MEDICATIONS SECTION
+                    LongitudinalDomainSection(
+                        title = "Medications",
+                        items = summary.medications,
+                        canEdit = canEdit,
+                        onAdd = onAddMedication,
+                        itemContent = { med ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = med.medicationName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                    val details = listOf(med.dose, med.unit, med.frequency).filter { it.isNotBlank() }.joinToString(" ")
+                                    if (details.isNotBlank()) {
+                                        Text(text = details, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (med.verificationState == "UNVERIFIED") {
+                                        StatusBadge(BadgeStyle.WARNING, "Unverified")
+                                    }
+                                    if (med.verificationState == "REFUTED") {
+                                        StatusBadge(BadgeStyle.CANCELLED, "Refuted")
+                                    }
+                                    StatusBadge(if (med.status == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, med.status)
+                                }
+                            }
+                        }
+                    )
+
+                    // 3. CONDITIONS SECTION
+                    LongitudinalDomainSection(
+                        title = "Conditions / Problems",
+                        items = summary.conditions,
+                        canEdit = canEdit,
+                        onAdd = onAddCondition,
+                        itemContent = { cond ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(text = cond.conditionName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        Surface(
+                                            color = Gold.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(text = cond.severity, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                    if (cond.notes.isNotBlank()) {
+                                        Text(text = cond.notes, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        if (cond.verificationStatus == "UNVERIFIED" || cond.verificationStatus == "PROVISIONAL") {
+                                            StatusBadge(BadgeStyle.WARNING, cond.verificationStatus)
+                                        } else if (cond.verificationStatus == "CONFIRMED") {
+                                            StatusBadge(BadgeStyle.DONE, "Confirmed")
+                                        }
+                                        if (cond.verificationStatus == "REFUTED") {
+                                            StatusBadge(BadgeStyle.CANCELLED, "Refuted")
+                                        }
+                                        StatusBadge(if (cond.clinicalStatus == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, cond.clinicalStatus)
+                                    }
+                                    if (canEdit) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (cond.verificationStatus != "CONFIRMED" && cond.verificationStatus != "REFUTED" && onVerifyCondition != null) {
+                                                TextButton(onClick = { onVerifyCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Verify", fontSize = 10.sp, color = Green)
+                                                }
+                                            }
+                                            if (cond.verificationStatus != "REFUTED" && onRefuteCondition != null) {
+                                                TextButton(onClick = { onRefuteCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Refute", fontSize = 10.sp, color = AOColors.Error)
+                                                }
+                                            }
+                                            if (cond.clinicalStatus == "ACTIVE") {
+                                                if (onResolveCondition != null) {
+                                                    TextButton(onClick = { onResolveCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                        Text("Resolve", fontSize = 10.sp, color = Green)
+                                                    }
+                                                }
+                                                if (onInactivateCondition != null) {
+                                                    TextButton(onClick = { onInactivateCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                        Text("Inactivate", fontSize = 10.sp, color = TextSecondary)
+                                                    }
+                                                }
+                                            } else {
+                                                if (onReactivateCondition != null) {
+                                                    TextButton(onClick = { onReactivateCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                        Text("Reactivate", fontSize = 10.sp, color = Cyan)
+                                                    }
+                                                }
+                                            }
+                                            if (onEditCondition != null) {
+                                                TextButton(onClick = { onEditCondition(cond) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
+                                                    Text("Edit", fontSize = 10.sp, color = Cyan)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+                    // 4. RISKS & DERIVED ALERTS SECTION
+                    LongitudinalDomainSection(
+                        title = "Risks & Derived Alerts",
+                        items = summary.risks,
+                        canEdit = canEdit,
+                        onAdd = onAddRisk,
+                        itemContent = { risk ->
+                            val isDerived = risk.provenanceSource == "SYSTEM_DERIVED"
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(text = risk.riskName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        if (isDerived) {
+                                            Surface(
+                                                color = Purple.copy(alpha = 0.2f),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "SYSTEM DERIVED",
+                                                    color = Purple,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (risk.notes.isNotBlank()) {
+                                        Text(text = risk.notes, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (risk.verificationStatus == "REFUTED") {
+                                        StatusBadge(BadgeStyle.CANCELLED, "Refuted")
+                                    } else if (risk.isSuppressed) {
+                                        StatusBadge(BadgeStyle.DEBT, "Suppressed")
+                                    } else {
+                                        StatusBadge(if (risk.severity == "SEVERE") BadgeStyle.DEBT else BadgeStyle.WARNING, risk.severity)
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+                    // 5. SURGICAL HISTORY SECTION
+                    LongitudinalDomainSection(
+                        title = "Surgical History",
+                        items = summary.surgicalHistories,
+                        canEdit = canEdit,
+                        onAdd = onAddSurgery,
+                        itemContent = { surg ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = surg.procedureName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                    val ageDesc = when {
+                                        surg.ageAtEvent != null -> "Age at event: ${surg.ageAtEvent}y"
+                                        surg.ageRangeStart != null && surg.ageRangeEnd != null -> "Age range: ${surg.ageRangeStart}-${surg.ageRangeEnd}y"
+                                        surg.eventYear != null -> "Year: ${surg.eventYear}"
+                                        else -> surg.datePrecision
+                                    }
+                                    Text(text = ageDesc, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                                if (surg.verificationStatus == "CONFIRMED") {
+                                    StatusBadge(BadgeStyle.DONE, "Confirmed")
+                                } else if (surg.verificationStatus == "REFUTED") {
+                                    StatusBadge(BadgeStyle.CANCELLED, "Refuted")
+                                } else {
+                                    StatusBadge(BadgeStyle.WARNING, surg.verificationStatus)
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun <T> LongitudinalDomainSection(
+    title: String,
+    items: List<T>,
+    canEdit: Boolean,
+    onAdd: () -> Unit,
+    itemContent: @Composable (T) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Layer2)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$title (${items.size})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Cyan
+            )
+            if (canEdit) {
+                TextButton(
+                    onClick = onAdd,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(14.dp), tint = Cyan)
+                    Spacer(Modifier.width(2.dp))
+                    Text("Add", color = Cyan, fontSize = 11.sp)
+                }
+            }
+        }
+
+        if (items.isEmpty()) {
+            Text(
+                text = "No recorded items",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                fontSize = 11.sp
+            )
+        } else {
+            items.take(4).forEach { item ->
+                itemContent(item)
+            }
+            if (items.size > 4) {
+                Text(
+                    text = "...and ${items.size - 4} more",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextTertiary,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}

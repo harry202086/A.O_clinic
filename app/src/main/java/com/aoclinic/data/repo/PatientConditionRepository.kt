@@ -1,0 +1,758 @@
+package com.aoclinic.data.repo
+
+import androidx.room.withTransaction
+import com.aoclinic.data.db.*
+import com.aoclinic.domain.*
+import com.aoclinic.system.*
+import dagger.Lazy
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class PatientConditionRepository @Inject constructor(
+    private val db: AppDatabase,
+    private val conditionDao: PatientConditionDao,
+    private val sessionManager: SessionManager,
+    private val clock: ClockProvider,
+    private val accessPolicy: AccessPolicy,
+    private val syncManagerLazy: Lazy<SyncManager>
+) {
+    private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    fun getConditionsForPatient(clinicId: String, patientId: String): Flow<List<PatientConditionEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized && session.activeClinicId == clinicId) {
+            conditionDao.getConditionsForPatient(clinicId, patientId)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    suspend fun getConditionsForPatientOnce(clinicId: String, patientId: String): List<PatientConditionEntity> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized || session.activeClinicId != clinicId) return emptyList()
+        return conditionDao.getConditionsForPatientOnce(clinicId, patientId)
+    }
+
+    suspend fun createCondition(
+        patientId: String,
+        conditionName: String,
+        clinicalStatus: String = "ACTIVE",
+        verificationStatus: String = "UNVERIFIED",
+        severity: String = "MODERATE",
+        onsetDate: Long = 0L,
+        notes: String = "",
+        provenanceSource: String = "CLINICIAN_ENTERED"
+    ): AppResult<PatientConditionEntity> {
+        return try {
+            val session = sessionManager.session.value
+            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized ClinicSession found."))
+            }
+            if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+                return AppResult.Error(AppError.AuthError("RBAC_VIOLATION: User lacks Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT."))
+            }
+            if (patientId.isBlank() || conditionName.isBlank()) {
+                return AppResult.Error(AppError.ValidationError("Patient ID and condition name are required."))
+            }
+            val clinicId = session.activeClinicId
+            db.patientDao().getByIdOnce(clinicId, patientId)
+                ?: return AppResult.Error(AppError.DatabaseError("Patient $patientId not found in clinic $clinicId"))
+
+            val now = clock.now()
+            val conditionId = IdGenerator.generate("COND_")
+            val revId = IdGenerator.generate("REV_")
+            val entity = PatientConditionEntity(
+                id = conditionId,
+                clinicId = clinicId,
+                patientId = patientId,
+                conditionName = conditionName.trim(),
+                normalizedName = conditionName.trim().lowercase(),
+                clinicalStatus = clinicalStatus,
+                verificationStatus = verificationStatus,
+                severity = severity,
+                onsetDate = if (onsetDate == 0L) now else onsetDate,
+                abatementDate = if (clinicalStatus == "RESOLVED") now else null,
+                notes = notes.trim(),
+                provenanceSource = provenanceSource,
+                actorId = session.uid,
+                actorName = session.email.ifBlank { "Doctor" },
+                createdAt = now,
+                updatedAt = now,
+                version = 1L,
+                revisionId = revId,
+                parentRevisionId = null,
+                sourceDeviceId = syncManager.deviceId,
+                isDeleted = false,
+                syncStatus = "SYNCED"
+            )
+
+            var auditLogToPush: AuditLogEntity? = null
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    conditionDao.upsert(entity)
+                    val history = PatientConditionHistoryEntity(
+                        id = "COND_HIST_${conditionId}_v1_${revId.take(6)}",
+                        conditionId = conditionId,
+                        clinicId = clinicId,
+                        patientId = patientId,
+                        eventType = "CREATED",
+                        oldStatus = null,
+                        newStatus = clinicalStatus,
+                        oldVerificationState = null,
+                        newVerificationState = verificationStatus,
+                        provenanceSource = provenanceSource,
+                        newValue = "Condition: $conditionName, Status: $clinicalStatus, Verification: $verificationStatus, Rev: $revId",
+                        actorId = session.uid,
+                        actorName = session.email.ifBlank { "Doctor" },
+                        timestamp = now,
+                        notes = "Condition record created",
+                        revisionId = revId,
+                        parentRevisionId = null,
+                        sourceDeviceId = syncManager.deviceId
+                    )
+                    conditionDao.upsertHistory(history)
+
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = entity.id,
+                            collection = "patient_conditions",
+                            documentId = entity.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = history.id,
+                            collection = "patient_condition_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+
+                    val audit = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.email.ifBlank { "Doctor" },
+                        patientId = patientId,
+                        action = "PATIENT_CONDITION_CREATED",
+                        entityType = "PatientCondition",
+                        entityId = conditionId,
+                        newValue = "Condition: $conditionName",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(audit)
+                    auditLogToPush = audit
+                }
+            }
+
+            syncManager.pushPatientCondition(entity)
+            auditLogToPush?.let { syncManager.pushAuditLog(it) }
+
+            AppResult.Success(entity)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Create condition failed: ${e.message}", e))
+        }
+    }
+
+    suspend fun modifyCondition(
+        conditionId: String,
+        conditionName: String,
+        severity: String,
+        notes: String
+    ): AppResult<PatientConditionEntity> {
+        return transitionCondition(
+            conditionId = conditionId,
+            eventType = "MODIFIED",
+            updateBlock = { existing ->
+                existing.copy(
+                    conditionName = conditionName.trim(),
+                    normalizedName = conditionName.trim().lowercase(),
+                    severity = severity,
+                    notes = notes.trim()
+                )
+            },
+            notes = "Condition modified"
+        )
+    }
+
+    suspend fun inactivateCondition(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "INACTIVE", eventType = "INACTIVATED", notes = "Inactivated: $reason")
+    }
+
+    suspend fun resolveCondition(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "RESOLVED", eventType = "RESOLVED", notes = "Resolved: $reason", setAbatement = true)
+    }
+
+    suspend fun reactivateCondition(conditionId: String): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "ACTIVE", eventType = "REACTIVATED", notes = "Reactivated", clearAbatement = true)
+    }
+
+    suspend fun verifyCondition(conditionId: String): AppResult<PatientConditionEntity> {
+        return transitionVerification(conditionId, newVerification = "CONFIRMED", eventType = "VERIFIED", notes = "Condition verified")
+    }
+
+    suspend fun refuteCondition(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
+        return transitionVerification(conditionId, newVerification = "REFUTED", eventType = "REFUTED", notes = "Condition refuted: $reason")
+    }
+
+    suspend fun correctCondition(conditionId: String, correctionNotes: String): AppResult<PatientConditionEntity> {
+        return transitionCondition(conditionId, eventType = "CORRECTED", updateBlock = { it.copy(notes = correctionNotes) }, notes = "Corrected: $correctionNotes")
+    }
+
+    suspend fun enterConditionInError(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
+        return transitionVerification(conditionId, newVerification = "ENTERED_IN_ERROR", eventType = "ENTERED_IN_ERROR", notes = "Entered in error: $reason")
+    }
+
+    private suspend fun transitionStatus(
+        conditionId: String,
+        newStatus: String,
+        eventType: String,
+        notes: String,
+        setAbatement: Boolean = false,
+        clearAbatement: Boolean = false
+    ): AppResult<PatientConditionEntity> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
+        if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+            return AppResult.Error(AppError.AuthError("Lacks edit capability"))
+        }
+        val clinicId = session.activeClinicId
+        val existing = conditionDao.getByIdOnce(clinicId, conditionId)
+            ?: return AppResult.Error(AppError.DatabaseError("Condition not found"))
+
+        val currentStatus = existing.clinicalStatus
+        val valid = when (currentStatus) {
+            "ACTIVE" -> newStatus == "INACTIVE" || newStatus == "RESOLVED"
+            "INACTIVE" -> newStatus == "ACTIVE"
+            "RESOLVED" -> newStatus == "ACTIVE"
+            else -> false
+        }
+        if (!valid && currentStatus != newStatus) {
+            return AppResult.Error(AppError.ValidationError("Invalid status transition from $currentStatus to $newStatus"))
+        }
+
+        val now = clock.now()
+        val revId = IdGenerator.generate("REV_")
+        val updated = existing.copy(
+            clinicalStatus = newStatus,
+            abatementDate = if (setAbatement) now else if (clearAbatement) null else existing.abatementDate,
+            updatedAt = now,
+            version = existing.version + 1,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" }
+        )
+
+        val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
+        val history = PatientConditionHistoryEntity(
+            id = historyId,
+            conditionId = conditionId,
+            clinicId = clinicId,
+            patientId = existing.patientId,
+            eventType = eventType,
+            oldStatus = currentStatus,
+            newStatus = newStatus,
+            oldVerificationState = existing.verificationStatus,
+            newVerificationState = existing.verificationStatus,
+            provenanceSource = existing.provenanceSource,
+            oldValue = currentStatus,
+            newValue = newStatus,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" },
+            timestamp = now,
+            notes = notes,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            sourceDeviceId = syncManager.deviceId
+        )
+
+        var auditLog: AuditLogEntity? = null
+        try {
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowsUpdated = conditionDao.updateConditional(
+                        id = conditionId,
+                        clinicId = clinicId,
+                        expectedVersion = existing.version,
+                        conditionName = updated.conditionName,
+                        normalizedName = updated.normalizedName,
+                        clinicalStatus = updated.clinicalStatus,
+                        verificationStatus = updated.verificationStatus,
+                        severity = updated.severity,
+                        onsetDate = updated.onsetDate,
+                        abatementDate = updated.abatementDate,
+                        notes = updated.notes,
+                        provenanceSource = updated.provenanceSource,
+                        updatedAt = updated.updatedAt,
+                        newVersion = updated.version,
+                        newRevisionId = updated.revisionId,
+                        parentRevisionId = updated.parentRevisionId,
+                        sourceDeviceId = updated.sourceDeviceId
+                    )
+                    if (rowsUpdated == 0) {
+                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
+                    }
+
+                    conditionDao.upsertHistory(history)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "patient_conditions",
+                            documentId = updated.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = history.id,
+                            collection = "patient_condition_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    auditLog = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.email.ifBlank { "Doctor" },
+                        patientId = existing.patientId,
+                        action = "PATIENT_CONDITION_$eventType",
+                        entityType = "PatientCondition",
+                        entityId = conditionId,
+                        newValue = "Status changed to $newStatus",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog!!)
+                }
+            }
+        } catch (e: Exception) {
+            return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
+                AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
+            } else {
+                AppResult.Error(AppError.DatabaseError("Condition state transition failed: ${e.message}", e))
+            }
+        }
+        syncManager.pushPatientCondition(updated)
+        auditLog?.let { syncManager.pushAuditLog(it) }
+
+        return AppResult.Success(updated)
+    }
+
+    private suspend fun transitionVerification(
+        conditionId: String,
+        newVerification: String,
+        eventType: String,
+        notes: String
+    ): AppResult<PatientConditionEntity> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
+        if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+            return AppResult.Error(AppError.AuthError("Lacks edit capability"))
+        }
+        val clinicId = session.activeClinicId
+        val existing = conditionDao.getByIdOnce(clinicId, conditionId)
+            ?: return AppResult.Error(AppError.DatabaseError("Condition not found"))
+
+        val now = clock.now()
+        val revId = IdGenerator.generate("REV_")
+        val newVersion = existing.version + 1
+        val updated = existing.copy(
+            verificationStatus = newVerification,
+            updatedAt = now,
+            version = newVersion,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" }
+        )
+
+        val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
+        val history = PatientConditionHistoryEntity(
+            id = historyId,
+            conditionId = conditionId,
+            clinicId = clinicId,
+            patientId = existing.patientId,
+            eventType = eventType,
+            oldStatus = existing.clinicalStatus,
+            newStatus = existing.clinicalStatus,
+            oldVerificationState = existing.verificationStatus,
+            newVerificationState = newVerification,
+            provenanceSource = existing.provenanceSource,
+            oldValue = existing.verificationStatus,
+            newValue = newVerification,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" },
+            timestamp = now,
+            notes = notes,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            sourceDeviceId = syncManager.deviceId
+        )
+
+        var auditLog: AuditLogEntity? = null
+        try {
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowsUpdated = conditionDao.updateConditional(
+                        id = conditionId,
+                        clinicId = clinicId,
+                        expectedVersion = existing.version,
+                        conditionName = updated.conditionName,
+                        normalizedName = updated.normalizedName,
+                        clinicalStatus = updated.clinicalStatus,
+                        verificationStatus = updated.verificationStatus,
+                        severity = updated.severity,
+                        onsetDate = updated.onsetDate,
+                        abatementDate = updated.abatementDate,
+                        notes = updated.notes,
+                        provenanceSource = updated.provenanceSource,
+                        updatedAt = updated.updatedAt,
+                        newVersion = newVersion,
+                        newRevisionId = revId,
+                        parentRevisionId = existing.revisionId,
+                        sourceDeviceId = updated.sourceDeviceId
+                    )
+                    if (rowsUpdated == 0) {
+                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
+                    }
+
+                    conditionDao.upsertHistory(history)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "patient_conditions",
+                            documentId = updated.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = history.id,
+                            collection = "patient_condition_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    auditLog = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.email.ifBlank { "Doctor" },
+                        patientId = existing.patientId,
+                        action = "PATIENT_CONDITION_$eventType",
+                        entityType = "PatientCondition",
+                        entityId = conditionId,
+                        newValue = "Verification changed to $newVerification",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog!!)
+                }
+            }
+        } catch (e: Exception) {
+            return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
+                AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
+            } else {
+                AppResult.Error(AppError.DatabaseError("Condition verification transition failed: ${e.message}", e))
+            }
+        }
+        syncManager.pushPatientCondition(updated)
+        auditLog?.let { syncManager.pushAuditLog(it) }
+
+        return AppResult.Success(updated)
+    }
+
+    private suspend fun transitionCondition(
+        conditionId: String,
+        eventType: String,
+        updateBlock: (PatientConditionEntity) -> PatientConditionEntity,
+        notes: String
+    ): AppResult<PatientConditionEntity> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
+        if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+            return AppResult.Error(AppError.AuthError("Lacks edit capability"))
+        }
+        val clinicId = session.activeClinicId
+        val existing = conditionDao.getByIdOnce(clinicId, conditionId)
+            ?: return AppResult.Error(AppError.DatabaseError("Condition not found"))
+
+        val now = clock.now()
+        val revId = IdGenerator.generate("REV_")
+        val modified = updateBlock(existing)
+        val newVersion = existing.version + 1
+        val updated = modified.copy(
+            updatedAt = now,
+            version = newVersion,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" }
+        )
+
+        val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
+        val history = PatientConditionHistoryEntity(
+            id = historyId,
+            conditionId = conditionId,
+            clinicId = clinicId,
+            patientId = existing.patientId,
+            eventType = eventType,
+            oldStatus = existing.clinicalStatus,
+            newStatus = updated.clinicalStatus,
+            oldVerificationState = existing.verificationStatus,
+            newVerificationState = updated.verificationStatus,
+            provenanceSource = existing.provenanceSource,
+            oldValue = existing.conditionName,
+            newValue = updated.conditionName,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" },
+            timestamp = now,
+            notes = notes,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            sourceDeviceId = syncManager.deviceId
+        )
+
+        var auditLog: AuditLogEntity? = null
+        try {
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowsUpdated = conditionDao.updateConditional(
+                        id = conditionId,
+                        clinicId = clinicId,
+                        expectedVersion = existing.version,
+                        conditionName = updated.conditionName,
+                        normalizedName = updated.normalizedName,
+                        clinicalStatus = updated.clinicalStatus,
+                        verificationStatus = updated.verificationStatus,
+                        severity = updated.severity,
+                        onsetDate = updated.onsetDate,
+                        abatementDate = updated.abatementDate,
+                        notes = updated.notes,
+                        provenanceSource = updated.provenanceSource,
+                        updatedAt = updated.updatedAt,
+                        newVersion = newVersion,
+                        newRevisionId = revId,
+                        parentRevisionId = existing.revisionId,
+                        sourceDeviceId = updated.sourceDeviceId
+                    )
+                    if (rowsUpdated == 0) {
+                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
+                    }
+
+                    conditionDao.upsertHistory(history)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "patient_conditions",
+                            documentId = updated.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = history.id,
+                            collection = "patient_condition_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    auditLog = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.email.ifBlank { "Doctor" },
+                        patientId = existing.patientId,
+                        action = "PATIENT_CONDITION_$eventType",
+                        entityType = "PatientCondition",
+                        entityId = conditionId,
+                        newValue = notes,
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog!!)
+                }
+            }
+        } catch (e: Exception) {
+            return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
+                AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
+            } else {
+                AppResult.Error(AppError.DatabaseError("Condition transition failed: ${e.message}", e))
+            }
+        }
+        syncManager.pushPatientCondition(updated)
+        auditLog?.let { syncManager.pushAuditLog(it) }
+
+        return AppResult.Success(updated)
+    }
+
+    suspend fun resolveConflict(
+        clinicId: String,
+        conditionId: String,
+        conflictId: String,
+        winningEntity: PatientConditionEntity
+    ): AppResult<PatientConditionEntity> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized || session.activeClinicId != clinicId) {
+            return AppResult.Error(AppError.DatabaseError("Unauthorized"))
+        }
+        if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+            return AppResult.Error(AppError.AuthError("Lacks edit capability"))
+        }
+
+        val conflict = conditionDao.getConflictByIdOnce(clinicId, conflictId)
+            ?: return AppResult.Error(AppError.DatabaseError("Conflict not found"))
+        val existing = conditionDao.getByIdOnce(clinicId, conditionId)
+            ?: return AppResult.Error(AppError.DatabaseError("Condition not found"))
+
+        val now = clock.now()
+        val revId = IdGenerator.generate("REV_")
+        val newVersion = existing.version + 1
+        val updated = winningEntity.copy(
+            clinicId = clinicId,
+            id = conditionId,
+            updatedAt = now,
+            version = newVersion,
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" }
+        )
+
+        val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
+        val history = PatientConditionHistoryEntity(
+            id = historyId,
+            conditionId = conditionId,
+            clinicId = clinicId,
+            patientId = updated.patientId,
+            eventType = "CONFLICT_RESOLVED",
+            oldStatus = updated.clinicalStatus,
+            newStatus = updated.clinicalStatus,
+            oldVerificationState = updated.verificationStatus,
+            newVerificationState = updated.verificationStatus,
+            provenanceSource = updated.provenanceSource,
+            oldValue = "Conflict resolved",
+            newValue = "Resolved via explicit conflict resolution",
+            actorId = session.uid,
+            actorName = session.email.ifBlank { "Doctor" },
+            timestamp = now,
+            notes = "Resolved conflict ID $conflictId",
+            revisionId = revId,
+            parentRevisionId = existing.revisionId,
+            sourceDeviceId = syncManager.deviceId
+        )
+
+        val resolvedConflict = conflict.copy(
+            conflictState = "RESOLVED",
+            resolvedAt = now,
+            resolvedBy = session.uid
+        )
+
+        var auditLog: AuditLogEntity? = null
+        try {
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowsUpdated = conditionDao.updateConditional(
+                        id = conditionId,
+                        clinicId = clinicId,
+                        expectedVersion = existing.version,
+                        conditionName = updated.conditionName,
+                        normalizedName = updated.normalizedName,
+                        clinicalStatus = updated.clinicalStatus,
+                        verificationStatus = updated.verificationStatus,
+                        severity = updated.severity,
+                        onsetDate = updated.onsetDate,
+                        abatementDate = updated.abatementDate,
+                        notes = updated.notes,
+                        provenanceSource = updated.provenanceSource,
+                        updatedAt = updated.updatedAt,
+                        newVersion = newVersion,
+                        newRevisionId = revId,
+                        parentRevisionId = existing.revisionId,
+                        sourceDeviceId = updated.sourceDeviceId
+                    )
+                    if (rowsUpdated == 0) {
+                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
+                    }
+
+                    conditionDao.upsertHistory(history)
+                    conditionDao.upsertConflict(resolvedConflict)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "patient_conditions",
+                            documentId = updated.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = history.id,
+                            collection = "patient_condition_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    auditLog = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.email.ifBlank { "Doctor" },
+                        patientId = updated.patientId,
+                        action = "PATIENT_CONDITION_CONFLICT_RESOLVED",
+                        entityType = "PatientCondition",
+                        entityId = conditionId,
+                        newValue = "Conflict resolved by ${session.uid}",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog!!)
+                }
+            }
+        } catch (e: Exception) {
+            return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
+                AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
+            } else {
+                AppResult.Error(AppError.DatabaseError("Conflict resolution failed: ${e.message}", e))
+            }
+        }
+        syncManager.pushPatientCondition(updated)
+        auditLog?.let { syncManager.pushAuditLog(it) }
+
+        return AppResult.Success(updated)
+    }
+}

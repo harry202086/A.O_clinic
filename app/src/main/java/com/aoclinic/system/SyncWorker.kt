@@ -1,0 +1,216 @@
+package com.aoclinic.system
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.*
+import com.aoclinic.data.repo.AppointmentRepository
+import com.aoclinic.system.NotificationHelper
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+import android.util.Log
+import com.aoclinic.data.db.*
+import com.aoclinic.data.repo.ClinicalMediaRepository
+import com.aoclinic.data.repo.ClinicalRepository
+import com.aoclinic.data.repo.ExpenseRepository
+import com.aoclinic.data.repo.LabOrderRepository
+import com.aoclinic.data.repo.MemoRepository
+import com.aoclinic.data.repo.PatientRepository
+import com.aoclinic.data.repo.PriceListRepository
+import com.aoclinic.data.repo.ToothRecordRepository
+import com.aoclinic.data.repo.TreatmentCaseRepository
+import com.aoclinic.data.repo.TreatmentPlanRepository
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
+
+@HiltWorker
+class SyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val patientRepository: PatientRepository,
+    private val clinicalRepository: ClinicalRepository,
+    private val toothRecordRepo: ToothRecordRepository,
+    private val treatmentCaseRepo: TreatmentCaseRepository,
+    private val treatmentPlanRepo: TreatmentPlanRepository,
+    private val mediaRepo: ClinicalMediaRepository,
+    private val labOrderRepository: LabOrderRepository,
+    private val appointmentRepository: AppointmentRepository,
+    private val expenseRepository: ExpenseRepository,
+    private val memoRepository: MemoRepository,
+    private val priceListRepository: PriceListRepository,
+    private val pendingPushDao: PendingPushDao,
+    private val syncManager: SyncManager,
+    private val sessionManager: SessionManager,
+    private val dbInstance: AppDatabase
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        if (syncManager.isQuiesced()) {
+            Log.w("SyncWorker", "Sync is quiesced for restore. Exiting cleanly with Result.retry()")
+            return Result.retry()
+        }
+
+        val pending = pendingPushDao.getProcessablePushes()
+        if (pending.isEmpty()) return Result.success()
+
+        Log.d("SyncWorker", "Retrying ${pending.size} processable pending pushes in background")
+        var hasFailures = false
+
+        val session = sessionManager.session.value as? ClinicSession
+        val currentUid = if (session != null && session.isAuthorized) session.uid else FirebaseAuth.getInstance().currentUser?.uid
+        val activeClinicId = if (session != null && session.isAuthorized) session.activeClinicId else null
+
+        pending.forEach { push ->
+            try {
+                // Security check: verify outbox intent belongs to current authenticated session and clinic
+                if (currentUid == null || (push.uid.isNotBlank() && push.uid != currentUid)) {
+                    Log.w("SyncWorker", "Security violation or stale session: push uid '${push.uid}' does not match current uid '$currentUid'. Marking AUTHORIZATION_BLOCKED.")
+                    pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                    return@forEach
+                }
+                if (activeClinicId.isNullOrBlank() || push.clinicId != activeClinicId) {
+                    Log.w("SyncWorker", "Stale tenant outbox intent: push clinic '${push.clinicId}' does not match active clinic '$activeClinicId'. Marking AUTHORIZATION_BLOCKED.")
+                    pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                    return@forEach
+                }
+
+                if (push.isDelete) {
+                    syncManager.pushToCloud(
+                        collection = push.collection,
+                        id = push.documentId,
+                        data = Any(),
+                        targetClinicId = push.clinicId.ifBlank { null },
+                        isDelete = true
+                    )
+                    pendingPushDao.delete(push.id)
+                } else {
+                    var entity: Any? = null
+                    when (push.collection) {
+                        "patients" -> entity = patientRepository.getPatientByIdOnce(push.documentId)
+                        "ledger_entries" -> entity = dbInstance.ledgerDao().getById(push.documentId)
+                        "tooth_records" -> entity = toothRecordRepo.getToothRecordByIdOnce(push.documentId)
+                        "visits" -> entity = clinicalRepository.getVisitById(push.documentId)
+                        "appointments" -> entity = appointmentRepository.getAppointmentByIdOnce(push.documentId)
+                        "expenses" -> entity = expenseRepository.getExpenseByIdOnce(push.documentId)
+                        "lab_orders" -> entity = labOrderRepository.getLabOrderByIdOnce(push.documentId)
+                        "lab_order_history" -> entity = dbInstance.labOrderHistoryDao().getByIdOnce(push.documentId)
+                        "memos" -> entity = memoRepository.getMemoByIdOnce(push.documentId)
+                        "price_list" -> entity = priceListRepository.getPriceByIdOnce(push.documentId)
+                        "medical_reports" -> entity = patientRepository.getMedicalReportByIdOnce(push.documentId)
+                        "media" -> entity = mediaRepo.getMediaByIdOnce(push.documentId)
+                        "treatment_cases" -> entity = treatmentCaseRepo.getByIdOnce(push.clinicId, push.documentId)
+                        "treatment_recommendations" -> entity = treatmentPlanRepo.getByIdOnce(push.clinicId, push.documentId)
+                        "clinical_facts" -> entity = dbInstance.clinicalFactDao().getFactByIdOnce(push.clinicId, push.documentId)
+                        "canonical_clinical_findings" -> entity = dbInstance.canonicalProcedureDao().getFindingByIdOnce(push.clinicId, push.documentId)
+                        "canonical_tooth_states" -> entity = dbInstance.canonicalProcedureDao().getToothStateByIdOnce(push.clinicId, push.documentId)
+                        "canonical_treatment_plans" -> entity = dbInstance.treatmentPlanningDao().getPlanByIdOnce(push.clinicId, push.documentId)
+                        "canonical_plan_options" -> entity = dbInstance.treatmentPlanningDao().getOptionByIdOnce(push.clinicId, push.documentId)
+                        "canonical_option_groups" -> entity = dbInstance.treatmentPlanningDao().getGroupByIdOnce(push.clinicId, push.documentId)
+                        "canonical_plan_phases" -> entity = dbInstance.treatmentPlanningDao().getPhaseByIdOnce(push.clinicId, push.documentId)
+                        "canonical_planned_treatments" -> entity = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(push.clinicId, push.documentId)
+                        "patient_allergies" -> entity = dbInstance.patientAllergyDao().getByIdOnce(push.clinicId, push.documentId)
+                        "patient_allergy_history" -> entity = dbInstance.patientAllergyDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                        "patient_medications" -> entity = dbInstance.patientMedicationDao().getByIdOnce(push.clinicId, push.documentId)
+                        "patient_medication_history" -> entity = dbInstance.patientMedicationDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                        "patient_conditions" -> entity = dbInstance.patientConditionDao().getByIdOnce(push.clinicId, push.documentId)
+                        "patient_condition_history" -> entity = dbInstance.patientConditionDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                        "patient_risks" -> entity = dbInstance.patientRiskDao().getByIdOnce(push.clinicId, push.documentId)
+                        "patient_risk_history" -> entity = dbInstance.patientRiskDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                        "patient_surgical_history" -> entity = dbInstance.patientSurgicalHistoryDao().getByIdOnce(push.clinicId, push.documentId)
+                        "patient_surgical_history_history" -> entity = dbInstance.patientSurgicalHistoryDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                    }
+
+                    if (entity == null) {
+                        Log.w("SyncWorker", "Local entity not found for non-delete push: ${push.collection}/${push.documentId}. Retaining intent to prevent data loss.")
+                        hasFailures = true
+                    } else {
+                        val targetClinic = push.clinicId.ifBlank { null }
+                        when (push.collection) {
+                            "patients" -> syncManager.pushPatient(entity as PatientEntity, targetClinic)
+                            "ledger_entries" -> syncManager.pushLedgerEntry(entity as LedgerEntry, targetClinic)
+                            "tooth_records" -> syncManager.pushToothRecord(entity as ToothRecordEntity, targetClinic)
+                            "visits" -> syncManager.pushVisit(entity as VisitEntity, targetClinic)
+                            "appointments" -> syncManager.pushAppointment(entity as AppointmentEntity, targetClinic)
+                            "expenses" -> syncManager.pushExpense(entity as ExpenseEntity, targetClinic)
+                            "lab_orders" -> syncManager.pushLabOrder(entity as LabOrderEntity, targetClinic)
+                            "lab_order_history" -> syncManager.pushLabOrderHistory(entity as LabOrderHistoryEntity, targetClinic)
+                            "memos" -> syncManager.pushMemo(entity as MemoEntity, targetClinic)
+                            "price_list" -> syncManager.pushPrice(entity as PriceListEntity, targetClinic)
+                            "medical_reports" -> syncManager.pushMedicalReport(entity as MedicalReportEntity, targetClinic)
+                            "media" -> syncManager.pushMedia(entity as MediaEntity, targetClinic)
+                            "treatment_cases" -> syncManager.pushCase(entity as TreatmentCaseEntity, targetClinic)
+                            "treatment_recommendations" -> syncManager.pushRecommendation(entity as TreatmentRecommendationEntity, targetClinic)
+                            "clinical_facts" -> syncManager.pushClinicalFact(entity as ClinicalFactEntity, targetClinic)
+                            "canonical_clinical_findings" -> syncManager.pushCanonicalFinding(entity as CanonicalClinicalFindingEntity, targetClinic)
+                            "canonical_tooth_states" -> syncManager.pushCanonicalToothState(entity as CanonicalToothStateEntity, targetClinic)
+                            "canonical_treatment_plans" -> syncManager.pushCanonicalTreatmentPlan(entity as CanonicalTreatmentPlanEntity, targetClinic)
+                            "canonical_plan_options" -> syncManager.pushCanonicalPlanOption(entity as CanonicalPlanOptionEntity, targetClinic)
+                            "canonical_option_groups" -> syncManager.pushCanonicalOptionGroup(entity as CanonicalOptionGroupEntity, targetClinic)
+                            "canonical_plan_phases" -> syncManager.pushCanonicalPlanPhase(entity as CanonicalPlanPhaseEntity, targetClinic)
+                            "canonical_planned_treatments" -> syncManager.pushCanonicalPlannedTreatment(entity as CanonicalPlannedTreatmentEntity, targetClinic)
+                            "patient_allergies" -> syncManager.pushPatientAllergy(entity as PatientAllergyEntity, targetClinic)
+                            "patient_allergy_history" -> syncManager.pushPatientAllergyHistory(entity as PatientAllergyHistoryEntity, targetClinic)
+                            "patient_medications" -> syncManager.pushPatientMedication(entity as PatientMedicationEntity, targetClinic)
+                            "patient_medication_history" -> syncManager.pushPatientMedicationHistory(entity as PatientMedicationHistoryEntity, targetClinic)
+                            "patient_conditions" -> syncManager.pushPatientCondition(entity as PatientConditionEntity, targetClinic)
+                            "patient_condition_history" -> syncManager.pushPatientConditionHistory(entity as PatientConditionHistoryEntity, targetClinic)
+                            "patient_risks" -> syncManager.pushPatientRisk(entity as PatientRiskEntity, targetClinic)
+                            "patient_risk_history" -> syncManager.pushPatientRiskHistory(entity as PatientRiskHistoryEntity, targetClinic)
+                            "patient_surgical_history" -> syncManager.pushPatientSurgicalHistory(entity as PatientSurgicalHistoryEntity, targetClinic)
+                            "patient_surgical_history_history" -> syncManager.pushPatientSurgicalHistoryHistory(entity as PatientSurgicalHistoryHistoryEntity, targetClinic)
+                            else -> throw IllegalArgumentException("Unknown collection: ${push.collection}")
+                        }
+                        pendingPushDao.delete(push.id)
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is IllegalArgumentException && (e.message?.startsWith("Unknown collection:") == true || e.message?.contains("Unknown collection") == true)) {
+                    Log.w("SyncWorker", "Permanent failure: Unsupported collection for push ${push.collection}/${push.documentId}. Marking PERMANENT_FAILURE.")
+                    pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
+                } else {
+                    val isPermissionDenied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                                             e.message?.contains("PERMISSION_DENIED") == true ||
+                                             e.message?.contains("permission-denied") == true
+
+                    if (isPermissionDenied) {
+                        val currentSession = sessionManager.session.value as? ClinicSession
+                        val isAuth = currentSession?.isAuthorized == true
+                        if (!isAuth) {
+                            Log.w("SyncWorker", "Authorization blocked (PERMISSION_DENIED) with unauthorized session for ${push.collection}/${push.documentId}. Marking AUTHORIZATION_BLOCKED.")
+                            pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                        } else {
+                            Log.w("SyncWorker", "Permission denied encountered for ${push.collection}/${push.documentId} while session remains authorized. Preserving push.")
+                            hasFailures = true
+                        }
+                    } else {
+                        Log.e("SyncWorker", "Transient sync failure for ${push.collection}/${push.documentId}: ${e.message}", e)
+                        hasFailures = true
+                    }
+                }
+            }
+        }
+
+        return if (hasFailures) Result.retry() else Result.success()
+    }
+
+    companion object {
+        fun enqueue(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val request = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "sync_retry",
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+    }
+}

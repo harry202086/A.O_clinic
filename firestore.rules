@@ -1,0 +1,400 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function sensitiveFieldsUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['clinicId', 'clinicIds', 'role', 'availableClinics', 'inviteCode']);
+    }
+
+    function isSafeClinicIdsAppend(userId) {
+      let diff = request.resource.data.diff(resource.data).affectedKeys();
+      let isOnlyClinicIdsUpdate = diff.hasOnly(['clinicIds', 'updatedAt']) || diff.hasOnly(['clinicIds']);
+      let oldList = resource.data.keys().hasAll(['clinicIds']) ? resource.data.clinicIds : [];
+      let newList = request.resource.data.clinicIds;
+      let newClinicId = newList[newList.size() - 1];
+      let isAppend = newList.size() == oldList.size() + 1 && newList.hasAll(oldList);
+      let isMemberActive = getAfter(/databases/$(database)/documents/clinics/$(newClinicId)/members/$(userId)).data.status == 'ACTIVE';
+
+      return isOnlyClinicIdsUpdate && isAppend && isMemberActive;
+    }
+
+    function isSafeCreate() {
+      let data = request.resource.data;
+      let hasNoClinic = !data.keys().hasAll(['clinicId']) || data.clinicId == '' || data.clinicId == null;
+      let hasNoClinicIds = !data.keys().hasAll(['clinicIds']) || data.clinicIds.size() == 0;
+      let hasNoRole = !data.keys().hasAll(['role']) || data.role == 'NONE' || data.role == '' || data.role == null;
+      let hasNoClinicsList = !data.keys().hasAll(['availableClinics']) || data.availableClinics.size() == 0;
+      let hasNoInvite = !data.keys().hasAll(['inviteCode']) || data.inviteCode == '' || data.inviteCode == null;
+
+      return hasNoClinic && hasNoClinicIds && hasNoRole && hasNoClinicsList && hasNoInvite;
+    }
+
+    function clinicPath(clinicId) {
+      return /databases/$(database)/documents/clinics/$(clinicId);
+    }
+
+    function memberPath(clinicId, uid) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/members/$(uid);
+    }
+
+    function isClinicMember(clinicId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.status == 'ACTIVE';
+    }
+
+    function isClinicOwner(clinicId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.status == 'ACTIVE' &&
+             get(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.role == 'OWNER';
+    }
+
+    function getMemberRole(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isOwnerOrSpecialist(clinicId) {
+      let role = getMemberRole(clinicId);
+      return isClinicMember(clinicId) && (role == 'OWNER' || role == 'SPECIALIST');
+    }
+
+    function isCanonicalOwner(clinicId) {
+      return isClinicOwner(clinicId);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isSafeCreate();
+      allow update: if isOwner(userId) && (sensitiveFieldsUnchanged() || isSafeClinicIdsAppend(userId));
+      allow delete: if false;
+    }
+
+    // Explicit Allowlist for Operational Collections
+    match /clinics/{clinicId}/patients/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/appointments/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/visits/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/tooth_records/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/ledger_entries/{documentId} {
+      allow read: if isClinicOwner(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/lab_orders/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) &&
+                       request.resource.data.clinicId == resource.data.clinicId &&
+                       request.resource.data.clinicId == clinicId &&
+                       !(
+                         resource.data.keys().hasAll(['status']) &&
+                         resource.data.status == 'SENT' &&
+                         (
+                           (request.resource.data.keys().hasAll(['status']) && request.resource.data.status == 'CREATED') ||
+                           (
+                             request.resource.data.keys().hasAll(['prescriptionSnapshotJson']) &&
+                             (
+                               !resource.data.keys().hasAll(['prescriptionSnapshotJson']) ||
+                               resource.data.prescriptionSnapshotJson == null ||
+                               request.resource.data.prescriptionSnapshotJson != resource.data.prescriptionSnapshotJson
+                             )
+                           )
+                         )
+                       );
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/expenses/{documentId} {
+      allow read, create, update: if isClinicOwner(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/memos/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/price_list/{documentId} {
+      allow read, create, update: if isClinicOwner(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/medical_reports/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/media/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/treatment_cases/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/treatment_recommendations/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_treatment_plans/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_plan_options/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_option_groups/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_plan_phases/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_planned_treatments/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    // Canonical Patient Longitudinal Clinical Domains
+    match /clinics/{clinicId}/patient_allergies/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/patient_allergy_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId}/patient_medications/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/patient_medication_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId}/patient_conditions/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/patient_condition_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId}/patient_risks/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/patient_risk_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId}/patient_surgical_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/patient_surgical_history_history/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId}/audit_logs/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isClinicMember(clinicId);
+      allow update, delete: if false;
+    }
+
+    match /clinics/{clinicId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isAuthenticated()
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['id','name','ownerUid','createdAt','updatedAt'])
+        && request.resource.data.id == clinicId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && clinicId.size() >= 20
+        && existsAfter(memberPath(clinicId, request.auth.uid))
+        && getAfter(memberPath(clinicId, request.auth.uid)).data.role == 'OWNER'
+        && getAfter(memberPath(clinicId, request.auth.uid)).data.status == 'ACTIVE'
+        && getAfter(memberPath(clinicId, request.auth.uid)).data.source == 'CLINIC_BOOTSTRAP';
+      allow update: if isCanonicalOwner(clinicId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','updatedAt']);
+      allow delete: if false;
+    }
+
+    match /clinics/{clinicId}/members/{uid} {
+      allow read: if isClinicMember(clinicId) || (isAuthenticated() && request.auth.uid == uid);
+      allow create: if isAuthenticated() && request.auth.uid == uid && (
+        ( !exists(clinicPath(clinicId))
+          && getAfter(clinicPath(clinicId)).data.ownerUid == uid
+          && request.resource.data.keys().hasOnly(['uid','clinicId','role','status','createdAt','updatedAt','createdBy','source'])
+          && request.resource.data.uid == uid
+          && request.resource.data.clinicId == clinicId
+          && request.resource.data.role == 'OWNER'
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.createdBy == uid
+          && request.resource.data.source == 'CLINIC_BOOTSTRAP' )
+        || (
+          request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/clinics/$(clinicId)/invitations/$(request.resource.data.invitationId))
+          && get(/databases/$(database)/documents/clinics/$(clinicId)/invitations/$(request.resource.data.invitationId)).data.status == 'PENDING'
+          && get(/databases/$(database)/documents/clinics/$(clinicId)/invitations/$(request.resource.data.invitationId)).data.targetEmailNormalized == request.auth.token.email.lower()
+          && get(/databases/$(database)/documents/clinics/$(clinicId)/invitations/$(request.resource.data.invitationId)).data.expiresAt > request.time.toMillis()
+          && request.resource.data.clinicId == clinicId
+          && request.resource.data.uid == uid
+          && request.resource.data.role == get(/databases/$(database)/documents/clinics/$(clinicId)/invitations/$(request.resource.data.invitationId)).data.role
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.source == 'INVITATION_ACCEPTANCE'
+        )
+      );
+      allow update: if isCanonicalOwner(clinicId)
+        && resource.data.role != 'OWNER'
+        && request.resource.data.role in ['SPECIALIST','ASSISTANT','RECEPTION']
+        && request.resource.data.status in ['ACTIVE','SUSPENDED','REVOKED']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','status','updatedAt']);
+      allow delete: if false;
+    }
+
+    match /clinics/{clinicId}/invitations/{invitationId} {
+      allow read: if isCanonicalOwner(clinicId) ||
+                     (isAuthenticated() &&
+                      request.auth.token.email_verified == true &&
+                      request.auth.token.email.lower() == resource.data.targetEmailNormalized &&
+                      resource.data.status == 'PENDING' &&
+                      request.time.toMillis() < resource.data.expiresAt);
+      allow create: if isCanonicalOwner(clinicId) &&
+                       request.resource.data.clinicId == clinicId &&
+                       request.resource.data.invitationId == invitationId &&
+                       request.resource.data.role in ['SPECIALIST', 'ASSISTANT', 'RECEPTION'] &&
+                       request.resource.data.status == 'PENDING' &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       request.resource.data.targetEmailNormalized == request.resource.data.targetEmailNormalized.lower() &&
+                       request.resource.data.targetEmailNormalized.size() > 0 &&
+                       request.resource.data.source == 'FIRESTORE_NATIVE' &&
+                       request.resource.data.createdAt is number &&
+                       request.resource.data.createdAt > 0 &&
+                       request.resource.data.expiresAt is number &&
+                       request.resource.data.expiresAt > request.time.toMillis();
+      allow update: if (
+                      isAuthenticated()
+                      && request.auth.token.email_verified == true
+                      && resource.data.status == 'PENDING'
+                      && request.time.toMillis() < resource.data.expiresAt
+                      && resource.data.targetEmailNormalized == request.auth.token.email.lower()
+                      && request.resource.data.status == 'ACCEPTED'
+                      && request.resource.data.acceptedByUid == request.auth.uid
+                      && request.resource.data.acceptedAt is number
+                      && request.resource.data.acceptedAt > 0
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedByUid', 'acceptedAt'])
+                      && getAfter(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.status == 'ACTIVE'
+                    )
+                    ||
+                    (
+                      isCanonicalOwner(clinicId)
+                      && resource.data.status == 'PENDING'
+                      && request.resource.data.status == 'CANCELLED'
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt'])
+                    );
+      allow delete: if false;
+    }
+
+    match /{path=**}/invitations/{invitationId} {
+      allow read: if isAuthenticated()
+        && request.auth.token.email_verified == true
+        && resource.data.keys().hasAll(['targetEmailNormalized', 'status'])
+        && request.auth.token.email.lower() == resource.data.targetEmailNormalized
+        && resource.data.status == 'PENDING'
+        && (!('expiresAt' in resource.data) || request.time.toMillis() < resource.data.expiresAt);
+    }
+  }
+}

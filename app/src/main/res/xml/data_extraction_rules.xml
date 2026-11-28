@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="ao_clinic_secure_meta.xml" />
+        <exclude domain="sharedpref" path="security_prefs.xml" />
+        <include domain="database" path="ao_clinic_core.db" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="ao_clinic_secure_meta.xml" />
+        <exclude domain="sharedpref" path="security_prefs.xml" />
+        <include domain="database" path="ao_clinic_core.db" />
+    </device-transfer>
+</data-extraction-rules>

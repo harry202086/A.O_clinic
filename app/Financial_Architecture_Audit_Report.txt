@@ -1,0 +1,60 @@
+====================================================
+FINANCIAL ARCHITECTURE AUDIT & FREEZE REPORT
+====================================================
+
+1. MUTABLE STATE MAP (STORED DERIVED STATE):
+-------------------------------------------
+The following fields store calculated totals permanently in the database,
+creating a continuous risk of drift:
+
+* PatientEntity: walletBalance, totalDebt, financialFingerprint
+* ToothRecordEntity: totalCost, amountPaid
+* FinancialProjectionEntity: totalDebt, walletBalance
+* DailySnapshotEntity: totalIncome, totalExpenses, totalLabFees, totalDoctorShares, patientDebtSum, walletBalanceSum
+
+2. SOURCE-OF-TRUTH VIOLATIONS:
+------------------------------
+* Triple-Authority Debt: Patient debt is stored in PatientEntity, cached in FinancialProjectionEntity,
+  and recalculated dynamically in PatientFinancialService/UI. These often conflict.
+* Record State Over History: ToothRecordEntity.amountPaid depends on manual copying of transaction totals.
+  If a transaction is edited directly, the record state becomes stale immediately.
+* SQL-Driven Recalculation: PatientDao.refreshPatientDebt uses complex joins to overwrite state,
+  making the database the "executor" of business logic.
+
+3. CORRUPTION VECTORS (IDENTIFIED RISKS):
+-----------------------------------------
+* Orphan Transactions: Ledger entries linked to deleted or missing Visits/Records.
+* Partial Sync/Race Conditions: Remote changes arriving out of order cause fingerprint mismatches.
+* Reconciliation Loops: distributeWalletPoolInternal creates NEW transactions to balance state.
+  These pushes trigger remote syncs, which can sync back and trigger recursive local reconciliations.
+* Partial Deletion: Deleting a procedure may not clean up associated allocations across all internal engines.
+
+4. DEPENDENCY GRAPH SUMMARY:
+----------------------------
+* Transaction -> Patient, Visit, ToothRecord (Strong Coupling)
+* Patient Balances -> Derived from all Transactions + ToothRecords + Charges
+* SyncManager -> Deeply coupled with ReconciliationEngine
+* ReconciliationEngine -> Mutates PatientEntity and ToothRecordEntity
+* UI -> Recalculates net accounting on every data change via PatientFinancialService
+
+5. ARCHITECTURE FREEZE RULES (ENFORCED):
+----------------------------------------
+* NO NEW mutable balance fields in any Entity.
+* NO NEW rolling total or counter logic.
+* NO NEW direct balance edits via DAO.
+* NO NEW automated state repairs that physically delete ledger data.
+
+6. REMAINING ARCHITECTURAL RISKS:
+---------------------------------
+* Performance: global reconcileAll is an O(N) operation with heavy I/O.
+* Instability: The current "derived state copy-back" model requires constant "reconciliation" events.
+* Sync Conflict: High frequency of PatientEntity updates increases collision probability.
+
+7. BLOCKERS FOR IMMUTABLE REBUILD:
+----------------------------------
+* UI components currently read from patient.totalDebt/walletBalance instead of observing a derived ledger stream.
+* Existing sync logic expects PatientEntity to carry the current balance.
+
+====================================================
+STATUS: ARCHITECTURE AUDITED & FROZEN
+====================================================

@@ -1,0 +1,161 @@
+package com.aoclinic.data.repo
+
+import androidx.room.withTransaction
+import com.aoclinic.data.db.AppDatabase
+import com.aoclinic.data.db.AppointmentDao
+import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PendingPushEntity
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SyncManager
+import dagger.Lazy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.util.Calendar
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AppointmentRepositoryImpl @Inject constructor(
+    private val db: AppDatabase,
+    private val appointmentDao: AppointmentDao,
+    private val sessionManager: SessionManager,
+    private val syncManagerLazy: Lazy<SyncManager>
+) : AppointmentRepository {
+
+    private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private fun resolveActiveClinicId(): String {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+            throw IllegalStateException("SECURITY_VIOLATION: No authorized active clinic session for appointment operation")
+        }
+        return session.activeClinicId
+    }
+
+    override fun allAppointmentsFlow(): Flow<List<AppointmentEntity>> {
+        val clinicId = resolveActiveClinicId()
+        return appointmentDao.all(clinicId)
+    }
+
+    override fun waitingRoomQueueFlow(): Flow<List<AppointmentEntity>> {
+        val clinicId = resolveActiveClinicId()
+        val start = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = start + 86400000L
+        return appointmentDao.waitingRoomQueue(clinicId, start, end)
+    }
+
+    override fun upcomingAppointmentsFlow(): Flow<List<AppointmentEntity>> {
+        val clinicId = resolveActiveClinicId()
+        val todayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return appointmentDao.allUpcoming(clinicId, todayStart)
+    }
+
+    override fun patientAppointmentsFlow(patientId: String): Flow<List<AppointmentEntity>> {
+        val clinicId = resolveActiveClinicId()
+        return appointmentDao.forPatientFlow(clinicId, patientId)
+    }
+
+    override suspend fun getAllAppointmentsOnce(): List<AppointmentEntity> {
+        val clinicId = resolveActiveClinicId()
+        return appointmentDao.getAllOnce(clinicId)
+    }
+
+    override suspend fun getAppointmentByIdOnce(id: String): AppointmentEntity? {
+        val clinicId = resolveActiveClinicId()
+        return appointmentDao.getByIdOnce(clinicId, id)
+    }
+
+    override suspend fun upsertAppointment(a: AppointmentEntity) {
+        val clinicId = resolveActiveClinicId()
+        val existing = appointmentDao.getByIdOnce(clinicId, a.id)
+
+        if (a.contactStatus == "COMPLETED") {
+            val openVisit = db.visitDao().getOpenVisitForAppointmentOnce(clinicId, a.id)
+            if (openVisit != null) {
+                throw IllegalStateException("CANONICAL_GUARD_VIOLATION: Cannot operationally complete appointment '${a.id}' while linked visit/encounter '${openVisit.id}' is still open.")
+            }
+        }
+
+        val resolvedArrivedAt = when {
+            a.contactStatus == "ARRIVED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
+            else -> a.arrivedAt
+        }
+
+        val entityToSave = if (a.clinicId.isBlank() || a.clinicId == "DEFAULT_CLINIC") {
+            a.copy(clinicId = clinicId, arrivedAt = resolvedArrivedAt)
+        } else {
+            if (a.clinicId != clinicId) {
+                throw IllegalStateException("SECURITY_VIOLATION: Appointment clinicId (${a.clinicId}) does not match active session clinicId ($clinicId)")
+            }
+            a.copy(arrivedAt = resolvedArrivedAt)
+        }
+
+        db.withTransaction {
+            val rowId = appointmentDao.upsert(entityToSave)
+            if (rowId != -1L) {
+                db.pendingPushDao().insert(
+                    PendingPushEntity(
+                        id = entityToSave.id,
+                        collection = "appointments",
+                        documentId = entityToSave.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = if (entityToSave.date > 0) entityToSave.date else System.currentTimeMillis(),
+                        isDelete = false
+                    )
+                )
+            }
+        }
+        syncManager.pushAppointment(entityToSave)
+    }
+
+    override suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity) {
+        val clinicId = resolveActiveClinicId()
+        val existing = appointmentDao.getByIdOnce(clinicId, a.id)
+        val resolvedArrivedAt = when {
+            a.contactStatus == "ARRIVED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
+            else -> a.arrivedAt
+        }
+        val entityToSave = if (a.clinicId.isBlank() || a.clinicId == "DEFAULT_CLINIC") {
+            a.copy(clinicId = clinicId, arrivedAt = resolvedArrivedAt)
+        } else {
+            a.copy(arrivedAt = resolvedArrivedAt)
+        }
+        appointmentDao.upsert(entityToSave)
+    }
+
+    override suspend fun deleteAppointment(id: String) {
+        val clinicId = resolveActiveClinicId()
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            appointmentDao.delete(clinicId, id)
+            db.pendingPushDao().insert(
+                PendingPushEntity(
+                    id = id,
+                    collection = "appointments",
+                    documentId = id,
+                    clinicId = clinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = true
+                )
+            )
+        }
+        syncManager.deleteAppointment(id)
+    }
+
+    override suspend fun deleteAppointmentLocallyOnly(id: String) {
+        val clinicId = resolveActiveClinicId()
+        appointmentDao.delete(clinicId, id)
+    }
+}

@@ -1,0 +1,371 @@
+package com.aoclinic.ui.screens
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aoclinic.data.db.*
+import com.aoclinic.data.repo.*
+import com.aoclinic.domain.*
+import com.aoclinic.system.AuthManager
+import com.aoclinic.system.CommunicationManager
+import com.aoclinic.system.IdGenerator
+import com.aoclinic.system.SyncManager
+import com.aoclinic.system.SessionManager
+import com.aoclinic.usecase.finance.RecordPaymentUseCase
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.serialization.json.Json
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import javax.inject.Inject
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.Calendar
+import java.util.UUID
+
+data class AppointmentWithPatient(
+    val appointment: AppointmentEntity,
+    val patient: PatientEntity?,
+    val hasActiveProcedure: Boolean = false,
+    val financeSummary: ProcedureFinanceSummary? = null
+)
+
+data class ProcedureFinanceSummary(
+    val totalCost: Double,
+    val totalPaid: Double,
+    val remaining: Double
+)
+
+@HiltViewModel
+@Suppress("DEPRECATION_ERROR")
+class AssistantAppointmentsVm @Inject constructor(
+    private val authManager: AuthManager,
+    private val sessionManager: SessionManager,
+    private val syncManager: SyncManager,
+    private val appointmentRepo: AppointmentRepository,
+    private val patientRepo: PatientRepository,
+    private val memoRepo: MemoRepository,
+    private val ledgerEngine: LedgerEngine,
+    private val communicationManager: CommunicationManager,
+    private val recordPaymentUseCase: RecordPaymentUseCase
+) : ViewModel() {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    fun clearErrorMessage() {
+        _errorMessage.value = null
+    }
+
+    val userProfile = authManager.userProfile
+
+    private val activeClinicIdFlow = sessionManager.session
+        .map { session ->
+            if (session.isAuthorized && session.activeClinicId.isNotBlank()) session.activeClinicId else ""
+        }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val searchResults: StateFlow<List<PatientEntity>> = _searchQuery
+        .debounce(300)
+        .flatMapLatest { query ->
+            if (query.length < 2) flowOf(emptyList())
+            else patientRepo.searchPatientsFlow(query)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setSearchQuery(q: String) {
+        _searchQuery.value = q
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val todayAppointments: StateFlow<List<AppointmentWithPatient>> = activeClinicIdFlow
+        .flatMapLatest { cid ->
+            combine(
+                appointmentRepo.allAppointmentsFlow(),
+                patientRepo.patientsFlow(cid),
+                ledgerEngine.getFinancialSummaryFlow(0L)
+            ) { appts, patients, financialSummary ->
+                val start = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val end = start + 86400000L
+
+                appts.filter { it.date in start until end }
+                    .sortedBy { it.date }
+                    .map { appt ->
+                        val patient = patients.find { it.id == appt.patientId }
+                        val debt = financialSummary.debtorsList.find { it.patientId == appt.patientId }?.remainingAmount ?: 0.0
+                        
+                        AppointmentWithPatient(
+                            appointment = appt,
+                            patient = patient,
+                            hasActiveProcedure = true,
+                            financeSummary = if (debt > 0) ProcedureFinanceSummary(0.0, 0.0, debt) else null
+                        )
+                    }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allAppointmentsGrouped: StateFlow<Map<String, List<AppointmentWithPatient>>> = activeClinicIdFlow
+        .flatMapLatest { cid ->
+            combine(
+                appointmentRepo.allAppointmentsFlow(),
+                patientRepo.patientsFlow(cid),
+                ledgerEngine.getFinancialSummaryFlow(0L)
+            ) { appts, patients, financialSummary ->
+                val startOfTomorrow = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }.timeInMillis
+
+                appts.filter { it.date >= startOfTomorrow }
+                    .sortedBy { it.date }
+                    .map { appt ->
+                        val patient = patients.find { it.id == appt.patientId }
+                        val debt = financialSummary.debtorsList.find { it.patientId == appt.patientId }?.remainingAmount ?: 0.0
+                        
+                        AppointmentWithPatient(
+                            appointment = appt,
+                            patient = patient,
+                            hasActiveProcedure = true,
+                            financeSummary = if (debt > 0) ProcedureFinanceSummary(0.0, 0.0, debt) else null
+                        )
+                    }
+                    .groupBy { 
+                        SimpleDateFormat("EEEE, dd MMMM", Locale("ar")).format(Date(it.appointment.date))
+                    }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    private fun enrichAppointment(
+        appt: AppointmentEntity,
+        patients: List<PatientEntity>,
+        allRecords: List<ToothRecordEntity>,
+        allVisits: List<VisitEntity>
+    ): AppointmentWithPatient {
+        val patient = patients.find { it.id == appt.patientId }
+        val patientVisitIds = allVisits.filter { it.patientId == appt.patientId }.map { it.id }
+        val patientRecords = allRecords.filter { it.visitId in patientVisitIds }
+        
+        val finance = if (patientRecords.isNotEmpty()) {
+            var totalCost = 0.0
+            var totalPaid = 0.0
+            var totalDiscount = 0.0
+            
+            patientRecords.forEach { rec ->
+                val details = ProcedureDetails.parse(rec.detailsJson, rec.procedureType)
+                totalCost += rec.cost
+                totalDiscount += rec.discount
+                totalPaid += details.sessions.sumOf { it.paidInSession }
+            }
+            
+            val netCost = totalCost - totalDiscount
+            ProcedureFinanceSummary(
+                totalCost = totalCost,
+                totalPaid = totalPaid,
+                remaining = netCost - totalPaid
+            )
+        } else null
+
+        return AppointmentWithPatient(appt, patient, true, finance)
+    }
+
+    fun recordSessionPayment(patientId: String, amount: Double) {
+        viewModelScope.launch {
+            ledgerEngine.recordPayment(
+                paymentId = IdGenerator.transaction(),
+                patientId = patientId,
+                visitId = null,
+                amount = amount,
+                discount = 0.0,
+                doctorId = "",
+                note = "Payment from Assistant Dashboard",
+                source = TransactionSource.CASH
+            )
+        }
+    }
+
+    fun recordQuickPayment(patientId: String, amount: Double, discount: Double, source: TransactionSource) {
+        viewModelScope.launch(Dispatchers.IO) {
+            recordPaymentUseCase(
+                patientId = patientId,
+                amount = amount,
+                discount = discount,
+                note = "Quick Payment",
+                doctorId = "",
+                source = source,
+                visitId = null
+            )
+        }
+    }
+
+    private fun parseDetails(jsonStr: String, type: ProcedureType): ProcedureDetails = ProcedureDetails.parse(jsonStr, type)
+
+    // Memo methods
+    val allMemos: StateFlow<List<MemoEntity>> = memoRepo.allMemosFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addMemo(content: String) {
+        viewModelScope.launch {
+            memoRepo.upsertMemo(MemoEntity(content = content))
+        }
+    }
+
+    fun deleteMemo(id: String) {
+        viewModelScope.launch {
+            memoRepo.deleteMemo(id)
+        }
+    }
+
+    // Calendar & Appointment management
+    val upcomingAppointments = appointmentRepo.upcomingAppointmentsFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val waitingRoomQueue: StateFlow<List<AppointmentWithPatient>> = activeClinicIdFlow
+        .flatMapLatest { cid ->
+            combine(
+                appointmentRepo.waitingRoomQueueFlow(),
+                patientRepo.patientsFlow(cid)
+            ) { appts, patients ->
+                appts.map { appt ->
+                    AppointmentWithPatient(
+                        appointment = appt,
+                        patient = patients.find { it.id == appt.patientId },
+                        hasActiveProcedure = true
+                    )
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun markArrived(appointmentId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                appointmentRepo.upsertAppointment(
+                    appt.copy(
+                        contactStatus = "ARRIVED",
+                        arrivedAt = appt.arrivedAt ?: System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            } catch (e: Exception) {
+                Log.e("AssistantAppointmentsVm", "Failed to mark arrived: ${e.message}", e)
+                _errorMessage.value = e.message ?: "فشل في تسجيل الوصول"
+            }
+        }
+    }
+
+    fun createWalkinAppointment(patientId: String, patientName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val clinicId = sessionManager.session.value.activeClinicId
+            val allAppts = appointmentRepo.getAllAppointmentsOnce()
+            val start = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val end = start + 86400000L
+
+            val existingActive = allAppts.find { 
+                it.patientId == patientId && it.contactStatus == "ARRIVED" && it.date in start until end && !it.isDeleted 
+            }
+            if (existingActive != null) {
+                return@launch
+            }
+
+            val now = System.currentTimeMillis()
+            val walkin = AppointmentEntity(
+                id = IdGenerator.appointment(),
+                clinicId = clinicId,
+                patientId = patientId,
+                patientName = patientName,
+                date = now,
+                arrivedAt = now,
+                contactStatus = "ARRIVED",
+                nextStep = "Walk-in"
+            )
+            appointmentRepo.upsertAppointment(walkin)
+        }
+    }
+
+    fun deleteAppointment(id: String) {
+        viewModelScope.launch {
+            appointmentRepo.deleteAppointment(id)
+        }
+    }
+
+    fun upsertAppointment(appt: AppointmentEntity) {
+        viewModelScope.launch {
+            appointmentRepo.upsertAppointment(appt)
+        }
+    }
+
+    fun getPatientFlow(id: String) = patientRepo.patientFlow(id)
+    
+    fun allAppointmentsFlow() = appointmentRepo.allAppointmentsFlow()
+
+    fun markAppointmentStatus(appointmentId: String, status: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                appointmentRepo.upsertAppointment(
+                    appt.copy(
+                        contactStatus = status,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            } catch (e: IllegalStateException) {
+                Log.e("AssistantAppointmentsVm", "Appointment completion blocked: ${e.message}", e)
+                val msg = if (e.message?.contains("CANONICAL_GUARD_VIOLATION") == true) {
+                    "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى."
+                } else {
+                    e.message ?: "فشل في تحديث حالة الموعد"
+                }
+                _errorMessage.value = msg
+            } catch (e: Exception) {
+                Log.e("AssistantAppointmentsVm", "Failed to update appointment status: ${e.message}", e)
+                _errorMessage.value = e.message ?: "فشل في تحديث حالة الموعد"
+            }
+        }
+    }
+
+    fun sendReminder(appt: AppointmentEntity) {
+        viewModelScope.launch {
+            val patient = patientRepo.patientFlow(appt.patientId).first()
+            patient?.let { p ->
+                val fullDateFormat = SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH)
+                val timeFormat = SimpleDateFormat("h:mm", Locale.ENGLISH)
+                val periodFormat = SimpleDateFormat("a", Locale.ENGLISH)
+                
+                communicationManager.sendAppointmentReminder(
+                    p.phone, p.name,
+                    fullDateFormat.format(Date(appt.date)),
+                    timeFormat.format(Date(appt.date)) + " " + periodFormat.format(Date(appt.date))
+                )
+            }
+        }
+    }
+
+    fun getAppointmentsForDay(dateMillis: Long): Flow<List<AppointmentEntity>> {
+        val start = Calendar.getInstance().apply {
+            timeInMillis = dateMillis
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = start + 86400000L
+        return appointmentRepo.allAppointmentsFlow().map { list ->
+            list.filter { it.date in start until end }
+        }
+    }
+}

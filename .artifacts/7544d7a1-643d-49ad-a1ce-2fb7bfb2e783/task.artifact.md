@@ -1,0 +1,2 @@
+- `[/]` Implement resolveOrCreateActiveVisit in ClinicalRepository.kt
+- `[ ]` Run gradle compileDebugKotlin

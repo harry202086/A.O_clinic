@@ -1,0 +1,370 @@
+package com.aoclinic.data.repo
+
+import com.aoclinic.data.db.*
+import com.aoclinic.domain.*
+import com.aoclinic.domain.AppResult
+import com.aoclinic.domain.AppError
+import com.aoclinic.system.SyncManager
+import androidx.room.withTransaction
+import com.aoclinic.system.ClockProvider
+import dagger.Lazy
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import javax.inject.Inject
+import javax.inject.Singleton
+
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.AccessPolicy
+import com.aoclinic.system.Capability
+import kotlinx.coroutines.flow.flatMapLatest
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@Singleton
+class PatientRepository @Inject constructor(
+    private val db: AppDatabase,
+    private val patientDao: PatientDao,
+    private val medicalReportDao: MedicalReportDao,
+    private val medicalHistoryDao: MedicalHistoryMemoryDao,
+    private val mediaDao: MediaDao,
+    private val visitDao: VisitDao,
+    private val appointmentDao: AppointmentDao,
+    private val labDao: LabOrderDao,
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val sessionManager: SessionManager,
+    private val clock: ClockProvider,
+    private val mediaRepoLazy: Lazy<ClinicalMediaRepository>,
+    private val clinicalRepoLazy: Lazy<ClinicalRepository>,
+    private val accessPolicy: AccessPolicy
+) {
+    private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private fun getActiveClinicId(): String {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+            throw IllegalStateException("SECURITY_VIOLATION: No active authorized ClinicSession found. Failing closed.")
+        }
+        return session.activeClinicId
+    }
+
+    fun patientsFlow(): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.all(session.activeClinicId)
+        else flowOf(emptyList())
+    }
+
+    fun patientsFlow(clinicId: String): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized && session.activeClinicId == clinicId) {
+            patientDao.all(clinicId)
+        } else if (!session.isAuthorized) {
+            flowOf(emptyList())
+        } else {
+            throw IllegalStateException("SECURITY_VIOLATION: Requested clinicId $clinicId does not match active tenant ${session.activeClinicId}")
+        }
+    }
+
+    fun getAllNamesFlow(): Flow<List<PatientNameProjection>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.getAllNamesFlow(session.activeClinicId)
+        else flowOf(emptyList())
+    }
+
+    fun searchPatientsFlow(query: String): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.search(query, session.activeClinicId)
+        else flowOf(emptyList())
+    }
+
+    fun searchPatientsFlow(query: String, clinicId: String): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized && session.activeClinicId == clinicId) {
+            patientDao.search(query, clinicId)
+        } else if (!session.isAuthorized) {
+            flowOf(emptyList())
+        } else {
+            throw IllegalStateException("SECURITY_VIOLATION: Requested clinicId $clinicId does not match active tenant ${session.activeClinicId}")
+        }
+    }
+
+    fun patientFlow(id: String): Flow<PatientEntity?> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.get(session.activeClinicId, id)
+        else flowOf(null)
+    }
+
+    fun familyMembersFlow(familyId: String): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.getFamilyMembers(session.activeClinicId, familyId)
+        else flowOf(emptyList())
+    }
+
+    suspend fun upsertPatient(p: PatientEntity): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            val pClinicId = p.clinicId.ifBlank { activeClinicId }
+            if (pClinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Patient clinicId does not match active tenant", IllegalStateException()))
+            }
+
+            val session = sessionManager.session.value
+            val hasClinicalEdit = accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)
+            val existing = patientDao.getByIdOnce(activeClinicId, p.id)
+
+            val resolvedPatient = if (!hasClinicalEdit) {
+                if (existing != null) {
+                    p.copy(
+                        medicalHistory = existing.medicalHistory,
+                        chronicMeds = existing.chronicMeds,
+                        forbiddenDrugs = existing.forbiddenDrugs,
+                        hasHeartDisease = existing.hasHeartDisease,
+                        hasDiabetes = existing.hasDiabetes,
+                        hasAllergy = existing.hasAllergy,
+                        isOnBloodThinners = existing.isOnBloodThinners,
+                        hasHepatitis = existing.hasHepatitis,
+                        hasPregnancy = existing.hasPregnancy,
+                        otherChronicConditions = existing.otherChronicConditions,
+                        surgicalHistory = existing.surgicalHistory
+                    )
+                } else {
+                    p.copy(
+                        medicalHistory = "",
+                        chronicMeds = "",
+                        forbiddenDrugs = "",
+                        hasHeartDisease = false,
+                        hasDiabetes = false,
+                        hasAllergy = false,
+                        isOnBloodThinners = false,
+                        hasHepatitis = false,
+                        hasPregnancy = false,
+                        otherChronicConditions = "",
+                        surgicalHistory = ""
+                    )
+                }
+            } else {
+                p
+            }
+
+            val now = clock.now()
+            val updated = resolvedPatient.copy(
+                clinicId = activeClinicId,
+                lastModifiedBy = syncManager.deviceId,
+                updatedAt = now,
+                version = resolvedPatient.version + 1
+            )
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowId = patientDao.upsert(updated)
+                    if (rowId != -1L) {
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = updated.id,
+                                uid = syncManager.authManager.currentUid ?: "",
+                                collection = "patients",
+                                documentId = updated.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+                }
+            }
+            if (updated.id.isNotBlank()) {
+                syncManager.pushPatient(updated)
+            }
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Upsert patient failed", e))
+        }
+    }
+
+    suspend fun upsertPatientLocallyOnly(p: PatientEntity): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            if (p.clinicId.isNotBlank() && p.clinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Local upsert clinic mismatch", IllegalStateException()))
+            }
+            val updated = p.copy(clinicId = activeClinicId)
+            patientDao.upsert(updated)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Local upsert patient failed", e))
+        }
+    }
+
+    suspend fun deletePatient(id: String): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            val patient = patientDao.getByIdOnce(activeClinicId, id) ?: return AppResult.Success(Unit)
+            if (patient.clinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Cannot delete patient from another tenant", IllegalStateException()))
+            }
+            val now = clock.now()
+            val userId = syncManager.getCurrentUserUid()
+
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    visitDao.getByPatientIdOnce(id).forEach { visit ->
+                        clinicalRepoLazy.get().deleteVisit(visit.id)
+                    }
+
+                    db.ledgerDao().forPatientOnce(activeClinicId, id).forEach { entry ->
+                        val updated = entry.copy(
+                            isDeleted = true,
+                            deletedAt = now,
+                            updatedAt = now,
+                            version = entry.version + 1
+                        )
+                        db.ledgerDao().upsert(updated)
+                        syncManager.pushLedgerEntry(updated)
+                    }
+
+                    appointmentDao.forPatientOnce(activeClinicId, id).forEach { appt ->
+                        val updated = appt.copy(isDeleted = true, updatedAt = now, version = appt.version + 1)
+                        appointmentDao.upsert(updated)
+                        syncManager.pushAppointment(updated)
+                    }
+
+                    labDao.forPatientOnce(id).forEach { lab ->
+                        val updated = lab.copy(isDeleted = true, updatedAt = now, version = lab.version + 1)
+                        labDao.upsert(updated)
+                        syncManager.pushLabOrder(updated)
+                    }
+
+                    val updatedPatient = patient.copy(
+                        isDeleted = true,
+                        deletedAt = now,
+                        deletedBy = userId,
+                        updatedAt = now,
+                        version = patient.version + 1
+                    )
+                    patientDao.upsert(updatedPatient)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = patient.id,
+                            collection = "patients",
+                            documentId = patient.id,
+                            clinicId = activeClinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = true
+                        )
+                    )
+                    syncManager.pushPatient(updatedPatient, null)
+
+                    syncManager.pushAuditLog(AuditLogEntity(
+                        doctorId = userId,
+                        patientId = id,
+                        action = "SOFT_DELETE_PATIENT",
+                        entityType = "Patient",
+                        entityId = id,
+                        timestamp = now
+                    ))
+                }
+            }
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Soft delete patient failed", e))
+        }
+    }
+
+    suspend fun deletePatientLocallyOnly(id: String): AppResult<Unit> {
+        return try {
+            patientDao.deleteById(getActiveClinicId(), id)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Local delete patient failed", e))
+        }
+    }
+
+    suspend fun getAllPatientsOnce(): List<PatientEntity> = patientDao.getAllOnce(getActiveClinicId())
+
+    suspend fun getPatientOnce(id: String): PatientEntity? = patientDao.getByIdOnce(getActiveClinicId(), id)
+
+    suspend fun getPatientByIdOnce(id: String): PatientEntity? = patientDao.getByIdOnce(getActiveClinicId(), id)
+
+    fun medicalReportsFlow(patientId: String): Flow<List<MedicalReportEntity>> =
+        sessionManager.session.flatMapLatest { session ->
+            if (session.isAuthorized) medicalReportDao.forPatient(session.activeClinicId, patientId)
+            else flowOf(emptyList())
+        }
+
+    suspend fun upsertMedicalReport(report: MedicalReportEntity): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            val rClinicId = report.clinicId.ifBlank { activeClinicId }
+            if (rClinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Medical report clinicId does not match active tenant", IllegalStateException()))
+            }
+            val now = clock.now()
+            val updated = report.copy(
+                clinicId = activeClinicId,
+                updatedAt = now,
+                version = report.version + 1
+            )
+            medicalReportDao.upsert(updated)
+            syncManager.pushMedicalReport(updated)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Upsert medical report failed", e))
+        }
+    }
+
+    suspend fun deleteMedicalReport(id: String): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            val report = medicalReportDao.getByIdOnce(activeClinicId, id) ?: return AppResult.Success(Unit)
+            if (report.clinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Cannot delete medical report from another tenant", IllegalStateException()))
+            }
+            val now = clock.now()
+            val updated = report.copy(isDeleted = true, deletedAt = now, updatedAt = now, version = report.version + 1)
+            medicalReportDao.upsert(updated)
+            syncManager.pushMedicalReport(updated, null)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Soft delete medical report failed", e))
+        }
+    }
+
+    suspend fun upsertMedicalReportLocallyOnly(report: MedicalReportEntity): AppResult<Unit> {
+        return try {
+            val activeClinicId = getActiveClinicId()
+            if (report.clinicId.isNotBlank() && report.clinicId != activeClinicId) {
+                return AppResult.Error(AppError.DatabaseError("Security violation: Local upsert clinic mismatch", IllegalStateException()))
+            }
+            val updated = report.copy(clinicId = activeClinicId)
+            medicalReportDao.upsert(updated)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Local upsert medical report failed", e))
+        }
+    }
+
+    suspend fun deleteMedicalReportLocallyOnly(id: String): AppResult<Unit> {
+        return try {
+            medicalReportDao.delete(getActiveClinicId(), id)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Local delete medical report failed", e))
+        }
+    }
+
+    suspend fun getMedicalReportByIdOnce(id: String): MedicalReportEntity? =
+        medicalReportDao.getByIdOnce(getActiveClinicId(), id)
+
+    fun allMedicalHistoryFlow(): Flow<List<MedicalHistoryMemoryEntity>> = medicalHistoryDao.all()
+
+    suspend fun upsertMedicalHistory(history: MedicalHistoryMemoryEntity): AppResult<Unit> {
+        return try {
+            val updated = if (history.lastUsed == 0L) history.copy(lastUsed = clock.now()) else history
+            medicalHistoryDao.upsert(updated)
+            medicalHistoryDao.updateLastUsed(updated.condition, updated.lastUsed)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Upsert medical history failed", e))
+        }
+    }
+
+    fun allMediaForPatientFlow(patientId: String): Flow<List<MediaEntity>> =
+        mediaRepoLazy.get().allMediaForPatientFlow(patientId)
+
+    suspend fun getAllMediaOnce(): List<MediaEntity> = mediaRepoLazy.get().getAllMediaOnce()
+    suspend fun getAllMedicalReportsOnce(): List<MedicalReportEntity> =
+        medicalReportDao.getAllOnce(getActiveClinicId())
+}

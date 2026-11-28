@@ -1,0 +1,401 @@
+package com.aoclinic
+
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Log
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.system.NotificationHelper
+import com.aoclinic.system.UserRole
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SessionState
+import com.aoclinic.ui.nav.AppNavGraph
+import com.aoclinic.ui.nav.Routes
+import com.aoclinic.ui.screens.LockScreen
+import com.aoclinic.ui.screens.ClinicOnboardingScreen
+import com.aoclinic.ui.screens.EmailVerificationScreen
+import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.components.FloatingGlassNav
+import com.aoclinic.ui.components.AppDrawer
+import com.aoclinic.ui.components.GlobalLoadingState
+import com.aoclinic.ui.components.SessionErrorState
+import com.aoclinic.system.UpdateManager
+import com.aoclinic.system.AuthManager
+import com.aoclinic.system.SyncManager
+import com.aoclinic.system.SecurityManager
+import com.aoclinic.system.LegacyMediaMigrator
+import com.aoclinic.system.BackupSecretStore
+import com.aoclinic.system.BackupAutoWorker
+import androidx.work.WorkManager
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+    @Inject lateinit var security: SecurityManager
+    @Inject lateinit var auth: AuthManager
+    @Inject lateinit var sync: SyncManager
+    @Inject lateinit var sessionManager: SessionManager
+    @Inject lateinit var legacyMediaMigrator: LegacyMediaMigrator
+    @Inject lateinit var backupSecretStore: BackupSecretStore
+
+    private val isUnlocked = mutableStateOf(false)
+    private val lastInteraction = mutableLongStateOf(System.currentTimeMillis())
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                isUnlocked.value = false
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInteraction.longValue = System.currentTimeMillis()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
+        
+        NotificationHelper.createNotificationChannel(this)
+        registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        
+        UpdateManager(this).checkForUpdates()
+
+        requestIgnoreBatteryOptimizations()
+        checkAndRequestPermissions()
+        requestAllFilesAccess()
+
+        setContent {
+            val nav = rememberNavController()
+            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+            val scope = rememberCoroutineScope()
+            val customDrawerContent = remember { mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null) }
+
+            val unlocked by isUnlocked
+            val userProfile by auth.userProfile.collectAsState()
+            val session by sessionManager.session.collectAsState()
+            val isArabic = session.isAuthorized && (session.role == UserRole.ASSISTANT || session.role == UserRole.RECEPTION)
+            val appStrings = if (isArabic) ArabicStrings else EnglishStrings
+            val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+            var previousClinicId by remember { mutableStateOf(session.activeClinicId) }
+
+            LaunchedEffect(session.activeClinicId) {
+                if (previousClinicId.isNotBlank() && session.activeClinicId.isNotBlank() && previousClinicId != session.activeClinicId) {
+                    val dest = if (session.role == UserRole.ASSISTANT || session.role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
+                    try {
+                        nav.navigate(dest) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    } catch (e: Exception) {
+                        Log.e("MainActivity", "Failed to navigate on clinic switch", e)
+                    }
+                }
+                previousClinicId = session.activeClinicId
+            }
+
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+
+            LaunchedEffect(lifecycleState) {
+                if (lifecycleState == Lifecycle.State.RESUMED && auth.isLoggedIn) {
+                    auth.startProfileSync()
+                }
+            }
+
+            AOClinicTheme(isArabic = isArabic) {
+                CompositionLocalProvider(
+                    LocalStrings provides appStrings,
+                    LocalLayoutDirection provides layoutDirection
+                ) {
+                    val lockEnabled by produceState<Boolean?>(initialValue = null) {
+                        security.lockEnabledFlow.collect { value = it }
+                    }
+                    val isLoggedIn = auth.isLoggedIn
+                    val lockDurationMs by security.lockDurationFlow.collectAsState(initial = 5 * 60 * 1000L)
+
+                    LaunchedEffect(unlocked, lockEnabled, isLoggedIn) {
+                        if (lockEnabled == true && unlocked && isLoggedIn) {
+                            while (true) {
+                                delay(30_000L)
+                                val elapsed = System.currentTimeMillis() - lastInteraction.longValue
+                                if (elapsed >= lockDurationMs) {
+                                    isUnlocked.value = false
+                                    break
+                                }
+                            }
+                        }
+                    }
+
+                    if (lockEnabled == null) {
+                        Box(modifier = Modifier.fillMaxSize().background(Ink))
+                    } else if (lockEnabled == true && !unlocked && isLoggedIn) {
+                        LockScreen(onUnlocked = { isUnlocked.value = true })
+                    } else {
+                        // Canonical Session Integration: Root Fail-Closed and State Gating
+                        when (session.sessionState) {
+                            SessionState.AUTHENTICATING,
+                            SessionState.IDENTITY_READY,
+                            SessionState.RESOLVING_SESSION,
+                            SessionState.SWITCHING_CLINIC -> {
+                                GlobalLoadingState(message = "Verifying canonical session...")
+                            }
+                            SessionState.ONBOARDING_REQUIRED -> {
+                                ClinicOnboardingScreen(
+                                    onLogout = { scope.launch { auth.logout() } }
+                                )
+                            }
+                            SessionState.EMAIL_VERIFICATION_REQUIRED -> {
+                                EmailVerificationScreen(
+                                    onCheckVerification = {
+                                        val firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                                        if (firebaseUser != null) {
+                                            sessionManager.resolveSession(firebaseUser.uid, firebaseUser.email ?: "")
+                                        }
+                                    },
+                                    onLogout = { scope.launch { auth.logout() } }
+                                )
+                            }
+                            SessionState.SESSION_ERROR -> {
+                                SessionErrorState(
+                                    message = "Session resolution failed or membership unverified.",
+                                    onRetry = {
+                                        scope.launch {
+                                            auth.logout()
+                                        }
+                                    }
+                                )
+                            }
+                            SessionState.SIGNED_OUT -> {
+                                val navBackStackEntry by nav.currentBackStackEntryAsState()
+                                val currentRoute = navBackStackEntry?.destination?.route
+
+                                GlassBackground {
+                                    Scaffold(
+                                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                        containerColor = Color.Transparent,
+                                        contentWindowInsets = WindowInsets.systemBars
+                                    ) { innerPadding ->
+                                        AppNavGraph(
+                                            navController = nav,
+                                            authManager = auth,
+                                            drawerState = drawerState,
+                                            setCustomDrawer = { content -> customDrawerContent.value = content },
+                                            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                                        )
+                                    }
+                                }
+                            }
+                            SessionState.SESSION_READY -> {
+                                if (!session.isAuthorized) {
+                                    SessionErrorState(
+                                        message = "Active clinic membership is not active or unauthorized.",
+                                        onRetry = {
+                                            scope.launch {
+                                                auth.logout()
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    LaunchedEffect(Unit) {
+                                        if (com.aoclinic.BuildConfig.APPLICATION_ID == "com.aoclinic" && !legacyMediaMigrator.isMigrated()) {
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                try {
+                                                    legacyMediaMigrator.migrate()
+                                                } catch (e: Exception) {
+                                                    android.util.Log.e("MainActivity", "Legacy media migration failed", e)
+                                                }
+                                            }
+                                        }
+
+                                        if (backupSecretStore.isAutoBackupV2Enabled() && backupSecretStore.hasPassword() && backupSecretStore.getTreeUri() != null) {
+                                            BackupAutoWorker.scheduleDaily(this@MainActivity)
+                                        } else {
+                                            WorkManager.getInstance(this@MainActivity).cancelUniqueWork(BackupAutoWorker.WORK_NAME)
+                                        }
+                                        WorkManager.getInstance(this@MainActivity).cancelUniqueWork("auto_backup")
+                                    }
+
+                                    val navBackStackEntry by nav.currentBackStackEntryAsState()
+                                    val currentRoute = navBackStackEntry?.destination?.route
+                                    
+                                    LaunchedEffect(currentRoute) {
+                                        val isPatientRoute = currentRoute?.startsWith("patient_") == true || 
+                                                           currentRoute in listOf(Routes.CHART, Routes.NEW_VISIT)
+                                        if (!isPatientRoute) {
+                                            customDrawerContent.value = null
+                                        }
+                                    }
+
+                                    val showBottomBar = isLoggedIn && (currentRoute in listOf(
+                                        Routes.DASHBOARD, Routes.PATIENTS, Routes.CALENDAR, Routes.SETTINGS, 
+                                        Routes.ASSISTANT_DASHBOARD, Routes.TODAY_SCHEDULE, Routes.DAILY_SETTLEMENT,
+                                        Routes.STATISTICS
+                                    ) || currentRoute?.startsWith(Routes.DAILY_SETTLEMENT) == true)
+
+                                    GlassBackground {
+                                        ModalNavigationDrawer(
+                                            drawerState = drawerState,
+                                            gesturesEnabled = showBottomBar || (currentRoute?.startsWith("patient_") == true),
+                                            drawerContent = {
+                                                AppDrawer(
+                                                    userName = userProfile?.name ?: "User",
+                                                    userRole = userProfile?.role ?: UserRole.NONE,
+                                                    currentRoute = currentRoute,
+                                                    onNavigate = { route ->
+                                                        scope.launch { drawerState.close() }
+                                                        nav.navigate(route)
+                                                    },
+                                                    onLogout = {
+                                                        scope.launch {
+                                                            drawerState.close()
+                                                            auth.logout()
+                                                        }
+                                                    },
+                                                    customContent = customDrawerContent.value
+                                                )
+                                            }
+                                        ) {
+                                            Scaffold(
+                                                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                                containerColor = Color.Transparent,
+                                                contentWindowInsets = WindowInsets.systemBars
+                                            ) { innerPadding ->
+                                                AppNavGraph(
+                                                    navController = nav,
+                                                    authManager = auth,
+                                                    drawerState = drawerState,
+                                                    setCustomDrawer = { content -> customDrawerContent.value = content },
+                                                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkAndRequestPermissions() {
+        val permissions = mutableListOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.VIBRATE,
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            permissions.add(Manifest.permission.READ_MEDIA_IMAGES)
+            permissions.add(Manifest.permission.READ_MEDIA_VIDEO)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permissions.add(Manifest.permission.SCHEDULE_EXACT_ALARM)
+        }
+
+        val toRequest = permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (toRequest.isNotEmpty()) {
+            permissionLauncher.launch(toRequest.toTypedArray())
+        }
+    }
+
+    private fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!Environment.isExternalStorageManager()) {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    startActivity(intent)
+                }
+            }
+        }
+    }
+
+    private fun requestIgnoreBatteryOptimizations() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            } catch (e: Exception) {}
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try { unregisterReceiver(screenOffReceiver) } catch (e: Exception) {}
+    }
+}
+
+data class DrawerItem(val label: String, val icon: ImageVector, val route: String)

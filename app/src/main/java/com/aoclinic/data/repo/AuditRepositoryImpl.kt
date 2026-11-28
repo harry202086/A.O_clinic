@@ -1,0 +1,62 @@
+package com.aoclinic.data.repo
+
+import com.aoclinic.data.db.AuditLogDao
+import com.aoclinic.data.db.AuditLogEntity
+import com.aoclinic.system.AuthManager
+import com.aoclinic.system.ClinicSession
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SyncManager
+import dagger.Lazy
+import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AuditRepositoryImpl @Inject constructor(
+    private val auditLogDao: AuditLogDao,
+    private val authManager: AuthManager,
+    private val sessionManager: SessionManager,
+    private val syncManagerLazy: Lazy<SyncManager>
+) : AuditRepository {
+
+    private val syncManager get() = syncManagerLazy.get()
+
+    private fun getActiveClinicId(): String {
+        val session = sessionManager.session.value as? ClinicSession
+        if (session == null || !session.isAuthorized || session.activeClinicId.isBlank()) {
+            throw IllegalStateException("SECURITY_VIOLATION: No active authorized ClinicSession found for AuditLog. Failing closed.")
+        }
+        return session.activeClinicId
+    }
+
+    override fun allAuditLogsFlow(): Flow<List<AuditLogEntity>> = auditLogDao.allFlow(getActiveClinicId())
+
+    override suspend fun logAction(
+        action: String,
+        entityType: String,
+        entityId: String,
+        patientId: String?,
+        oldValue: String?,
+        newValue: String?
+    ) {
+        val session = sessionManager.session.value
+        val user = authManager.userProfile.value
+        val clinicId = getActiveClinicId()
+        val log = AuditLogEntity(
+            clinicId = clinicId,
+            doctorId = session.uid.ifBlank { user?.uid ?: "" },
+            doctorName = user?.name ?: "System",
+            patientId = patientId,
+            action = action,
+            entityType = entityType,
+            entityId = entityId,
+            oldValue = oldValue,
+            newValue = newValue,
+            timestamp = System.currentTimeMillis()
+        )
+        auditLogDao.insert(log)
+        syncManager.pushAuditLog(log)
+    }
+
+    override suspend fun getAuditLogByIdOnce(id: String): AuditLogEntity? = auditLogDao.getByIdOnce(getActiveClinicId(), id)
+}

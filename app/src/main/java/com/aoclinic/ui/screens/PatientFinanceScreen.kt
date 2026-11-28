@@ -1,0 +1,179 @@
+package com.aoclinic.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.data.db.TransactionSource
+import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.components.FormScaffold
+import com.aoclinic.ui.components.QuickPaymentSheet
+import java.text.SimpleDateFormat
+import java.util.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PatientFinanceScreen(
+    patientId: String,
+    onBack: () -> Unit,
+    onOpenWallet: (String) -> Unit,
+    drawerState: DrawerState,
+    onMenu: () -> Unit,
+    vm: PatientProfileVm = hiltViewModel()
+) {
+    val L = LocalStrings.current
+    LaunchedEffect(patientId) { vm.init(patientId) }
+
+    val patient by vm.patient.collectAsState()
+    val finance by vm.finance.collectAsState()
+    val visitsWithFinance by vm.visitsWithFinance.collectAsState()
+
+    var showAddPayment by remember { mutableStateOf(false) }
+
+    FormScaffold(
+        title = L.finance,
+        subtitle = patient?.name,
+        onBack = onBack,
+        hasUnsavedChanges = false
+    ) {
+        // QUICK PAYMENT SHEET
+        if (showAddPayment) {
+            QuickPaymentSheet(
+                patientName = patient?.name ?: "",
+                debtRemaining = finance.debt,
+                onDismiss = { showAddPayment = false },
+                onConfirm = { amount, source ->
+                    vm.onEvent(PatientProfileUiEvent.AddPayment(amount, "Quick Payment", source))
+                    showAddPayment = false
+                }
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        ) {
+            // 1. MAIN BALANCE CARD
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White.copy(alpha = 0.05f),
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+                ) {
+                    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(L.total_debt, style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                        Spacer(Modifier.height(8.dp))
+                        Text("${finance.debt.toInt()} ${L.currency}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if(finance.debt > 0) Color(0xFFEF4444) else Color(0xFF10B981))
+                        
+                        if (finance.walletBalance > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                color = Color(0xFF10B981).copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.clickable { onOpenWallet(patientId) }
+                            ) {
+                                Text("💳 ${L.wallet_balance}: ${finance.walletBalance.toInt()} ${L.currency}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color(0xFF10B981), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. FINANCIAL STATS GRID
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FinancialStatSmallInFinance(L.total_charged, "${finance.totalCharged.toInt()} ${L.currency}", Color.White, Modifier.weight(1f))
+                    FinancialStatSmallInFinance(L.total_paid, "${finance.totalPaid.toInt()} ${L.currency}", Color(0xFF10B981), Modifier.weight(1f))
+                    FinancialStatSmallInFinance(L.total_discount, "${finance.totalDiscount.toInt()} ${L.currency}", Color(0xFF3B82F6), Modifier.weight(1f))
+                }
+            }
+
+            // 3. ACTION BUTTONS
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = { showAddPayment = true },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(L.add_payment, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = { onOpenWallet(patientId) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+                    ) {
+                        Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text(L.wallet, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            item { Text(L.visit_history, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White) }
+
+            items(visitsWithFinance.sortedByDescending { it.visit.visitDate }) { item ->
+                val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    color = Color.White.copy(alpha = 0.03f),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        Modifier.padding(16.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(sdf.format(Date(item.visit.visitDate)), fontWeight = FontWeight.Medium, color = Color.White)
+                            Text(item.visit.complaint.ifEmpty { L.general_visit }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${item.calculatedCost.toInt()} ${L.currency}", fontWeight = FontWeight.Bold, color = Color.White)
+                            if (item.calculatedPaid > 0) {
+                                Text("${L.paid}: ${item.calculatedPaid.toInt()} ${L.currency}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF10B981))
+                            } else {
+                                Text(L.general_visit, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FinancialStatSmallInFinance(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = Color.White.copy(alpha = 0.03f),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+    ) {
+        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
+        }
+    }
+}

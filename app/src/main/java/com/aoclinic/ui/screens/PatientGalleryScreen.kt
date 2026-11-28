@@ -1,0 +1,236 @@
+package com.aoclinic.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.aoclinic.data.db.MediaEntity
+import com.aoclinic.ui.components.*
+import com.aoclinic.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+@Composable
+fun PatientGalleryScreen(
+    patientId: String,
+    onBack: () -> Unit,
+    onOpenMedia: (String) -> Unit
+) {
+    val L = LocalStrings.current
+    val vm: PatientProfileVm = hiltViewModel()
+    val context = LocalContext.current
+    
+    LaunchedEffect(patientId) { vm.init(patientId) }
+
+    val media by vm.allPatientMedia.collectAsState(initial = emptyList())
+    val patient by vm.patient.collectAsState()
+
+    // Camera Launcher
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        bitmap?.let { vm.uploadBitmap(it, patientId) }
+    }
+
+    // Gallery Launcher
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { vm.uploadUri(it, patientId, context) }
+    }
+
+    Scaffold(
+        containerColor = Ink,
+        topBar = {
+            DetailTopBar(
+                title = "Files & Images",
+                onBack = onBack,
+                badge = patient?.let { p ->
+                    {
+                        Surface(
+                            color = Cyan.copy(0.1f),
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(0.2f))
+                        ) {
+                            Text(
+                                text = p.name,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Cyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { cameraLauncher.launch() }) {
+                        Icon(Icons.Rounded.PhotoCamera, null, tint = Cyan)
+                    }
+                    IconButton(onClick = { galleryLauncher.launch("image/*") }) {
+                        Icon(Icons.Rounded.Collections, null, tint = Cyan)
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { galleryLauncher.launch("*/*") },
+                containerColor = Cyan,
+                contentColor = Color.Black,
+                shape = CircleShape,
+                icon = { Icon(Icons.Rounded.Add, null) },
+                text = { Text("Upload") }
+            )
+        }
+    ) { padding ->
+        if (media.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(emoji = "📷", title = "No files uploaded")
+            }
+        } else {
+            val xrays = media.filter { it.isXRay }
+            val photos = media.filter { !it.isXRay && !it.fileName.endsWith(".pdf", true) }
+            val docs = media.filter { it.fileName.endsWith(".pdf", true) }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (xrays.isNotEmpty()) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        GallerySectionHeader("X-Rays")
+                    }
+                    items(xrays, key = { it.id }) { m ->
+                        GalleryCell(m, vm, isXray = true, onClick = { onOpenMedia(m.id) })
+                    }
+                }
+
+                if (photos.isNotEmpty()) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        GallerySectionHeader("Photos")
+                    }
+                    items(photos, key = { it.id }) { m ->
+                        GalleryCell(m, vm, onClick = { onOpenMedia(m.id) })
+                    }
+                }
+
+                if (docs.isNotEmpty()) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        GallerySectionHeader("Documents")
+                    }
+                    items(docs, key = { it.id }) { m ->
+                        GalleryCell(m, vm, onClick = { onOpenMedia(m.id) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GallerySectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = TextTertiary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = false, onClick: () -> Unit) {
+    val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
+
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, Edge, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+    ) {
+        AsyncImage(
+            model = vm.photoFile(if (media.visitId.isNotBlank()) media.visitId else "PATIENT_${media.patientId}", media.fileName),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        if (isXray) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Cyan.copy(alpha = 0.1f))
+            )
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp),
+                color = Cyan,
+                shape = RoundedCornerShape(4.dp)
+            ) {
+                Text(
+                    text = "X-RAY",
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+            }
+        }
+
+        // Hover-like overlay (simplified)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .background(Color.Black.copy(0.4f))
+                .padding(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = df.format(Date(media.createdAt)),
+                    style = MonoStyle.copy(fontSize = 8.sp, color = Color.White)
+                )
+                Icon(
+                    Icons.Rounded.Delete,
+                    null,
+                    tint = Color.White.copy(0.7f),
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clickable { vm.deleteMedia(media.id) }
+                )
+            }
+        }
+    }
+}

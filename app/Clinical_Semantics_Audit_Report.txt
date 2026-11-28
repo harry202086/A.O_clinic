@@ -1,0 +1,48 @@
+====================================================
+CLINICAL SEMANTICS AUDIT & IMPLEMENTATION REPORT
+====================================================
+
+1. EXISTING ARCHITECTURE MAPPING (FINDINGS):
+-------------------------------------------
+* DIAGNOSIS: Managed via VisitEntity.complaint & ToothRecordEntity.symptomsJson.
+* PROCEDURES: Defined by ProcedureType enum; persisted in ToothRecordEntity.
+* PROGRESS: Driven by RecordStatus (ACTIVE, COMPLETED, PROPOSED) & TreatmentObjectiveEntity.status.
+* SESSIONS: Currently inside ToothRecord JSON (TreatmentSession).
+* ID SYSTEM: IdGenerator already supports PREFIX_EVENT ("EVT_").
+* TAXONOMY: ClinicalEventType enum already exists with granular milestones (ACCESS_OPENED, etc.).
+
+2. REUSABLE ASSETS:
+-------------------
+* Reused 'ClinicalEventType' for event taxonomy to avoid duplication.
+* Reused 'IdGenerator' standards.
+* Reused existing Foreign Key targets (PatientEntity, VisitEntity, TreatmentObjectiveEntity).
+
+3. IMPLEMENTATION DETAILS (WHAT I DID):
+---------------------------------------
+A. ENTITY CREATION:
+   - Created 'ClinicalEventEntity' as an immutable foundation.
+   - Fields: id, patientId, objectiveId, visitId, toothNumber, eventType, eventTimestamp, createdAt, createdBy, payloadJson, notes, archived, syncState.
+   - Implemented strict immutability (val fields only).
+
+B. DAO DEVELOPMENT (ClinicalEventDao):
+   - Strategy: OnConflictStrategy.ABORT (Ensures history can never be overwritten).
+   - Queries: forPatientFlow, forVisitFlow, forObjectiveFlow.
+   - Diagnostics: Queries to detect orphan events and invalid references.
+
+C. DATABASE EVOLUTION:
+   - Version Upgrade: 62 -> 64.
+   - Migration 62-63: Initial creation of 'clinical_events' table.
+   - Migration 63-64: Table reframing for field naming consistency (syncState).
+
+D. DEPENDENCY INJECTION:
+   - Updated DatabaseModule to provide 'ClinicalEventDao'.
+
+4. ARCHITECTURAL BOUNDARIES:
+----------------------------
+- NO duplication of financial data (Financials stay in Transactions/Records).
+- NO rewriting of existing ToothRecords or Visits.
+- The layer is purely APPEND-ONLY history (Audit Trail).
+
+====================================================
+STATUS: FOUNDATION COMPLETE & STABLE
+====================================================

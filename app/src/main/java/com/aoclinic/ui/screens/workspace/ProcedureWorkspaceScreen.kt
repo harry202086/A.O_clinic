@@ -1,0 +1,165 @@
+package com.aoclinic.ui.screens.workspace
+
+import androidx.compose.runtime.*
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.data.db.LabOrderEntity
+import com.aoclinic.domain.ProcedureDetails
+import com.aoclinic.domain.ProcedureType
+import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
+import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
+import com.aoclinic.ui.screens.workspace.modules.*
+
+@Composable
+fun ProcedureWorkspaceScreen(
+    patientId: String,
+    visitId: String = "current",
+    toothNumber: Int = 0,
+    procedureTypeName: String,
+    units: String = "none",
+    existingRecordId: String? = null,
+    appointmentId: String? = null,
+    contextId: String? = null,
+    plannedTreatmentId: String? = null,
+    vm: ProcedureWorkspaceVm = hiltViewModel(),
+    onOpenLabOrder: (LabOrderEntity) -> Unit = {},
+    onBack: () -> Unit
+) {
+    val uiState by vm.uiState.collectAsState()
+    val procedureType = remember(procedureTypeName) {
+        try { ProcedureType.valueOf(procedureTypeName) } catch (_: Exception) { ProcedureType.FILLING }
+    }
+
+    LaunchedEffect(patientId, visitId, toothNumber, procedureType, existingRecordId, appointmentId, contextId, plannedTreatmentId) {
+        vm.initWorkspace(
+            patientId = patientId,
+            explicitVisitId = visitId,
+            explicitAppointmentId = appointmentId,
+            toothNumber = toothNumber,
+            procedureType = procedureType,
+            existingRecordId = existingRecordId,
+            unitsArg = units,
+            contextId = contextId,
+            plannedTreatmentId = plannedTreatmentId
+        )
+    }
+
+    ProcedureWorkspaceShell(
+        uiState = uiState,
+        onBack = onBack,
+        onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+        onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+        onClearError = { vm.clearValidationError() },
+        onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+        onComplete = { vm.completeProcedure(onSuccess = onBack) },
+        onCancel = { vm.cancelProcedure(onSuccess = onBack) },
+        onReactivate = { vm.reactivateProcedure(onSuccess = onBack) }
+    ) {
+        val readOnly = !uiState.canEdit
+        when (val details = uiState.procedureDetails) {
+            is ProcedureDetails.FillingDetails, is ProcedureDetails.ProsthodonticDetails, is ProcedureDetails.RpdDetails, is ProcedureDetails.RestorativeIndirectDetails -> {
+                if (procedureType in setOf(ProcedureType.FILLING, ProcedureType.CARIES, ProcedureType.EXISTING_RESTO, ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.OVERLAY, ProcedureType.ENDOCROWN)) {
+                    RestorativeWorkspaceModule(
+                        details = details,
+                        procedureType = procedureType,
+                        toothNumber = uiState.canonicalContext?.toothNumber ?: 0,
+                        patientLabOrders = uiState.patientLabOrders,
+                        selectedLabOrderId = uiState.selectedLabOrderId,
+                        readOnly = readOnly,
+                        labOrderCreationEnabled = !uiState.isLoading && uiState.labOrderCreateConfirmation == null,
+                        onDetailsChange = { vm.updateProcedureDetails(it) },
+                        onMaterialChange = { vm.updateRestorativeMaterial(it) },
+                        onSelectLabOrder = { vm.selectLabOrder(it) },
+                        onCreateLabOrder = { vm.createLabOrderFromWorkspace() },
+                        onUpdateLabCost = { id, cost -> vm.updateLabOrderCost(id, cost) },
+                        onResendRemake = { id, version -> vm.requestLabOrderRemake(id, version) }
+                    )
+                } else {
+                    ProsthodonticWorkspaceModule(
+                        details = details,
+                        procedureType = procedureType,
+                        patientLabOrders = uiState.patientLabOrders,
+                        selectedLabOrderId = uiState.selectedLabOrderId,
+                        readOnly = readOnly,
+                        labOrderCreationEnabled = !uiState.isLoading && uiState.labOrderCreateConfirmation == null,
+                        onDetailsChange = { vm.updateProcedureDetails(it) },
+                        onSelectLabOrder = { vm.selectLabOrder(it) },
+                        onCreateLabOrder = { vm.createLabOrderFromWorkspace() },
+                        onUpdateLabCost = { id, cost -> vm.updateLabOrderCost(id, cost) },
+                        onResendRemake = { id, version -> vm.requestLabOrderRemake(id, version) }
+                    )
+                }
+            }
+            is ProcedureDetails.RctDetails, is ProcedureDetails.PulpotomyDetails, is ProcedureDetails.PulpectomyDetails, is ProcedureDetails.VitalPulpDetails -> EndodonticWorkspaceModule(
+                details = details,
+                procedureType = procedureType,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.ExtractionDetails,
+            is ProcedureDetails.ImpactedSurgeryDetails,
+            is ProcedureDetails.AbscessDrainageDetails,
+            is ProcedureDetails.BoneGraftDetails,
+            is ProcedureDetails.SinusLiftDetails,
+            is ProcedureDetails.ImplantPlacementDetails,
+            is ProcedureDetails.ImplantRestorationDetails,
+            is ProcedureDetails.JawFractureFixDetails -> SurgicalWorkspaceModule(
+                details = details,
+                procedureType = procedureType,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.PeriodontalDetails,
+            is ProcedureDetails.ScalingDetails,
+            is ProcedureDetails.DeepScalingDetails,
+            is ProcedureDetails.GingivectomyDetails,
+            is ProcedureDetails.GumGraftDetails -> PeriodontalWorkspaceModule(
+                details = details,
+                procedureType = procedureType,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.ApplianceDetails -> AppliancePediatricWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.TmdDetails -> TmdWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.BiopsyDetails -> GenericDiagnosticWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.PrescriptionDetails -> PrescriptionWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.ReferralDetails -> ReferralWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+            else -> GenericDiagnosticWorkspaceModule(
+                details = details,
+                readOnly = readOnly,
+                onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+        }
+    }
+
+    uiState.labOrderCreateConfirmation?.let { orders ->
+        ExistingLabOrderDialog(
+            orders = orders,
+            onOpenExisting = { order ->
+                vm.dismissLabOrderCreateConfirmation()
+                onOpenLabOrder(order)
+            },
+            onCreateNew = vm::confirmCreateNewLabOrder,
+            onDismiss = vm::dismissLabOrderCreateConfirmation
+        )
+    }
+}

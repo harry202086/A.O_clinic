@@ -1,0 +1,982 @@
+package com.aoclinic.ui.screens.lab
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.AuditLogEntity
+import com.aoclinic.data.db.LabOrderEntity
+import com.aoclinic.data.db.LabOrderHistoryEntity
+import com.aoclinic.data.db.PatientEntity
+import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.ui.components.BadgeStyle
+import com.aoclinic.ui.components.StatusBadge
+import com.aoclinic.ui.theme.*
+import com.aoclinic.domain.LabPrescriptionSerializer
+import com.aoclinic.domain.LabPrescriptionSnapshot
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.text.SimpleDateFormat
+import java.util.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LabOrderCreateSheet(
+    patients: List<PatientEntity>,
+    initialPatientId: String? = null,
+    onGetProceduresForPatient: (String) -> Flow<List<ToothRecordEntity>>,
+    onDismiss: () -> Unit,
+    onCreate: (
+        patientId: String,
+        procedureId: String,
+        labName: String,
+        labPhone: String,
+        workType: String,
+        units: Int,
+        toothNumbers: String,
+        shade: String,
+        expectedDate: Long
+    ) -> Unit
+) {
+    var selectedPatientId by remember { mutableStateOf(initialPatientId ?: patients.firstOrNull()?.id ?: "") }
+    var selectedProcedureId by remember { mutableStateOf("") }
+    var labName by remember { mutableStateOf("Default Lab") }
+    var labPhone by remember { mutableStateOf("") }
+    var workType by remember { mutableStateOf("Crown") }
+    var unitsText by remember { mutableStateOf("1") }
+    var toothNumbers by remember { mutableStateOf("") }
+    var shade by remember { mutableStateOf("A2") }
+    var expectedDateMs by remember { mutableStateOf(System.currentTimeMillis() + 7 * 24 * 3600 * 1000L) }
+
+    var patientSearchQuery by remember { mutableStateOf("") }
+    var showPatientDropdown by remember { mutableStateOf(false) }
+
+    val proceduresState by remember(selectedPatientId) {
+        if (selectedPatientId.isNotBlank()) onGetProceduresForPatient(selectedPatientId)
+        else flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+
+    val filteredPatients = remember(patients, patientSearchQuery) {
+        if (patientSearchQuery.isBlank()) patients
+        else patients.filter { it.name.contains(patientSearchQuery, ignoreCase = true) }
+    }
+
+    val selectedPatient = remember(patients, selectedPatientId) {
+        patients.find { it.id == selectedPatientId }
+    }
+
+    val context = LocalContext.current
+    val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Ink,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Edge) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "🧪 طلب معمل جديد (New Lab Order)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, null, tint = TextSecondary)
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // STEP 1: PATIENT SELECTION
+                item {
+                    Text("1. اختر المريض (Patient)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = selectedPatient?.name ?: patientSearchQuery,
+                        onValueChange = {
+                            patientSearchQuery = it
+                            showPatientDropdown = true
+                        },
+                        label = { Text("اسم المريض") },
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPatientDropdown = !showPatientDropdown }) {
+                                Icon(Icons.Rounded.ArrowDropDown, null, tint = Cyan)
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    if (showPatientDropdown) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 160.dp),
+                            color = Layer1,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Edge)
+                        ) {
+                            LazyColumn {
+                                items(filteredPatients) { p ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedPatientId = p.id
+                                                selectedProcedureId = ""
+                                                patientSearchQuery = p.name
+                                                showPatientDropdown = false
+                                            }
+                                            .padding(12.dp)
+                                    ) {
+                                        Text(p.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // STEP 2: PROCEDURE SELECTION
+                item {
+                    Text("2. اختر الإجراء الطبي المرتبط (Linked Procedure)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+
+                    if (selectedPatientId.isBlank()) {
+                        Text("يرجى اختيار مريض أولاً لرؤية الإجراءات المتاحة.", color = TextTertiary, fontSize = 12.sp)
+                    } else if (proceduresState.isEmpty()) {
+                        Surface(
+                            color = Red.copy(0.1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, Red.copy(0.3f))
+                        ) {
+                            Text(
+                                "⚠️ لا توجد إجراءات طبية مسجلة لهذا المريض. يلزم إنشاء إجراء طبي من شاشة الإجراءات قبل إنشاء طلب معمل.",
+                                color = Red,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            proceduresState.forEach { proc ->
+                                val isSelected = proc.id == selectedProcedureId
+                                Surface(
+                                    onClick = { selectedProcedureId = proc.id },
+                                    color = if (isSelected) Cyan.copy(0.15f) else Layer1,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, if (isSelected) Cyan else Edge)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text(
+                                                proc.procedureType.name.replace("_", " "),
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected) Cyan else Color.White,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                "السن: #${proc.toothNumber} • ${df.format(Date(proc.updatedAt))}",
+                                                color = TextSecondary,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(Icons.Rounded.CheckCircle, null, tint = Cyan, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // STEP 3: ORDER DETAILS
+                item {
+                    Text("3. بيانات طلب المعمل (Lab Details)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = workType,
+                            onValueChange = { workType = it },
+                            label = { Text("نوع العمل (Work Type)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = labName,
+                                onValueChange = { labName = it },
+                                label = { Text("اسم المعمل (Lab Name)") },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = labPhone,
+                                onValueChange = { labPhone = it },
+                                label = { Text("هاتف المعمل") },
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = toothNumbers,
+                                onValueChange = { toothNumbers = it },
+                                label = { Text("أرقام الأسنان (Teeth)") },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = shade,
+                                onValueChange = { shade = it },
+                                label = { Text("اللون (Shade)") },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = unitsText,
+                                onValueChange = { unitsText = it },
+                                label = { Text("العدد") },
+                                modifier = Modifier.width(80.dp),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+
+                        // EXPECTED DATE PICKER
+                        Surface(
+                            onClick = {
+                                val cal = Calendar.getInstance().apply { timeInMillis = expectedDateMs }
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        val selectedCal = Calendar.getInstance().apply {
+                                            set(year, month, dayOfMonth)
+                                        }
+                                        expectedDateMs = selectedCal.timeInMillis
+                                    },
+                                    cal.get(Calendar.YEAR),
+                                    cal.get(Calendar.MONTH),
+                                    cal.get(Calendar.DAY_OF_MONTH)
+                                ).show()
+                            },
+                            color = Layer1,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Edge)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("تاريخ الاستلام المتوقع:", color = TextSecondary, fontSize = 13.sp)
+                                Text(df.format(Date(expectedDateMs)), color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    val units = unitsText.toIntOrNull() ?: 1
+                    onCreate(
+                        selectedPatientId,
+                        selectedProcedureId,
+                        labName,
+                        labPhone,
+                        workType,
+                        units,
+                        toothNumbers,
+                        shade,
+                        expectedDateMs
+                    )
+                },
+                enabled = selectedPatientId.isNotBlank() && selectedProcedureId.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
+            ) {
+                Icon(Icons.Rounded.Save, null)
+                Spacer(Modifier.width(8.dp))
+                Text("حفظ طلب المعمل (Save Lab Order)", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LabOrderDetailsSheet(
+    order: LabOrderEntity,
+    history: List<LabOrderHistoryEntity>,
+    isDoctor: Boolean,
+    canEditOrder: Boolean,
+    onMarkReceived: () -> Unit,
+    onDoctorAccept: () -> Unit,
+    onDoctorReject: (reason: String) -> Unit,
+    onResendRemake: (expectedDate: Long) -> Unit,
+    onUpdateLabFee: (newFee: Double?) -> Unit,
+    onUpdateOrderFields: (labName: String, labPhone: String, workType: String, units: Int, toothNumbers: String, shade: String, expectedDate: Long) -> Unit,
+    onDismiss: () -> Unit,
+    onSendToLab: () -> Unit,
+    onReturnToLab: (reason: String) -> Unit,
+    onNavigateToPatient: ((String) -> Unit)? = null,
+    onNavigateToProcedure: ((String) -> Unit)? = null
+) {
+    var showRejectDialog by remember { mutableStateOf(false) }
+    var selectedReasonCategory by remember { mutableStateOf("Wrong Shade") }
+    var customReasonInput by remember { mutableStateOf("") }
+
+    var showReturnDialog by remember { mutableStateOf(false) }
+    var returnReasonInput by remember { mutableStateOf("") }
+
+    var showFeeEditDialog by remember { mutableStateOf(false) }
+    var feeInput by remember { mutableStateOf("") }
+
+    var showEditFieldsDialog by remember { mutableStateOf(false) }
+
+    val df = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH) }
+    val dfShort = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Ink,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Edge) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.95f)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // HEADER
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = order.workType,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        if (order.remakeCount > 0) {
+                            Surface(color = Red.copy(0.2f), shape = RoundedCornerShape(4.dp)) {
+                                Text("Remake #${order.remakeCount}", modifier = Modifier.padding(4.dp), color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Text("Lab Order ID: #${order.id.take(8)}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                }
+
+                StatusBadge(
+                    style = when (order.status) {
+                        "SENT" -> BadgeStyle.UPCOMING
+                        "RECEIVED" -> BadgeStyle.IN_PROGRESS
+                        "ACCEPTED" -> BadgeStyle.DONE
+                        "REMAKE_REQUIRED" -> BadgeStyle.WARNING
+                        else -> BadgeStyle.PLANNED
+                    },
+                    label = when (order.status) {
+                        "SENT" -> "Sent to Lab"
+                        "RECEIVED" -> "Received at Clinic"
+                        "ACCEPTED" -> "Accepted"
+                        "REMAKE_REQUIRED" -> "Remake Required"
+                        else -> order.status
+                    }
+                )
+            }
+
+            HorizontalDivider(color = Edge)
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // PATIENT & PROCEDURE CARD
+                item {
+                    Surface(
+                        color = Layer1,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Edge)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onNavigateToPatient?.invoke(order.patientId) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Person, null, tint = Cyan, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("المريض (Patient)", fontSize = 11.sp, color = TextSecondary)
+                                    Text(order.patientName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                                Icon(Icons.Rounded.ChevronRight, null, tint = TextSecondary)
+                            }
+
+                            if (!order.procedureId.isNullOrBlank()) {
+                                HorizontalDivider(color = Edge)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onNavigateToProcedure?.invoke(order.procedureId!!) },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.MedicalServices, null, tint = Gold, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("الإجراء الطبي (Procedure)", fontSize = 11.sp, color = TextSecondary)
+                                        Text("ID: ${order.procedureId}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ORDER METADATA
+                item {
+                    val prescriptionSnapshot = remember(order.prescriptionSnapshotJson) {
+                        LabPrescriptionSerializer.parse(order.prescriptionSnapshotJson)
+                    }
+                    Surface(
+                        color = Layer1,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Edge)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("المعمل:", color = TextSecondary, fontSize = 12.sp)
+                                Text("${order.labName} (${order.labPhone.ifBlank { "بلا هاتف" }})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+
+                            when (val snap = prescriptionSnapshot) {
+                                is LabPrescriptionSnapshot.Bridge -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("نطاق الجسر (Span):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.toothNumbers, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("المادة (Material):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.material.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("الوحدات والأدوار:", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.units.joinToString(" • ") { "${it.toothNumber} (${it.role.label})" }, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                    if (snap.ponticDesign.isNotBlank()) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("تصميم الجسر المعلق:", color = TextSecondary, fontSize = 12.sp)
+                                            Text(snap.ponticDesign, color = Color.White, fontSize = 12.sp)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("اللون / العدد:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${snap.shade} • ${snap.unitsCount} Units", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                is LabPrescriptionSnapshot.Crown -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("السن (Tooth):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.toothNumbers, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("المادة (Material):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.material.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("اللون / الوحدات:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${snap.shade} • ${snap.unitsCount} Unit", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                is LabPrescriptionSnapshot.Veneer -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("الأسنان (Teeth):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.toothNumbers, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("المادة (Material):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.material.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("اللون / الوحدات:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${snap.shade} • ${snap.unitsCount} Units", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                is LabPrescriptionSnapshot.CompleteDenture -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("نطاق القوس (Arch):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.arch, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("المادة:", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.material.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("اللون:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${snap.shade}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                is LabPrescriptionSnapshot.Rpd -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("الأسنان المفقودة:", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.missingTeeth.joinToString(","), color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("خامة الهيكل:", color = TextSecondary, fontSize = 12.sp)
+                                        Text(snap.frameworkMaterial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    if (snap.kennedyClass.isNotBlank()) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("تصنيف كينيدي:", color = TextSecondary, fontSize = 12.sp)
+                                            Text(snap.kennedyClass, color = Color.White, fontSize = 12.sp)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("لون الأسنان / الوحدات:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${snap.shade} • ${snap.unitsCount} Units", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                null -> {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("الأسنان (Teeth):", color = TextSecondary, fontSize = 12.sp)
+                                        Text(order.toothNumbers.ifBlank { "-" }, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("اللون / الوحدات:", color = TextSecondary, fontSize = 12.sp)
+                                        Text("Shade: ${order.shade} • ${order.units} Units", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("تاريخ الإرسال:", color = TextSecondary, fontSize = 12.sp)
+                                Text(if (order.sentDate <= 0L) "Not sent yet" else dfShort.format(Date(order.sentDate)), color = TextPrimary, fontSize = 13.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("التكلفة الفعلية (Actual Cost):", color = TextSecondary, fontSize = 12.sp)
+                                Text(
+                                    when (val c = order.cost) {
+                                        null -> "Actual cost not entered"
+                                        0.0 -> "Actual cost: 0"
+                                        else -> "Actual cost: $c"
+                                    },
+                                    color = Gold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("تاريخ الاستلام المتوقع:", color = TextSecondary, fontSize = 12.sp)
+                                Text(dfShort.format(Date(order.expectedDate)), color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            order.receivedDate?.let { recMs ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("تاريخ الوصول للعيادة:", color = TextSecondary, fontSize = 12.sp)
+                                    Text(dfShort.format(Date(recMs)), color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            if (!order.rejectionReason.isNullOrBlank()) {
+                                Surface(color = Red.copy(0.15f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Red.copy(0.3f))) {
+                                    Text("Rejection Reason: ${order.rejectionReason}", modifier = Modifier.padding(8.dp), color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // LAB FEE SECTION (DOCTOR ONLY)
+                if (isDoctor) {
+                    item {
+                        Surface(
+                            color = GreenDim,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, GreenBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("💰 تكلفة المعمل (Lab Fee)", fontSize = 12.sp, color = TextSecondary)
+                                    Text("Recorded via Expenses", fontSize = 11.sp, color = TextTertiary)
+                                }
+
+                                IconButton(
+                                    onClick = { showFeeEditDialog = true },
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Cyan.copy(0.2f))
+                                ) {
+                                    Icon(Icons.Rounded.Edit, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // REMAKE / REVISION HISTORY TIMELINE
+                item {
+                    Text("📜 سجل الدورات والتعديلات (Lab Lifecycle History)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+
+                    if (history.isEmpty()) {
+                        Text("لا يوجد سجل أحداث سابق لهذا الطلب.", color = TextTertiary, fontSize = 12.sp)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            history.forEach { log ->
+                                val (icon, color) = when (log.eventType) {
+                                    "DOCTOR_REJECTED", "REMAKE_REQUIRED" -> Pair(Icons.Rounded.Cancel, Red)
+                                    "DOCTOR_ACCEPTED", "ACCEPTED" -> Pair(Icons.Rounded.CheckCircle, Green)
+                                    "RECEIVED" -> Pair(Icons.Rounded.DownloadDone, Cyan)
+                                    "REMADE_AND_SENT" -> Pair(Icons.Rounded.Send, Gold)
+                                    else -> Pair(Icons.Rounded.Info, TextSecondary)
+                                }
+
+                                Surface(
+                                    color = Layer1,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(0.5.dp, Edge)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(log.eventType.replace("_", " "), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = color)
+                                            log.notes?.let { Text(it, fontSize = 11.sp, color = TextPrimary) }
+                                            Text("${df.format(Date(log.timestamp))} • ${log.actorName}", fontSize = 10.sp, color = TextTertiary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ACTIONS BAR
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (order.status == "CREATED") {
+                    Button(
+                        onClick = onSendToLab,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.Send, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("إرسال للمعمل (Send to Lab)", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (order.status == "SENT") {
+                    Button(
+                        onClick = onMarkReceived,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.DownloadDone, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("وصول الشغل للعيادة (Received at Clinic)", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (order.status == "RECEIVED") {
+                    OutlinedButton(
+                        onClick = { showReturnDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Gold)
+                    ) {
+                        Icon(Icons.Rounded.Refresh, null, tint = Gold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("إرجاع للمعمل (Return to Lab)", color = Gold, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (order.status == "RECEIVED" && isDoctor) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onDoctorAccept,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)
+                        ) {
+                            Icon(Icons.Rounded.Check, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("موافقة الطبيب (Accept)")
+                        }
+
+                        Button(
+                            onClick = { showRejectDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+                        ) {
+                            Icon(Icons.Rounded.Close, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("رفض الطبيب (Reject)")
+                        }
+                    }
+                }
+
+                if (order.status == "REMAKE_REQUIRED") {
+                    Button(
+                        onClick = { onResendRemake(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000L) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.Send, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("إعادة الإرسال للمعمل (Start Remake Cycle #${order.remakeCount + 1})", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (canEditOrder && order.status == "SENT") {
+                    OutlinedButton(
+                        onClick = { showEditFieldsDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Cyan)
+                    ) {
+                        Icon(Icons.Rounded.Edit, null, tint = Cyan)
+                        Spacer(Modifier.width(8.dp))
+                        Text("تعديل بيانات الطلب (Post-Send Revision)", color = Cyan, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    // DOCTOR REJECT DIALOG
+    if (showRejectDialog) {
+        val standardReasons = listOf("Wrong Shade", "Poor Fit", "Wrong Design", "Damaged", "Incorrect Material", "Other")
+        AlertDialog(
+            onDismissRequest = { showRejectDialog = false },
+            title = { Text("رفض الطبيب وإعادة الشغل (Doctor Rejection)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("اختر سبب الرفض:", color = TextSecondary, fontSize = 12.sp)
+                    standardReasons.forEach { reason ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedReasonCategory = reason }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedReasonCategory == reason,
+                                onClick = { selectedReasonCategory = reason }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(reason, color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    if (selectedReasonCategory == "Other") {
+                        OutlinedTextField(
+                            value = customReasonInput,
+                            onValueChange = { customReasonInput = it },
+                            label = { Text("توضيح سبب الرفض") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val finalReason = if (selectedReasonCategory == "Other") customReasonInput.ifBlank { "Other" } else selectedReasonCategory
+                        showRejectDialog = false
+                        onDoctorReject(finalReason)
+                    }
+                ) {
+                    Text("تأكيد الرفض (Reject)", color = Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRejectDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // RETURN TO LAB DIALOG
+    if (showReturnDialog) {
+        AlertDialog(
+            onDismissRequest = { showReturnDialog = false },
+            title = { Text("إرجاع الشغل للمعمل (Return to Lab)") },
+            text = {
+                OutlinedTextField(
+                    value = returnReasonInput,
+                    onValueChange = { returnReasonInput = it },
+                    label = { Text("سبب الإرجاع (Return Reason)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val reason = returnReasonInput.ifBlank { "Adjustment requested" }
+                        showReturnDialog = false
+                        onReturnToLab(reason)
+                    }
+                ) {
+                    Text("تأكيد الإرجاع", color = Gold, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReturnDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // EDIT LAB FEE DIALOG
+    if (showFeeEditDialog) {
+        AlertDialog(
+            onDismissRequest = { showFeeEditDialog = false },
+            title = { Text("تعديل رسوم المعمل (Lab Fee)") },
+            text = {
+                OutlinedTextField(
+                    value = feeInput,
+                    onValueChange = { feeInput = it },
+                    label = { Text("مبلغ رسوم المعمل (EGP)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val fee = if (feeInput.isBlank()) null else feeInput.toDoubleOrNull()
+                        showFeeEditDialog = false
+                        onUpdateLabFee(fee)
+                    }
+                ) {
+                    Text("حفظ المالي", color = Cyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeeEditDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // EDIT FIELDS DIALOG
+    if (showEditFieldsDialog) {
+        var editLabName by remember { mutableStateOf(order.labName) }
+        var editLabPhone by remember { mutableStateOf(order.labPhone) }
+        var editWorkType by remember { mutableStateOf(order.workType) }
+        var editUnits by remember { mutableStateOf(order.units.toString()) }
+        var editTeeth by remember { mutableStateOf(order.toothNumbers) }
+        var editShade by remember { mutableStateOf(order.shade) }
+
+        AlertDialog(
+            onDismissRequest = { showEditFieldsDialog = false },
+            title = { Text("تعديل بيانات طلب المعمل") },
+            text = {
+                val isProcedureLinked = !order.procedureId.isNullOrBlank()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isProcedureLinked) {
+                        Text(
+                            "ملاحظة: تفاصيل الوصفة الطبية مرتبطة بعيادة التركيبات ولا يمكن تعديلها من هنا.",
+                            color = Gold,
+                            fontSize = 11.sp
+                        )
+                    }
+                    OutlinedTextField(value = editWorkType, onValueChange = { editWorkType = it }, label = { Text("Work Type") }, enabled = !isProcedureLinked)
+                    OutlinedTextField(value = editLabName, onValueChange = { editLabName = it }, label = { Text("Lab Name") })
+                    OutlinedTextField(value = editLabPhone, onValueChange = { editLabPhone = it }, label = { Text("Lab Phone") })
+                    OutlinedTextField(value = editTeeth, onValueChange = { editTeeth = it }, label = { Text("Tooth Numbers") }, enabled = !isProcedureLinked)
+                    OutlinedTextField(value = editShade, onValueChange = { editShade = it }, label = { Text("Shade") }, enabled = !isProcedureLinked)
+                    OutlinedTextField(value = editUnits, onValueChange = { editUnits = it }, label = { Text("Units") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !isProcedureLinked)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEditFieldsDialog = false
+                        onUpdateOrderFields(
+                            editLabName,
+                            editLabPhone,
+                            editWorkType,
+                            editUnits.toIntOrNull() ?: 1,
+                            editTeeth,
+                            editShade,
+                            order.expectedDate
+                        )
+                    }
+                ) {
+                    Text("حفظ التعديلات", color = Cyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditFieldsDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+}

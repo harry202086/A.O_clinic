@@ -1,0 +1,108 @@
+package com.aoclinic.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.aoclinic.ui.theme.*
+
+enum class SyncStateIndicator {
+    SAVED_LOCALLY,
+    SYNCING,
+    SYNCED,
+    NEEDS_ATTENTION
+}
+
+@Composable
+fun SyncStatusBanner(state: SyncStateIndicator, modifier: Modifier = Modifier) {
+    val (bgColor, textColor, text, icon) = when (state) {
+        SyncStateIndicator.SAVED_LOCALLY -> Quad(Layer2, TextSecondary, "Saved locally", Icons.Rounded.CloudOff)
+        SyncStateIndicator.SYNCING -> Quad(CyanDim, Cyan, "Syncing changes...", Icons.Rounded.Sync)
+        SyncStateIndicator.SYNCED -> Quad(GreenDim, Green, "All changes synced", Icons.Rounded.CloudDone)
+        SyncStateIndicator.NEEDS_ATTENTION -> Quad(RedDim, Red, "Sync needs attention", Icons.Rounded.Error)
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = bgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, null, tint = textColor, modifier = Modifier.size(16.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = textColor,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun OfflineBanner(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = RedDim
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Rounded.WifiOff, null, tint = Red, modifier = Modifier.size(16.dp))
+            Text(
+                text = "Offline Mode — Local changes saved",
+                style = MaterialTheme.typography.labelSmall,
+                color = Red,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun GlobalLoadingState(message: String = "Loading...", modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(color = Cyan)
+            Text(message, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+fun GlobalEmptyState(title: String, subtitle: String = "", modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(32.dp)) {
+            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+fun SessionErrorState(message: String = "Session resolution failed. Please re-authenticate.", onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(32.dp)) {
+            Icon(Icons.Rounded.Warning, null, tint = Red, modifier = Modifier.size(48.dp))
+            Text(message, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Cyan)) {
+                Text("Retry / Re-login", color = Ink)
+            }
+        }
+    }
+}
+
+data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

@@ -1,0 +1,1476 @@
+package com.aoclinic.ui.screens.patient
+
+import android.util.Log
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.VisitEntity
+import com.aoclinic.data.db.PatientEntity
+import com.aoclinic.data.db.PatientAllergyEntity
+import com.aoclinic.data.db.PatientConditionEntity
+import com.aoclinic.ui.screens.PatientProfileUiEvent
+import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PatientFinance
+import com.aoclinic.domain.*
+import com.aoclinic.system.IdGenerator
+import com.aoclinic.ui.screens.ActiveEncounterUiModel
+import com.aoclinic.ui.screens.patient.components.LegacyIntakeCard
+import com.aoclinic.ui.screens.EncounterResolutionStatus
+import com.aoclinic.ui.screens.PatientProfileVm
+import com.aoclinic.ui.components.*
+import com.aoclinic.ui.theme.*
+import compose.icons.FontAwesomeIcons
+import compose.icons.fontawesomeicons.Solid
+import compose.icons.fontawesomeicons.solid.Tooth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClinicalTab(
+    vm: PatientProfileVm,
+    isDoctor: Boolean = true,
+    onOpenChart: () -> Unit,
+    onOpenProcedure: (String, Int, String) -> Unit,
+    onAddPayment: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val uiState by vm.uiState.collectAsState()
+    val patient by vm.patient.collectAsState()
+    val allRecords by vm.allRecords.collectAsState()
+    val longitudinalSummary by vm.longitudinalSummary.collectAsState()
+    val canEditClinical by vm.canEditClinical.collectAsState()
+    val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
+    val scope = rememberCoroutineScope()
+    
+    var showAddAllergy by remember { mutableStateOf(false) }
+    var showAddMedication by remember { mutableStateOf(false) }
+    var showAddCondition by remember { mutableStateOf(false) }
+    var showAddRisk by remember { mutableStateOf(false) }
+    var showAddSurgery by remember { mutableStateOf(false) }
+    var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
+    var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
+
+    var showVisitDialog by remember { mutableStateOf(false) }
+    var selectedEncounterForDetails by remember { mutableStateOf<VisitWithCalculatedFinance?>(null) }
+    var encounterDetailsSheetOpen by remember { mutableStateOf(false) }
+
+    var chartSelectedTooth by remember { mutableStateOf<Int?>(null) }
+    var chartContextSheetOpen by remember { mutableStateOf(false) }
+    var chartSymptomsSheetOpen by remember { mutableStateOf(false) }
+    var chartProcPickerOpen by remember { mutableStateOf(false) }
+
+    var chartComplaintSheetOpen by remember { mutableStateOf(false) }
+    var pendingTooth by remember { mutableStateOf<Int?>(null) }
+    var pendingProcType by remember { mutableStateOf<ProcedureType?>(null) }
+    var complaintText by remember { mutableStateOf("") }
+
+    val onOpenProcedureInternal: (Int, ProcedureType) -> Unit = { tooth, type ->
+        pendingTooth = tooth
+        pendingProcType = type
+        complaintText = ""
+        chartComplaintSheetOpen = true
+    }
+
+    val proceedWithProcedure: () -> Unit = proceed@{
+        val tooth = pendingTooth ?: return@proceed
+        val type = pendingProcType ?: return@proceed
+        chartComplaintSheetOpen = false
+        Log.d("AO_FORENSIC_B1_VISIT", "proceedWithProcedure CANONICAL RESOLVER START tooth=$tooth type=${type.name} timestamp=${System.currentTimeMillis()}")
+        
+        scope.launch(Dispatchers.IO) {
+            val res = vm.resolveOrCreateActiveVisit()
+            if (res is AppResult.Success) {
+                val visit = res.data
+                if (complaintText.isNotBlank()) {
+                    vm.upsertVisit(visit.copy(complaint = complaintText, updatedAt = System.currentTimeMillis()))
+                }
+                withContext(Dispatchers.Main) {
+                    Log.d("AO_FORENSIC_B1_VISIT", "proceedWithProcedure onOpenProcedure WITH CANONICAL RESOLVED VISIT: ${visit.id}")
+                    onOpenProcedure(visit.id, tooth, type.name)
+                }
+            } else {
+                Log.e("AO_FORENSIC_B1_VISIT", "proceedWithProcedure CANONICAL RESOLVER FAILED")
+            }
+        }
+    }
+
+    Log.d("AO_FORENSIC_B1_UI", "PatientClinicalTab compose allRecords.size=${allRecords.size} Tooth#16 match=${allRecords.find { it.toothNumber == 16 }?.id} procedureType=${allRecords.find { it.toothNumber == 16 }?.procedureType} timestamp=${System.currentTimeMillis()}")
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 100.dp)
+        ) {
+            // -1.5 SMART MEDICAL RISK ALERT BANNER
+            item {
+                SmartRiskBannerBar(
+                    summary = longitudinalSummary,
+                    patientName = patient?.name ?: "",
+                    patientPhone = patient?.phone ?: ""
+                )
+            }
+
+            // -1. LONGITUDINAL SUMMARY CARD
+            item {
+                PatientLongitudinalSummaryCard(
+                    summary = longitudinalSummary,
+                    canEdit = canEditClinical && isDoctor,
+                    onAddAllergy = { showAddAllergy = true },
+                    onAddMedication = { showAddMedication = true },
+                    onAddCondition = { showAddCondition = true },
+                    onAddRisk = { showAddRisk = true },
+                    onAddSurgery = { showAddSurgery = true },
+                    onVerifyAllergy = { allergyId -> vm.verifyAllergy(allergyId) },
+                    onRefuteAllergy = { allergyId -> vm.refuteAllergy(allergyId) },
+                    onDeactivateAllergy = { allergyId -> vm.deactivateAllergy(allergyId) },
+                    onEditAllergy = { alg -> editingAllergy = alg },
+                    onVerifyCondition = { condId -> vm.verifyCondition(condId) },
+                    onRefuteCondition = { condId -> vm.refuteCondition(condId) },
+                    onResolveCondition = { condId -> vm.resolveCondition(condId) },
+                    onInactivateCondition = { condId -> vm.inactivateCondition(condId) },
+                    onReactivateCondition = { condId -> vm.reactivateCondition(condId) },
+                    onEditCondition = { cond -> editingCondition = cond }
+                )
+            }
+
+            // -0.5. LEGACY INTAKE INFORMATION — UNVERIFIED
+            item {
+                LegacyIntakeCard(patient = patient, isDoctor = isDoctor)
+            }
+
+            // 0. TODAY'S ACTIVE ENCOUNTER CARD
+            item {
+                ActiveEncounterCard(
+                    activeEncounter = uiState.activeEncounter,
+                    patientFinance = uiState.finance,
+                    isDoctor = isDoctor,
+                    onOpenDetails = { encounter ->
+                        selectedEncounterForDetails = encounter
+                        encounterDetailsSheetOpen = true
+                    },
+                    onFinalizeEncounter = { visitId ->
+                        vm.finalizeVisit(visitId)
+                    }
+                )
+            }
+
+            // A. MINI TOOTH CHART
+            if (isDoctor) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(GlassDesign.SurfaceColor)
+                            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(20.dp))
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = strings.dental_chart, fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 14.sp)
+                            Text(
+                                text = strings.open_chart,
+                                color = AOColors.AccentBlue,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { onOpenChart() }
+                            )
+                        }
+                        
+                        Spacer(Modifier.height(16.dp))
+                        
+                        val chartType = getChartTypeByAge(uiState.patient?.age ?: 30)
+                        
+                        MiniToothChart(
+                            records = allRecords,
+                            activeCases = uiState.treatmentCases,
+                            selectedTooth = chartSelectedTooth,
+                            chartType = chartType,
+                            onToothClick = { toothNum -> 
+                                chartSelectedTooth = toothNum
+                                chartContextSheetOpen = true
+                            }
+                        )
+                    }
+                }
+            }
+
+            // C. PROCEDURES LIST
+            if (allRecords.isEmpty()) {
+                item {
+                    if (isDoctor) {
+                        EmptyState(emoji = "🦷", title = strings.no_procedures,
+                            actionLabel = strings.no_procedures_action, onAction = onOpenChart)
+                    } else {
+                        EmptyState(emoji = "🦷", title = strings.no_procedures)
+                    }
+                }
+            } else {
+                val recordsByVisit = allRecords.groupBy { it.visitId }
+                recordsByVisit.forEach { (visitId, records) ->
+                    item {
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                            Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = "Visit #${visitId.take(4)}", fontSize = 10.sp, color = TextSecondary)
+                        }
+                    }
+                    items(records) { record ->
+                        Surface(
+                            onClick = {
+                                if (isDoctor) {
+                                    onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name)
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = GlassDesign.SurfaceColor,
+                            border = BorderStroke(0.5.dp, Color.White.copy(0.05f)),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    val procColor = getProcedureColorForType(record.procedureType)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .background(procColor, CircleShape)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Tooth #${record.toothNumber} · ${record.procedureType.name.replace("_", " ")}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        val summaryText = formatRecordDetailsSummary(record, isArabic)
+                                        if (summaryText.isNotBlank()) {
+                                            Text(
+                                                text = summaryText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    StatusBadge(
+                                        style = when (record.status) {
+                                            RecordStatus.COMPLETED -> BadgeStyle.COMPLETED
+                                            RecordStatus.CANCELLED -> BadgeStyle.CANCELLED
+                                            else -> BadgeStyle.IN_PROGRESS
+                                        },
+                                        label = record.status.name
+                                    )
+                                    if (record.status == RecordStatus.CANCELLED) {
+                                        Spacer(Modifier.height(4.dp))
+                                        TextButton(
+                                            onClick = { vm.onEvent(PatientProfileUiEvent.ReactivateProcedure(record.id)) },
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Text("Reactivate", color = Cyan, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── ENCOUNTER DETAILS SHEET ──
+    if (encounterDetailsSheetOpen && selectedEncounterForDetails != null) {
+        EncounterDetailsBottomSheet(
+            encounterWithFinance = selectedEncounterForDetails!!,
+            patientFinance = uiState.finance,
+            matchedAppointment = uiState.activeEncounter.matchedAppointment,
+            isDoctor = isDoctor,
+            onDismiss = { encounterDetailsSheetOpen = false },
+            onSave = { updatedVisit ->
+                vm.upsertVisit(updatedVisit)
+            }
+        )
+    }
+
+    if (showVisitDialog) {
+        AlertDialog(
+            onDismissRequest = { showVisitDialog = false },
+            containerColor = GlassDesign.BackgroundColor,
+            title = { Text(if (LocalStrings.current == ArabicStrings) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = Color.White) },
+            text = { Text(if (LocalStrings.current == ArabicStrings) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = TextSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showVisitDialog = false
+                    onOpenChart()
+                }) {
+                    Text(if (LocalStrings.current == ArabicStrings) "متابعة" else "Continue", color = AOColors.AccentBlue)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showVisitDialog = false
+                    val openVisit = uiState.visitsWithFinance.firstOrNull { !it.visit.isClosed }
+                    if (openVisit != null) {
+                        scope.launch(Dispatchers.IO) {
+                            vm.finalizeVisit(openVisit.visit.id)
+                            val res = vm.resolveOrCreateActiveVisit()
+                            if (res is AppResult.Success) {
+                                withContext(Dispatchers.Main) {
+                                    onOpenChart()
+                                }
+                            }
+                        }
+                    } else {
+                        onOpenChart()
+                    }
+                }) {
+                    Text(if (LocalStrings.current == ArabicStrings) "جديدة" else "Start New", color = AOColors.Error)
+                }
+            }
+        )
+    }
+
+    // ── SHEET 1: TOOTH INSPECTOR SHEET ──
+    if (chartContextSheetOpen && chartSelectedTooth != null) {
+        val toothNum = chartSelectedTooth!!
+        com.aoclinic.ui.components.map.ToothInspectorSheet(
+            toothNumber = toothNum,
+            records = allRecords,
+            canonicalFindings = uiState.canonicalFindings,
+            canonicalToothStates = uiState.canonicalToothStates,
+            onOpenProcedure = { visitId, tNum, procType ->
+                onOpenProcedure(visitId, tNum, procType)
+            },
+            onAddProcedure = { tNum, _ ->
+                chartSelectedTooth = tNum
+                chartProcPickerOpen = true
+            },
+            onChartCaries = { tNum, surfaces, notes ->
+                vm.chartCariesFinding(tNum, surfaces, notes)
+            },
+            onChartMissing = { tNum ->
+                vm.chartMissingCondition(tNum)
+            },
+            onChartExistingResto = { tNum, mat, surfaces, notes ->
+                vm.chartExistingRestorationCondition(tNum, mat, surfaces, notes)
+            },
+            onEditFinding = { findingId, tNum, surfaces, notes ->
+                vm.chartCariesFinding(tNum, surfaces, notes, existingId = findingId)
+            },
+            onEditCondition = { stateId, tNum, mat, surfaces, notes ->
+                vm.chartExistingRestorationCondition(tNum, mat, surfaces, notes, existingId = stateId)
+            },
+            onDismiss = { chartContextSheetOpen = false }
+        )
+    }
+
+    // ── SHEET 2: SYMPTOMS / DIAGNOSIS ──
+    if (chartSymptomsSheetOpen && chartSelectedTooth != null) {
+        val toothNum = chartSelectedTooth!!
+        val currentSymptoms = remember(toothNum) { vm.getSymptomsForTooth(toothNum) }
+        var painLevel by remember { mutableStateOf(currentSymptoms.painLevel) }
+        var diagnosisText by remember { mutableStateOf(currentSymptoms.diagnosis) }
+
+        ModalBottomSheet(
+            onDismissRequest = { chartSymptomsSheetOpen = false },
+            containerColor = GlassDesign.BackgroundColor,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    if (strings == ArabicStrings) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
+                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 18.sp
+                )
+
+                // Pain Level Slider
+                Text(
+                    if (strings == ArabicStrings) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
+                    color = if (painLevel > 6) AOColors.Error else TextSecondary,
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp
+                )
+                Slider(
+                    value = painLevel.toFloat(),
+                    onValueChange = { painLevel = it.toInt() },
+                    valueRange = 0f..10f,
+                    steps = 9,
+                    colors = SliderDefaults.colors(
+                        thumbColor = if (painLevel > 6) AOColors.Error else AOColors.AccentBlue,
+                        activeTrackColor = if (painLevel > 6) AOColors.Error else AOColors.AccentBlue
+                    )
+                )
+
+                // Diagnosis Input
+                SmartTextField(
+                    value = diagnosisText,
+                    onValueChange = { diagnosisText = it },
+                    label = if (strings == ArabicStrings) "التشخيص التشريحي" else "Diagnosis"
+                )
+
+                AOClinicButton(
+                    text = strings.save,
+                    icon = Icons.Rounded.Check,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        vm.saveToothSymptoms(toothNum, ToothSymptoms(painLevel = painLevel, diagnosis = diagnosisText))
+                        chartSymptomsSheetOpen = false
+                    }
+                )
+            }
+        }
+    }
+
+    // ── SHEET 3: PROCEDURE PICKER ──
+    if (chartProcPickerOpen && chartSelectedTooth != null) {
+        val toothNum = chartSelectedTooth!!
+        var procSearch by remember { mutableStateOf("") }
+
+        ModalBottomSheet(
+            onDismissRequest = { chartProcPickerOpen = false },
+            containerColor = GlassDesign.BackgroundColor,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp)
+            ) {
+                Text(
+                    if (strings == ArabicStrings) "اختر الإجراء للسن #$toothNum" else "Select Procedure for Tooth #$toothNum",
+                    Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 16.sp
+                )
+
+                SmartTextField(
+                    value = procSearch,
+                    onValueChange = { procSearch = it },
+                    label = if (strings == ArabicStrings) "بحث عن إجراء..." else "Search Procedure...",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+
+                val filtered = ProcedureType.entries.filter {
+                    it != ProcedureType.CARIES && it != ProcedureType.MISSING &&
+                    it != ProcedureType.EXISTING_PROSTHO && it != ProcedureType.EXISTING_RESTO &&
+                    (procSearch.isBlank() || it.name.contains(procSearch, ignoreCase = true))
+                }
+
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 400.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filtered) { type ->
+                        val procColor = getProcedureColorForType(type)
+                        Surface(
+                            onClick = {
+                                chartProcPickerOpen = false
+                                onOpenProcedureInternal(toothNum, type)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(0.04f),
+                            border = BorderStroke(1.dp, Color.White.copy(0.08f))
+                        ) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp, 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(10.dp)
+                                        .background(procColor, CircleShape)
+                                )
+                                Text(
+                                    type.name.replace("_", " "),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── SHEET 4: COMPLAINT BEFORE PROCEDURE ──
+    if (chartComplaintSheetOpen && pendingTooth != null && pendingProcType != null) {
+        val tooth = pendingTooth!!
+        val type = pendingProcType!!
+
+        ModalBottomSheet(
+            onDismissRequest = { chartComplaintSheetOpen = false },
+            containerColor = GlassDesign.BackgroundColor,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    if (strings == ArabicStrings) "الشكوى الرئيسية لليوم" else "Chief Complaint for Today",
+                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 18.sp
+                )
+                Text(
+                    if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
+                    color = AOColors.AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                )
+
+                SmartTextField(
+                    value = complaintText,
+                    onValueChange = { complaintText = it },
+                    label = if (strings == ArabicStrings) "الشكوى الرئيسية (اختياري)" else "Chief Complaint (Optional)",
+                    minLines = 2
+                )
+
+                AOClinicButton(
+                    text = if (strings == ArabicStrings) "متابعة الشاشة السريرية" else "Continue to Procedure Screen",
+                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = proceedWithProcedure
+                )
+            }
+        }
+    }
+
+    if (showAddAllergy) {
+        AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction ->
+            vm.addAllergy(allergen, type, severity, reaction)
+            showAddAllergy = false
+        }
+    }
+    if (showAddMedication) {
+        AddMedicationDialog(onDismiss = { showAddMedication = false }) { name, dose, freq, ind ->
+            vm.addMedication(name, dose, freq, ind)
+            showAddMedication = false
+        }
+    }
+    if (showAddCondition) {
+        AddConditionDialog(
+            isSubmitting = isConditionSubmitting,
+            onDismiss = { if (!isConditionSubmitting) showAddCondition = false }
+        ) { name, severity, notes ->
+            vm.addCondition(name, severity, notes)
+            showAddCondition = false
+        }
+    }
+    if (editingCondition != null) {
+        EditConditionDialog(
+            condition = editingCondition!!,
+            isSubmitting = isConditionSubmitting,
+            onDismiss = { if (!isConditionSubmitting) editingCondition = null }
+        ) { name, severity, notes ->
+            vm.modifyCondition(editingCondition!!.id, name, severity, notes)
+            editingCondition = null
+        }
+    }
+    if (showAddRisk) {
+        AddRiskDialog(onDismiss = { showAddRisk = false }) { name, severity, notes ->
+            vm.addRisk(name, severity, notes)
+            showAddRisk = false
+        }
+    }
+    if (showAddSurgery) {
+        AddSurgeryDialog(onDismiss = { showAddSurgery = false }) { procName, age, facility, notes ->
+            vm.addSurgery(procName, age, facility, notes)
+            showAddSurgery = false
+        }
+    }
+    if (editingAllergy != null) {
+        EditAllergyDialog(
+            allergy = editingAllergy!!,
+            onDismiss = { editingAllergy = null }
+        ) { allergen, type, severity, reaction ->
+            vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction)
+            editingAllergy = null
+        }
+    }
+}
+
+fun formatRecordDetailsSummary(record: ToothRecordEntity, isArabic: Boolean): String {
+    if (record.detailsJson.isBlank() || record.detailsJson == "{}") return ""
+    return try {
+        val details = ProcedureDetails.parse(record.detailsJson, record.procedureType)
+        when (details) {
+            is ProcedureDetails.RctDetails -> {
+                when (record.procedureType) {
+                    ProcedureType.VITAL_PULP_THERAPY -> {
+                        val vptMat = details.vptMaterial.takeIf { it.isNotBlank() } ?: ""
+                        val expType = details.exposureType.takeIf { it.isNotBlank() } ?: ""
+                        listOf(vptMat, expType, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+                    }
+                    ProcedureType.APEXIFICATION -> {
+                        val statusStr = details.apexStatus.takeIf { it.isNotBlank() } ?: ""
+                        val protocolStr = details.apexProtocol.takeIf { it.isNotBlank() } ?: ""
+                        val mtaStr = if (details.mtaPlacementDone) "MTA Plug" else ""
+                        listOf(statusStr, protocolStr, mtaStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+                    }
+                    else -> { // RCT & Retreatment
+                        val canalsStr = if (details.canals.isNotEmpty()) {
+                            val activeCanals = details.canals.filter { it.workingLengthMm.isNotBlank() }
+                            if (activeCanals.isNotEmpty()) {
+                                activeCanals.joinToString(", ") { "${it.name}: ${it.workingLengthMm}mm" }
+                            } else {
+                                details.canals.joinToString(", ") { it.name }
+                            }
+                        } else ""
+                        val postStr = details.postAndCore?.takeIf { it.done && it.postType.isNotBlank() }?.let { "Post: ${it.postType}" } ?: ""
+                        listOf(canalsStr, postStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+                    }
+                }
+            }
+            is ProcedureDetails.FillingDetails -> {
+                val surfStr = if (details.surfaces.isNotEmpty()) details.surfaces.joinToString("") else ""
+                val matStr = details.material.name
+                val shadeStr = details.shade.takeIf { it.isNotBlank() }?.let { "Shade $it" } ?: ""
+                listOf(matStr, surfStr, shadeStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            is ProcedureDetails.ExtractionDetails -> {
+                details.notes
+            }
+            is ProcedureDetails.ProsthodonticDetails -> {
+                val matStr = details.material.name
+                val shadeStr = details.shade.takeIf { it.isNotBlank() }?.let { "Shade $it" } ?: ""
+                listOf(matStr, shadeStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            is ProcedureDetails.ScalingDetails -> {
+                details.notes
+            }
+            is ProcedureDetails.PrescriptionDetails -> {
+                val drugsStr = details.drugs.joinToString(", ") { "${it.name} (${it.dose})" }
+                listOf(drugsStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            else -> ""
+        }
+    } catch (_: Exception) {
+        ""
+    }
+}
+
+@Composable
+fun ToothActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(0.04f),
+        border = BorderStroke(1.dp, Color.White.copy(0.08f))
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tint.copy(0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
+                Text(subtitle, color = TextSecondary, fontSize = 11.sp)
+            }
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = TextTertiary, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+fun ActiveEncounterCard(
+    activeEncounter: ActiveEncounterUiModel,
+    patientFinance: PatientFinance,
+    isDoctor: Boolean,
+    onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
+    onFinalizeEncounter: (String) -> Unit
+) {
+    val isArabic = (LocalStrings.current == ArabicStrings) || (LocalStrings.current.save == "حفظ")
+    val sdf = remember { SimpleDateFormat("hh:mm a", Locale.ENGLISH) }
+
+    when (activeEncounter.status) {
+        EncounterResolutionStatus.ACTIVE -> {
+            val encounter = activeEncounter.activeVisitWithFinance ?: return
+            val visit = encounter.visit
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(GlassDesign.SurfaceColor)
+                    .border(0.5.dp, Color.White.copy(0.08f), RoundedCornerShape(20.dp)),
+                color = Color.Transparent
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    // Header Row
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(AOColors.AccentBlue.copy(0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MedicalServices,
+                                    contentDescription = null,
+                                    tint = AOColors.AccentBlue,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = if (isArabic) "المقابلة السريرية لليوم" else "Today's Active Encounter",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = if (isArabic) "مقابلة نشطة لليوم" else "Clinical Encounter",
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            // Details Action Button
+                            TextButton(
+                                onClick = { onOpenDetails(encounter) },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Notes,
+                                    contentDescription = null,
+                                    tint = AOColors.AccentBlue,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = if (isArabic) "التفاصيل" else "Details",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AOColors.AccentBlue
+                                )
+                            }
+
+                            // Compact Indicator Badge
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AOColors.Success.copy(0.12f),
+                                border = BorderStroke(0.5.dp, AOColors.Success.copy(0.3f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(AOColors.Success)
+                                    )
+                                    Text(
+                                        text = if (isArabic) "نشطة" else "ACTIVE",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AOColors.Success,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Context & Start Time Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (activeEncounter.matchedAppointment != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.EventNote,
+                                    contentDescription = null,
+                                    tint = AOColors.Warning,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (isArabic) "موعد اليوم: ${sdf.format(Date(activeEncounter.matchedAppointment.date))}" else "Today @ ${sdf.format(Date(activeEncounter.matchedAppointment.date))}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AOColors.Warning
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (isArabic) "بدأت ${sdf.format(Date(visit.visitDate))}" else "Started @ ${sdf.format(Date(visit.visitDate))}",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Chief Complaint Section
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(0.03f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Notes,
+                            contentDescription = null,
+                            tint = TextTertiary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (visit.complaint.isNotBlank()) visit.complaint else (if (isArabic) "لم تُسجل شكوى رئيسية بعد" else "No chief complaint recorded yet"),
+                            fontSize = 12.sp,
+                            color = if (visit.complaint.isNotBlank()) TextPrimary else TextTertiary,
+                            fontWeight = if (visit.complaint.isNotBlank()) FontWeight.Medium else FontWeight.Normal
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Activity Summary & Action Row
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Healing,
+                                    contentDescription = null,
+                                    tint = AOColors.AccentBlue,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (isArabic) "${activeEncounter.totalProceduresCount} إجراءات" else "${activeEncounter.totalProceduresCount} procedures",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Payments,
+                                    contentDescription = null,
+                                    tint = if (patientFinance.debt <= 0.01) AOColors.Success else AOColors.Warning,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                val financeText = if (patientFinance.debt <= 0.01) {
+                                    if (isArabic) "الحساب: مسدد بالكامل ✓" else "Account: Settled ✓"
+                                } else {
+                                    if (isArabic) "مديونية المريض: ${patientFinance.debt.toInt()} ج.م" else "Patient Debt: ${patientFinance.debt.toInt()} EGP"
+                                }
+                                Text(
+                                    text = financeText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        if (isDoctor) {
+                            Surface(
+                                onClick = { onFinalizeEncounter(visit.id) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = AOColors.Error.copy(0.15f),
+                                border = BorderStroke(1.dp, AOColors.Error.copy(0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = AOColors.Error,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (isArabic) "إغلاق المقابلة" else "Close Encounter",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AOColors.Error,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        EncounterResolutionStatus.MULTIPLE_OPEN_AMBIGUOUS -> {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AOColors.Warning.copy(0.06f))
+                    .border(0.5.dp, AOColors.Warning.copy(0.25f), RoundedCornerShape(20.dp)),
+                color = Color.Transparent
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = AOColors.Warning,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم" else "Multiple Open Encounters Exist",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AOColors.Warning
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم. اختر المقابلة المطلوبة قبل المتابعة." else "Multiple open encounters exist for today. Please select or close an encounter before proceeding.",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    activeEncounter.ambiguousVisits.forEach { encounter ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(0.02f))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Encounter #${encounter.visit.id.take(4)} · ${encounter.visit.complaint.ifBlank { "عام" }}",
+                                fontSize = 12.sp,
+                                color = Color.White
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { onOpenDetails(encounter) }) {
+                                    Text(
+                                        text = if (isArabic) "التفاصيل" else "Details",
+                                        color = AOColors.AccentBlue,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (isDoctor) {
+                                    TextButton(onClick = { onFinalizeEncounter(encounter.visit.id) }) {
+                                        Text(
+                                            text = if (isArabic) "إغلاق" else "Close",
+                                            color = AOColors.Error,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        EncounterResolutionStatus.NO_ACTIVE_ENCOUNTER -> {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(0.02f))
+                    .border(0.5.dp, Color.White.copy(0.06f), RoundedCornerShape(16.dp)),
+                color = Color.Transparent
+            ) {
+                Row(
+                    Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(0.05f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = TextTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = if (isArabic) "لا توجد مقابلة نشطة" else "No Active Encounter",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (isArabic) "سيتم إنشاء مقابلة تلقائيًا عند بدء أول إجراء سريري." else "An encounter will be created automatically upon starting the first clinical procedure.",
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EncounterDetailsBottomSheet(
+    encounterWithFinance: VisitWithCalculatedFinance,
+    patientFinance: PatientFinance,
+    matchedAppointment: AppointmentEntity?,
+    isDoctor: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (VisitEntity) -> Unit
+) {
+    val isArabic = (LocalStrings.current == ArabicStrings) || (LocalStrings.current.save == "حفظ")
+    val visit = encounterWithFinance.visit
+    val isReadOnly = visit.isClosed || !isDoctor
+
+    var complaint by remember(visit.id) { mutableStateOf(visit.complaint) }
+    var notes by remember(visit.id) { mutableStateOf(visit.notes) }
+    var treatmentPlan by remember(visit.id) { mutableStateOf(visit.treatmentPlan) }
+    var prescription by remember(visit.id) { mutableStateOf(visit.prescription) }
+
+    val sdf = remember { SimpleDateFormat("dd/MM/yyyy · hh:mm a", Locale.ENGLISH) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = GlassDesign.BackgroundColor,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        tonalElevation = 0.dp,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AOColors.AccentBlue.copy(0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MedicalServices,
+                            contentDescription = null,
+                            tint = AOColors.AccentBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = if (isArabic) "تفاصيل المقابلة السريرية" else "Encounter Details",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            fontSize = 18.sp
+                        )
+                        Text(
+                            text = sdf.format(Date(visit.visitDate)),
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                StatusBadge(
+                    style = if (visit.isClosed) BadgeStyle.COMPLETED else BadgeStyle.IN_PROGRESS,
+                    label = if (visit.isClosed) (if (isArabic) "مغلقة" else "CLOSED") else (if (isArabic) "نشطة" else "ACTIVE")
+                )
+            }
+
+            HorizontalDivider(color = Color.White.copy(0.08f))
+
+            if (matchedAppointment != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.EventNote,
+                        contentDescription = null,
+                        tint = AOColors.Warning,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (isArabic) "موعد مرتبط: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}"
+                        else "Appointment: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}",
+                        color = AOColors.Warning,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Chief Complaint
+            SmartTextField(
+                value = complaint,
+                onValueChange = { complaint = it },
+                label = if (isArabic) "الشكوى الرئيسية (Chief Complaint)" else "Chief Complaint",
+                readOnly = isReadOnly,
+                minLines = 2
+            )
+
+            // Clinical Notes
+            SmartTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = if (isArabic) "الملاحظات السريرية (Clinical Notes)" else "Clinical Notes",
+                readOnly = isReadOnly,
+                minLines = 3
+            )
+
+            // Treatment Plan
+            SmartTextField(
+                value = treatmentPlan,
+                onValueChange = { treatmentPlan = it },
+                label = if (isArabic) "خطة العلاج (Treatment Plan)" else "Treatment Plan",
+                readOnly = isReadOnly,
+                minLines = 2
+            )
+
+            // Prescription
+            SmartTextField(
+                value = prescription,
+                onValueChange = { prescription = it },
+                label = if (isArabic) "الروشتة والعلاج (Prescription)" else "Prescription",
+                readOnly = isReadOnly,
+                minLines = 2
+            )
+
+            // Financial Summary Section (Factual & Distinct Boundaries)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(0.03f),
+                border = BorderStroke(0.5.dp, Color.White.copy(0.08f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // 1. Encounter Services
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isArabic) "🦷 خدمات المقابلة" else "Encounter Services",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "${encounterWithFinance.calculatedCost.toInt()} EGP",
+                            style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        )
+                    }
+
+                    // 2. Explicit Encounter Payments
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isArabic) "💰 مدفوعات مرتبطة بالمقابلة" else "Explicit Visit Payments",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        if (encounterWithFinance.calculatedPaid > 0) {
+                            Text(
+                                text = "${encounterWithFinance.calculatedPaid.toInt()} EGP",
+                                style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AOColors.Success)
+                            )
+                        } else {
+                            Text(
+                                text = if (isArabic) "لا توجد دفعة منسوبة للمقابلة مباشرة" else "None explicitly attributed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextTertiary
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(0.05f))
+
+                    // 3. Patient Overall Account Balance
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isArabic) "💳 حساب المريض الإجمالي" else "Patient Account Status",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        if (patientFinance.debt <= 0.01) {
+                            Text(
+                                text = if (isArabic) "مسدد بالكامل ✓" else "Fully Settled ✓",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = AOColors.Success
+                            )
+                        } else {
+                            Text(
+                                text = if (isArabic) "المتبقي على حساب المريض: ${patientFinance.debt.toInt()} ج.م" else "Remaining Patient Debt: ${patientFinance.debt.toInt()} EGP",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = AOColors.Warning
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Action Buttons
+            if (!isReadOnly) {
+                AOClinicButton(
+                    text = if (isArabic) "حفظ التعديلات" else "Save Changes",
+                    icon = Icons.Rounded.Check,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val updated = visit.copy(
+                            complaint = complaint,
+                            notes = notes,
+                            treatmentPlan = treatmentPlan,
+                            prescription = prescription,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        onSave(updated)
+                        onDismiss()
+                    }
+                )
+            } else {
+                Text(
+                    text = if (isArabic) "هذه المقابلة مغلقة (قراءة فقط)." else "This encounter is closed (Read-Only).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextTertiary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
+    if (!isDoctor || patient == null) return
+
+    val legacyItems = remember(patient) {
+        mutableListOf<String>().apply {
+            if (patient.hasDiabetes) add("Diabetes history reported in legacy intake.")
+            if (patient.hasHeartDisease) add("Heart disease history reported in legacy intake.")
+            if (patient.hasHepatitis) add("Hepatitis history reported in legacy intake; subtype unspecified.")
+            if (patient.hasPregnancy) add("Pregnancy was reported in legacy intake; current status not established.")
+            if (patient.hasAllergy) add("Allergy history reported in legacy intake; allergen details unavailable.")
+            if (patient.isOnBloodThinners) add("Blood thinner use reported in legacy intake; current medication status not established.")
+
+            if (patient.medicalHistory.isNotBlank()) add("Medical History: ${patient.medicalHistory}")
+            if (patient.chronicMeds.isNotBlank()) add("Chronic Medications: ${patient.chronicMeds}")
+            if (patient.forbiddenDrugs.isNotBlank()) add("Forbidden Drugs / Contraindications: ${patient.forbiddenDrugs}")
+            if (patient.otherChronicConditions.isNotBlank()) add("Other Chronic Conditions: ${patient.otherChronicConditions}")
+            if (patient.surgicalHistory.isNotBlank()) add("Surgical History: ${patient.surgicalHistory}")
+        }
+    }
+
+    if (legacyItems.isEmpty()) return
+
+    AOClinicCard(containerColor = Layer1) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.History, null, tint = Gold, modifier = Modifier.size(20.dp))
+                Text(
+                    text = "Legacy Intake Information — Unverified",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            HorizontalDivider(color = Color.White.copy(0.05f))
+            Text(
+                text = "The following information comes from historical intake records and has not been clinically verified or reconciled into canonical domain records.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+            Spacer(Modifier.height(4.dp))
+            legacyItems.forEach { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Layer2)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Gold)
+                    )
+                    Text(
+                        text = item,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+    }
+}
