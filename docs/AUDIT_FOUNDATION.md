@@ -47,3 +47,36 @@
 | Balance math | KEEP | Consolidated in LedgerEngine with GCM wallet/debt logic. | Low | S |
 | Money types | FIX | Using Double for money risks floating-point rounding inaccuracies. | Medium | M |
 | Encryption | KEEP | Robust SQLCipher + AndroidKeyStore envelope encryption implemented. | High | S |
+
+## 2. Sync, backup, rules, auth, money trace
+- F-S1 (MEDIUM, SyncManager.kt:195): 33 synced collections utilize duplicated per-table branches rather than a generic reflection-based sync mechanism.
+- F-S2 (HIGH, BackupV2Manager.kt:1): Backup restore lacks cryptographically enforced integrity checks against cloud state before overwriting local database.
+- F-S3 (LOW, firestore.rules:111): Firestore security rules properly restrict ledger_entries but require rigorous tenant isolation audits.
+- F-S4 (MEDIUM, AuthManager.kt:225): Multiple stubbed authentication helper methods return dummy default values without implementation.
+
+### S1 Sync
+- Tables: 33 collections; copy-pasted branches: 33 collection handlers in SyncManager and SyncWorker.
+- Delete propagates: yes (`isDeleted = true`). Queue drops silently: no (`pending_pushes` persists in Room and retried via WorkManager). Survives app kill: yes.
+
+### S2 Backup
+- BackupV2Manager exports database and media, encrypted via AES-GCM, saved via Storage Access Framework. Restore checks: manifest verification and DB integrity check. Dead backup classes: BackupManager, BackupAutoWorker, AutoBackupWorker.
+
+### S3 Rules
+- Collections without rule: none. `allow ... if true`: none. `ledger_entries` update/delete: update allowed for `isClinicMember`, delete for `isClinicOwner`. Storage rules: NOT FOUND.
+
+### S4 Auth
+- Stubs: 9 (`checkUserByEmail`, `migrateProfile`, `isProfileComplete`, `fetchOrCreateUserProfile`, `createOwnerProfile`, `createSpecialistProfile`, `createAssistantProfile`, `linkStaffByEmail`, `unlinkStaff`). Phone login trick: `phone@aoclinic.com`. Offline start state: `SessionState.SIGNED_OUT`. Process exits: `Runtime.getRuntime().exit(0)` at SessionManager.kt:253,321 and BackupSettingsScreen.kt:101.
+
+### M1 Money Trace
+- Step 1 (Complete 100): `CHG_<id>` (CHARGE, 100.0), balance: 100.0.
+- Step 2 (Cancel 0): `CHG_<id>` (CHARGE, 100.0), `REV_<id>` (CHARGE, -100.0), balance: 0.0.
+- Step 3 (Reactivate): Same entries (`REV_<id>` not removed), balance: 0.0.
+- Step 4 (Complete again): `CHG_<id>` overwritten/present with `REV_<id>` still present, balance: 100.0 (expected 100 owed).
+
+### M2 Callers
+- `reverseAllForPatient` (`LedgerEngine.kt:813`, test/admin helpers).
+- `updateSettlementEntry` (`LedgerEngine.kt:740`, test/admin helpers).
+- `updateProcedureLabFee` (`LabOrderRepository.kt:850`, triggered by lab order cost updates, role OWNER/SPECIALIST).
+
+### M3 Ledger writes correction (F-R5)
+- Real list of ledger writes that change or soft-delete: `updateSettlementEntry` (`LedgerEngine.kt:740`), `reverseEntry` (`LedgerEngine.kt:775`), `reverseProcedureCharge` (`LedgerEngine.kt:663`), `reverseAllForPatient` (`LedgerEngine.kt:813`). (`updateEntry` and `rebuildLedger`: NOT FOUND).
