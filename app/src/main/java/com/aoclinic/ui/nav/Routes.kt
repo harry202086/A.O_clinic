@@ -50,6 +50,9 @@ object Routes {
     }
 
     fun resolveProcedureNavigation(visitId: String, tooth: Int, typeStr: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {
+        if (typeStr == "MISSING" || typeStr == "EXISTING_PROSTHO") {
+            return "procedure_view_only"
+        }
         return procedureWorkspace(visitId, tooth, typeStr, units, patientId, appointmentId, recordId, contextId)
     }
 

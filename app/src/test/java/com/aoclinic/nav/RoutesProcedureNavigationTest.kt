@@ -10,12 +10,15 @@ import org.junit.Test
 class RoutesProcedureNavigationTest {
 
     @Test
-    fun testKnownTypesNavigateToWorkspace() {
-        val types = listOf("FILLING", "CROWN", "MISSING", "EXISTING_PROSTHO", "HOSPITAL_REFERRAL", "DRUG_PRESCRIPTION", "RCT", "SCALING")
-        for (typeStr in types) {
-            val route = Routes.resolveProcedureNavigation("v1", 16, typeStr)
-            assertTrue("Expected workspace route for $typeStr but got $route", route.startsWith("procedure_workspace/"))
-        }
+    fun testMissingAndExistingProsthoResolveToViewOnly() {
+        assertEquals("procedure_view_only", Routes.resolveProcedureNavigation("v1", 16, "MISSING"))
+        assertEquals("procedure_view_only", Routes.resolveProcedureNavigation("v1", 16, "EXISTING_PROSTHO"))
+    }
+
+    @Test
+    fun testFillingAndDrugPrescriptionStartWithWorkspace() {
+        assertTrue(Routes.resolveProcedureNavigation("v1", 16, "FILLING").startsWith("procedure_workspace/"))
+        assertTrue(Routes.resolveProcedureNavigation("v1", 16, "DRUG_PRESCRIPTION").startsWith("procedure_workspace/"))
     }
 
     @Test
@@ -25,10 +28,14 @@ class RoutesProcedureNavigationTest {
     }
 
     @Test
-    fun testEveryEnumValueNavigatesToWorkspace() {
+    fun testEveryEnumValueResolution() {
         for (type in ProcedureType.values()) {
             val route = Routes.resolveProcedureNavigation("v1", 16, type.name)
-            assertTrue("Expected workspace route for ${type.name} but got $route", route.startsWith("procedure_workspace/"))
+            if (type.name == "MISSING" || type.name == "EXISTING_PROSTHO") {
+                assertEquals("procedure_view_only", route)
+            } else {
+                assertTrue("Expected workspace route for ${type.name} but got $route", route.startsWith("procedure_workspace/"))
+            }
         }
     }
 

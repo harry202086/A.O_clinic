@@ -35,6 +35,14 @@ fun AppNavGraph(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val handleProcedureNavigation: (String) -> Unit = { route ->
+        if (route == "procedure_view_only") {
+            android.widget.Toast.makeText(context, "Tooth finding (view only)", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            navController.navigate(route)
+        }
+    }
     // مراقبة حالة تسجيل الدخول: إذا خرج المستخدم، انتقل لشاشة الدخول فوراً
     val userProfile by authManager.userProfile.collectAsState()
     LaunchedEffect(userProfile) {
@@ -181,7 +189,7 @@ fun AppNavGraph(
                 },
                 onOpenProcedure = { visitId, tooth, type -> 
                     Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId) timestamp=${System.currentTimeMillis()}")
-                    navController.navigate(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId, appointmentId = appointmentId)) 
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId, appointmentId = appointmentId)) 
                 },
                 onOpenFiles = { id -> navController.navigate("${Routes.PATIENT_GALLERY_FULL}/$id") },
                 onEditPatient = { id -> navController.navigate("${Routes.EDIT_PATIENT}/$id") },
@@ -212,7 +220,7 @@ fun AppNavGraph(
                 patientId = patientId, 
                 onBack = { navController.popBackStack() },
                 onOpenProcedure = { visitId, tooth, type ->
-                    navController.navigate(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId))
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId))
                 },
                 onOpenLab = { pid -> navController.navigate("${Routes.LAB_ORDERS}?patientId=$pid") },
                 onOpenFinance = { pid -> navController.navigate("${Routes.WALLET_STATEMENT}/$pid") },
@@ -263,14 +271,14 @@ fun AppNavGraph(
                 appointmentId = aId,
                 onBack = { navController.popBackStack(Routes.PATIENT_PROFILE, false) },
                 onEditProcedure = { visitId, tooth, type ->
-                    navController.navigate(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = pId, appointmentId = aId))
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = pId, appointmentId = aId))
                 },
                 onAddProcedure = { tooth, type, contextId ->
-                    navController.navigate(Routes.resolveProcedureNavigation(vId, tooth, type, units = tooth.toString(), patientId = pId, appointmentId = aId, contextId = contextId))
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(vId, tooth, type, units = tooth.toString(), patientId = pId, appointmentId = aId, contextId = contextId))
                 },
                 onMultiAddProcedure = { teeth, type, contextId ->
                     val unitsParam = teeth.joinToString(",")
-                    navController.navigate(Routes.resolveProcedureNavigation(vId, teeth.first(), type.name, units = unitsParam, patientId = pId, appointmentId = aId, contextId = contextId))
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(vId, teeth.first(), type.name, units = unitsParam, patientId = pId, appointmentId = aId, contextId = contextId))
                 }
             )
         }

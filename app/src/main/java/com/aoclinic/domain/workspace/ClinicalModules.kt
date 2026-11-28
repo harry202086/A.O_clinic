@@ -56,7 +56,6 @@ class ProsthodonticModule : ClinicalModule {
         ProcedureType.COMPLETE_DENTURE,
         ProcedureType.VENEER,
         ProcedureType.RPD,
-        ProcedureType.EXISTING_PROSTHO,
         ProcedureType.BITE_RAISING,
         ProcedureType.RECEMENTATION,
         ProcedureType.SPLINTING,
