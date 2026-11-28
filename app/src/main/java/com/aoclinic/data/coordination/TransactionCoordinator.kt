@@ -206,6 +206,7 @@ class TransactionCoordinator @Inject constructor(
         refundAmount: Double,
         reason: RefundReason,
         originalChargeAmount: Double = 0.0,
+        retainedAmount: Double = 0.0,
         doctorId: String = "",
         doctorIdActor: String = "SYSTEM",
         doctorNameActor: String = "System Actor"
@@ -222,6 +223,10 @@ class TransactionCoordinator @Inject constructor(
 
                 if (reason == RefundReason.TREATMENT_CANCELLED && procedureIds.isEmpty()) {
                     return@transactionRunner CoordinationResult.Error("Validation failure: TREATMENT_CANCELLED requires selecting at least one procedure.")
+                }
+
+                if (retainedAmount < 0.0) {
+                    return@transactionRunner CoordinationResult.Error("Validation failure: retainedAmount cannot be negative")
                 }
 
                 // PART C: Atomic validation of ALL selected procedure IDs BEFORE any financial mutation
@@ -251,6 +256,7 @@ class TransactionCoordinator @Inject constructor(
                 }
 
                 // 2. Process each resolved clinical procedure
+                var retainedLeft = retainedAmount
                 for (toothRecord in resolvedToothRecords) {
                     val procId = toothRecord.id
                     val existingProc = db.clinicalProcedureDao().getByIdOnce(procId)
@@ -291,13 +297,18 @@ class TransactionCoordinator @Inject constructor(
                     val chargeAmt = if (charges.isNotEmpty()) charges.sumOf { it.amount } else originalChargeAmount
 
                     if (targetLifecycle == ProcedureLifecycle.CANCELLED && chargeAmt > 0.001) {
-                        ledgerEngine.reverseProcedureCharge(
-                            procedureId = procId,
-                            patientId = patientId,
-                            visitId = toothRecord.visitId,
-                            amount = chargeAmt,
-                            doctorId = doctorId
-                        )
+                        val keep = minOf(retainedLeft, chargeAmt)
+                        retainedLeft -= keep
+                        val reverseAmt = chargeAmt - keep
+                        if (reverseAmt > 0.001) {
+                            ledgerEngine.reverseProcedureCharge(
+                                procedureId = procId,
+                                patientId = patientId,
+                                visitId = toothRecord.visitId,
+                                amount = reverseAmt,
+                                doctorId = doctorId
+                            )
+                        }
                     }
 
                     db.auditLogDao().insert(
@@ -344,6 +355,7 @@ class TransactionCoordinator @Inject constructor(
         visitId: String,
         patientId: String,
         originalChargeAmount: Double,
+        retainedAmount: Double = 0.0,
         reason: RefundReason? = null,
         refundAmount: Double = 0.0,
         refundSource: TransactionSource? = null,
@@ -357,6 +369,7 @@ class TransactionCoordinator @Inject constructor(
         refundAmount = refundAmount,
         reason = reason ?: RefundReason.TREATMENT_CANCELLED,
         originalChargeAmount = originalChargeAmount,
+        retainedAmount = retainedAmount,
         doctorId = doctorId,
         doctorIdActor = doctorIdActor,
         doctorNameActor = doctorNameActor

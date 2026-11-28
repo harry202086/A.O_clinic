@@ -7,11 +7,13 @@ import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.domain.ProcedureLifecycle
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.domain.RefundReason
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.MembershipStatus
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SessionState
+import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import io.mockk.*
@@ -19,7 +21,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE)
 class TransactionCoordinatorTest {
 
     private val database = mockk<AppDatabase>(relaxed = true)
@@ -252,5 +262,248 @@ class TransactionCoordinatorTest {
 
         coVerify(exactly = 1) { ledgerEngine.chargeForProcedure("PROC_99", "PAT_99", "VIS_99", 300.0, 50.0, "DOC_1", 50.0, null, any()) }
         coVerify(exactly = 0) { ledgerDao.upsert(any()) }
+    }
+
+    @Test
+    fun testCancelWithRetentionAndCashRefund() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val authManager = mockk<AuthManager>(relaxed = true)
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        every { authManager.userProfile } returns MutableStateFlow(UserProfile(uid = "doc-1", name = "Doctor", clinicId = "clinic-A"))
+        every { authManager.currentUid } returns "doc-1"
+        every { syncManager.deviceId } returns "dev-1"
+        coEvery { syncManager.pushLedgerEntry(any(), any()) } just Runs
+        val realLedgerEngine = LedgerEngine(db, dagger.Lazy { syncManager }, authManager, mockk(relaxed = true))
+
+        db.visitDao().upsert(VisitEntity(id = "VIS_1", clinicId = "clinic-A", patientId = "PAT_1"))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = "PROC_1", visitId = "VIS_1", clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.ACTIVE))
+
+        realLedgerEngine.chargeForProcedure("PROC_1", "PAT_1", "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
+        realLedgerEngine.recordPayment("PAY_1", "PAT_1", "VIS_1", 3000.0, source = TransactionSource.CASH)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "DOC_1",
+                activeClinicId = "clinic-A",
+                role = UserRole.OWNER,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+
+        val coordinator = TransactionCoordinator(
+            db = db,
+            authManager = authManager,
+            sessionManager = sessionManager,
+            ledgerEngine = realLedgerEngine
+        ).apply {
+            transactionRunner = { it() }
+        }
+
+        val result = coordinator.cancelProceduresWithRefund(
+            operationId = "OP_CANC_1",
+            procedureIds = listOf("PROC_1"),
+            patientId = "PAT_1",
+            refundAmount = 2600.0,
+            reason = RefundReason.TREATMENT_CANCELLED,
+            originalChargeAmount = 3000.0,
+            retainedAmount = 400.0,
+            doctorId = "doc_1"
+        )
+
+        assertTrue(result is CoordinationResult.Success)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_1")
+        val fin = realLedgerEngine.calculate("PAT_1", entries)
+        assertEquals(400.0, fin.totalCharged, 0.001)
+        assertEquals(2600.0, fin.totalRefund, 0.001)
+        assertEquals(0.0, fin.walletBalance, 0.001)
+        assertEquals(0.0, fin.paidCredit, 0.001)
+        assertEquals(0.0, fin.debt, 0.001)
+        db.close()
+    }
+
+    @Test
+    fun testCancelWithRetentionAsCredit() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val authManager = mockk<AuthManager>(relaxed = true)
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        every { authManager.userProfile } returns MutableStateFlow(UserProfile(uid = "doc-1", name = "Doctor", clinicId = "clinic-A"))
+        every { authManager.currentUid } returns "doc-1"
+        every { syncManager.deviceId } returns "dev-1"
+        coEvery { syncManager.pushLedgerEntry(any(), any()) } just Runs
+        val realLedgerEngine = LedgerEngine(db, dagger.Lazy { syncManager }, authManager, mockk(relaxed = true))
+
+        db.visitDao().upsert(VisitEntity(id = "VIS_1", clinicId = "clinic-A", patientId = "PAT_1"))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = "PROC_1", visitId = "VIS_1", clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.ACTIVE))
+
+        realLedgerEngine.chargeForProcedure("PROC_1", "PAT_1", "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
+        realLedgerEngine.recordPayment("PAY_1", "PAT_1", "VIS_1", 3000.0, source = TransactionSource.CASH)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "DOC_1",
+                activeClinicId = "clinic-A",
+                role = UserRole.OWNER,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+
+        val coordinator = TransactionCoordinator(
+            db = db,
+            authManager = authManager,
+            sessionManager = sessionManager,
+            ledgerEngine = realLedgerEngine
+        ).apply {
+            transactionRunner = { it() }
+        }
+
+        val result = coordinator.cancelProceduresWithRefund(
+            operationId = "OP_CANC_2",
+            procedureIds = listOf("PROC_1"),
+            patientId = "PAT_1",
+            refundAmount = 0.0,
+            reason = RefundReason.TREATMENT_CANCELLED,
+            originalChargeAmount = 3000.0,
+            retainedAmount = 400.0,
+            doctorId = "doc_1"
+        )
+
+        assertTrue(result is CoordinationResult.Success)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_1")
+        val fin = realLedgerEngine.calculate("PAT_1", entries)
+        assertEquals(400.0, fin.totalCharged, 0.001)
+        assertEquals(2600.0, fin.walletBalance, 0.001)
+        assertEquals(2600.0, fin.paidCredit, 0.001)
+        assertEquals(0.0, fin.debt, 0.001)
+        db.close()
+    }
+
+    @Test
+    fun testCancelWithoutRetentionKeepsOldBehavior() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val authManager = mockk<AuthManager>(relaxed = true)
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        every { authManager.userProfile } returns MutableStateFlow(UserProfile(uid = "doc-1", name = "Doctor", clinicId = "clinic-A"))
+        every { authManager.currentUid } returns "doc-1"
+        every { syncManager.deviceId } returns "dev-1"
+        coEvery { syncManager.pushLedgerEntry(any(), any()) } just Runs
+        val realLedgerEngine = LedgerEngine(db, dagger.Lazy { syncManager }, authManager, mockk(relaxed = true))
+
+        db.visitDao().upsert(VisitEntity(id = "VIS_1", clinicId = "clinic-A", patientId = "PAT_1"))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = "PROC_1", visitId = "VIS_1", clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.ACTIVE))
+
+        realLedgerEngine.chargeForProcedure("PROC_1", "PAT_1", "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
+        realLedgerEngine.recordPayment("PAY_1", "PAT_1", "VIS_1", 3000.0, source = TransactionSource.CASH)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "DOC_1",
+                activeClinicId = "clinic-A",
+                role = UserRole.OWNER,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+
+        val coordinator = TransactionCoordinator(
+            db = db,
+            authManager = authManager,
+            sessionManager = sessionManager,
+            ledgerEngine = realLedgerEngine
+        ).apply {
+            transactionRunner = { it() }
+        }
+
+        val result = coordinator.cancelProceduresWithRefund(
+            operationId = "OP_CANC_3",
+            procedureIds = listOf("PROC_1"),
+            patientId = "PAT_1",
+            refundAmount = 3000.0,
+            reason = RefundReason.TREATMENT_CANCELLED,
+            originalChargeAmount = 3000.0,
+            doctorId = "doc_1"
+        )
+
+        assertTrue(result is CoordinationResult.Success)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_1")
+        val fin = realLedgerEngine.calculate("PAT_1", entries)
+        assertEquals(0.0, fin.totalCharged, 0.001)
+        assertEquals(0.0, fin.walletBalance, 0.001)
+        assertEquals(0.0, fin.debt, 0.001)
+        db.close()
+    }
+
+    @Test
+    fun testCancelNegativeRetentionRejected() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val authManager = mockk<AuthManager>(relaxed = true)
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        every { authManager.userProfile } returns MutableStateFlow(UserProfile(uid = "doc-1", name = "Doctor", clinicId = "clinic-A"))
+        every { authManager.currentUid } returns "doc-1"
+        every { syncManager.deviceId } returns "dev-1"
+        coEvery { syncManager.pushLedgerEntry(any(), any()) } just Runs
+        val realLedgerEngine = LedgerEngine(db, dagger.Lazy { syncManager }, authManager, mockk(relaxed = true))
+
+        db.visitDao().upsert(VisitEntity(id = "VIS_1", clinicId = "clinic-A", patientId = "PAT_1"))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = "PROC_1", visitId = "VIS_1", clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.ACTIVE))
+
+        realLedgerEngine.chargeForProcedure("PROC_1", "PAT_1", "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
+        realLedgerEngine.recordPayment("PAY_1", "PAT_1", "VIS_1", 3000.0, source = TransactionSource.CASH)
+
+        val entriesBefore = db.ledgerDao().forPatientOnce("clinic-A", "PAT_1")
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "DOC_1",
+                activeClinicId = "clinic-A",
+                role = UserRole.OWNER,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+
+        val coordinator = TransactionCoordinator(
+            db = db,
+            authManager = authManager,
+            sessionManager = sessionManager,
+            ledgerEngine = realLedgerEngine
+        ).apply {
+            transactionRunner = { it() }
+        }
+
+        val result = coordinator.cancelProceduresWithRefund(
+            operationId = "OP_CANC_4",
+            procedureIds = listOf("PROC_1"),
+            patientId = "PAT_1",
+            refundAmount = 0.0,
+            reason = RefundReason.TREATMENT_CANCELLED,
+            originalChargeAmount = 3000.0,
+            retainedAmount = -1.0,
+            doctorId = "doc_1"
+        )
+
+        assertTrue(result is CoordinationResult.Error)
+        assertTrue((result as CoordinationResult.Error).message.contains("retainedAmount cannot be negative"))
+
+        val entriesAfter = db.ledgerDao().forPatientOnce("clinic-A", "PAT_1")
+        assertEquals(entriesBefore.size, entriesAfter.size)
+        db.close()
     }
 }
