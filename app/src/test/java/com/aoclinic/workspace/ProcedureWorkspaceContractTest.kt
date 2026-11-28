@@ -349,6 +349,8 @@ class ProcedureWorkspaceContractTest {
         val visitId = "visit-new-mat"
 
         coEvery { encounterRepo.getVisitById(visitId) } returns VisitEntity(id = visitId, patientId = patientId, clinicId = "clinic-A")
+        coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
+        coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { priceRepo.getPricesForProcedure("clinic-A", ProcedureType.FILLING) } returns listOf(
             PriceListEntity(id = "p-1", clinicId = "clinic-A", procedureType = ProcedureType.FILLING, variant = "COMPOSITE", price = 120.0),
