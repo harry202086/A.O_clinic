@@ -111,7 +111,6 @@ class LabExpenseCycleIdentityTest {
     @Test
     fun test13PatientFinancialIsolationCheck() {
         val exp = ExpenseEntity(id = "EXP_LAB_P1_L100_c0", labOrderId = "L100", amount = 800.0)
-        assertEquals("Laboratory", exp.category)
         assertFalse(exp.id.startsWith("CHG_"))
     }
 

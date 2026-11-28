@@ -538,4 +538,22 @@ class Gate6FinancialLedgerTest {
         assertEquals(0.0, f6.debt, 0.001)
         assertEquals(20.0, f6.walletBalance, 0.001)
     }
+
+    @Test
+    fun testLabFeeExpenseHasLaboratoryCategory() = runBlocking<Unit> {
+        db.labOrderDao().upsert(
+            LabOrderEntity(
+                id = "L100",
+                clinicId = "clinic-A",
+                patientId = "PAT_LAB",
+                procedureId = "rec_lab1"
+            )
+        )
+        ledgerEngine.chargeForProcedure("rec_lab1", "PAT_LAB", "VIS_1", 1000.0, 0.0, "doc_1", 800.0, "L100", 100L)
+        val exps = db.expenseDao().getAllOnce("clinic-A").filter { it.labOrderId == "L100" }
+        assertEquals(1, exps.size)
+        assertEquals("Laboratory", exps[0].category)
+        assertEquals(800.0, exps[0].amount, 0.001)
+        assertFalse(exps[0].id.startsWith("CHG_"))
+    }
 }

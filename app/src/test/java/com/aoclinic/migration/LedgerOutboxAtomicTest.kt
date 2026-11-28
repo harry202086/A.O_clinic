@@ -3,7 +3,7 @@ package com.aoclinic.migration
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.aoclinic.data.db.AppDatabase
+import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SyncManager
@@ -45,7 +45,17 @@ class LedgerOutboxAtomicTest {
 
     @Test
     fun testLedgerAndOutboxAtomicityAndRollback() = runBlocking {
-        ledgerEngine.recordRefund("REF_1", "PAT_1", null, 500.0)
+        db.ledgerDao().upsert(
+            LedgerEntry(
+                id = "PAY_SEED",
+                clinicId = "clinic-A",
+                patientId = "PAT_1",
+                type = LedgerEntryType.PAYMENT,
+                amount = 500.0,
+                source = TransactionSource.CASH
+            )
+        )
+        ledgerEngine.recordRefund("REF_1", "PAT_1", null, 500.0, source = TransactionSource.CASH)
         var pending = db.pendingPushDao().getAll()
         assertEquals(1, pending.size)
         assertEquals("REF_REF_1", pending[0].id)

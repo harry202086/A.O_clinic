@@ -70,10 +70,10 @@ class DefaultAccessPolicy @Inject constructor() : AccessPolicy {
                     Capability.PAYMENT_VIEW,
                     Capability.PAYMENT_RECORD,
                     Capability.REVENUE_VIEW,
-                    Capability.CLINICAL_ANALYTICS_VIEW,
-                    Capability.AUDIT_VIEW -> true
+                    Capability.CLINICAL_ANALYTICS_VIEW -> true
 
                     // Restricted for Specialists
+                    Capability.AUDIT_VIEW,
                     Capability.PATIENT_ARCHIVE,
                     Capability.CHARGE_ADJUST,
                     Capability.LEDGER_VIEW,
