@@ -237,20 +237,6 @@ fun AppNavGraph(
         }
 
         composable(
-            route = "${Routes.PATIENT_GALLERY_FULL}/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
-            PatientGalleryFullScreen(
-                patientId = patientId, 
-                onBack = { navController.popBackStack() },
-                onOpenMedia = { mediaId ->
-                    // Logic for opening specific media if needed
-                }
-            )
-        }
-
-        composable(
             route = "${Routes.WALLET_STATEMENT}/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.StringType })
         ) { backStackEntry ->
@@ -285,40 +271,6 @@ fun AppNavGraph(
                 onMultiAddProcedure = { teeth, type, contextId ->
                     val unitsParam = teeth.joinToString(",")
                     navController.navigate(Routes.resolveProcedureNavigation(vId, teeth.first(), type.name, units = unitsParam, patientId = pId, appointmentId = aId, contextId = contextId))
-                }
-            )
-        }
-
-        composable(
-            route = "${Routes.PROCEDURE}/{visitId}/{toothNumber}/{procedureType}?units={units}&patientId={patientId}&appointmentId={appointmentId}",
-            arguments = listOf(
-                navArgument("visitId") { type = NavType.StringType },
-                navArgument("toothNumber") { type = NavType.IntType },
-                navArgument("procedureType") { type = NavType.StringType },
-                navArgument("units") { type = NavType.StringType; defaultValue = "none" },
-                navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null },
-                navArgument("appointmentId") { type = NavType.StringType; nullable = true; defaultValue = null }
-            )
-        ) { backStackEntry ->
-            val vId = backStackEntry.arguments?.getString("visitId") ?: ""
-            val tNum = backStackEntry.arguments?.getInt("toothNumber") ?: 0
-            val pType = backStackEntry.arguments?.getString("procedureType") ?: ""
-            val unitsArg = backStackEntry.arguments?.getString("units") ?: "none"
-            val pId = backStackEntry.arguments?.getString("patientId") ?: ""
-            val aId = backStackEntry.arguments?.getString("appointmentId")
-
-            Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph PROCEDURE route entry visitId=$vId toothNumber=$tNum procedureType=$pType patientId=$pId timestamp=${System.currentTimeMillis()}")
-
-            ProcedureScreen(
-                visitId = vId, 
-                toothNumber = tNum, 
-                procedureTypeName = pType, 
-                units = unitsArg,
-                patientId = pId,
-                appointmentId = aId,
-                onBack = {
-                    Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph ProcedureScreen onBack -> popBackStack() timestamp=${System.currentTimeMillis()}")
-                    navController.popBackStack()
                 }
             )
         }
