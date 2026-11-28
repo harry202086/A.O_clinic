@@ -359,7 +359,7 @@ class Gate6FinancialLedgerTest {
         ledgerEngine.chargeForProcedure("PROC_1", pat, "VIS_1", 3000.0, 0.0, "doc_1", 0.0, null, 100L)
         ledgerEngine.recordPayment("PAY_1", pat, "VIS_1", 3000.0, source = TransactionSource.CASH)
         
-        val paymentRowBefore = db.ledgerDao().getById("PAY_PROC_1") ?: db.ledgerDao().getById("PAY_1")
+        val paymentRowBefore = db.ledgerDao().getById("PAY_PAY_1")
         assertNotNull(paymentRowBefore)
 
         ledgerEngine.recordRefund("REF_1", pat, "VIS_1", 2600.0)
@@ -436,12 +436,16 @@ class Gate6FinancialLedgerTest {
         val procId = "PROC_REACT_1"
 
         db.visitDao().upsert(VisitEntity(id = visitId, clinicId = "clinic-A", patientId = pat))
-        db.toothRecordDao().upsert(ToothRecordEntity(id = procId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.CANCELLED))
-        db.clinicalProcedureDao().upsert(ClinicalProcedureEntity(id = procId, visitId = visitId, toothNumber = 16, procedureType = ProcedureType.FILLING, lifecycle = ProcedureLifecycle.CANCELLED, createdAt = 100L, updatedAt = 100L))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = procId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.ACTIVE))
+        db.clinicalProcedureDao().upsert(ClinicalProcedureEntity(id = procId, visitId = visitId, toothNumber = 16, procedureType = ProcedureType.FILLING, lifecycle = ProcedureLifecycle.ACTIVE, createdAt = 100L, updatedAt = 100L))
 
         ledgerEngine.chargeForProcedure(procId, pat, visitId, 3000.0, 0.0, "doc_1", 0.0, null, 100L)
         ledgerEngine.recordPayment("PAY_1", pat, visitId, 3000.0, source = TransactionSource.CASH)
+        ledgerEngine.reverseProcedureCharge(procId, pat, visitId, 2600.0, "doc_1")
         ledgerEngine.recordRefund("REF_1", pat, visitId, 2600.0)
+
+        db.clinicalProcedureDao().upsert(ClinicalProcedureEntity(id = procId, visitId = visitId, toothNumber = 16, procedureType = ProcedureType.FILLING, lifecycle = ProcedureLifecycle.CANCELLED, createdAt = 100L, updatedAt = 100L))
+        db.toothRecordDao().upsert(ToothRecordEntity(id = procId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.FILLING, status = RecordStatus.CANCELLED))
 
         val ledgerBefore = db.ledgerDao().forPatientOnce("clinic-A", pat)
 

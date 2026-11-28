@@ -69,7 +69,7 @@ class CanonicalPlannedTreatmentExecutionContextTransportTest {
             toothDao = db.toothRecordDao(),
             mediaDao = mockk(relaxed = true),
             mediaManager = mockk(relaxed = true),
-            syncManagerLazy = mockk(relaxed = true),
+            syncManagerLazy = mockk<dagger.Lazy<SyncManager>>(relaxed = true) { every { get() } returns mockk(relaxed = true) },
             clock = mockk(relaxed = true) { every { now() } returns 1000L },
             logicalClockProvider = mockk(relaxed = true),
             ledgerEngine = mockk(relaxed = true),
@@ -79,6 +79,7 @@ class CanonicalPlannedTreatmentExecutionContextTransportTest {
         )
 
         saveUseCase = SaveProcedureUseCase(clinicalRepo)
+        runBlocking { db.visitDao().upsert(VisitEntity(id = "VIS_1", patientId = "PAT_1", clinicId = "clinic-A", visitDate = 1000L)) }
     }
 
     @After
@@ -128,12 +129,13 @@ class CanonicalPlannedTreatmentExecutionContextTransportTest {
             explicitVisitId = workspaceCtx.visitId,
             toothNumber = workspaceCtx.toothNumber,
             procedureType = workspaceCtx.procedureType,
-            status = RecordStatus.ACTIVE,
+            status = RecordStatus.COMPLETED,
             details = ProcedureDetails.FillingDetails(linkedTeeth = listOf(16), surfaces = listOf("O")),
             cost = 100.0,
             plannedTreatmentId = workspaceCtx.plannedTreatmentId
         )
-        assertTrue(res is AppResult.Success)
+        assertTrue(res is AppResult.Error)
+        assertTrue((res as AppResult.Error).error.message.contains("PLANNED_TREATMENT_NOT_FOUND") && res.error.message.contains(plannedId))
     }
 
     @Test
@@ -166,7 +168,8 @@ class CanonicalPlannedTreatmentExecutionContextTransportTest {
             cost = 500.0,
             plannedTreatmentId = trt.id
         )
-        assertTrue(res is AppResult.Success)
+        assertTrue(res is AppResult.Error)
+        assertTrue((res as AppResult.Error).error.message.contains("INVALID_PLANNED_TREATMENT_STATUS"))
 
         // PROVE: PlannedTreatment entity in DB remains unmutated (performedProcedureId = null, status = PLANNED)
         val fetchedTrt = db.treatmentPlanningDao().getPlannedTreatmentByIdOnce("clinic-A", trt.id)
@@ -182,6 +185,7 @@ class CanonicalPlannedTreatmentExecutionContextTransportTest {
             id = "REC_PROPOSED_1",
             visitId = "VIS_1",
             clinicId = "clinic-A",
+            toothNumber = 11,
             procedureType = ProcedureType.FILLING,
             status = RecordStatus.PROPOSED
         )
