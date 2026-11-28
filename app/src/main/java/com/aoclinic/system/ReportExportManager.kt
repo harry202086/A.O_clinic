@@ -202,7 +202,7 @@ class ReportExportManager @Inject constructor(
         val settings = systemRepository.getSettingsOnce(cid)
 
         val renderer = PdfCanvasRenderer()
-        val sections = listOf(
+        val sections = mutableListOf(
             PdfCanvasRenderer.DocumentSection("Settlement Summary", listOf(
                 "Production: ${snapshot.totalProduction.toInt()} EGP",
                 "Collections: ${snapshot.totalCollections.toInt()} EGP",
@@ -214,6 +214,18 @@ class ReportExportManager @Inject constructor(
                 "Total Discounts: ${snapshot.totalDiscounts.toInt()} EGP"
             ))
         )
+
+        if (snapshot.adjustmentItems.isNotEmpty()) {
+            val adjLines = snapshot.adjustmentItems.map { adj ->
+                val (label, amtStr) = when (adj.type) {
+                    "REFUND" -> "Cash refund" to "-${adj.amount.toInt()} EGP"
+                    "REVERSAL" -> "Cancelled charge (no cash)" to "${adj.amount.toInt()} EGP"
+                    else -> adj.type to "${adj.amount.toInt()} EGP"
+                }
+                "$label: ${adj.patientName} - $amtStr${if (adj.note.isNotBlank()) " (${adj.note})" else ""}"
+            }
+            sections.add(PdfCanvasRenderer.DocumentSection("Adjustments & Reconciliation", adjLines))
+        }
 
         val headers = listOf(
             PdfCanvasRenderer.TableColumn("Patient", 150f),

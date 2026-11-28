@@ -363,15 +363,20 @@ fun SettlementExpenseCard(exp: SettlementExpenseItem) {
 
 @Composable
 fun SettlementAdjustmentCard(adj: SettlementAdjustmentItem) {
+    val (label, amountText, color) = when (adj.type) {
+        "REFUND" -> Triple("Cash refund", "-${adj.amount.toInt()} EGP", Red)
+        "REVERSAL" -> Triple("Cancelled charge (no cash)", "${adj.amount.toInt()} EGP", TextSecondary)
+        else -> Triple(adj.type, "${adj.amount.toInt()} EGP", Gold)
+    }
     AOClinicCard(containerColor = Layer1) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text = "${adj.type}: ${adj.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Gold)
+                Text(text = "$label: ${adj.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color)
                 if (adj.note.isNotBlank()) {
                     Text(text = adj.note, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 }
             }
-            Text(text = "${adj.amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 14.sp, color = Gold, fontWeight = FontWeight.Bold))
+            Text(text = amountText, style = MonoStyle.copy(fontSize = 14.sp, color = color, fontWeight = FontWeight.Bold))
         }
     }
 }

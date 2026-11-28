@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
+import com.aoclinic.domain.SettlementMath
 import com.aoclinic.system.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -890,7 +891,7 @@ class LedgerEngine @Inject constructor(
             
             val totalPayments = incomeList.sumOf { it.amount }
             val totalRefunds = filtered.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
-            val netIncomeVal = (totalPayments - totalRefunds).coerceAtLeast(0.0)
+            val netIncomeVal = SettlementMath.netCollections(totalPayments, totalRefunds)
             val totalDiscountVal = discList.sumOf { it.amount }
             
             FinancialSummary(

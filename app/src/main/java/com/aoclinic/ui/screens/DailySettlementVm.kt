@@ -6,6 +6,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.domain.*
+import com.aoclinic.domain.SettlementMath
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserProfile
@@ -134,11 +135,11 @@ class DailySettlementVm @Inject constructor(
             val paymentsExWallet = activeEntries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }
             val rawCollections = paymentsExWallet.sumOf { it.amount }
             val refundsTotal = activeEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
-            val collections = (rawCollections - refundsTotal).coerceAtLeast(0.0)
+            val collections = SettlementMath.netCollections(rawCollections, refundsTotal)
 
             // 3. Adjustments (Discounts, Refunds, Reversals)
             val discounts = activeEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
-            val refunds = activeEntries.filter { it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { it.amount }
+            val refunds = activeEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
             val reversals = activeEntries.filter { it.id.startsWith("REV_") || it.amount < 0.0 }.sumOf { it.amount }
 
             // 4. Expenses (Laboratory vs Other)
