@@ -66,7 +66,7 @@ data class PatientProfileUiState(
 sealed class PatientProfileUiEvent {
     data class AddPayment(val amount: Double, val desc: String, val source: TransactionSource) : PatientProfileUiEvent()
     data class AddDiscount(val amount: Double, val desc: String) : PatientProfileUiEvent()
-    data class AddRefund(val amount: Double, val reason: RefundReason, val note: String, val selectedProcedureIds: List<String> = emptyList()) : PatientProfileUiEvent()
+    data class AddRefund(val amount: Double, val reason: RefundReason, val note: String, val selectedProcedureIds: List<String> = emptyList(), val retainedAmount: Double = 0.0) : PatientProfileUiEvent()
     data class ReactivateProcedure(val procedureId: String) : PatientProfileUiEvent()
     data class TransferCase(val doctorUid: String) : PatientProfileUiEvent()
     data class DeleteProcedure(val id: String) : PatientProfileUiEvent()
@@ -895,7 +895,8 @@ class PatientProfileVm @Inject constructor(
                             patientId = patientId,
                             refundAmount = event.amount,
                             reason = event.reason,
-                            doctorId = currentUserUid ?: ""
+                            doctorId = currentUserUid ?: "",
+                            retainedAmount = event.retainedAmount
                         )
                         if (res is CoordinationResult.Error) {
                             _error.value = AppError.ValidationError(res.message)

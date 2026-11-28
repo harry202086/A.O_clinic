@@ -81,6 +81,8 @@ fun PatientProfileScreen(
         var discountAmountText by remember { mutableStateOf("") }
         var discountReasonText by remember { mutableStateOf("") }
         var refundAmountText by remember { mutableStateOf("") }
+        var refundAsCredit by remember { mutableStateOf(true) }
+        var retainedAmountText by remember { mutableStateOf("") }
         var refundReason by remember { mutableStateOf(RefundReason.TREATMENT_CANCELLED) }
         var refundNote by remember { mutableStateOf("") }
         val selectedProcedureIds = remember { mutableStateListOf<String>() }
@@ -508,6 +510,7 @@ fun PatientProfileScreen(
 
         if (showRefundDialog) {
             val activeProcedures = uiState.records.filter { it.status == RecordStatus.ACTIVE }
+            val creditMode = refundReason == RefundReason.TREATMENT_CANCELLED && refundAsCredit
             AlertDialog(
                 onDismissRequest = { showRefundDialog = false },
                 title = { Text("Issue Refund") },
@@ -518,13 +521,15 @@ fun PatientProfileScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
-                        OutlinedTextField(
-                            value = refundAmountText,
-                            onValueChange = { if (it.all { c -> c.isDigit() }) refundAmountText = it },
-                            label = { Text("Amount") },
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (!creditMode) {
+                            OutlinedTextField(
+                                value = refundAmountText,
+                                onValueChange = { if (it.all { c -> c.isDigit() }) refundAmountText = it },
+                                label = { Text("Amount") },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         Text("Reason", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
@@ -535,6 +540,20 @@ fun PatientProfileScreen(
                                     selected = refundReason == reason,
                                     onClick = { refundReason = reason },
                                     label = { Text(label) }
+                                )
+                            }
+                        }
+                        if (refundReason == RefundReason.TREATMENT_CANCELLED) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = refundAsCredit,
+                                    onClick = { refundAsCredit = true },
+                                    label = { Text("Keep as credit") }
+                                )
+                                FilterChip(
+                                    selected = !refundAsCredit,
+                                    onClick = { refundAsCredit = false },
+                                    label = { Text("Refund cash") }
                                 )
                             }
                         }
@@ -564,6 +583,20 @@ fun PatientProfileScreen(
                                 }
                             }
                         }
+                        if (refundReason == RefundReason.TREATMENT_CANCELLED) {
+                            OutlinedTextField(
+                                value = retainedAmountText,
+                                onValueChange = { if (it.all { c -> c.isDigit() }) retainedAmountText = it },
+                                label = { Text("Retained amount (materials / lab cost)") },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "The retained amount stays as clinic income. The rest of the paid money becomes patient credit or is refunded.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
                         OutlinedTextField(
                             value = refundNote,
                             onValueChange = { refundNote = it },
@@ -575,19 +608,21 @@ fun PatientProfileScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            val amt = refundAmountText.toDoubleOrNull() ?: 0.0
-                            if (amt > 0) {
-                                vm.onEvent(PatientProfileUiEvent.AddRefund(amt, refundReason, refundNote, selectedProcedureIds.toList()))
+                            val amt = if (creditMode) 0.0 else (refundAmountText.toDoubleOrNull() ?: 0.0)
+                            val retained = if (refundReason == RefundReason.TREATMENT_CANCELLED) (retainedAmountText.toDoubleOrNull() ?: 0.0) else 0.0
+                            if (creditMode || amt > 0) {
+                                vm.onEvent(PatientProfileUiEvent.AddRefund(amt, refundReason, refundNote, selectedProcedureIds.toList(), retained))
                             }
                             showRefundDialog = false
                             refundAmountText = ""
                             refundNote = ""
                             selectedProcedureIds.clear()
+                            retainedAmountText = ""
+                            refundAsCredit = true
                         },
-                        enabled = refundAmountText.toDoubleOrNull() != null
-                                && (refundAmountText.toDoubleOrNull() ?: 0.0) > 0
+                        enabled = (creditMode || (refundAmountText.toDoubleOrNull() ?: 0.0) > 0)
                                 && (refundReason != RefundReason.TREATMENT_CANCELLED || selectedProcedureIds.isNotEmpty())
-                    ) { Text("Confirm Refund", color = AOColors.Error) }
+                    ) { Text(if (creditMode) "Confirm Cancel" else "Confirm Refund", color = AOColors.Error) }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRefundDialog = false }) { Text("Cancel") }
