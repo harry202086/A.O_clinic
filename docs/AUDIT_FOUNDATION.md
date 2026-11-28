@@ -1,0 +1,49 @@
+## 1. Room, data access, ledger, money
+- F-R1 (HIGH, AppDatabase.kt:100): Database version 133 has 53 entities with exportSchema=true but missing schema JSON files for versions 1-54 and several intermediate versions.
+- F-R2 (HIGH, DatabaseKeyManager.kt:40): SQLCipher encryption key is bound to AndroidKeyStore; app reinstall destroys the keystore key rendering local encrypted DB permanently unreadable.
+- F-R3 (MEDIUM, ClinicalAnalyticsVm.kt:22): ViewModels and repositories couple directly to AppDatabase and Room DAOs rather than isolated domain data sources.
+- F-R4 (MEDIUM, FinancialEntities.kt:30): Financial monetary amounts use Double instead of Long (cents/smallest currency unit), risking rounding drift.
+- F-R5 (MEDIUM, LedgerEngine.kt:747): Ledger entries support in-place updates and reversals (`isDeleted = true`) rather than strictly immutable append-only ledger entries.
+
+### R1 Room
+- DB Version: 133
+- Entities: 53
+- exportSchema: true
+- Missing schema versions: 1-54, 63, 78, 81-83, 85, 89-94, 102
+- Migrations: 33 explicit migration objects + programmatic migration loops (e.g., 1-36 to 87-88)
+- Destructive fallback: no (false)
+- Room version: 2.7.0-alpha13
+- MigrationTestHelper usage: NOT FOUND (0 files)
+
+### R2 Encryption
+- SQLCipher key: Generated as 32 random bytes via SecureRandom, encrypted via AES-GCM using a master key in AndroidKeyStore ("ao_clinic_master_key"), and stored in SharedPreferences ("ao_clinic_secure_meta").
+- Reinstall / key loss: AndroidKeyStore master key is destroyed on uninstall/reinstall; stored encrypted key cannot be decrypted, making the SQLite database file permanently unreadable (triggering DB recovery/recreation).
+- allowMainThreadQueries: no (false).
+
+### R3 Data access
+- DAO/AppDatabase in UI/VM: ViewModels (ClinicalAnalyticsVm, DailySettlementVm, FinancialAnalyticsVm, StatisticsVm, ProcedureWorkspaceVm) directly inject and query AppDatabase and Room DAOs.
+- Multi-table writes: Handled within db.withTransaction blocks across repositories and LedgerEngine.
+- Filter indices: Present on major tables (patients, ledger_entries, expenses, appointments, visits, tooth_records).
+- Paging / LIMIT: Many stat queries and history queries fetch full lists without server-side paging.
+- Soft delete (`isDeleted`): Generally filtered in queries, but some historical/audit queries inspect deleted rows.
+
+### R4 Money types
+- Types: `Double` for amount, cost, discount, price, labFee, doctorShareAmount, snapshotPrice, refund, totalCost, amountPaid across LedgerEntry, ToothRecordEntity, ExpenseEntity, PriceListEntity, LabOrderEntity.
+- Tolerance constants: `0.01` and `0.001` used across LedgerEngine, ClinicalRepository, TransactionCoordinator, and PatientClinicalTab for financial comparisons.
+
+### R5 Ledger writes
+- Non-append ledger writes (updates/deletes/reversals): 5 functions in LedgerEngine (`updateEntry`, `reverseEntry`, `updateProcedureLabFee`, `reverseProcedureCharge`, `rebuildLedger`).
+- Balance math: Computed via `calculate()` function in LedgerEngine and reactive flows (`patientFinanceFlow`, `clinicFinanceFlow`, `getFinancialSummaryFlow`).
+- Charge IDs: Deterministic (`CHG_$recordId`, `REV_$procedureId`); duplicates prevented by checking `db.ledgerDao().getById()` and transaction/upsert logic.
+- Roles: App code enforces authorized session roles (OWNER, SPECIALIST); `firestore.rules` allows `isClinicMember` for create/update and `isClinicOwner` for delete on `ledger_entries`.
+
+### R6 Verdict Table
+| Area | Verdict | Reason | Risk to Existing Data | Size |
+|---|---|---|---|---|
+| Room schema | KEEP | 53 entities structured correctly with Room 2.7. | Low | M |
+| Migrations | FIX | Extensive historical migration chain needs validation and test coverage. | Medium | L |
+| DAOs | FIX | ViewModels querying AppDatabase directly should be wrapped in use cases/repos. | Low | M |
+| Ledger writes | FIX | Allowing in-place updates/reversals on ledger entries violates append-only integrity. | High | M |
+| Balance math | KEEP | Consolidated in LedgerEngine with GCM wallet/debt logic. | Low | S |
+| Money types | FIX | Using Double for money risks floating-point rounding inaccuracies. | Medium | M |
+| Encryption | KEEP | Robust SQLCipher + AndroidKeyStore envelope encryption implemented. | High | S |
