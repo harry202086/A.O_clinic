@@ -46,6 +46,8 @@ fun SettingsScreen(
     val userProfile by auth.userProfile.collectAsState()
     val scope = rememberCoroutineScope()
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showMoneyCheckDialog by remember { mutableStateOf(false) }
+    var moneyCheckResults by remember { mutableStateOf<List<com.aoclinic.data.db.ReversalAnomalyProjection>?>(null) }
 
     val lockDuration by vm.lockDuration.collectAsState()
     val biometricEnabled by vm.biometricEnabled.collectAsState()
@@ -105,6 +107,14 @@ fun SettingsScreen(
                     SettingsRow(icon = Icons.Rounded.FileDownload, label = "Export Data", onClick = { 
                         exportLauncher.launch("AO_Clinic_Backup_${SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())}.aobk")
                     })
+                    if (com.aoclinic.BuildConfig.DEBUG && (userProfile?.role == com.aoclinic.system.UserRole.OWNER)) {
+                        SettingsRow(icon = Icons.Rounded.AccountBalance, label = "Money check (read-only)", onClick = {
+                            scope.launch {
+                                moneyCheckResults = vm.runMoneyCheck()
+                                showMoneyCheckDialog = true
+                            }
+                        })
+                    }
                 }
             }
 
@@ -212,6 +222,43 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirm = false }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showMoneyCheckDialog) {
+        val results = moneyCheckResults ?: emptyList()
+        val totalReversalAmount = results.sumOf { kotlin.math.abs(it.reversalAmount) }
+        val first10 = results.take(10)
+
+        AlertDialog(
+            onDismissRequest = { showMoneyCheckDialog = false },
+            title = { Text("Money check (read-only)", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Count of rows: ${results.size}", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("Total over-reversed: $totalReversalAmount", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Spacer(Modifier.height(8.dp))
+                    if (first10.isEmpty()) {
+                        Text("No over-reversed rows found.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    } else {
+                        Text("First 10 rows:", style = MaterialTheme.typography.labelMedium, color = Cyan)
+                        first10.forEach { row ->
+                            val pEnd = if (row.patientId.length >= 4) row.patientId.takeLast(4) else row.patientId
+                            val rEnd = if (row.recordId.length >= 4) row.recordId.takeLast(4) else row.recordId
+                            Text(
+                                "...$pEnd | ...$rEnd | ${row.chargeAmount} | ${row.reversalAmount} | ${row.status}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMoneyCheckDialog = false }) {
+                    Text("Close", color = Cyan)
                 }
             }
         )

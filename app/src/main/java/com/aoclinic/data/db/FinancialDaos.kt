@@ -99,8 +99,37 @@ interface PriceListDao {
     suspend fun deleteAll()
 }
 
+data class ReversalAnomalyProjection(
+    val patientId: String,
+    val recordId: String,
+    val chargeAmount: Double,
+    val reversalAmount: Double,
+    val status: String
+)
+
 @Dao
 interface LedgerDao {
+    @Query("""
+        SELECT 
+            rev.patientId AS patientId,
+            rev.recordId AS recordId,
+            chg.amount AS chargeAmount,
+            rev.amount AS reversalAmount,
+            tr.status AS status
+        FROM ledger_entries AS rev
+        INNER JOIN tooth_records AS tr 
+            ON rev.recordId = tr.id 
+            AND (tr.status = 'ACTIVE' OR tr.status = 'COMPLETED')
+            AND tr.isDeleted = 0
+        INNER JOIN ledger_entries AS chg 
+            ON rev.recordId = chg.recordId 
+            AND chg.id LIKE 'CHG_%' 
+            AND chg.isDeleted = 0
+        WHERE rev.id LIKE 'REV_%' 
+            AND rev.type = 'CHARGE' 
+            AND rev.isDeleted = 0
+    """)
+    suspend fun getReversalAnomalies(): List<ReversalAnomalyProjection>
     @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0 ORDER BY date DESC")
     fun forPatientFlow(clinicId: String, patientId: String): Flow<List<LedgerEntry>>
 

@@ -55,9 +55,14 @@ class SettingsVm @Inject constructor(
     private val security: SecurityManager,
     private val mediaManager: MediaStoreManager,
     private val vaultResolver: com.aoclinic.data.DatabaseVaultResolver,
+    private val db: com.aoclinic.data.db.AppDatabase,
     @param:ApplicationContext private val context: Context,
     val authManager: AuthManager
 ) : ViewModel() {
+
+    suspend fun runMoneyCheck(): List<com.aoclinic.data.db.ReversalAnomalyProjection> {
+        return db.ledgerDao().getReversalAnomalies()
+    }
 
     fun getLastVaultMigrationError(): String? {
         val activeVault = vaultResolver.getActiveVault()

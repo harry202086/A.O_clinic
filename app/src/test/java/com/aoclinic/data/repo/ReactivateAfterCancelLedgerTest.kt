@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
+import com.aoclinic.domain.RecordStatus
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SyncManager
@@ -120,5 +121,43 @@ class ReactivateAfterCancelLedgerTest {
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
         assertEquals(0.0, finance.debt, 0.001)
+    }
+
+    @Test
+    fun testReversalAnomalyDaoQuery() = runBlocking<Unit> {
+        val pat = "PAT_TEST_1001"
+
+        // 1. Synthetic Active Tooth Record with CHG_ and REV_ both non-deleted (buggy pattern)
+        db.toothRecordDao().upsert(
+            ToothRecordEntity(id = "rec_buggy", visitId = "v1", clinicId = "clinic-A", status = RecordStatus.ACTIVE)
+        )
+        db.ledgerDao().upsert(
+            LedgerEntry(id = "CHG_rec_buggy", clinicId = "clinic-A", patientId = pat, recordId = "rec_buggy", type = LedgerEntryType.CHARGE, amount = 100.0, isDeleted = false)
+        )
+        db.ledgerDao().upsert(
+            LedgerEntry(id = "REV_rec_buggy", clinicId = "clinic-A", patientId = pat, recordId = "rec_buggy", type = LedgerEntryType.CHARGE, amount = -100.0, isDeleted = false)
+        )
+
+        // 2. Synthetic Cancelled Tooth Record with CHG_ and REV_ (correctly cancelled procedure)
+        db.toothRecordDao().upsert(
+            ToothRecordEntity(id = "rec_cancelled", visitId = "v1", clinicId = "clinic-A", status = RecordStatus.CANCELLED)
+        )
+        db.ledgerDao().upsert(
+            LedgerEntry(id = "CHG_rec_cancelled", clinicId = "clinic-A", patientId = pat, recordId = "rec_cancelled", type = LedgerEntryType.CHARGE, amount = 100.0, isDeleted = false)
+        )
+        db.ledgerDao().upsert(
+            LedgerEntry(id = "REV_rec_cancelled", clinicId = "clinic-A", patientId = pat, recordId = "rec_cancelled", type = LedgerEntryType.CHARGE, amount = -100.0, isDeleted = false)
+        )
+
+        // Query DAO
+        val anomalies = db.ledgerDao().getReversalAnomalies()
+
+        assertEquals(1, anomalies.size)
+        val anomaly = anomalies.first()
+        assertEquals(pat, anomaly.patientId)
+        assertEquals("rec_buggy", anomaly.recordId)
+        assertEquals(100.0, anomaly.chargeAmount, 0.001)
+        assertEquals(-100.0, anomaly.reversalAmount, 0.001)
+        assertEquals("ACTIVE", anomaly.status)
     }
 }
