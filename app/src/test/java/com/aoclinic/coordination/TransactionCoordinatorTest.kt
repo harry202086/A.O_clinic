@@ -6,6 +6,7 @@ import com.aoclinic.data.coordination.CoordinationResult
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.domain.ProcedureLifecycle
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.RecordStatus
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.MembershipStatus
@@ -154,13 +155,21 @@ class TransactionCoordinatorTest {
         every { database.ledgerDao() } returns ledgerDao
         every { database.auditLogDao() } returns auditDao
         every { database.pendingPushDao() } returns pendingPushDao
+        val toothDao = mockk<ToothRecordDao>()
+        val visitDao = mockk<VisitDao>()
+        every { database.toothRecordDao() } returns toothDao
+        every { database.visitDao() } returns visitDao
 
         coEvery { auditDao.getByIdOnce("OP_CANC_1") } returns null
         coEvery { procedureDao.getByIdOnce("PROC_1") } returns null
+        coEvery { toothDao.getByIdOnce("PROC_1") } returns ToothRecordEntity(id = "PROC_1", visitId = "VIS_1", clinicId = "CLINIC_A", toothNumber = 14, procedureType = ProcedureType.CROWN, status = RecordStatus.ACTIVE)
+        coEvery { visitDao.getByIdOnce("VIS_1") } returns VisitEntity(id = "VIS_1", patientId = "PAT_1", clinicId = "CLINIC_A", isDeleted = false)
         coEvery { procedureDao.upsert(any()) } just Runs
+        coEvery { toothDao.upsert(any()) } returns 1L
         coEvery { auditDao.insert(any()) } just Runs
         coEvery { pendingPushDao.insert(any()) } just Runs
         coEvery { ledgerEngine.reverseProcedureCharge(any(), any(), any(), any(), any()) } just Runs
+        coEvery { ledgerEngine.getLedgerByRecordIdOnce(any()) } returns emptyList()
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
         every { sessionManager.session } returns MutableStateFlow(

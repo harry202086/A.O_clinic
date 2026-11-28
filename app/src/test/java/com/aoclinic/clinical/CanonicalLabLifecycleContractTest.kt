@@ -161,15 +161,9 @@ class CanonicalLabLifecycleContractTest {
             throw RuntimeException("INJECTED_LAB_FAILURE")
         }
 
-        var exceptionThrown = false
-        try {
-            labRepo.returnToLab(order.id, "Bad margins")
-        } catch (e: Exception) {
-            if (e.message?.contains("INJECTED_LAB_FAILURE") == true) {
-                exceptionThrown = true
-            }
-        }
-        assertTrue(exceptionThrown)
+        val returnRes = labRepo.returnToLab(order.id, "Bad margins")
+        assertTrue(returnRes is AppResult.Error)
+        assertTrue((returnRes as AppResult.Error).error.throwable?.message?.contains("INJECTED_LAB_FAILURE") == true)
 
         // Verify full Room transaction rollback
         val reloaded = db.labOrderDao().getByIdOnce(order.id)!!
