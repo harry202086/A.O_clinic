@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.domain.AnalyticsTrendMetric
 import com.aoclinic.domain.FinancialAnalyticsSnapshot
 import com.aoclinic.domain.StatisticsTimeRange
+import com.aoclinic.domain.displayLabel
 import com.aoclinic.system.ReportExportManagerEntryPoint
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
@@ -588,7 +589,7 @@ fun AnalyticsTab(
                     } else {
                         snapshot.sourceBreakdown.forEach { (source, total) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(source.name, color = TextSecondary, fontSize = 12.sp)
+                                Text(source.displayLabel(), color = TextSecondary, fontSize = 12.sp)
                                 Text("${total.toInt()} EGP", style = MonoStyle.copy(fontSize = 12.sp, color = Green, fontWeight = FontWeight.Bold))
                             }
                         }

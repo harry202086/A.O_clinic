@@ -902,16 +902,13 @@ class PatientProfileVm @Inject constructor(
                             _error.value = AppError.ValidationError(res.message)
                         }
                     } else {
-                        val currentWallet = uiState.value.finance.walletBalance
-                        val actualSource = if (event.amount <= currentWallet + 0.01) TransactionSource.WALLET else TransactionSource.CASH
                         try {
                             ledgerEngine.recordRefund(
                                 refundId = IdGenerator.transaction(),
                                 patientId = patientId,
                                 visitId = null,
                                 amount = event.amount,
-                                doctorId = currentUserUid ?: "",
-                                source = actualSource
+                                doctorId = currentUserUid ?: ""
                             )
                         } catch (e: IllegalStateException) {
                             _error.value = AppError.ValidationError(e.message ?: "Refund exceeds maximum refundable limit.")

@@ -3,6 +3,7 @@ package com.aoclinic.workspace
 import android.util.Log
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
+import com.aoclinic.data.coordination.TransactionCoordinator
 import com.aoclinic.domain.*
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 import com.aoclinic.domain.workspace.ProcedureModuleRegistry
@@ -47,6 +48,7 @@ class ProcedureWorkspaceContractTest {
     private val accessPolicy = mockk<AccessPolicy>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
     private val ledgerDao = mockk<LedgerDao>(relaxed = true)
+    private val transactionCoordinator = mockk<TransactionCoordinator>(relaxed = true)
 
     private val activeSession = ClinicSession(
         uid = "doc-1",
@@ -163,7 +165,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -218,7 +221,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -233,9 +237,8 @@ class ProcedureWorkspaceContractTest {
 
         val state = vm.uiState.value
         assertNotNull(state.validationError)
-        assertTrue(state.validationError!!.contains("Completed clinical procedures cannot be cancelled directly"))
-        // Verify deleteToothRecordUseCase was NEVER called for completed record!
-        coVerify(exactly = 0) { deleteToothRecordUseCase(any()) }
+        assertTrue(state.validationError!!.contains("A reason is required to cancel a completed procedure"))
+        coVerify(exactly = 0) { transactionCoordinator.cancelProcedure(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -277,7 +280,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -319,7 +323,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -376,7 +381,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -439,7 +445,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -495,7 +502,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -553,7 +561,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -606,7 +615,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(
@@ -674,7 +684,8 @@ class ProcedureWorkspaceContractTest {
             mediaStoreManager = mockk(relaxed = true),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
-            db = db
+            db = db,
+            transactionCoordinator = transactionCoordinator
         )
 
         vm.initWorkspace(

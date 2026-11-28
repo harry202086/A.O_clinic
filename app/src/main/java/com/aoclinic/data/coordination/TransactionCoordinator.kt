@@ -207,6 +207,8 @@ class TransactionCoordinator @Inject constructor(
         reason: RefundReason,
         originalChargeAmount: Double = 0.0,
         retainedAmount: Double = 0.0,
+        cancelCompleted: Boolean = false,
+        reasonNote: String = "",
         doctorId: String = "",
         doctorIdActor: String = "SYSTEM",
         doctorNameActor: String = "System Actor"
@@ -227,6 +229,10 @@ class TransactionCoordinator @Inject constructor(
 
                 if (retainedAmount < 0.0) {
                     return@transactionRunner CoordinationResult.Error("Validation failure: retainedAmount cannot be negative")
+                }
+
+                if (cancelCompleted && reasonNote.isBlank()) {
+                    return@transactionRunner CoordinationResult.Error("Validation failure: a reason note is required to cancel a completed procedure")
                 }
 
                 // PART C: Atomic validation of ALL selected procedure IDs BEFORE any financial mutation
@@ -260,9 +266,9 @@ class TransactionCoordinator @Inject constructor(
                 for (toothRecord in resolvedToothRecords) {
                     val procId = toothRecord.id
                     val existingProc = db.clinicalProcedureDao().getByIdOnce(procId)
-                    val targetLifecycle = if (existingProc?.lifecycle == ProcedureLifecycle.COMPLETED || toothRecord.status == RecordStatus.COMPLETED) {
+                    val targetLifecycle = if (!cancelCompleted && (existingProc?.lifecycle == ProcedureLifecycle.COMPLETED || toothRecord.status == RecordStatus.COMPLETED)) {
                         ProcedureLifecycle.COMPLETED
-                    } else if (reason == RefundReason.TREATMENT_CANCELLED) {
+                    } else if (reason == RefundReason.TREATMENT_CANCELLED || cancelCompleted) {
                         ProcedureLifecycle.CANCELLED
                     } else {
                         existingProc?.lifecycle ?: ProcedureLifecycle.ACTIVE
@@ -279,9 +285,9 @@ class TransactionCoordinator @Inject constructor(
                     )
                     db.clinicalProcedureDao().upsert(clinicalProcEntity)
 
-                    val targetRecordStatus = if (toothRecord.status == RecordStatus.COMPLETED) {
+                    val targetRecordStatus = if (toothRecord.status == RecordStatus.COMPLETED && !cancelCompleted) {
                         RecordStatus.COMPLETED
-                    } else if (reason == RefundReason.TREATMENT_CANCELLED) {
+                    } else if (reason == RefundReason.TREATMENT_CANCELLED || cancelCompleted) {
                         RecordStatus.CANCELLED
                     } else {
                         toothRecord.status
@@ -320,7 +326,7 @@ class TransactionCoordinator @Inject constructor(
                             action = "CANCEL_PROCEDURE",
                             entityType = "CLINICAL_PROCEDURE",
                             entityId = procId,
-                            newValue = targetLifecycle.name,
+                            newValue = if (reasonNote.isBlank()) targetLifecycle.name else targetLifecycle.name + ": " + reasonNote,
                             timestamp = timestamp
                         )
                     )
@@ -356,6 +362,8 @@ class TransactionCoordinator @Inject constructor(
         patientId: String,
         originalChargeAmount: Double,
         retainedAmount: Double = 0.0,
+        cancelCompleted: Boolean = false,
+        reasonNote: String = "",
         reason: RefundReason? = null,
         refundAmount: Double = 0.0,
         refundSource: TransactionSource? = null,
@@ -370,6 +378,8 @@ class TransactionCoordinator @Inject constructor(
         reason = reason ?: RefundReason.TREATMENT_CANCELLED,
         originalChargeAmount = originalChargeAmount,
         retainedAmount = retainedAmount,
+        cancelCompleted = cancelCompleted,
+        reasonNote = reasonNote,
         doctorId = doctorId,
         doctorIdActor = doctorIdActor,
         doctorNameActor = doctorNameActor

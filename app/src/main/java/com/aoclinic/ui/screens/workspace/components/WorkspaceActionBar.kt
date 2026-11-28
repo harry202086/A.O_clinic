@@ -23,13 +23,16 @@ fun WorkspaceActionBar(
     canCreate: Boolean,
     canEdit: Boolean,
     canDelete: Boolean,
+    canCancelCompleted: Boolean,
     isLoading: Boolean,
     onSaveActive: () -> Unit,
     onComplete: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit
 ) {
     var showCancelDialog by remember { mutableStateOf(false) }
+    var retainedText by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf("") }
 
     Surface(
         tonalElevation = 8.dp,
@@ -42,8 +45,8 @@ fun WorkspaceActionBar(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // COMPLETED Cancellation Block Info Message
-            if (recordStatus == RecordStatus.COMPLETED) {
+            // COMPLETED Cancellation Block Info Message (only when COMPLETED and !canCancelCompleted)
+            if (recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = MaterialTheme.shapes.small
@@ -111,18 +114,20 @@ fun WorkspaceActionBar(
                         Spacer(modifier = Modifier.width(2.dp))
                         Text("Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
+                }
+            }
 
-                    // Cancel Active Procedure Button (Disabled/Hidden if COMPLETED)
-                    if (recordStatus != RecordStatus.COMPLETED) {
-                        OutlinedButton(
-                            onClick = { showCancelDialog = true },
-                            enabled = !isLoading && canDelete && recordStatus != null,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
+            // Full-width Cancel procedure OutlinedButton after the Row closes
+            if (recordStatus != RecordStatus.CANCELLED && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)) {
+                OutlinedButton(
+                    onClick = { showCancelDialog = true },
+                    enabled = !isLoading && canDelete,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Cancel procedure")
                 }
             }
         }
@@ -133,13 +138,35 @@ fun WorkspaceActionBar(
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
             title = { Text("Cancel Procedure", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to cancel this procedure? This will mark the record as CANCELLED and reverse the charge in the Patient Ledger.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The paid amount becomes patient credit. The retained amount stays as clinic income.")
+                    OutlinedTextField(
+                        value = retainedText,
+                        onValueChange = { if (it.all { c -> c.isDigit() }) retainedText = it },
+                        label = { Text("Retained amount (materials / lab cost)") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        label = { Text(if (recordStatus == RecordStatus.COMPLETED) "Reason (required)" else "Reason") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
+                        val retained = retainedText.toDoubleOrNull() ?: 0.0
+                        val note = noteText
                         showCancelDialog = false
-                        onCancel()
+                        onCancel(retained, note)
+                        retainedText = ""
+                        noteText = ""
                     },
+                    enabled = recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Confirm Cancellation")

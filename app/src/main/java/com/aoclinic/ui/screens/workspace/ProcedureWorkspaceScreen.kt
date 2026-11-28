@@ -51,7 +51,7 @@ fun ProcedureWorkspaceScreen(
         onClearError = { vm.clearValidationError() },
         onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
         onComplete = { vm.completeProcedure(onSuccess = onBack) },
-        onCancel = { vm.cancelProcedure(onSuccess = onBack) },
+        onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
         onReactivate = { vm.reactivateProcedure(onSuccess = onBack) }
     ) {
         val readOnly = !uiState.canEdit

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.system.UserRole
+import com.aoclinic.domain.displayLabel
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.components.*
 import kotlinx.coroutines.launch
@@ -327,7 +328,7 @@ fun SettlementCollectionCard(item: SettlementCollectionItem, onClick: () -> Unit
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(text = item.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text(text = "${item.procedureName} • Source: ${item.source.name}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = "${item.procedureName} • Source: ${item.source.displayLabel()}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(text = "${item.amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Green, fontWeight = FontWeight.Bold))

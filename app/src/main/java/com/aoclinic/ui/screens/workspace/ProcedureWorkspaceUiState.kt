@@ -34,6 +34,7 @@ data class ProcedureWorkspaceUiState(
     val canCreate: Boolean = false,
     val canEdit: Boolean = false,
     val canDelete: Boolean = false,
+    val canCancelCompleted: Boolean = false,
     
     // Conflict States
     val encounterConflict: ProcedureEncounterConflictState? = null,

@@ -24,7 +24,7 @@ fun ProcedureWorkspaceShell(
     onClearError: () -> Unit,
     onSaveActive: () -> Unit,
     onComplete: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit,
     moduleContent: @Composable () -> Unit
 ) {
@@ -85,6 +85,7 @@ fun ProcedureWorkspaceShell(
                 canCreate = uiState.canCreate,
                 canEdit = uiState.canEdit,
                 canDelete = uiState.canDelete,
+                canCancelCompleted = uiState.canCancelCompleted,
                 isLoading = uiState.isLoading,
                 onSaveActive = onSaveActive,
                 onComplete = onComplete,

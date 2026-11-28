@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.TransactionSource
+import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,14 +117,9 @@ fun QuickPaymentSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val sources = listOf(
-                        TransactionSource.CASH to "💵 كاش",
-                        TransactionSource.BANK_TRANSFER to "📲 InstaPay/فودافون",
-                        TransactionSource.VISA to "💳 فيزا",
-                        TransactionSource.WALLET to "💼 أمانات"
-                    )
+                    val sources = PAYMENT_PICKER_SOURCES
 
-                    sources.forEach { (src, label) ->
+                    sources.forEach { src ->
                         val isSelected = selectedSource == src
                         Box(
                             modifier = Modifier
@@ -136,7 +132,7 @@ fun QuickPaymentSheet(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = label,
+                                text = src.displayLabel(),
                                 color = if (isSelected) Cyan else TextSecondary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
