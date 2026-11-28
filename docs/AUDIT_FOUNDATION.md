@@ -80,3 +80,54 @@
 
 ### M3 Ledger writes correction (F-R5)
 - Real list of ledger writes that change or soft-delete: `updateSettlementEntry` (`LedgerEngine.kt:740`), `reverseEntry` (`LedgerEngine.kt:775`), `reverseProcedureCharge` (`LedgerEngine.kt:663`), `reverseAllForPatient` (`LedgerEngine.kt:813`). (`updateEntry` and `rebuildLedger`: NOT FOUND).
+
+## 3. App structure, build, permissions, performance, re-checks
+- F-A1 (HIGH, AppNavGraph.kt:88): Routes in AppNavGraph.kt lack NavGraph-level role authorization checks, relying solely on UI menu visibility.
+- F-A2 (MEDIUM, ClinicalAnalyticsVm.kt:22): Multiple ViewModels inject AppDatabase or DAOs directly instead of delegating through repositories or use cases.
+- F-A3 (HIGH, app/build.gradle.kts:48): Release build configuration uses debug signingConfig (`signingConfig = signingConfigs.findByName("debug")`).
+- F-A4 (MEDIUM, AndroidManifest.xml:15): Manifest declares unused high-risk permissions (`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, `GET_ACCOUNTS`).
+- F-A5 (HIGH, TransactionCoordinator.kt:388): Reactivating and completing a cancelled procedure does not offset `REV_<id>`, leaving balance at 0.0 instead of 100.0.
+
+### N1 Roles
+- Route guards: No NavGraph-level role guards in AppNavGraph.kt (guarded by UI visibility/VM state only).
+- Unguarded owner routes openable by Assistant: MANAGE_CLINICS, MANAGE_DOCTORS, ADD_ASSISTANT, AUDIT_LOGS, PRICE_LIST (5 routes).
+- Comparisons: 23 uses of `UserRole.` in `ui/` versus AccessPolicy/Capability usages in ViewModels.
+
+### N2 Layering
+- ViewModels with DB/DAO: ClinicalAnalyticsVm, DailySettlementVm, FinancialAnalyticsVm, StatisticsVm, ProcedureWorkspaceVm, LabVm (6 ViewModels).
+- 10 Largest source files: AppDatabase.kt (1454), Models.kt (1459), PatientClinicalTab.kt (1477), ClinicalRepository.kt (1363), LabOrderRepository.kt (1182), SyncManager.kt (1041), BackupV2Manager.kt (1037), PatientProfileVm.kt (1030), LabComponents.kt (983), ProcedureWorkspaceVm.kt (951).
+- Fire-and-forget scopes: 14 in `data/` (10 in LedgerEngine, 3 in ClinicalMediaRepository, 1 in ClinicalRepository) that push local writes asynchronously to cloud sync.
+
+### B1 Build
+- Versions: Gradle 9.6.1, AGP 9.4.0, Kotlin 2.2.10, Compose BOM 2025.02.00, Room 2.7.0-alpha13, Hilt 2.60, KSP 2.3.6, Serialization 2.1.0.
+- Mismatches: Kotlin serialization plugin (2.1.0) vs Kotlin compiler (2.2.10).
+- Release signingConfig: `signingConfigs.findByName("debug")` (debug key).
+- Proguard rules: Real rules present in `app/proguard-rules.pro`.
+- Library usage: font-awesome (used in PatientClinicalTab.kt), tabler-icons (used in AppDrawer.kt), play-services-auth (used in LoginScreen.kt), androidx.biometric (used in LockScreen.kt), com.google.android.material (UNUSED).
+- .github/workflows: absent.
+- Tests: 74 unit test files, 4 androidTest files.
+
+### B2 Permissions
+- Unused permissions: MANAGE_EXTERNAL_STORAGE, REQUEST_INSTALL_PACKAGES, GET_ACCOUNTS (declared in Manifest, unused in code).
+- dataExtractionRules / fullBackupContent: absent (`allowBackup="false"`).
+- FLAG_SECURE: NOT FOUND (unused).
+
+### P1 Performance
+- Patients list: No server-side paging / LIMIT (`all()` fetches full list as Flow).
+- Image loading: Coil compose image loading without strict size limits.
+- runBlocking / Thread.sleep: 0 occurrences in `app/src/main`.
+- AOClinicApplication.onCreate: Loads SQLCipher native libs, initializes Firebase, sets deviceId, starts profile & realtime sync, enqueues SyncWorker, initializes App Check.
+- Baseline profile: absent.
+
+### S2b Restore versus sync
+- Version comparison `if (local == null || remote.version >= local.version)` in `SyncManager.kt:240` allows newer cloud rows to overwrite restored local data; `exitRestoreQuiescence` called in `BackupV2Manager.kt:351,701` and `BackupManager.kt:328`.
+
+### M1b Money trace re-check
+- Step 1 (Complete 100): `CHG_<id>` (100.0), balance = 100.0.
+- Step 2 (Cancel 0): `CHG_<id>` (100.0), `REV_<id>` (-100.0), balance = 0.0.
+- Step 3 (Reactivate): `CHG_<id>` (100.0), `REV_<id>` (-100.0), balance = 0.0 (`REV_<id>` not removed/offset).
+- Step 4 (Complete again): `CHG_<id>` (100.0), `REV_<id>` (-100.0), sum = 0.0 (`calculate()` returns balance = 0.0, expected 100.0). REV_ offset on reactivate: no.
+- chargeForProcedure calls: `ClinicalRepository.kt:822` (`status == ACTIVE || status == COMPLETED`), `ClinicalRepository.kt:949` (`status == ACTIVE || status == COMPLETED`), `TransactionCoordinator.kt:86` (`cost > 0.001 || discount > 0.001`).
+
+### M2b Callers
+- `reverseAllForPatient` and `updateSettlementEntry`: main code: no callers (dead code); test code: Gate6FinancialLedgerTest.kt:307,316, LedgerOutboxAtomicTest.kt:67,72, LedgerPatientTenantIsolationTest.kt:108.
