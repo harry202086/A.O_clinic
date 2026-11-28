@@ -103,17 +103,6 @@ fun AppNavGraph(
             )
         }
 
-        composable(Routes.TODAY_SCHEDULE) {
-            AppointmentHubScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { patientId, appointmentId -> 
-                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
         composable(Routes.ASSISTANT_DASHBOARD) {
             AssistantDashboardScreen(
                 onOpenPatientProfile = { id -> 
@@ -126,28 +115,6 @@ fun AppNavGraph(
                 onViewDailySummary = { /* ASSISTANT: settlement access restricted */ },
                 onViewAllAppointments = { navController.navigate(Routes.APPOINTMENT_HUB) },
                 onMenuClick = { scope.launch { drawerState.open() } }
-            )
-        }
-
-        composable(Routes.ASSISTANT_APPOINTMENTS) {
-            AppointmentHubScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { patientId, appointmentId -> 
-                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        composable(Routes.ALL_APPOINTMENTS) {
-            AppointmentHubScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { patientId, appointmentId ->
-                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
-                        launchSingleTop = true
-                    }
-                }
             )
         }
 
@@ -292,22 +259,6 @@ fun AppNavGraph(
         }
 
         composable(
-            route = "${Routes.NEW_VISIT}/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
-            NewVisitScreen(patientId,
-                onBack = { navController.popBackStack() },
-                onCreated = { visitId, procedures ->
-                    val procParam = if (procedures.isNotEmpty()) "?procedures=${procedures.joinToString(",") { it.name }}" else ""
-                    navController.navigate("${Routes.CHART}/$patientId/$visitId$procParam") {
-                        popUpTo("${Routes.NEW_VISIT}/$patientId") { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        composable(
             route = "${Routes.CHART}/{patientId}/{visitId}?procedures={procedures}&appointmentId={appointmentId}",
             arguments = listOf(
                 navArgument("patientId") { type = NavType.StringType },
@@ -410,17 +361,6 @@ fun AppNavGraph(
             )
         }
 
-        composable(Routes.CALENDAR) {
-            AppointmentHubScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { patientId, appointmentId ->
-                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
         composable(Routes.APPOINTMENT_HUB) {
             AppointmentHubScreen(
                 onBack = { navController.popBackStack() },
@@ -433,21 +373,6 @@ fun AppNavGraph(
         }
         
         composable(Routes.FINANCIAL_CENTER) {
-            FinancialCenterScreen(
-                onBack = { navController.popBackStack() },
-                onOpenDoctorRevenue = { uid -> navController.navigate("${Routes.DOCTOR_REVENUE_DETAILS}/$uid") },
-                onOpenPatientProfile = { id -> 
-                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                        launchSingleTop = true
-                    }
-                },
-                onOpenExpenses = { navController.navigate(Routes.EXPENSES) },
-                onOpenDebtors = { navController.navigate(Routes.DEBT_DETAILS) },
-                drawerState = drawerState
-            )
-        }
-
-        composable(Routes.STATISTICS) {
             FinancialCenterScreen(
                 onBack = { navController.popBackStack() },
                 onOpenDoctorRevenue = { uid -> navController.navigate("${Routes.DOCTOR_REVENUE_DETAILS}/$uid") },

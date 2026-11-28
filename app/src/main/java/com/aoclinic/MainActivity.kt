@@ -278,16 +278,16 @@ class MainActivity : FragmentActivity() {
                                     
                                     LaunchedEffect(currentRoute) {
                                         val isPatientRoute = currentRoute?.startsWith("patient_") == true || 
-                                                           currentRoute in listOf(Routes.CHART, Routes.NEW_VISIT)
+                                                           currentRoute == Routes.CHART
                                         if (!isPatientRoute) {
                                             customDrawerContent.value = null
                                         }
                                     }
 
                                     val showBottomBar = isLoggedIn && (currentRoute in listOf(
-                                        Routes.DASHBOARD, Routes.PATIENTS, Routes.CALENDAR, Routes.SETTINGS, 
-                                        Routes.ASSISTANT_DASHBOARD, Routes.TODAY_SCHEDULE, Routes.DAILY_SETTLEMENT,
-                                        Routes.STATISTICS
+                                        Routes.DASHBOARD, Routes.PATIENTS, Routes.APPOINTMENT_HUB, Routes.SETTINGS, 
+                                        Routes.ASSISTANT_DASHBOARD, Routes.DAILY_SETTLEMENT,
+                                        Routes.FINANCIAL_CENTER
                                     ) || currentRoute?.startsWith(Routes.DAILY_SETTLEMENT) == true)
 
                                     GlassBackground {
