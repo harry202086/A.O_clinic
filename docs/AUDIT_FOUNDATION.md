@@ -150,3 +150,14 @@ Local release build passed on F1 (APK signed with the debug key); GitHub CI fail
 | exifinterface | 1.4.0 | 1.4.2 |
 | coil | 2.7.0 | 2.7.0 |
 
+### F2c Library Analysis Table (compileSdk 36)
+| library | current | latest stable | minCompileSdk | minAgp |
+|---|---|---|---|---|
+| core-ktx | 1.15.0 | 1.19.1 | 37 | N/A |
+| lifecycle | 2.8.7 | 2.11.1 | 37 | N/A |
+| activity-compose | 1.10.0 | 1.13.0 | 36 | N/A |
+| navigation-compose | 2.8.7 | 2.10.2 | 37 | N/A |
+| androidx.biometric | 1.2.0-alpha05 | 1.1.0 | 30 | N/A |
+| firebase BOM | 34.15.0 | 35.2.0 | 35 (Kotlin 2.4) | N/A |
+| grpc | 1.82.1 | 1.86.0 | 30 | N/A |
+
