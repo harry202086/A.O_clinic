@@ -38,6 +38,35 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val storeFileProp = localProperties.getProperty("RELEASE_STORE_FILE")
+            val storePasswordProp = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+            val keyAliasProp = localProperties.getProperty("RELEASE_KEY_ALIAS")
+            val keyPasswordProp = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+
+            if (!storeFileProp.isNullOrBlank() && !storePasswordProp.isNullOrBlank() &&
+                !keyAliasProp.isNullOrBlank() && !keyPasswordProp.isNullOrBlank() &&
+                file(storeFileProp).exists()
+            ) {
+                storeFile = file(storeFileProp)
+                storePassword = storePasswordProp
+                keyAlias = keyAliasProp
+                keyPassword = keyPasswordProp
+            } else {
+                logger.warn("RELEASE KEY NOT CONFIGURED, using debug key")
+                println("RELEASE KEY NOT CONFIGURED, using debug key")
+                val debugConfig = signingConfigs.findByName("debug")
+                if (debugConfig != null) {
+                    storeFile = debugConfig.storeFile
+                    storePassword = debugConfig.storePassword
+                    keyAlias = debugConfig.keyAlias
+                    keyPassword = debugConfig.keyPassword
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -46,7 +75,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             buildConfigField("String", "LEGACY_MEDIA_DIR", "\"AO_Clinic_Data\"")
         }

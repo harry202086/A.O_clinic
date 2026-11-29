@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<full-backup-content>
-    <!-- استثناء ملفات المفاتيح المشفرة لأنها مرتبطة بعتاد الجهاز القديم -->
-    <exclude domain="sharedpref" path="ao_clinic_secure_meta.xml" />
-    <exclude domain="sharedpref" path="security_prefs.xml" />
-
-    <!-- السماح بنسخ باقي البيانات (اختياري) -->
-    <include domain="database" path="ao_clinic_core.db" />
-</full-backup-content>

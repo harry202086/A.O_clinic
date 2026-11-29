@@ -131,3 +131,6 @@
 
 ### M2b Callers
 - `reverseAllForPatient` and `updateSettlementEntry`: main code: no callers (dead code); test code: Gate6FinancialLedgerTest.kt:307,316, LedgerOutboxAtomicTest.kt:67,72, LedgerPatientTenantIsolationTest.kt:108.
+
+## Known old data (left as is, owner decision)
+5 old procedures with a leftover cancel reversal, ids ending BAD3 (two rows, 1500 each), 47F9 (1500), D8D7 (charge 220, reversal -170, COMPLETED), 4E39 (750), total 5420.0. Owner chose not to touch them.
