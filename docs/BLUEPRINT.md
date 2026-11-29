@@ -101,7 +101,7 @@ Money: Daily settlement, Financial center (reports), Expenses, Debts, Doctor rev
 Catalog: Price list (families, variants, per tooth).
 Labs: Lab tracker.
 Settings: Clinic profile, Staff and invitations, Payment sources, Language, Security, Backup and restore, Audit log, About.
-Modules later: Plans and installments, Inventory, Commission, PDFs, Odontogram export, Booking link.
+Modules later: in the app: plans and installments (in the visit), PDFs, odontogram export, roles. On the web (same Firebase backend, same financial rules): reports, inventory, commission, plan follow-up, online booking link.
 
 ## 13. Missing items found (added to scope)
 Release signing and Play readiness; staff invite by QR/link; offline cached session; role/rules agreement test; ledger append-only rules; sync outbox with visible status; restore verification; patient duplicate detection; medical alert conflict warnings with prescriptions and anesthesia; appointment reminders (WhatsApp deep link, no paid SMS); working hours and chair/doctor double-booking warning; price list versioning (snapshot); Arabic resource strings; performance budget; crash reporting; CI; data export and account deletion.

@@ -111,8 +111,11 @@ B1 | Backup in 2 taps (encrypted file via system picker), automatic reminder wee
 B2 | Per-patient PDF export; data deletion on request | | | B1
 B-END | Remove duplicate backup managers and drive stubs | | | B1-B2
 
-## Phase 11: Modules (Ahmed's order)
-X1 Reports and payment sources | X2 Appointments extras | X3 Plans and installments (V3 Plan/PlanItem concept) | X4 Lab, inventory, doctor commission | X5 PDFs (prescription with letterhead, receipt, report) and odontogram export | X6 Roles and online booking link. Each module starts with its own audit and ends with deletion of what it replaces. Tax e-receipt is dropped.
+## Phase 11: Modules (Ahmed's order, updated: app = daily workflow, web = management)
+Decision (Ahmed, 35400437): one complete clinic solution, but reports, inventory and booking go to WEB interfaces. The Android app stays focused on the daily workflow. One shared Firebase backend, financial rules written once (same ledger, same SettlementMath) and used by app and web. clinicId stays on every row and rule. Order: app foundation (phases F, A, 1-10), then web reports, then web inventory and booking.
+APP (Android, daily workflow): X2 Appointments extras | X3a Plans and installments, creation and payment inside the visit (V3 Plan/PlanItem concept) | X4a Lab orders and doctor share shown per visit | X5 PDFs (prescription with letterhead, receipt, report) and odontogram export | X6a Roles and invitations.
+WEB (later, after the app foundation): X1 Reports and payment sources | X3b Plans overview and installment follow-up | X4b Inventory and doctor commission reports | X6b Online booking link (hardened: rate limits, no direct database writes, App Check, review queue).
+Web rules: reads the same Firestore collections through hardened rules (F5), no separate money logic, no copy of the ledger. Each web module starts with its own audit and ends with deletion of what it replaces. Tax e-receipt is dropped.
 Prescription PDF/WhatsApp share and allergy conflict warnings are in X5 and M3.
 
 ## Phase 12: Release
