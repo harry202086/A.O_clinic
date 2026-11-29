@@ -104,10 +104,10 @@ android {
     }
     sourceSets {
         getByName("test") {
-            assets.srcDirs(files("$projectDir/schemas"))
+            assets.srcDir("$projectDir/schemas")
         }
         getByName("androidTest") {
-            assets.srcDirs(files("$projectDir/schemas"))
+            assets.srcDir("$projectDir/schemas")
         }
     }
 }
