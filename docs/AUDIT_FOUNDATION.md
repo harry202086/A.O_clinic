@@ -136,5 +136,17 @@
 5 old procedures with a leftover cancel reversal, ids ending BAD3 (two rows, 1500 each), 47F9 (1500), D8D7 (charge 220, reversal -170, COMPLETED), 4E39 (750), total 5420.0. Owner chose not to touch them.
 
 ## CI status
-Local release build passed on F1 (APK signed with the debug key); GitHub CI failed on 60a62f1; fixed in CI-FIX1, result to follow.
+Local release build passed on F1 (APK signed with the debug key); GitHub CI failed on 60a62f1; fixed in CI-FIX1, CI green.
+
+| Library | Old | New |
+|---|---|---|
+| composeBom | 2025.02.00 | 2026.06.01 |
+| coreKtx | 1.15.0 | 1.15.0 |
+| lifecycle | 2.8.7 | 2.8.7 |
+| activityCompose | 1.10.0 | 1.10.0 |
+| navigationCompose | 2.8.7 | 2.8.7 |
+| workManager | 2.10.0 | 2.12.0 |
+| datastore | 1.1.1 | 1.3.0 |
+| exifinterface | 1.4.0 | 1.4.2 |
+| coil | 2.7.0 | 2.7.0 |
 
