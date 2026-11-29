@@ -7,7 +7,7 @@ hilt = "2.60"
 
 # Firebase & Compose BOMs
 firebaseBom = "34.15.0"
-composeBom = "2025.02.00"
+composeBom = "2026.06.01"
 
 # AndroidX & Libraries
 coreKtx = "1.15.0"
