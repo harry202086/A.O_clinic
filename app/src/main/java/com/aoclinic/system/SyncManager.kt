@@ -418,19 +418,15 @@ class SyncManager @Inject constructor(
                                         "patient_allergies" -> {
                                             val remote = doc.toObject(PatientAllergyEntity::class.java).copy(id = docId)
                                             val local = dbInstance.patientAllergyDao().getByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.patientAllergyDao().upsert(remote)
-                                            } else {
-                                                if (remote.version > local.version) {
+                                            when (decideAllergyPull(local, remote)) {
+                                                AllergyPullAction.INSERT, AllergyPullAction.REPLACE -> {
                                                     dbInstance.patientAllergyDao().upsert(remote)
-                                                } else if (remote.version == local.version && remote != local) {
-                                                    val conflictRecord = remote.copy(
-                                                        id = IdGenerator.generate("ALG_CONFLICT_"),
-                                                        lifecycleState = "CONFLICT_PENDING",
-                                                        reactionDescription = "CONFLICT: Remote update conflicted with local edit. Remote: ${remote.allergen} (${remote.verificationState})"
-                                                    )
+                                                }
+                                                AllergyPullAction.CONFLICT_COPY -> {
+                                                    val conflictRecord = buildAllergyConflictCopy(remote, IdGenerator.generate("ALG_CONFLICT_"))
                                                     dbInstance.patientAllergyDao().upsert(conflictRecord)
                                                 }
+                                                AllergyPullAction.IGNORE -> {}
                                             }
                                         }
                                         "patient_allergy_history" -> {
