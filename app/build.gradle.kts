@@ -23,7 +23,7 @@ android {
         applicationId = "com.aoclinic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
+        versionCode = 32
         versionName = "3.0.0"
         manifestPlaceholders["appName"] = "AO Clinic"
 

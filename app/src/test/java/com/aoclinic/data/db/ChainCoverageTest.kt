@@ -47,8 +47,8 @@ class ChainCoverageTest {
     )
 
     @Test
-    fun chain_all_trusted_starts_reach_134() {
-        val trustedStarts = listOf(100, 101, 105, 106, 107, 108, 109) + (111..125).toList() + (127..133).toList()
+    fun chain_all_trusted_starts_reach_135() {
+        val trustedStarts = listOf(100, 101, 105, 106, 107, 108, 109) + (111..125).toList() + (127..134).toList()
 
         val conciseTableLines = mutableListOf<String>()
         val fullReportLines = mutableListOf<String>()
@@ -62,7 +62,7 @@ class ChainCoverageTest {
             try {
                 helper.createDatabase(dbPath, v).close()
                 val migrations = AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= v }.toTypedArray()
-                helper.runMigrationsAndValidate(dbPath, 134, true, *migrations).close()
+                helper.runMigrationsAndValidate(dbPath, 135, true, *migrations).close()
                 val status = "$v: PASS"
                 conciseTableLines.add(status)
                 fullReportLines.add(status)
@@ -90,7 +90,7 @@ class ChainCoverageTest {
         try {
             helper.createDatabase(dbPath126, v126).close()
             val migrations126 = AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= v126 }.toTypedArray()
-            helper.runMigrationsAndValidate(dbPath126, 134, true, *migrations126).close()
+            helper.runMigrationsAndValidate(dbPath126, 135, true, *migrations126).close()
             val status = "$label126: PASS"
             conciseTableLines.add(status)
             fullReportLines.add(status)

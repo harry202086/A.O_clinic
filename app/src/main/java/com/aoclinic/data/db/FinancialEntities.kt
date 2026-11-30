@@ -28,6 +28,8 @@ data class ExpenseEntity(
     val procedureId: String? = null,
     val labOrderId: String? = null,
     val amount: Double = 0.0,
+    @ColumnInfo(name = "amountPiastres", defaultValue = "0")
+    val amountPiastres: Long = 0,
     val category: String = "General",
     val description: String = "",
     val date: Long = 0,
@@ -61,6 +63,8 @@ data class PriceListEntity(
     val procedureType: ProcedureType = ProcedureType.FILLING,
     val variant: String = "DEFAULT",
     val price: Double = 0.0,
+    @ColumnInfo(name = "pricePiastres", defaultValue = "0")
+    val pricePiastres: Long = 0,
     val label: String = "",
 
     @get:PropertyName("active")
@@ -116,13 +120,17 @@ data class LedgerEntry(
     val recordId: String? = null,
     val type: LedgerEntryType = LedgerEntryType.PAYMENT,
     val amount: Double = 0.0,
+    @ColumnInfo(name = "amountPiastres", defaultValue = "0")
+    val amountPiastres: Long = 0,
     val source: TransactionSource = TransactionSource.CASH,
     val note: String = "",
     val date: Long = System.currentTimeMillis(),
     val doctorId: String = "",
     val doctorShare: Double = 0.0,
     val labFee: Double = 0.0,
-    
+    @ColumnInfo(name = "labFeePiastres", defaultValue = "0")
+    val labFeePiastres: Long = 0,
+
     @get:PropertyName("deleted")
     @set:PropertyName("deleted")
     var isDeleted: Boolean = false,

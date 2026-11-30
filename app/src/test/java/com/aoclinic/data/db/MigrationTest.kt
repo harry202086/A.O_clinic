@@ -270,6 +270,124 @@ class MigrationTest {
     @Test
     fun migrate_133_134() = mig(133, 134, AppDatabase.MIGRATION_133_134)
 
+    private fun seedRow(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String, overrides: Map<String, Any?>) {
+        db.query("PRAGMA foreign_key_list(`$table`)").use { fkCursor ->
+            val tableColIdx = fkCursor.getColumnIndex("table")
+            while (fkCursor.moveToNext()) {
+                val parentTable = fkCursor.getString(tableColIdx)
+                if (parentTable != null && parentTable != table) {
+                    try {
+                        seedRow(db, parentTable, mapOf("id" to "P_PARENT", "clinicId" to "C1"))
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+
+        val defaults = mutableMapOf<String, Any?>()
+        db.query("PRAGMA table_info(`$table`)").use { c ->
+            val nameIdx = c.getColumnIndex("name")
+            val typeIdx = c.getColumnIndex("type")
+            val notNullIdx = c.getColumnIndex("notnull")
+            val dfltValIdx = c.getColumnIndex("dflt_value")
+            while (c.moveToNext()) {
+                val name = c.getString(nameIdx)
+                val type = c.getString(typeIdx)?.uppercase() ?: "TEXT"
+                val notNull = c.getInt(notNullIdx) == 1
+                val dfltVal = c.getString(dfltValIdx)
+
+                if (!overrides.containsKey(name) && notNull && dfltVal == null) {
+                    defaults[name] = when {
+                        type.contains("INT") || type.contains("LONG") -> 0L
+                        type.contains("REAL") || type.contains("FLOA") || type.contains("DOUB") -> 0.0
+                        else -> ""
+                    }
+                }
+            }
+        }
+
+        val insertCols = (overrides.keys + defaults.keys).distinct()
+        val placeholders = insertCols.joinToString(",") { "?" }
+        val colNames = insertCols.joinToString(",") { "`$it`" }
+        val sql = "INSERT INTO `$table` ($colNames) VALUES ($placeholders)"
+
+        val bindArgs = insertCols.map { col ->
+            if (overrides.containsKey(col)) {
+                overrides[col]
+            } else {
+                defaults[col]
+            }
+        }.toTypedArray()
+
+        db.execSQL(sql, bindArgs)
+    }
+
+    @Test
+    fun migrate_134_135() {
+        val db = helper.createDatabase(TEST_DB, 134)
+        seedRow(db, "ledger_entries", mapOf("id" to "L1", "clinicId" to "C1", "type" to "CHARGE", "amount" to 0.0, "source" to "CASH"))
+        seedRow(db, "ledger_entries", mapOf("id" to "L2", "clinicId" to "C1", "type" to "CHARGE", "amount" to 150.0, "source" to "CASH", "labFee" to 10.5))
+        seedRow(db, "ledger_entries", mapOf("id" to "L3", "clinicId" to "C1", "type" to "CHARGE", "amount" to 99.99, "source" to "CASH", "labFee" to 5.0))
+        seedRow(db, "ledger_entries", mapOf("id" to "L4", "clinicId" to "C1", "type" to "CHARGE", "amount" to 0.30000000000000004, "source" to "CASH", "labFee" to 0.1))
+        seedRow(db, "ledger_entries", mapOf("id" to "L5", "clinicId" to "C1", "type" to "CHARGE", "amount" to 150.5, "source" to "CASH", "labFee" to 2.5))
+        seedRow(db, "ledger_entries", mapOf("id" to "L6", "clinicId" to "C1", "type" to "CHARGE", "amount" to -50.25, "source" to "CASH", "labFee" to -1.0))
+        seedRow(db, "ledger_entries", mapOf("id" to "L7", "clinicId" to "C1", "type" to "CHARGE", "amount" to 20.0, "source" to "CASH", "isDeleted" to 1))
+
+        seedRow(db, "expenses", mapOf("id" to "E1", "clinicId" to "C1", "amount" to 150.0))
+        seedRow(db, "price_list", mapOf("id" to "PR1", "clinicId" to "C1", "price" to 99.99))
+
+        seedRow(db, "tooth_records", mapOf("id" to "TR1", "visitId" to "V1", "clinicId" to "C1", "toothNumber" to 11, "cost" to 150.0, "discount" to 10.0, "snapshotPrice" to 150.0, "refund" to 0.0, "totalCost" to 140.0, "amountPaid" to 140.0))
+        seedRow(db, "tooth_records", mapOf("id" to "TR2", "visitId" to "V1", "clinicId" to "C1", "toothNumber" to 12, "cost" to 0.0, "discount" to 0.0, "snapshotPrice" to 0.0, "refund" to 0.0, "totalCost" to 0.0, "amountPaid" to 0.0, "isDeleted" to 1))
+
+        seedRow(db, "lab_orders", mapOf("id" to "LO1", "clinicId" to "C1", "cost" to 200.0))
+        seedRow(db, "lab_orders", mapOf("id" to "LO2", "clinicId" to "C1", "cost" to null))
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 135, true, AppDatabase.MIGRATION_134_135)
+
+        migratedDb.query("SELECT amount, amountPiastres, labFee, labFeePiastres FROM ledger_entries WHERE id = 'L2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(15000L, c.getLong(1))
+            assertEquals(1050L, c.getLong(3))
+        }
+        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L3'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(9999L, c.getLong(1))
+        }
+        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L4'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(30L, c.getLong(1))
+        }
+        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L5'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(15050L, c.getLong(1))
+        }
+        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L6'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(-5025L, c.getLong(1))
+        }
+        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L7'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(2000L, c.getLong(1))
+        }
+
+        migratedDb.query("SELECT cost, costPiastres FROM lab_orders WHERE id = 'LO2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+            assertTrue(c.isNull(1))
+        }
+
+        migratedDb.query("SELECT SUM(amount), SUM(amountPiastres) FROM ledger_entries").use { c ->
+            assertTrue(c.moveToFirst())
+            val sumDouble = c.getDouble(0)
+            val sumPiastres = c.getLong(1)
+            assertEquals(Math.round(sumDouble * 100), sumPiastres)
+        }
+
+        AppDatabase.MIGRATION_134_135.migrate(migratedDb)
+
+        migratedDb.close()
+    }
+
     @Test
     fun noop_133_134_keeps_data() {
         val db = helper.createDatabase(TEST_DB, 133)
@@ -425,14 +543,14 @@ class MigrationTest {
     }
 
     @Test
-    fun chain_100_to_134_keeps_rows() {
+    fun chain_100_to_135_keeps_rows() {
         val db = helper.createDatabase(TEST_DB, 100)
         db.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P1', 'CL1', 'Jane Doe', 25, '555-9999', 'None', 'Oak St', 'DOC1', 0, 1000, 'FEMALE', '[]', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 0, 'SYNCED', 'DOC1', '', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
         db.execSQL("INSERT INTO ledger_entries (id, clinicId, patientId, type, amount, source, note, date, doctorId, doctorShare, labFee, isDeleted, updatedAt, version, deviceId) VALUES ('CHG_T1', 'CL1', 'P1', 'CHARGE', 150.0, 'CARE', 'Note', 1000, 'DOC1', 0.0, 0.0, 0, 1000, 1, 'DEV1')")
         db.execSQL("INSERT INTO tooth_records (id, visitId, toothNumber, procedureType, status, detailsJson, cost, discount, doctorId, doctorName, doctorShareAmount, symptomsJson, snapshotPrice, snapshotVariant, refund, isClosed, totalCost, amountPaid, creationTimestamp, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('T1', 'V1', 16, 'CARIES', 'ACTIVE', '{}', 100.0, 0.0, 'DOC1', 'Dr Smith', 0.0, '[]', 100.0, 'STD', 0.0, 0, 100.0, 100.0, 1000, 'SYNCED', 'DOC1', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
         db.close()
 
-        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 134, true, *AppDatabase.ALL_MIGRATIONS)
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 135, true, *AppDatabase.ALL_MIGRATIONS)
 
         val pCursor = migratedDb.query("SELECT id, name, clinicId FROM patients WHERE id = 'P1'")
         assertTrue(pCursor.moveToFirst())
@@ -440,9 +558,10 @@ class MigrationTest {
         assertEquals("CL1", pCursor.getString(2))
         pCursor.close()
 
-        val lCursor = migratedDb.query("SELECT id, amount FROM ledger_entries WHERE id = 'CHG_T1'")
+        val lCursor = migratedDb.query("SELECT id, amount, amountPiastres FROM ledger_entries WHERE id = 'CHG_T1'")
         assertTrue(lCursor.moveToFirst())
         assertEquals(150.0, lCursor.getDouble(lCursor.getColumnIndexOrThrow("amount")), 0.001)
+        assertEquals(15000L, lCursor.getLong(lCursor.getColumnIndexOrThrow("amountPiastres")))
         lCursor.close()
 
         val tCursor = migratedDb.query("SELECT id FROM tooth_records WHERE id = 'T1'")
@@ -460,7 +579,7 @@ class MigrationTest {
     }
 
     @Test
-    @Ignore("real finding: chain gap, see docs")
+    @Ignore("real finding: chain gap, seeods")
     fun chain_122_to_133() {
         helper.createDatabase(TEST_DB, 122).close()
         helper.runMigrationsAndValidate(TEST_DB, 133, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 122 && it.endVersion <= 133 }.toTypedArray()).close()

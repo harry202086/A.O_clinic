@@ -79,14 +79,22 @@ data class ToothRecordEntity(
     val status: RecordStatus = RecordStatus.ACTIVE,
     val detailsJson: String = "",
     val cost: Double = 0.0,
+    @ColumnInfo(name = "costPiastres", defaultValue = "0")
+    val costPiastres: Long = 0,
     val discount: Double = 0.0,
+    @ColumnInfo(name = "discountPiastres", defaultValue = "0")
+    val discountPiastres: Long = 0,
     val doctorId: String = "",
     val doctorName: String = "",
     val doctorShareAmount: Double = 0.0,
     val symptomsJson: String = "{}",
     val snapshotPrice: Double = 0.0,
+    @ColumnInfo(name = "snapshotPricePiastres", defaultValue = "0")
+    val snapshotPricePiastres: Long = 0,
     val snapshotVariant: String = "DEFAULT",
     val refund: Double = 0.0,
+    @ColumnInfo(name = "refundPiastres", defaultValue = "0")
+    val refundPiastres: Long = 0,
 
     @get:PropertyName("closed")
     @set:PropertyName("closed")
@@ -95,9 +103,13 @@ data class ToothRecordEntity(
     @get:PropertyName("totalCost")
     @set:PropertyName("totalCost")
     var totalCost: Double = 0.0,
+    @ColumnInfo(name = "totalCostPiastres", defaultValue = "0")
+    val totalCostPiastres: Long = 0,
     @get:PropertyName("amountPaid")
     @set:PropertyName("amountPaid")
     var amountPaid: Double = 0.0,
+    @ColumnInfo(name = "amountPaidPiastres", defaultValue = "0")
+    val amountPaidPiastres: Long = 0,
 
     var creationTimestamp: Long = 0,
     var syncStatus: String = "SYNCED",
@@ -182,6 +194,8 @@ data class LabOrderEntity(
     val workType: String = "",
     val units: Int = 1,
     val cost: Double? = null,
+    @ColumnInfo(name = "costPiastres")
+    val costPiastres: Long? = null,
 
     @get:PropertyName("wasDeductedFromWallet")
     @set:PropertyName("wasDeductedFromWallet")

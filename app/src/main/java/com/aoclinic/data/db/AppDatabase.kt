@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PatientSurgicalHistoryHistoryEntity::class,
         PatientSurgicalHistoryConflictEntity::class
     ],
-    version = 134,
+    version = 135,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1510,6 +1510,69 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_134_135 = object : Migration(134, 135) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 134->135: Add whole-piastre Long money columns")
+
+                val tablesAndColumns = listOf(
+                    Triple("ledger_entries", "amount", "amountPiastres"),
+                    Triple("ledger_entries", "labFee", "labFeePiastres"),
+                    Triple("expenses", "amount", "amountPiastres"),
+                    Triple("price_list", "price", "pricePiastres"),
+                    Triple("tooth_records", "cost", "costPiastres"),
+                    Triple("tooth_records", "discount", "discountPiastres"),
+                    Triple("tooth_records", "snapshotPrice", "snapshotPricePiastres"),
+                    Triple("tooth_records", "refund", "refundPiastres"),
+                    Triple("tooth_records", "totalCost", "totalCostPiastres"),
+                    Triple("tooth_records", "amountPaid", "amountPaidPiastres"),
+                    Triple("lab_orders", "cost", "costPiastres")
+                )
+
+                for ((table, oldCol, newCol) in tablesAndColumns) {
+                    val existingCols = mutableSetOf<String>()
+                    db.query("PRAGMA table_info(`$table`)").use { c ->
+                        val nameIdx = c.getColumnIndex("name")
+                        while (c.moveToNext()) {
+                            existingCols.add(c.getString(nameIdx))
+                        }
+                    }
+
+                    if (!existingCols.contains(newCol)) {
+                        if (table == "lab_orders" && oldCol == "cost") {
+                            db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER")
+                        } else {
+                            db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER NOT NULL DEFAULT 0")
+                        }
+                    }
+
+                    var mismatchCount = 0
+                    val queryStr = if (table == "lab_orders" && oldCol == "cost") {
+                        "SELECT `$oldCol` FROM `$table` WHERE `$oldCol` IS NOT NULL"
+                    } else {
+                        "SELECT `$oldCol` FROM `$table`"
+                    }
+                    db.query(queryStr).use { c ->
+                        val colIdx = c.getColumnIndex(oldCol)
+                        while (c.moveToNext()) {
+                            val v = c.getDouble(colIdx)
+                            val scaled = v * 100.0
+                            val rounded = Math.round(scaled).toDouble()
+                            if (Math.abs(scaled - rounded) > 0.000001) {
+                                mismatchCount++
+                            }
+                        }
+                    }
+                    Log.w("F6c", "Column $table.$oldCol -> $newCol precision mismatch count (> 0.000001): $mismatchCount")
+
+                    if (table == "lab_orders" && oldCol == "cost") {
+                        db.execSQL("UPDATE `$table` SET `$newCol` = CAST(ROUND(`$oldCol` * 100) AS INTEGER) WHERE `$oldCol` IS NOT NULL")
+                    } else {
+                        db.execSQL("UPDATE `$table` SET `$newCol` = CAST(ROUND(`$oldCol` * 100) AS INTEGER)")
+                    }
+                }
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1530,7 +1593,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_111_112, MIGRATION_112_113, MIGRATION_113_114, MIGRATION_114_115, MIGRATION_115_116,
             MIGRATION_116_117, MIGRATION_117_118, MIGRATION_118_119, MIGRATION_119_120, MIGRATION_120_121,
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
-            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134
+            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135
         )
     }
 }
