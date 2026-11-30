@@ -161,6 +161,10 @@ Local release build passed on F1 (APK signed with the debug key); GitHub CI fail
 | firebase BOM | 34.15.0 | 35.2.0 | 35 (Kotlin 2.4) | N/A |
 | grpc | 1.82.1 | 1.86.0 | 30 | N/A |
 
+## F4a Permission Audit Summary
+- REMOVED: WAKE_LOCK, GET_ACCOUNTS, REQUEST_INSTALL_PACKAGES, FOREGROUND_SERVICE (proven 0 code usage in app/src/main).
+- KEPT: MANAGE_EXTERNAL_STORAGE (used in MainActivity.kt:369,376), READ_EXTERNAL_STORAGE & WRITE_EXTERNAL_STORAGE (used in MainActivity.kt:344,345, required for legacy storage access), REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (used in MainActivity.kt:384,387).
+
 ## Migration tests (F3b)
 - Steps covered: 33 migration step tests (100->101 up to 132->133, chaining 101->103 across missing schema 102) and 1 full data retention chain test (`migrate_100_to_133_keeps_rows`).
 - Steps ignored: 34 tests marked `@Ignore` with reason `known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder` due to Robolectric JVM asset loading limitations for Room MigrationTestHelper.
