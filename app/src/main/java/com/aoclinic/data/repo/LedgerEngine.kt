@@ -30,6 +30,10 @@ class LedgerEngine @Inject constructor(
     private val syncManager get() = syncManagerLazy.get()
     private val deviceId get() = syncManager.deviceId
 
+    private fun p(v: Double): Long = Math.round(v * 100)
+    private fun entryAmountP(e: LedgerEntry): Long = if (e.amountPiastres != 0L || e.amount == 0.0) e.amountPiastres else Math.round(e.amount * 100)
+    private fun entryLabFeeP(e: LedgerEntry): Long = if (e.labFeePiastres != 0L || e.labFee == 0.0) e.labFeePiastres else Math.round(e.labFee * 100)
+
     private fun getAuthenticatedClinicId(): String {
         val session = try { sessionManager.session.value } catch (_: Exception) { null }
         if (session != null && session.isAuthorized && session.activeClinicId.isNotBlank()) {
@@ -52,47 +56,47 @@ class LedgerEngine @Inject constructor(
     fun calculate(patientId: String, entries: List<LedgerEntry>): PatientFinance {
         val active = entries.filter { !it.isDeleted }
 
-        val grossCharged   = active.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amount }
-        val discount       = active.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
-        val netCharged     = grossCharged - discount
+        val grossChargedP   = active.filter { it.type == LedgerEntryType.CHARGE }.sumOf { entryAmountP(it) }
+        val discountP       = active.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { entryAmountP(it) }
+        val netChargedP     = grossChargedP - discountP
 
-        val normalPaid     = active.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amount }
-        val walletConsumed = active.filter { it.type == LedgerEntryType.PAYMENT && it.source == TransactionSource.WALLET }.sumOf { it.amount }
-        val debtRefund     = active.filter { it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { it.amount }
+        val normalPaidP     = active.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
+        val walletConsumedP = active.filter { it.type == LedgerEntryType.PAYMENT && it.source == TransactionSource.WALLET }.sumOf { entryAmountP(it) }
+        val debtRefundP     = active.filter { it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
 
-        val walletIn       = active.filter { it.type == LedgerEntryType.WALLET_IN }.sumOf { it.amount }
-        val walletOut      = active.filter { it.type == LedgerEntryType.WALLET_OUT }.sumOf { it.amount }
-        val walletRefund   = active.filter { it.type == LedgerEntryType.REFUND && it.source == TransactionSource.WALLET }.sumOf { it.amount }
+        val walletInP       = active.filter { it.type == LedgerEntryType.WALLET_IN }.sumOf { entryAmountP(it) }
+        val walletOutP      = active.filter { it.type == LedgerEntryType.WALLET_OUT }.sumOf { entryAmountP(it) }
+        val walletRefundP   = active.filter { it.type == LedgerEntryType.REFUND && it.source == TransactionSource.WALLET }.sumOf { entryAmountP(it) }
 
-        var walletBalance  = (walletIn - walletConsumed - walletOut - walletRefund).coerceAtLeast(0.0)
-        val totalPayments  = normalPaid + walletConsumed
-        val retainedPaid   = (totalPayments - debtRefund).coerceAtLeast(0.0)
-        var debt           = (netCharged - retainedPaid).coerceAtLeast(0.0)
+        var walletBalanceP  = (walletInP - walletConsumedP - walletOutP - walletRefundP).coerceAtLeast(0L)
+        val totalPaymentsP  = normalPaidP + walletConsumedP
+        val retainedPaidP   = (totalPaymentsP - debtRefundP).coerceAtLeast(0L)
+        var debtP           = (netChargedP - retainedPaidP).coerceAtLeast(0L)
 
-        if (walletBalance > 0.01 && debt > 0.01) {
-            if (walletBalance >= debt) {
-                walletBalance -= debt
-                debt = 0.0
+        if (walletBalanceP > 1L && debtP > 1L) {
+            if (walletBalanceP >= debtP) {
+                walletBalanceP -= debtP
+                debtP = 0L
             } else {
-                debt -= walletBalance
-                walletBalance = 0.0
+                debtP -= walletBalanceP
+                walletBalanceP = 0L
             }
         }
 
-        val chargedFloor = netCharged.coerceAtLeast(0.0)
-        val cashRetained = (normalPaid - debtRefund).coerceAtLeast(0.0)
-        val paidCredit = (cashRetained - (chargedFloor - walletConsumed).coerceAtLeast(0.0)).coerceAtLeast(0.0)
-        walletBalance += paidCredit
+        val chargedFloorP = netChargedP.coerceAtLeast(0L)
+        val cashRetainedP = (normalPaidP - debtRefundP).coerceAtLeast(0L)
+        val paidCreditP = (cashRetainedP - (chargedFloorP - walletConsumedP).coerceAtLeast(0L)).coerceAtLeast(0L)
+        walletBalanceP += paidCreditP
 
         return PatientFinance(
             patientId = patientId,
-            totalCharged = grossCharged,
-            totalPaid = retainedPaid,
-            totalDiscount = discount,
-            totalRefund = debtRefund,
-            walletBalance = walletBalance,
-            debt = debt,
-            paidCredit = paidCredit
+            totalCharged = grossChargedP / 100.0,
+            totalPaid = retainedPaidP / 100.0,
+            totalDiscount = discountP / 100.0,
+            totalRefund = debtRefundP / 100.0,
+            walletBalance = walletBalanceP / 100.0,
+            debt = debtP / 100.0,
+            paidCredit = paidCreditP / 100.0
         )
     }
 
@@ -171,9 +175,11 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId, recordId = recordId,
                     type = LedgerEntryType.CHARGE, amount = cost,
+                    amountPiastres = p(cost),
                     note = "Procedure charge", date = date,
                     doctorId = doctorId, doctorShare = 0.0,
-                    labFee = labFee, updatedAt = System.currentTimeMillis(),
+                    labFee = labFee, labFeePiastres = p(labFee),
+                    updatedAt = System.currentTimeMillis(),
                     deviceId = deviceId
                 )
                 db.ledgerDao().upsert(entry)
@@ -195,6 +201,7 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId, recordId = recordId,
                     type = LedgerEntryType.DISCOUNT, amount = discount,
+                    amountPiastres = p(discount),
                     note = "Procedure discount", date = date,
                     doctorId = doctorId, updatedAt = System.currentTimeMillis(),
                     deviceId = deviceId
@@ -241,6 +248,7 @@ class LedgerEngine @Inject constructor(
                     procedureId = recordId,
                     labOrderId = labOrderId,
                     amount = labFee,
+                    amountPiastres = p(labFee),
                     category = "Laboratory",
                     description = "Lab Fee for Procedure #$recordId (LabOrder: $labOrderId) Cycle #$cycle",
                     date = if (currentCycleExpense != null && currentCycleExpense.date > 0) currentCycleExpense.date else now,
@@ -342,6 +350,7 @@ class LedgerEngine @Inject constructor(
 
                     val activeExpense = currentCycleExpense.copy(
                         amount = feeVal,
+                        amountPiastres = p(feeVal),
                         procedureId = procedureId,
                         updatedAt = now
                     )
@@ -370,6 +379,7 @@ class LedgerEngine @Inject constructor(
                     procedureId = procedureId,
                     labOrderId = labOrderId,
                     amount = feeVal,
+                    amountPiastres = p(feeVal),
                     category = "Laboratory",
                     description = "Lab Fee for LabOrder #$labOrderId (${labOrder.workType}) Cycle #$cycle",
                     date = now,
@@ -395,6 +405,7 @@ class LedgerEngine @Inject constructor(
                 if (ledgerEntry != null) {
                     val updatedLedger = ledgerEntry.copy(
                         labFee = newFee ?: 0.0,
+                        labFeePiastres = p(newFee ?: 0.0),
                         updatedAt = now,
                         version = ledgerEntry.version + 1
                     )
@@ -463,10 +474,12 @@ class LedgerEngine @Inject constructor(
                         clinicId = targetClinicId, patientId = patientId,
                         visitId = visitId,
                         type = LedgerEntryType.PAYMENT, amount = amount,
+                        amountPiastres = p(amount),
                         source = source,
                         note = note, date = now,
                         doctorId = doctorId, doctorShare = doctorShare,
-                        labFee = labFee, updatedAt = now,
+                        labFee = labFee, labFeePiastres = p(labFee),
+                        updatedAt = now,
                         deviceId = deviceId
                     )
                     db.ledgerDao().upsert(entry)
@@ -494,6 +507,7 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId, patientId = patientId,
                             visitId = visitId,
                             type = LedgerEntryType.WALLET_IN, amount = amount,
+                            amountPiastres = p(amount),
                             source = source,
                             note = if (note.isBlank() || note == "Payment") "Wallet credit overpayment" else note,
                             date = now, doctorId = doctorId, updatedAt = now, deviceId = deviceId
@@ -515,10 +529,12 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId, patientId = patientId,
                             visitId = visitId,
                             type = LedgerEntryType.PAYMENT, amount = paymentPortion,
+                            amountPiastres = p(paymentPortion),
                             source = source,
                             note = note, date = now,
                             doctorId = doctorId, doctorShare = doctorShare,
-                            labFee = labFee, updatedAt = now, deviceId = deviceId
+                            labFee = labFee, labFeePiastres = p(labFee),
+                            updatedAt = now, deviceId = deviceId
                         )
                         db.ledgerDao().upsert(payEntry)
                         db.pendingPushDao().insert(
@@ -533,6 +549,7 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId, patientId = patientId,
                             visitId = visitId,
                             type = LedgerEntryType.WALLET_IN, amount = excessPortion,
+                            amountPiastres = p(excessPortion),
                             source = source,
                             note = "Wallet credit overpayment", date = now,
                             doctorId = doctorId, updatedAt = now, deviceId = deviceId
@@ -551,10 +568,12 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId, patientId = patientId,
                             visitId = visitId,
                             type = LedgerEntryType.PAYMENT, amount = amount,
+                            amountPiastres = p(amount),
                             source = source,
                             note = note, date = now,
                             doctorId = doctorId, doctorShare = doctorShare,
-                            labFee = labFee, updatedAt = now, deviceId = deviceId
+                            labFee = labFee, labFeePiastres = p(labFee),
+                            updatedAt = now, deviceId = deviceId
                         )
                         db.ledgerDao().upsert(entry)
                         db.pendingPushDao().insert(
@@ -573,6 +592,7 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId,
                     type = LedgerEntryType.DISCOUNT, amount = discount,
+                    amountPiastres = p(discount),
                     note = "Payment discount", date = now,
                     doctorId = doctorId, updatedAt = now, deviceId = deviceId
                 )
@@ -630,6 +650,7 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId,
                     type = LedgerEntryType.REFUND, amount = amount,
+                    amountPiastres = p(amount),
                     source = source,
                     note = note, date = now,
                     doctorId = doctorId, updatedAt = now, deviceId = deviceId
@@ -656,6 +677,7 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId,
                     type = LedgerEntryType.REFUND, amount = walletComp,
+                    amountPiastres = p(walletComp),
                     source = TransactionSource.WALLET,
                     note = note, date = now,
                     doctorId = doctorId, updatedAt = now, deviceId = deviceId
@@ -675,6 +697,7 @@ class LedgerEngine @Inject constructor(
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId,
                     type = LedgerEntryType.REFUND, amount = procComp,
+                    amountPiastres = p(procComp),
                     source = TransactionSource.CASH,
                     note = note, date = now,
                     doctorId = doctorId, updatedAt = now, deviceId = deviceId
@@ -717,6 +740,7 @@ class LedgerEngine @Inject constructor(
                 recordId = procedureId,
                 type = LedgerEntryType.CHARGE,
                 amount = -amount,
+                amountPiastres = -p(amount),
                 note = "Reversal for cancelled procedure",
                 date = now,
                 doctorId = doctorId,
@@ -753,6 +777,7 @@ class LedgerEngine @Inject constructor(
                 id = "WIN_$depositId",
                 clinicId = targetClinicId, patientId = patientId,
                 type = LedgerEntryType.WALLET_IN, amount = amount,
+                amountPiastres = p(amount),
                 source = source,
                 note = "Wallet deposit", date = System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis(), deviceId = deviceId
@@ -788,6 +813,7 @@ class LedgerEngine @Inject constructor(
             val updated = existing.copy(
                 doctorShare = doctorShare,
                 labFee = labFee,
+                labFeePiastres = p(labFee),
                 updatedAt = System.currentTimeMillis(),
                 version = existing.version + 1
             )
@@ -824,6 +850,8 @@ class LedgerEngine @Inject constructor(
                 id = canonicalRevId,
                 clinicId = targetClinicId,
                 amount = -existing.amount,
+                amountPiastres = if (existing.amountPiastres != 0L) -existing.amountPiastres else p(-existing.amount),
+                labFeePiastres = if (existing.labFeePiastres != 0L) -existing.labFeePiastres else p(-existing.labFee),
                 note = "Deterministic canonical reversal for ${existing.id}",
                 updatedAt = System.currentTimeMillis(),
                 version = 1,
@@ -921,17 +949,17 @@ class LedgerEngine @Inject constructor(
             val filtered = active.filter { it.date >= start && (until == null || it.date < until) }
             
             val incomeList = filtered.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }
-                .map { IncomeEntry(it.date, "Patient", it.amount, it.type.name, it.id) }
+                .map { IncomeEntry(it.date, "Patient", entryAmountP(it) / 100.0, it.type.name, it.id) }
             
             val refundEntries = filtered.filter { it.type == LedgerEntryType.REFUND }
-                .map { IncomeEntry(it.date, "Patient", -it.amount, "REFUND", it.id) }
+                .map { IncomeEntry(it.date, "Patient", -(entryAmountP(it) / 100.0), "REFUND", it.id) }
             
             val discList = filtered.filter { it.type == LedgerEntryType.DISCOUNT }
-                .map { DiscountEntry(it.date, "Patient", it.amount, it.note) }
+                .map { DiscountEntry(it.date, "Patient", entryAmountP(it) / 100.0, it.note) }
             
-            val totalPayments = incomeList.sumOf { it.amount }
-            val totalRefunds = filtered.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
-            val netIncomeVal = SettlementMath.netCollections(totalPayments, totalRefunds)
+            val totalPaymentsP = filtered.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
+            val totalRefundsP = filtered.filter { it.type == LedgerEntryType.REFUND }.sumOf { entryAmountP(it) }
+            val netIncomeVal = SettlementMath.netCollections(totalPaymentsP.toDouble(), totalRefundsP.toDouble()) / 100.0
             val totalDiscountVal = discList.sumOf { it.amount }
             
             FinancialSummary(
