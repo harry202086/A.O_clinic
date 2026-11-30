@@ -177,6 +177,11 @@ Local release build passed on F1 (APK signed with the debug key); GitHub CI fail
 - APK schema json entries: 0
 - 27 migration tests pass; 6 are ignored as findings: 101->103 (audit_logs), 103->104 (pending_pushes), 109->110 (clinic_settings), 125->126 (patient_allergies: columns revisionId, parentRevisionId, sourceDeviceId have no migration), 121->122 and 100->133 (json_object not available in the test SQLite).
 
+## F4b Storage Access Removal
+- Removed: `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `android:requestLegacyExternalStorage`, all-files access prompt in `MainActivity.kt`, and root `external-path` in `file_paths.xml`.
+- Added: `external-files-path` for app-specific external files dir sharing.
+- manual test needed: backup export, restore, share PDF on a phone.
+
 
 
 
