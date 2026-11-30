@@ -122,7 +122,7 @@ class MigrationTest {
         val oddText = "Quote \" test \\ backslash \n newline طرس"
         val db = helper.createDatabase(TEST_DB, 121)
 
-        // Seed findings
+        // Seed 8 findings
         db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('CF_1', 'clinic-A', 'PAT_1', '[]', 'CARIES', '$oddText', '{\"note\":\"$oddText\"}', 1000)")
         db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('CFX9', 'clinic-A', 'PAT_1', '[]', 'TARTAR', 'Desc', '{}', 1000)")
         db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('cf_2', 'clinic-A', 'PAT_1', '[]', 'GUM', 'Desc', '{}', 1000)")
@@ -132,80 +132,105 @@ class MigrationTest {
         db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('EX3', 'clinic-A', '', '[]', 'CARIES', 'Ex', '{}', 1000)")
         db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('Z', 'clinic-A', 'PAT_1', '[]', 'Z_TYPE', 'Z Desc', '{}', 1000)")
 
-        // Seed tooth states
+        // Seed 5 tooth states
         db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('CS_1', 'clinic-A', 'PAT_1', 11, 'INTACT', '{}', 5)")
         db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('CTS_5', 'clinic-A', 'PAT_1', 21, 'DECAYED', '{}', 5)")
         db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('T2', 'clinic-A', 'PAT_1', 31, 'FILLED', '{}', 5)")
         db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('EX_TS', 'clinic-A', 'PAT_1', 12, 'INTACT', '{}', 0)")
         db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('Z', 'clinic-A', 'PAT_1', 41, 'Z_STATUS', '{}', 5)")
+
+        val findingsBefore = mutableListOf<Map<String, Any?>>()
+        db.query("SELECT * FROM canonical_clinical_findings ORDER BY id").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                findingsBefore.add(map)
+            }
+        }
+        val toothStatesBefore = mutableListOf<Map<String, Any?>>()
+        db.query("SELECT * FROM canonical_tooth_states ORDER BY id").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                toothStatesBefore.add(map)
+            }
+        }
         db.close()
 
         val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 122, true, AppDatabase.MIGRATION_121_122)
 
-        // Assertions
-        val sourceRecordIdsFinding = mutableListOf<String>()
-        migratedDb.query("SELECT sourceRecordId, payloadJson, subjectJson, actorId, version FROM clinical_facts WHERE factType = 'CLINICAL_FINDING'").use { c ->
+        val factIds = mutableSetOf<String>()
+        val expectedFactIds = setOf("FACT_CF_1", "FACT_CFX9", "FACT_cf_2", "FACT_X2", "FACT_Z", "FACT_CS_1", "FACT_CTS_5", "FACT_T2")
+        migratedDb.query("SELECT id, clinicId, patientId, factType, sourceRecordId, subjectJson, payloadJson, timestamp, actorId, version FROM clinical_facts").use { c ->
             while (c.moveToNext()) {
-                sourceRecordIdsFinding.add(c.getString(0))
-                assertEquals("", c.getString(3))
-                assertEquals(1, c.getInt(4))
-                val pJson = Json.parseToJsonElement(c.getString(1))
-                assertNotNull(pJson)
-                if (c.getString(0) == "1") {
-                    val pObj = pJson.jsonObject
-                    assertEquals(oddText, pObj["description"]?.jsonPrimitive?.content)
-                    assertEquals("{\"note\":\"$oddText\"}", pObj["detailsJson"]?.jsonPrimitive?.content)
-                    val regexMatch = Regex(""""findingType"\s*:\s*"([^"]+)"""").find(c.getString(1))
-                    assertEquals("CARIES", regexMatch?.groupValues?.get(1))
+                val id = c.getString(0)
+                factIds.add(id)
+                assertEquals("clinic-A", c.getString(1))
+                assertEquals("PAT_1", c.getString(2))
+                val factType = c.getString(3)
+                val sourceRecordId = c.getString(4)
+                val subjectJson = c.getString(5)
+                val payloadJson = c.getString(6)
+                val timestamp = c.getLong(7)
+                assertEquals("", c.getString(8))
+                assertEquals(1, c.getInt(9))
+
+                val pJson = Json.parseToJsonElement(payloadJson).jsonObject
+                val sJson = Json.parseToJsonElement(subjectJson)
+
+                val findingMatch = Regex(""""findingType"\s*:\s*"([^"]+)"""").find(payloadJson)
+                val statusMatch = Regex(""""status"\s*:\s*"([^"]+)"""").find(payloadJson)
+
+                if (factType == "CLINICAL_FINDING") {
+                    assertNotNull(findingMatch)
+                } else if (factType == "TOOTH_CONDITION") {
+                    assertNotNull(statusMatch)
+                }
+
+                if (id == "FACT_CF_1") {
+                    assertEquals("1", sourceRecordId)
+                    assertEquals(1000L, timestamp)
+                    assertEquals(oddText, pJson["description"]?.jsonPrimitive?.content)
+                    assertEquals("{\"note\":\"$oddText\"}", pObjTextOrDefault(pJson, "detailsJson"))
+                } else if (id == "FACT_CS_1") {
+                    assertEquals("1", sourceRecordId)
+                    assertEquals(5L, timestamp)
+                    assertEquals(11, sJson.jsonObject["toothNumber"]?.jsonPrimitive?.int)
+                    assertEquals("INTACT", statusMatch?.groupValues?.get(1))
                 }
             }
         }
-        assertTrue(sourceRecordIdsFinding.containsAll(listOf("1", "9", "2", "X2", "Z")))
+        assertEquals(expectedFactIds, factIds)
 
-        val sourceRecordIdsTooth = mutableListOf<String>()
-        migratedDb.query("SELECT sourceRecordId, payloadJson, subjectJson, actorId, version FROM clinical_facts WHERE factType = 'TOOTH_CONDITION'").use { c ->
+        val findingsAfter = mutableListOf<Map<String, Any?>>()
+        migratedDb.query("SELECT * FROM canonical_clinical_findings ORDER BY id").use { c ->
+            val cols = c.columnNames
             while (c.moveToNext()) {
-                sourceRecordIdsTooth.add(c.getString(0))
-                assertEquals("", c.getString(3))
-                assertEquals(1, c.getInt(4))
-                val sJson = Json.parseToJsonElement(c.getString(2))
-                assertNotNull(sJson)
-                val pJson = Json.parseToJsonElement(c.getString(1))
-                assertNotNull(pJson)
-                if (c.getString(0) == "1") {
-                    val sObj = sJson.jsonObject
-                    assertEquals(11, sObj["toothNumber"]?.jsonPrimitive?.int)
-                    val regexMatch = Regex(""""status"\s*:\s*"([^"]+)"""").find(c.getString(1))
-                    assertEquals("INTACT", regexMatch?.groupValues?.get(1))
-                }
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                findingsAfter.add(map)
             }
         }
-        assertTrue(sourceRecordIdsTooth.containsAll(listOf("1", "CTS_5", "T2")))
+        assertEquals(findingsBefore, findingsAfter)
 
-        // Excluded rows absent
-        migratedDb.query("SELECT count(*) FROM clinical_facts WHERE id IN ('FACT_EX1', 'FACT_EX2', 'FACT_EX3', 'FACT_EX_TS')").use { c ->
-            assertTrue(c.moveToFirst())
-            assertEquals(0, c.getInt(0))
+        val toothStatesAfter = mutableListOf<Map<String, Any?>>()
+        migratedDb.query("SELECT * FROM canonical_tooth_states ORDER BY id").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                toothStatesAfter.add(map)
+            }
         }
-
-        // Exactly one FACT_Z and it is CLINICAL_FINDING
-        migratedDb.query("SELECT factType FROM clinical_facts WHERE id = 'FACT_Z'").use { c ->
-            assertTrue(c.moveToFirst())
-            assertEquals("CLINICAL_FINDING", c.getString(0))
-            assertFalse(c.moveToNext())
-        }
-
-        // Every source row still exists with same values
-        migratedDb.query("SELECT count(*) FROM canonical_clinical_findings").use { c ->
-            assertTrue(c.moveToFirst())
-            assertEquals(8, c.getInt(0))
-        }
-        migratedDb.query("SELECT count(*) FROM canonical_tooth_states").use { c ->
-            assertTrue(c.moveToFirst())
-            assertEquals(5, c.getInt(0))
-        }
+        assertEquals(toothStatesBefore, toothStatesAfter)
 
         migratedDb.close()
+    }
+
+    private fun pObjTextOrDefault(pJson: JsonObject, key: String): String? {
+        return pJson[key]?.jsonPrimitive?.content
     }
 
     @Test
@@ -243,40 +268,69 @@ class MigrationTest {
     fun migrate_132_133() = mig(132, 133, AppDatabase.MIGRATION_132_133)
 
     @Test
-    @Ignore("real finding: android.database.sqlite.SQLiteException: [no such function: json_object]")
-    fun migrate_100_to_133_keeps_rows() {
-        val db = helper.createDatabase(TEST_DB, 100)
-        db.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P1', '', '', 0, '', '', '', '', 0, 0, '', '', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 0, '', '', '', 0, 0, 0, 0, 0, 0, 0, '')")
-        db.execSQL("INSERT INTO ledger_entries (id, clinicId, patientId, type, amount, source, note, date, doctorId, doctorShare, labFee, isDeleted, updatedAt, version, deviceId) VALUES ('CHG_T1', '', 'P1', '', 150.0, '', '', 0, '', 0.0, 0.0, 0, 0, 0, '')")
-        db.execSQL("INSERT INTO tooth_records (id, visitId, toothNumber, procedureType, status, detailsJson, cost, discount, doctorId, doctorName, doctorShareAmount, symptomsJson, snapshotPrice, snapshotVariant, refund, isClosed, totalCost, amountPaid, creationTimestamp, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('T1', '', 0, '', '', '', 0.0, 0.0, '', '', 0.0, '', 0.0, '', 0.0, 0, 0.0, 0.0, 0, '', '', 0, 0, 0, 0, 0, 0, 0, '')")
+    fun migrate_133_134() = mig(133, 134, AppDatabase.MIGRATION_133_134)
+
+    @Test
+    fun noop_133_134_keeps_data() {
+        val db = helper.createDatabase(TEST_DB, 133)
+        db.execSQL("INSERT INTO patient_allergies (id, clinicId, patientId, allergen, allergyType, reactionDescription, severity, verificationState, lifecycleState, provenanceSource, actorId, actorName, createdAt, updatedAt, version, revisionId, parentRevisionId, sourceDeviceId, isDeleted, syncStatus) VALUES ('ALG_1', 'C1', 'P1', 'Penicillin', 'DRUG', 'Rash', 'MODERATE', 'CONFIRMED', 'ACTIVE', 'CLINICIAN', 'DOC1', 'Dr Smith', 100, 200, 1, 'REV_1', 'REV_0', 'DEV_1', 0, 'SYNCED')")
+        db.execSQL("INSERT INTO patient_allergies (id, clinicId, patientId, allergen, allergyType, reactionDescription, severity, verificationState, lifecycleState, provenanceSource, actorId, actorName, createdAt, updatedAt, version, revisionId, parentRevisionId, sourceDeviceId, isDeleted, syncStatus) VALUES ('ALG_2', 'C1', 'P1', 'Peanuts', 'FOOD', 'Hives', 'SEVERE', 'UNVERIFIED', 'ACTIVE', 'PATIENT', 'DOC2', 'Dr Jones', 300, 400, 1, '', NULL, '', 0, 'PENDING')")
+        db.execSQL("INSERT INTO clinic_settings (clinicId, clinicName, logoImageUri, address, phone, email, specialtyTitle, taxRegistrationId, updatedAt) VALUES ('CL1', 'Main Clinic', 'uri1', '123 St', '555-1234', 'info@clinic.com', 'Dental', 'TAX123', 500)")
+
+        val allergiesBefore = mutableListOf<Map<String, Any?>>()
+        db.query("SELECT * FROM patient_allergies ORDER BY id").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                allergiesBefore.add(map)
+            }
+        }
+        val settingsBefore = mutableListOf<Map<String, Any?>>()
+        db.query("SELECT * FROM clinic_settings ORDER BY clinicId").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                settingsBefore.add(map)
+            }
+        }
         db.close()
 
-        val allMigrations = arrayOf(
-            AppDatabase.MIGRATION_100_101,
-            AppDatabase.MIGRATION_101_102,
-            AppDatabase.MIGRATION_102_103,
-            AppDatabase.MIGRATION_103_104,
-            AppDatabase.MIGRATION_104_105,
-            AppDatabase.MIGRATION_105_106,
-            AppDatabase.MIGRATION_106_107,
-            AppDatabase.MIGRATION_107_108,
-            AppDatabase.MIGRATION_108_109,
-            AppDatabase.MIGRATION_109_110,
-            AppDatabase.MIGRATION_110_111,
-            AppDatabase.MIGRATION_111_112,
-            AppDatabase.MIGRATION_112_113,
-            AppDatabase.MIGRATION_113_114,
-            AppDatabase.MIGRATION_114_115,
-            AppDatabase.MIGRATION_115_116,
-            AppDatabase.MIGRATION_116_117,
-            AppDatabase.MIGRATION_117_118,
-            AppDatabase.MIGRATION_118_119,
-            AppDatabase.MIGRATION_119_120,
-            AppDatabase.MIGRATION_120_121,
-            AppDatabase.MIGRATION_121_122,
-            AppDatabase.MIGRATION_122_123,
-            AppDatabase.MIGRATION_123_124,
-            AppDatabase.MIGRATION_124_125,
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 134, true, AppDatabase.MIGRATION_133_134)
+
+        val allergiesAfter = mutableListOf<Map<String, Any?>>()
+        migratedDb.query("SELECT * FROM patient_allergies ORDER BY id").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                allergiesAfter.add(map)
+            }
+        }
+        assertEquals(allergiesBefore, allergiesAfter)
+
+        val settingsAfter = mutableListOf<Map<String, Any?>>()
+        migratedDb.query("SELECT * FROM clinic_settings ORDER BY clinicId").use { c ->
+            val cols = c.columnNames
+            while (c.moveToNext()) {
+                val map = mutableMapOf<String, Any?>()
+                for (i in cols.indices) map[cols[i]] = c.getString(i)
+                settingsAfter.add(map)
+            }
+        }
+        assertEquals(settingsBefore, settingsAfter)
+
+        migratedDb.close()
+    }
+
+    @Test
+    fun repairs_old_shape() {
+        val db = helper.createDatabase(TEST_DB, 125)
+        db.execSQL("INSERT INTO patient_allergies (id, clinicId, patientId, allergen, allergyType, reactionDescription, severity, verificationState, lifecycleState, provenanceSource, actorId, actorName, createdAt, updatedAt, version, isDeleted, syncStatus) VALUES ('A1', 'CL1', 'P1', 'Peanuts', 'FOOD', 'Hives', 'SEVERE', 'CONFIRMED', 'ACTIVE', 'PATIENT_REPORTED', 'DOC1', 'Dr Smith', 1000, 2000, 1, 0, 'SYNCED')")
+        db.close()
+
+        val migrations = arrayOf(
             AppDatabase.MIGRATION_125_126,
             AppDatabase.MIGRATION_126_127,
             AppDatabase.MIGRATION_127_128,
@@ -284,13 +338,106 @@ class MigrationTest {
             AppDatabase.MIGRATION_129_130,
             AppDatabase.MIGRATION_130_131,
             AppDatabase.MIGRATION_131_132,
-            AppDatabase.MIGRATION_132_133
+            AppDatabase.MIGRATION_132_133,
+            AppDatabase.MIGRATION_133_134
         )
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 134, true, *migrations)
 
-        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 133, true, *allMigrations)
+        migratedDb.query("SELECT * FROM patient_allergies WHERE id = 'A1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("legacy-A1", c.getString(c.getColumnIndexOrThrow("revisionId")))
+            assertTrue(c.isNull(c.getColumnIndexOrThrow("parentRevisionId")))
+            assertEquals("", c.getString(c.getColumnIndexOrThrow("sourceDeviceId")))
+            assertEquals("CL1", c.getString(c.getColumnIndexOrThrow("clinicId")))
+            assertEquals("P1", c.getString(c.getColumnIndexOrThrow("patientId")))
+            assertEquals("Peanuts", c.getString(c.getColumnIndexOrThrow("allergen")))
+            assertEquals("FOOD", c.getString(c.getColumnIndexOrThrow("allergyType")))
+            assertEquals("Hives", c.getString(c.getColumnIndexOrThrow("reactionDescription")))
+            assertEquals("SEVERE", c.getString(c.getColumnIndexOrThrow("severity")))
+            assertEquals("CONFIRMED", c.getString(c.getColumnIndexOrThrow("verificationState")))
+            assertEquals("ACTIVE", c.getString(c.getColumnIndexOrThrow("lifecycleState")))
+            assertEquals("PATIENT_REPORTED", c.getString(c.getColumnIndexOrThrow("provenanceSource")))
+            assertEquals("DOC1", c.getString(c.getColumnIndexOrThrow("actorId")))
+            assertEquals("Dr Smith", c.getString(c.getColumnIndexOrThrow("actorName")))
+            assertEquals(1000L, c.getLong(c.getColumnIndexOrThrow("createdAt")))
+            assertEquals(2000L, c.getLong(c.getColumnIndexOrThrow("updatedAt")))
+            assertEquals(1, c.getInt(c.getColumnIndexOrThrow("version")))
+            assertEquals(0, c.getInt(c.getColumnIndexOrThrow("isDeleted")))
+            assertEquals("SYNCED", c.getString(c.getColumnIndexOrThrow("syncStatus")))
+        }
 
-        val pCursor = migratedDb.query("SELECT id FROM patients WHERE id = 'P1'")
+        migratedDb.close()
+    }
+
+    @Test
+    fun path_122_to_125_to_134_old_allergy_row() {
+        val db122 = helper.createDatabase(TEST_DB, 122)
+        db122.close()
+
+        val db125 = helper.runMigrationsAndValidate(TEST_DB, 125, true, AppDatabase.MIGRATION_122_123, AppDatabase.MIGRATION_123_124, AppDatabase.MIGRATION_124_125)
+        db125.execSQL("INSERT INTO patient_allergies (id, clinicId, patientId, allergen, allergyType, reactionDescription, severity, verificationState, lifecycleState, provenanceSource, actorId, actorName, createdAt, updatedAt, version, isDeleted, syncStatus) VALUES ('A2', 'CL2', 'P2', 'Dust', 'ENVIRONMENTAL', 'Sneezing', 'MILD', 'UNVERIFIED', 'ACTIVE', 'CLINICIAN_ENTERED', 'DOC2', 'Dr Jones', 1050, 2050, 2, 0, 'PENDING')")
+        db125.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P2', 'CL2', 'John Doe', 30, '555-1234', 'None', 'Main St', 'DOC2', 0, 1000, 'MALE', '[]', '', '', '', 0, 1, 0, 0, 0, 0, '', 0, 0, 'SYNCED', 'DOC2', '', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
+        db125.close()
+
+        val migrations125To134 = arrayOf(
+            AppDatabase.MIGRATION_125_126,
+            AppDatabase.MIGRATION_126_127,
+            AppDatabase.MIGRATION_127_128,
+            AppDatabase.MIGRATION_128_129,
+            AppDatabase.MIGRATION_129_130,
+            AppDatabase.MIGRATION_130_131,
+            AppDatabase.MIGRATION_131_132,
+            AppDatabase.MIGRATION_132_133,
+            AppDatabase.MIGRATION_133_134
+        )
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 134, true, *migrations125To134)
+
+        migratedDb.query("SELECT * FROM patient_allergies WHERE id = 'A2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("legacy-A2", c.getString(c.getColumnIndexOrThrow("revisionId")))
+            assertTrue(c.isNull(c.getColumnIndexOrThrow("parentRevisionId")))
+            assertEquals("", c.getString(c.getColumnIndexOrThrow("sourceDeviceId")))
+            assertEquals("CL2", c.getString(c.getColumnIndexOrThrow("clinicId")))
+            assertEquals("P2", c.getString(c.getColumnIndexOrThrow("patientId")))
+            assertEquals("Dust", c.getString(c.getColumnIndexOrThrow("allergen")))
+            assertEquals("ENVIRONMENTAL", c.getString(c.getColumnIndexOrThrow("allergyType")))
+            assertEquals("Sneezing", c.getString(c.getColumnIndexOrThrow("reactionDescription")))
+            assertEquals("MILD", c.getString(c.getColumnIndexOrThrow("severity")))
+            assertEquals("UNVERIFIED", c.getString(c.getColumnIndexOrThrow("verificationState")))
+            assertEquals("ACTIVE", c.getString(c.getColumnIndexOrThrow("lifecycleState")))
+            assertEquals("CLINICIAN_ENTERED", c.getString(c.getColumnIndexOrThrow("provenanceSource")))
+            assertEquals("DOC2", c.getString(c.getColumnIndexOrThrow("actorId")))
+            assertEquals("Dr Jones", c.getString(c.getColumnIndexOrThrow("actorName")))
+            assertEquals(1050L, c.getLong(c.getColumnIndexOrThrow("createdAt")))
+            assertEquals(2050L, c.getLong(c.getColumnIndexOrThrow("updatedAt")))
+            assertEquals(2, c.getInt(c.getColumnIndexOrThrow("version")))
+            assertEquals(0, c.getInt(c.getColumnIndexOrThrow("isDeleted")))
+            assertEquals("PENDING", c.getString(c.getColumnIndexOrThrow("syncStatus")))
+        }
+
+        migratedDb.query("SELECT * FROM patients WHERE id = 'P2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("John Doe", c.getString(c.getColumnIndexOrThrow("name")))
+            assertEquals("CL2", c.getString(c.getColumnIndexOrThrow("clinicId")))
+        }
+
+        migratedDb.close()
+    }
+
+    @Test
+    fun chain_100_to_134_keeps_rows() {
+        val db = helper.createDatabase(TEST_DB, 100)
+        db.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P1', 'CL1', 'Jane Doe', 25, '555-9999', 'None', 'Oak St', 'DOC1', 0, 1000, 'FEMALE', '[]', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 0, 'SYNCED', 'DOC1', '', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
+        db.execSQL("INSERT INTO ledger_entries (id, clinicId, patientId, type, amount, source, note, date, doctorId, doctorShare, labFee, isDeleted, updatedAt, version, deviceId) VALUES ('CHG_T1', 'CL1', 'P1', 'CHARGE', 150.0, 'CARE', 'Note', 1000, 'DOC1', 0.0, 0.0, 0, 1000, 1, 'DEV1')")
+        db.execSQL("INSERT INTO tooth_records (id, visitId, toothNumber, procedureType, status, detailsJson, cost, discount, doctorId, doctorName, doctorShareAmount, symptomsJson, snapshotPrice, snapshotVariant, refund, isClosed, totalCost, amountPaid, creationTimestamp, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('T1', 'V1', 16, 'CARIES', 'ACTIVE', '{}', 100.0, 0.0, 'DOC1', 'Dr Smith', 0.0, '[]', 100.0, 'STD', 0.0, 0, 100.0, 100.0, 1000, 'SYNCED', 'DOC1', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 134, true, *AppDatabase.ALL_MIGRATIONS)
+
+        val pCursor = migratedDb.query("SELECT id, name, clinicId FROM patients WHERE id = 'P1'")
         assertTrue(pCursor.moveToFirst())
+        assertEquals("Jane Doe", pCursor.getString(1))
+        assertEquals("CL1", pCursor.getString(2))
         pCursor.close()
 
         val lCursor = migratedDb.query("SELECT id, amount FROM ledger_entries WHERE id = 'CHG_T1'")

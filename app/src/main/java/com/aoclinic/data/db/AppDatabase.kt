@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PatientSurgicalHistoryHistoryEntity::class,
         PatientSurgicalHistoryConflictEntity::class
     ],
-    version = 133,
+    version = 134,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1461,6 +1461,55 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_86_87 = object : Migration(86, 87) { override fun migrate(db: SupportSQLiteDatabase) {} }
         val MIGRATION_70_74 = object : Migration(70, 74) { override fun migrate(db: SupportSQLiteDatabase) {} }
 
+        val MIGRATION_133_134 = object : Migration(133, 134) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 133->134: Ensure clinic_settings table and patient_allergies columns")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `clinic_settings` (
+                        `clinicId` TEXT NOT NULL,
+                        `clinicName` TEXT NOT NULL,
+                        `logoImageUri` TEXT,
+                        `address` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `specialtyTitle` TEXT NOT NULL,
+                        `taxRegistrationId` TEXT,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`clinicId`)
+                    )
+                """)
+
+                val existingCols = mutableSetOf<String>()
+                db.query("PRAGMA table_info(`patient_allergies`)").use { c ->
+                    val nameIdx = c.getColumnIndex("name")
+                    while (c.moveToNext()) {
+                        existingCols.add(c.getString(nameIdx))
+                    }
+                }
+
+                var revisionIdAdded = false
+                if (!existingCols.contains("revisionId")) {
+                    db.execSQL("ALTER TABLE `patient_allergies` ADD COLUMN `revisionId` TEXT NOT NULL DEFAULT ''")
+                    revisionIdAdded = true
+                }
+                if (!existingCols.contains("parentRevisionId")) {
+                    db.execSQL("ALTER TABLE `patient_allergies` ADD COLUMN `parentRevisionId` TEXT")
+                }
+                if (!existingCols.contains("sourceDeviceId")) {
+                    db.execSQL("ALTER TABLE `patient_allergies` ADD COLUMN `sourceDeviceId` TEXT NOT NULL DEFAULT ''")
+                }
+
+                if (revisionIdAdded) {
+                    db.execSQL("UPDATE `patient_allergies` SET `revisionId` = 'legacy-' || `id`")
+                }
+
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_allergies_clinicId` ON `patient_allergies` (`clinicId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_allergies_patientId` ON `patient_allergies` (`patientId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_allergies_verificationState` ON `patient_allergies` (`verificationState`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_allergies_lifecycleState` ON `patient_allergies` (`lifecycleState`)")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1481,7 +1530,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_111_112, MIGRATION_112_113, MIGRATION_113_114, MIGRATION_114_115, MIGRATION_115_116,
             MIGRATION_116_117, MIGRATION_117_118, MIGRATION_118_119, MIGRATION_119_120, MIGRATION_120_121,
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
-            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133
+            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134
         )
     }
 }
