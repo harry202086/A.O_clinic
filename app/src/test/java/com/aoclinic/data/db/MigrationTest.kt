@@ -216,4 +216,18 @@ class MigrationTest {
 
         migratedDb.close()
     }
+
+    @Test
+    @Ignore("real finding: chain gap, see docs")
+    fun chain_100_to_121() {
+        helper.createDatabase(TEST_DB, 100).close()
+        helper.runMigrationsAndValidate(TEST_DB, 121, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 100 && it.endVersion <= 121 }.toTypedArray()).close()
+    }
+
+    @Test
+    @Ignore("real finding: chain gap, see docs")
+    fun chain_122_to_133() {
+        helper.createDatabase(TEST_DB, 122).close()
+        helper.runMigrationsAndValidate(TEST_DB, 133, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 122 && it.endVersion <= 133 }.toTypedArray()).close()
+    }
 }
