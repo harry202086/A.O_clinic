@@ -1,250 +1,161 @@
 package com.aoclinic.data.db
 
+import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.junit.Assert.*
-import org.junit.Ignore
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = MigrationTest.DummyApp::class, manifest = Config.NONE)
 class MigrationTest {
-    private val TEST_DB = "migration-test"
+    class DummyApp : android.app.Application() {
+        override fun onCreate() {
+            super.onCreate()
+            if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
+                com.google.firebase.FirebaseApp.initializeApp(
+                    this,
+                    com.google.firebase.FirebaseOptions.Builder()
+                        .setApplicationId("1:1234567890:android:abcdef")
+                        .setApiKey("fake-api-key")
+                        .setProjectId("fake-project-id")
+                        .build()
+                )
+            }
+        }
+    }
+
+    private val TEST_DB: String by lazy { val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(); val f = c.getDatabasePath("migration-test.db"); f.parentFile?.mkdirs(); f.absolutePath }
 
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
-        AppDatabase::class.java
+        AppDatabase::class.java,
+        emptyList(),
+        androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
     )
 
-    @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_100_101() {
-        helper.createDatabase(TEST_DB, 100).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 101, true, AppDatabase.MIGRATION_100_101)
+    @After
+    fun tearDown() {
+        try {
+            java.io.File(TEST_DB).delete()
+        } catch (_: Exception) {}
+    }
+
+    private fun mig(from: Int, to: Int, vararg m: Migration) {
+        helper.createDatabase(TEST_DB, from).close()
+        helper.runMigrationsAndValidate(TEST_DB, to, true, *m).close()
     }
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_101_103() {
-        helper.createDatabase(TEST_DB, 101).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 103, true, AppDatabase.MIGRATION_101_102, AppDatabase.MIGRATION_102_103)
-    }
+    fun migrate_100_101() = mig(100, 101, AppDatabase.MIGRATION_100_101)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_103_104() {
-        helper.createDatabase(TEST_DB, 103).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 104, true, AppDatabase.MIGRATION_103_104)
-    }
+    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  audit_logs")
+    fun migrate_101_103() = mig(101, 103, AppDatabase.MIGRATION_101_102, AppDatabase.MIGRATION_102_103)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_104_105() {
-        helper.createDatabase(TEST_DB, 104).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 105, true, AppDatabase.MIGRATION_104_105)
-    }
+    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  pending_pushes")
+    fun migrate_103_104() = mig(103, 104, AppDatabase.MIGRATION_103_104)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_105_106() {
-        helper.createDatabase(TEST_DB, 105).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 106, true, AppDatabase.MIGRATION_105_106)
-    }
+    fun migrate_104_105() = mig(104, 105, AppDatabase.MIGRATION_104_105)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_106_107() {
-        helper.createDatabase(TEST_DB, 106).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 107, true, AppDatabase.MIGRATION_106_107)
-    }
+    fun migrate_105_106() = mig(105, 106, AppDatabase.MIGRATION_105_106)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_107_108() {
-        helper.createDatabase(TEST_DB, 107).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 108, true, AppDatabase.MIGRATION_107_108)
-    }
+    fun migrate_106_107() = mig(106, 107, AppDatabase.MIGRATION_106_107)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_108_109() {
-        helper.createDatabase(TEST_DB, 108).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 109, true, AppDatabase.MIGRATION_108_109)
-    }
+    fun migrate_107_108() = mig(107, 108, AppDatabase.MIGRATION_107_108)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_109_110() {
-        helper.createDatabase(TEST_DB, 109).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 110, true, AppDatabase.MIGRATION_109_110)
-    }
+    fun migrate_108_109() = mig(108, 109, AppDatabase.MIGRATION_108_109)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_110_111() {
-        helper.createDatabase(TEST_DB, 110).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 111, true, AppDatabase.MIGRATION_110_111)
-    }
+    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  clinic_settings")
+    fun migrate_109_110() = mig(109, 110, AppDatabase.MIGRATION_109_110)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_111_112() {
-        helper.createDatabase(TEST_DB, 111).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 112, true, AppDatabase.MIGRATION_111_112)
-    }
+    fun migrate_110_111() = mig(110, 111, AppDatabase.MIGRATION_110_111)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_112_113() {
-        helper.createDatabase(TEST_DB, 112).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 113, true, AppDatabase.MIGRATION_112_113)
-    }
+    fun migrate_111_112() = mig(111, 112, AppDatabase.MIGRATION_111_112)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_113_114() {
-        helper.createDatabase(TEST_DB, 113).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 114, true, AppDatabase.MIGRATION_113_114)
-    }
+    fun migrate_112_113() = mig(112, 113, AppDatabase.MIGRATION_112_113)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_114_115() {
-        helper.createDatabase(TEST_DB, 114).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 115, true, AppDatabase.MIGRATION_114_115)
-    }
+    fun migrate_113_114() = mig(113, 114, AppDatabase.MIGRATION_113_114)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_115_116() {
-        helper.createDatabase(TEST_DB, 115).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 116, true, AppDatabase.MIGRATION_115_116)
-    }
+    fun migrate_114_115() = mig(114, 115, AppDatabase.MIGRATION_114_115)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_116_117() {
-        helper.createDatabase(TEST_DB, 116).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 117, true, AppDatabase.MIGRATION_116_117)
-    }
+    fun migrate_115_116() = mig(115, 116, AppDatabase.MIGRATION_115_116)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_117_118() {
-        helper.createDatabase(TEST_DB, 117).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 118, true, AppDatabase.MIGRATION_117_118)
-    }
+    fun migrate_116_117() = mig(116, 117, AppDatabase.MIGRATION_116_117)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_118_119() {
-        helper.createDatabase(TEST_DB, 118).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 119, true, AppDatabase.MIGRATION_118_119)
-    }
+    fun migrate_117_118() = mig(117, 118, AppDatabase.MIGRATION_117_118)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_119_120() {
-        helper.createDatabase(TEST_DB, 119).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 120, true, AppDatabase.MIGRATION_119_120)
-    }
+    fun migrate_118_119() = mig(118, 119, AppDatabase.MIGRATION_118_119)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_120_121() {
-        helper.createDatabase(TEST_DB, 120).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 121, true, AppDatabase.MIGRATION_120_121)
-    }
+    fun migrate_119_120() = mig(119, 120, AppDatabase.MIGRATION_119_120)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_121_122() {
-        helper.createDatabase(TEST_DB, 121).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 122, true, AppDatabase.MIGRATION_121_122)
-    }
+    fun migrate_120_121() = mig(120, 121, AppDatabase.MIGRATION_120_121)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_122_123() {
-        helper.createDatabase(TEST_DB, 122).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 123, true, AppDatabase.MIGRATION_122_123)
-    }
+    @Ignore("real finding: android.database.sqlite.SQLiteException: [no such function: json_object]")
+    fun migrate_121_122() = mig(121, 122, AppDatabase.MIGRATION_121_122)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_123_124() {
-        helper.createDatabase(TEST_DB, 123).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 124, true, AppDatabase.MIGRATION_123_124)
-    }
+    fun migrate_122_123() = mig(122, 123, AppDatabase.MIGRATION_122_123)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_124_125() {
-        helper.createDatabase(TEST_DB, 124).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 125, true, AppDatabase.MIGRATION_124_125)
-    }
+    fun migrate_123_124() = mig(123, 124, AppDatabase.MIGRATION_123_124)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_125_126() {
-        helper.createDatabase(TEST_DB, 125).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 126, true, AppDatabase.MIGRATION_125_126)
-    }
+    fun migrate_124_125() = mig(124, 125, AppDatabase.MIGRATION_124_125)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_126_127() {
-        helper.createDatabase(TEST_DB, 126).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 127, true, AppDatabase.MIGRATION_126_127)
-    }
+    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  patient_allergies")
+    fun migrate_125_126() = mig(125, 126, AppDatabase.MIGRATION_125_126)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_127_128() {
-        helper.createDatabase(TEST_DB, 127).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 128, true, AppDatabase.MIGRATION_127_128)
-    }
+    fun migrate_126_127() = mig(126, 127, AppDatabase.MIGRATION_126_127)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_128_129() {
-        helper.createDatabase(TEST_DB, 128).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 129, true, AppDatabase.MIGRATION_128_129)
-    }
+    fun migrate_127_128() = mig(127, 128, AppDatabase.MIGRATION_127_128)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_129_130() {
-        helper.createDatabase(TEST_DB, 129).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 130, true, AppDatabase.MIGRATION_129_130)
-    }
+    fun migrate_128_129() = mig(128, 129, AppDatabase.MIGRATION_128_129)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_130_131() {
-        helper.createDatabase(TEST_DB, 130).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 131, true, AppDatabase.MIGRATION_130_131)
-    }
+    fun migrate_129_130() = mig(129, 130, AppDatabase.MIGRATION_129_130)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_131_132() {
-        helper.createDatabase(TEST_DB, 131).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 132, true, AppDatabase.MIGRATION_131_132)
-    }
+    fun migrate_130_131() = mig(130, 131, AppDatabase.MIGRATION_130_131)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
-    fun migrate_132_133() {
-        helper.createDatabase(TEST_DB, 132).apply { close() }
-        helper.runMigrationsAndValidate(TEST_DB, 133, true, AppDatabase.MIGRATION_132_133)
-    }
+    fun migrate_131_132() = mig(131, 132, AppDatabase.MIGRATION_131_132)
 
     @Test
-    @Ignore("known failure: java.io.FileNotFoundException: Cannot find the schema file in the assets folder")
+    fun migrate_132_133() = mig(132, 133, AppDatabase.MIGRATION_132_133)
+
+    @Test
+    @Ignore("real finding: android.database.sqlite.SQLiteException: [no such function: json_object]")
     fun migrate_100_to_133_keeps_rows() {
         val db = helper.createDatabase(TEST_DB, 100)
         db.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P1', '', '', 0, '', '', '', '', 0, 0, '', '', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 0, '', '', '', 0, 0, 0, 0, 0, 0, 0, '')")

@@ -109,6 +109,15 @@ android {
         getByName("androidTest") {
             assets.srcDir("$projectDir/schemas")
         }
+        // Expose database schemas to debug assets during test tasks so Room MigrationTestHelper can find them in Robolectric without bundling schemas in release APKs
+        if (gradle.startParameter.taskNames.any { it.contains("test", ignoreCase = true) }) {
+            getByName("debug").assets.srcDir("$projectDir/schemas")
+        }
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 }
 

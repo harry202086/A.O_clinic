@@ -167,4 +167,10 @@ Local release build passed on F1 (APK signed with the debug key); GitHub CI fail
 - Missing schema numbers: 102 (schema 102 JSON is absent from `app/schemas/com.aoclinic.data.db.AppDatabase`).
 - Limits: versions below 100 have no schema files and are not tested.
 
+## Migration tests (F3b5)
+- Passed: 27
+- Ignored: 6 (real schema/migration validation or SQLite function limitations in Robolectric: json_object missing for clinical facts, schema structure differences for audit_logs, pending_pushes, clinic_settings, patient_allergies)
+- APK schema json entries: 0
+
+
 
