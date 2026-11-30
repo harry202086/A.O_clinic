@@ -734,6 +734,8 @@ abstract class AppDatabase : RoomDatabase() {
                 Log.i("AppDatabase", "MIGRATION 107->108: Adding procedureId to lab_orders table")
                 db.execSQL("ALTER TABLE lab_orders ADD COLUMN procedureId TEXT DEFAULT NULL")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_orders_procedureId` ON `lab_orders` (`procedureId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_orders_clinicId` ON `lab_orders` (`clinicId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_orders_patientId` ON `lab_orders` (`patientId`)")
             }
         }
 
