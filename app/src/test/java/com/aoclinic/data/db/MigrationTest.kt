@@ -3,6 +3,7 @@ package com.aoclinic.data.db
 import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.serialization.json.*
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Ignore
@@ -117,8 +118,95 @@ class MigrationTest {
     fun migrate_120_121() = mig(120, 121, AppDatabase.MIGRATION_120_121)
 
     @Test
-    @Ignore("real finding: android.database.sqlite.SQLiteException: [no such function: json_object]")
-    fun migrate_121_122() = mig(121, 122, AppDatabase.MIGRATION_121_122)
+    fun migrate_121_122() {
+        val oddText = "Quote \" test \\ backslash \n newline طرس"
+        val db = helper.createDatabase(TEST_DB, 121)
+
+        // Seed findings
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('CF_1', 'clinic-A', 'PAT_1', '[]', 'CARIES', '$oddText', '{\"note\":\"$oddText\"}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('CFX9', 'clinic-A', 'PAT_1', '[]', 'TARTAR', 'Desc', '{}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('cf_2', 'clinic-A', 'PAT_1', '[]', 'GUM', 'Desc', '{}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('X2', 'clinic-A', 'PAT_1', '[]', 'LESION', 'Desc', '{}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('EX1', 'clinic-A', 'PAT_1', '[]', 'CARIES', 'Ex', '{}', 0)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('EX2', '', 'PAT_1', '[]', 'CARIES', 'Ex', '{}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('EX3', 'clinic-A', '', '[]', 'CARIES', 'Ex', '{}', 1000)")
+        db.execSQL("INSERT INTO canonical_clinical_findings (id, clinicId, patientId, siteJson, findingType, description, detailsJson, timestamp) VALUES ('Z', 'clinic-A', 'PAT_1', '[]', 'Z_TYPE', 'Z Desc', '{}', 1000)")
+
+        // Seed tooth states
+        db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('CS_1', 'clinic-A', 'PAT_1', 11, 'INTACT', '{}', 5)")
+        db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('CTS_5', 'clinic-A', 'PAT_1', 21, 'DECAYED', '{}', 5)")
+        db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('T2', 'clinic-A', 'PAT_1', 31, 'FILLED', '{}', 5)")
+        db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('EX_TS', 'clinic-A', 'PAT_1', 12, 'INTACT', '{}', 0)")
+        db.execSQL("INSERT INTO canonical_tooth_states (id, clinicId, patientId, toothNumber, status, detailsJson, updatedAt) VALUES ('Z', 'clinic-A', 'PAT_1', 41, 'Z_STATUS', '{}', 5)")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 122, true, AppDatabase.MIGRATION_121_122)
+
+        // Assertions
+        val sourceRecordIdsFinding = mutableListOf<String>()
+        migratedDb.query("SELECT sourceRecordId, payloadJson, subjectJson, actorId, version FROM clinical_facts WHERE factType = 'CLINICAL_FINDING'").use { c ->
+            while (c.moveToNext()) {
+                sourceRecordIdsFinding.add(c.getString(0))
+                assertEquals("", c.getString(3))
+                assertEquals(1, c.getInt(4))
+                val pJson = Json.parseToJsonElement(c.getString(1))
+                assertNotNull(pJson)
+                if (c.getString(0) == "1") {
+                    val pObj = pJson.jsonObject
+                    assertEquals(oddText, pObj["description"]?.jsonPrimitive?.content)
+                    assertEquals("{\"note\":\"$oddText\"}", pObj["detailsJson"]?.jsonPrimitive?.content)
+                    val regexMatch = Regex(""""findingType"\s*:\s*"([^"]+)"""").find(c.getString(1))
+                    assertEquals("CARIES", regexMatch?.groupValues?.get(1))
+                }
+            }
+        }
+        assertTrue(sourceRecordIdsFinding.containsAll(listOf("1", "9", "2", "X2", "Z")))
+
+        val sourceRecordIdsTooth = mutableListOf<String>()
+        migratedDb.query("SELECT sourceRecordId, payloadJson, subjectJson, actorId, version FROM clinical_facts WHERE factType = 'TOOTH_CONDITION'").use { c ->
+            while (c.moveToNext()) {
+                sourceRecordIdsTooth.add(c.getString(0))
+                assertEquals("", c.getString(3))
+                assertEquals(1, c.getInt(4))
+                val sJson = Json.parseToJsonElement(c.getString(2))
+                assertNotNull(sJson)
+                val pJson = Json.parseToJsonElement(c.getString(1))
+                assertNotNull(pJson)
+                if (c.getString(0) == "1") {
+                    val sObj = sJson.jsonObject
+                    assertEquals(11, sObj["toothNumber"]?.jsonPrimitive?.int)
+                    val regexMatch = Regex(""""status"\s*:\s*"([^"]+)"""").find(c.getString(1))
+                    assertEquals("INTACT", regexMatch?.groupValues?.get(1))
+                }
+            }
+        }
+        assertTrue(sourceRecordIdsTooth.containsAll(listOf("1", "CTS_5", "T2")))
+
+        // Excluded rows absent
+        migratedDb.query("SELECT count(*) FROM clinical_facts WHERE id IN ('FACT_EX1', 'FACT_EX2', 'FACT_EX3', 'FACT_EX_TS')").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+
+        // Exactly one FACT_Z and it is CLINICAL_FINDING
+        migratedDb.query("SELECT factType FROM clinical_facts WHERE id = 'FACT_Z'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("CLINICAL_FINDING", c.getString(0))
+            assertFalse(c.moveToNext())
+        }
+
+        // Every source row still exists with same values
+        migratedDb.query("SELECT count(*) FROM canonical_clinical_findings").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(8, c.getInt(0))
+        }
+        migratedDb.query("SELECT count(*) FROM canonical_tooth_states").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(5, c.getInt(0))
+        }
+
+        migratedDb.close()
+    }
 
     @Test
     fun migrate_122_123() = mig(122, 123, AppDatabase.MIGRATION_122_123)

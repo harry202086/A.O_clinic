@@ -304,41 +304,73 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_facts_sourceRecordId` ON `clinical_facts` (`sourceRecordId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_facts_factType` ON `clinical_facts` (`factType`)")
 
-                // Backfill proven canonical findings
-                db.execSQL("""
-                    INSERT OR IGNORE INTO `clinical_facts` (`id`, `clinicId`, `patientId`, `factType`, `sourceRecordId`, `subjectJson`, `payloadJson`, `timestamp`, `actorId`, `version`)
-                    SELECT 
-                        'FACT_' || id,
-                        clinicId,
-                        patientId,
-                        'CLINICAL_FINDING',
-                        CASE WHEN id LIKE 'CF_%' THEN SUBSTR(id, 4) ELSE id END,
-                        siteJson,
-                        json_object('findingType', findingType, 'description', description, 'detailsJson', detailsJson),
-                        timestamp,
-                        '',
-                        1
-                    FROM canonical_clinical_findings
+                // Findings backfill
+                db.query("""
+                    SELECT 'FACT_' || id, clinicId, patientId, CASE WHEN id LIKE 'CF_%' THEN SUBSTR(id, 4) ELSE id END, siteJson, findingType, description, detailsJson, timestamp 
+                    FROM canonical_clinical_findings 
                     WHERE timestamp > 0 AND clinicId IS NOT NULL AND clinicId != '' AND patientId IS NOT NULL AND patientId != ''
-                """)
+                """).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val factId = cursor.getString(0)
+                        val clinicId = cursor.getString(1)
+                        val patientId = cursor.getString(2)
+                        val sourceRecordId = cursor.getString(3)
+                        val siteJson = cursor.getString(4)
+                        val findingType = cursor.getString(5)
+                        val description = cursor.getString(6)
+                        val detailsJson = cursor.getString(7)
+                        val timestamp = cursor.getLong(8)
 
-                // Backfill proven canonical tooth states
-                db.execSQL("""
-                    INSERT OR IGNORE INTO `clinical_facts` (`id`, `clinicId`, `patientId`, `factType`, `sourceRecordId`, `subjectJson`, `payloadJson`, `timestamp`, `actorId`, `version`)
-                    SELECT 
-                        'FACT_' || id,
-                        clinicId,
-                        patientId,
-                        'TOOTH_CONDITION',
-                        CASE WHEN id LIKE 'CS_%' THEN SUBSTR(id, 4) WHEN id LIKE 'CTS_%' THEN id ELSE id END,
-                        json_object('toothNumber', toothNumber),
-                        json_object('status', status, 'detailsJson', detailsJson),
-                        updatedAt,
-                        '',
-                        1
-                    FROM canonical_tooth_states
+                        val payloadJson = kotlinx.serialization.json.buildJsonObject {
+                            put("findingType", kotlinx.serialization.json.JsonPrimitive(findingType))
+                            put("description", kotlinx.serialization.json.JsonPrimitive(description))
+                            put("detailsJson", kotlinx.serialization.json.JsonPrimitive(detailsJson))
+                        }.toString()
+
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO `clinical_facts` (`id`, `clinicId`, `patientId`, `factType`, `sourceRecordId`, `subjectJson`, `payloadJson`, `timestamp`, `actorId`, `version`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            arrayOf<Any>(factId, clinicId, patientId, "CLINICAL_FINDING", sourceRecordId, siteJson, payloadJson, timestamp, "", 1L)
+                        )
+                    }
+                }
+
+                // Tooth states backfill
+                db.query("""
+                    SELECT 'FACT_' || id, clinicId, patientId, CASE WHEN id LIKE 'CS_%' THEN SUBSTR(id, 4) WHEN id LIKE 'CTS_%' THEN id ELSE id END, toothNumber, typeof(toothNumber), status, detailsJson, updatedAt 
+                    FROM canonical_tooth_states 
                     WHERE updatedAt > 0 AND clinicId IS NOT NULL AND clinicId != '' AND patientId IS NOT NULL AND patientId != ''
-                """)
+                """).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val factId = cursor.getString(0)
+                        val clinicId = cursor.getString(1)
+                        val patientId = cursor.getString(2)
+                        val sourceRecordId = cursor.getString(3)
+                        val typeofVal = cursor.getString(5)
+                        val status = cursor.getString(6)
+                        val detailsJson = cursor.getString(7)
+                        val timestamp = cursor.getLong(8)
+
+                        val subjectJson = kotlinx.serialization.json.buildJsonObject {
+                            val tn = when (typeofVal) {
+                                "integer" -> kotlinx.serialization.json.JsonPrimitive(cursor.getLong(4))
+                                "real" -> kotlinx.serialization.json.JsonPrimitive(cursor.getDouble(4))
+                                "text" -> kotlinx.serialization.json.JsonPrimitive(cursor.getString(4))
+                                else -> kotlinx.serialization.json.JsonNull
+                            }
+                            put("toothNumber", tn)
+                        }.toString()
+
+                        val payloadJson = kotlinx.serialization.json.buildJsonObject {
+                            put("status", kotlinx.serialization.json.JsonPrimitive(status))
+                            put("detailsJson", kotlinx.serialization.json.JsonPrimitive(detailsJson))
+                        }.toString()
+
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO `clinical_facts` (`id`, `clinicId`, `patientId`, `factType`, `sourceRecordId`, `subjectJson`, `payloadJson`, `timestamp`, `actorId`, `version`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            arrayOf<Any>(factId, clinicId, patientId, "TOOTH_CONDITION", sourceRecordId, subjectJson, payloadJson, timestamp, "", 1L)
+                        )
+                    }
+                }
             }
         }
 
