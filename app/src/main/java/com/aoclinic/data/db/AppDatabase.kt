@@ -1537,12 +1537,15 @@ abstract class AppDatabase : RoomDatabase() {
                         }
                     }
 
-                    if (!existingCols.contains(newCol)) {
-                        if (table == "lab_orders" && oldCol == "cost") {
-                            db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER")
-                        } else {
-                            db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER NOT NULL DEFAULT 0")
-                        }
+                    if (existingCols.contains(newCol)) {
+                        Log.w("F6c", "Column $table.$newCol already existed, skipping backfill")
+                        continue
+                    }
+
+                    if (table == "lab_orders" && oldCol == "cost") {
+                        db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER")
+                    } else {
+                        db.execSQL("ALTER TABLE `$table` ADD COLUMN `$newCol` INTEGER NOT NULL DEFAULT 0")
                     }
 
                     var mismatchCount = 0

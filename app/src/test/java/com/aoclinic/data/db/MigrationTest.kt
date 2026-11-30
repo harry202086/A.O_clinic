@@ -344,46 +344,145 @@ class MigrationTest {
 
         val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 135, true, AppDatabase.MIGRATION_134_135)
 
+        // ledger_entries assertions
+        migratedDb.query("SELECT amount, amountPiastres, labFee, labFeePiastres FROM ledger_entries WHERE id = 'L1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0.0, c.getDouble(0), 0.001)
+            assertEquals(0L, c.getLong(1))
+            assertEquals(0.0, c.getDouble(2), 0.001)
+            assertEquals(0L, c.getLong(3))
+        }
         migratedDb.query("SELECT amount, amountPiastres, labFee, labFeePiastres FROM ledger_entries WHERE id = 'L2'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(150.0, c.getDouble(0), 0.001)
             assertEquals(15000L, c.getLong(1))
+            assertEquals(10.5, c.getDouble(2), 0.001)
             assertEquals(1050L, c.getLong(3))
         }
         migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L3'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(99.99, c.getDouble(0), 0.001)
             assertEquals(9999L, c.getLong(1))
         }
         migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L4'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(0.30000000000000004, c.getDouble(0), 0.00001)
             assertEquals(30L, c.getLong(1))
         }
-        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L5'").use { c ->
+        migratedDb.query("SELECT amount, amountPiastres, labFee, labFeePiastres FROM ledger_entries WHERE id = 'L5'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(150.5, c.getDouble(0), 0.001)
             assertEquals(15050L, c.getLong(1))
+            assertEquals(2.5, c.getDouble(2), 0.001)
+            assertEquals(250L, c.getLong(3))
         }
-        migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L6'").use { c ->
+        migratedDb.query("SELECT amount, amountPiastres, labFee, labFeePiastres FROM ledger_entries WHERE id = 'L6'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(-50.25, c.getDouble(0), 0.001)
             assertEquals(-5025L, c.getLong(1))
+            assertEquals(-1.0, c.getDouble(2), 0.001)
+            assertEquals(-100L, c.getLong(3))
         }
         migratedDb.query("SELECT amount, amountPiastres FROM ledger_entries WHERE id = 'L7'").use { c ->
             assertTrue(c.moveToFirst())
+            assertEquals(20.0, c.getDouble(0), 0.001)
             assertEquals(2000L, c.getLong(1))
         }
 
+        // expenses E1
+        migratedDb.query("SELECT amount, amountPiastres FROM expenses WHERE id = 'E1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(150.0, c.getDouble(0), 0.001)
+            assertEquals(15000L, c.getLong(1))
+        }
+
+        // price_list PR1
+        migratedDb.query("SELECT price, pricePiastres FROM price_list WHERE id = 'PR1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(99.99, c.getDouble(0), 0.001)
+            assertEquals(9999L, c.getLong(1))
+        }
+
+        // tooth_records TR1 and TR2
+        migratedDb.query("SELECT cost, costPiastres, discount, discountPiastres, snapshotPrice, snapshotPricePiastres, refund, refundPiastres, totalCost, totalCostPiastres, amountPaid, amountPaidPiastres FROM tooth_records WHERE id = 'TR1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(150.0, c.getDouble(0), 0.001); assertEquals(15000L, c.getLong(1))
+            assertEquals(10.0, c.getDouble(2), 0.001); assertEquals(1000L, c.getLong(3))
+            assertEquals(150.0, c.getDouble(4), 0.001); assertEquals(15000L, c.getLong(5))
+            assertEquals(0.0, c.getDouble(6), 0.001); assertEquals(0L, c.getLong(7))
+            assertEquals(140.0, c.getDouble(8), 0.001); assertEquals(14000L, c.getLong(9))
+            assertEquals(140.0, c.getDouble(10), 0.001); assertEquals(14000L, c.getLong(11))
+        }
+        migratedDb.query("SELECT cost, costPiastres, discount, discountPiastres, snapshotPrice, snapshotPricePiastres, refund, refundPiastres, totalCost, totalCostPiastres, amountPaid, amountPaidPiastres FROM tooth_records WHERE id = 'TR2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0.0, c.getDouble(0), 0.001); assertEquals(0L, c.getLong(1))
+            assertEquals(0.0, c.getDouble(2), 0.001); assertEquals(0L, c.getLong(3))
+            assertEquals(0.0, c.getDouble(4), 0.001); assertEquals(0L, c.getLong(5))
+            assertEquals(0.0, c.getDouble(6), 0.001); assertEquals(0L, c.getLong(7))
+            assertEquals(0.0, c.getDouble(8), 0.001); assertEquals(0L, c.getLong(9))
+            assertEquals(0.0, c.getDouble(10), 0.001); assertEquals(0L, c.getLong(11))
+        }
+
+        // lab_orders LO1 and LO2
+        migratedDb.query("SELECT cost, costPiastres FROM lab_orders WHERE id = 'LO1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(200.0, c.getDouble(0), 0.001)
+            assertEquals(20000L, c.getLong(1))
+        }
         migratedDb.query("SELECT cost, costPiastres FROM lab_orders WHERE id = 'LO2'").use { c ->
             assertTrue(c.moveToFirst())
             assertTrue(c.isNull(0))
             assertTrue(c.isNull(1))
         }
 
+        // Row counts and old Double columns check (at least one row per table)
+        migratedDb.query("SELECT COUNT(*) FROM ledger_entries").use { c -> assertTrue(c.moveToFirst()); assertEquals(7, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM expenses").use { c -> assertTrue(c.moveToFirst()); assertEquals(1, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM price_list").use { c -> assertTrue(c.moveToFirst()); assertEquals(1, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM tooth_records").use { c -> assertTrue(c.moveToFirst()); assertEquals(2, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM lab_orders").use { c -> assertTrue(c.moveToFirst()); assertEquals(2, c.getInt(0)) }
+
+        // Totals
         migratedDb.query("SELECT SUM(amount), SUM(amountPiastres) FROM ledger_entries").use { c ->
             assertTrue(c.moveToFirst())
-            val sumDouble = c.getDouble(0)
-            val sumPiastres = c.getLong(1)
-            assertEquals(Math.round(sumDouble * 100), sumPiastres)
+            assertEquals(Math.round(c.getDouble(0) * 100), c.getLong(1))
+        }
+        migratedDb.query("SELECT SUM(amount), SUM(amountPiastres) FROM expenses").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(Math.round(c.getDouble(0) * 100), c.getLong(1))
+        }
+        migratedDb.query("SELECT SUM(price), SUM(pricePiastres) FROM price_list").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(Math.round(c.getDouble(0) * 100), c.getLong(1))
+        }
+        migratedDb.query("SELECT SUM(cost), SUM(costPiastres) FROM tooth_records").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(Math.round(c.getDouble(0) * 100), c.getLong(1))
+        }
+        migratedDb.query("SELECT SUM(cost), SUM(costPiastres) FROM lab_orders WHERE cost IS NOT NULL").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(Math.round(c.getDouble(0) * 100), c.getLong(1))
         }
 
+        // Second run check
+        val ledgerCountBefore = 7
+        val expensesCountBefore = 1
+        val priceListCountBefore = 1
+        val toothRecordsCountBefore = 2
+        val labOrdersCountBefore = 2
+
+        migratedDb.execSQL("UPDATE ledger_entries SET amountPiastres = 777 WHERE id = 'L2'")
         AppDatabase.MIGRATION_134_135.migrate(migratedDb)
+
+        migratedDb.query("SELECT amountPiastres FROM ledger_entries WHERE id = 'L2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(777L, c.getLong(0))
+        }
+        migratedDb.query("SELECT COUNT(*) FROM ledger_entries").use { c -> assertTrue(c.moveToFirst()); assertEquals(ledgerCountBefore, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM expenses").use { c -> assertTrue(c.moveToFirst()); assertEquals(expensesCountBefore, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM price_list").use { c -> assertTrue(c.moveToFirst()); assertEquals(priceListCountBefore, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM tooth_records").use { c -> assertTrue(c.moveToFirst()); assertEquals(toothRecordsCountBefore, c.getInt(0)) }
+        migratedDb.query("SELECT COUNT(*) FROM lab_orders").use { c -> assertTrue(c.moveToFirst()); assertEquals(labOrdersCountBefore, c.getInt(0)) }
 
         migratedDb.close()
     }
