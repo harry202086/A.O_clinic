@@ -418,15 +418,23 @@ class SyncManager @Inject constructor(
                                         "patient_allergies" -> {
                                             val remote = doc.toObject(PatientAllergyEntity::class.java).copy(id = docId)
                                             val local = dbInstance.patientAllergyDao().getByIdOnce(clinicId, docId)
-                                            when (decideAllergyPull(local, remote)) {
+                                            val copyId = allergyConflictCopyId(remote)
+                                            val existingAtCopyId = dbInstance.patientAllergyDao().getByIdOnce(clinicId, copyId)
+                                            when (decideAllergyPull(local, remote, clinicId, existingAtCopyId)) {
                                                 AllergyPullAction.INSERT, AllergyPullAction.REPLACE -> {
                                                     dbInstance.patientAllergyDao().upsert(remote)
                                                 }
                                                 AllergyPullAction.CONFLICT_COPY -> {
-                                                    val conflictRecord = buildAllergyConflictCopy(remote, IdGenerator.generate("ALG_CONFLICT_"))
+                                                    val conflictRecord = buildAllergyConflictCopy(remote, copyId)
                                                     dbInstance.patientAllergyDao().upsert(conflictRecord)
                                                 }
-                                                AllergyPullAction.IGNORE -> {}
+                                                AllergyPullAction.IGNORE, AllergyPullAction.IGNORE_METADATA_ONLY -> {}
+                                                AllergyPullAction.IGNORE_CLINIC_MISMATCH -> {
+                                                    Log.w("SyncManager", "Ignored allergy pull due to clinic mismatch for doc $docId")
+                                                }
+                                                AllergyPullAction.ID_COLLISION -> {
+                                                    Log.e("SyncManager", "ID collision during allergy conflict copy for doc $docId")
+                                                }
                                             }
                                         }
                                         "patient_allergy_history" -> {
