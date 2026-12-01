@@ -219,505 +219,39 @@ class SyncManager @Inject constructor(
                                     val deleted = doc.getBoolean("deleted") ?: doc.getBoolean("isDeleted") ?: false
 
                                     when (collectionName) {
-                                        "patients" -> {
-                                            val remote = doc.toObject(PatientEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.patientDao().upsert(remote)
-                                            }
-                                        }
-                                        "ledger_entries" -> {
-                                            val remote = doc.toObject(LedgerEntry::class.java).copy(id = docId)
-                                            val normalized = remote.copy(
-                                                amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres),
-                                                labFeePiastres = Piastres.resolve(remote.labFee, remote.labFeePiastres)
-                                            )
-                                            val local = dbInstance.ledgerDao().getById(docId)
-                                            if (local == null || normalized.version >= local.version) {
-                                                dbInstance.ledgerDao().upsert(normalized)
-                                            }
-                                        }
-                                        "tooth_records" -> {
-                                            val remote = parseToothRecord(doc, docId, clinicId)
-                                            val local = dbInstance.toothRecordDao().getByIdOnce(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.toothRecordDao().upsert(remote)
-                                            }
-                                        }
-                                        "visits" -> {
-                                            val remote = doc.toObject(VisitEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.visitDao().getByIdOnce(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.visitDao().upsert(remote)
-                                            }
-                                        }
-                                        "appointments" -> {
-                                            val remote = doc.toObject(AppointmentEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.appointmentDao().upsert(remote)
-                                            }
-                                        }
-                                        "expenses" -> {
-                                            val remote = doc.toObject(ExpenseEntity::class.java).copy(id = docId)
-                                            val normalized = remote.copy(
-                                                amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres)
-                                            )
-                                            val local = dbInstance.expenseDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || normalized.version >= local.version) {
-                                                dbInstance.expenseDao().upsert(normalized)
-                                            }
-                                        }
-                                        "lab_orders" -> {
-                                            val remote = doc.toObject(LabOrderEntity::class.java).copy(id = docId)
-                                            val normalized = remote.copy(
-                                                costPiastres = if (remote.costPiastres == null && remote.cost != null) Piastres.fromPounds(remote.cost) else remote.costPiastres
-                                            )
-                                            val local = dbInstance.labOrderDao().getByIdOnce(docId)
-                                            if (local == null || normalized.version >= local.version) {
-                                                dbInstance.labOrderDao().upsert(normalized)
-                                            }
-                                        }
-                                        "memos" -> {
-                                            val remote = doc.toObject(MemoEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.memoDao().getByIdOnce(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.memoDao().upsert(remote)
-                                            }
-                                        }
-                                        "price_list" -> {
-                                            val remote = doc.toObject(PriceListEntity::class.java).copy(id = docId)
-                                            val normalized = remote.copy(
-                                                pricePiastres = Piastres.resolve(remote.price, remote.pricePiastres)
-                                            )
-                                            val local = dbInstance.priceListDao().getByIdOnce(docId)
-                                            if (local == null || normalized.version >= local.version) {
-                                                dbInstance.priceListDao().upsert(normalized)
-                                            }
-                                        }
-                                        "medical_reports" -> {
-                                            val remote = doc.toObject(MedicalReportEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.medicalReportDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.medicalReportDao().upsert(remote)
-                                            }
-                                        }
-                                        "media" -> {
-                                            val remote = doc.toObject(MediaEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.mediaDao().getAllOnce(clinicId).find { it.id == docId }
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.mediaDao().upsert(remote)
-                                                if (!remote.isDeleted && remote.fileName.isNotBlank() && remote.visitId.isNotBlank()) {
-                                                    if (BuildConfig.MEDIA_CLOUD_UPLOAD_ENABLED) {
-                                                        applicationScope.launch {
-                                                            mediaManager.downloadFromCloud(clinicId, remote.visitId, remote.fileName)
-                                                        }
-                                                    } else {
-                                                        Log.i("SyncManager", "Media binary cloud download skipped via BuildConfig.MEDIA_CLOUD_UPLOAD_ENABLED for ${remote.fileName}")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "treatment_cases" -> {
-                                            val remote = doc.toObject(TreatmentCaseEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentCaseDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.treatmentCaseDao().upsert(remote)
-                                            }
-                                        }
-                                        "treatment_recommendations" -> {
-                                            val remote = doc.toObject(TreatmentRecommendationEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentRecommendationDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.treatmentRecommendationDao().upsert(remote)
-                                            }
-                                        }
-                                        "clinical_facts" -> {
-                                            val remote = doc.toObject(ClinicalFactEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.clinicalFactDao().getFactByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.clinicalFactDao().insertFact(remote)
-                                            }
-                                        }
-                                        "canonical_clinical_findings" -> {
-                                            val remote = doc.toObject(CanonicalClinicalFindingEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.canonicalProcedureDao().getFindingByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.canonicalProcedureDao().upsertFinding(remote)
-                                            }
-                                        }
-                                        "canonical_tooth_states" -> {
-                                            val remote = doc.toObject(CanonicalToothStateEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.canonicalProcedureDao().getToothStateByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.canonicalProcedureDao().upsertToothState(remote)
-                                            }
-                                        }
-                                        "canonical_treatment_plans" -> {
-                                            val remote = doc.toObject(CanonicalTreatmentPlanEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentPlanningDao().getPlanByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.treatmentPlanningDao().upsertPlan(remote)
-                                            } else if (remote.version >= local.version) {
-                                                if (local.status == remote.status) {
-                                                    dbInstance.treatmentPlanningDao().upsertPlan(remote)
-                                                } else {
-                                                    val validation = TreatmentPlanTransitionValidator.validate(local.status, remote.status)
-                                                    if (validation is TransitionValidationResult.Valid) {
-                                                        dbInstance.treatmentPlanningDao().upsertPlan(remote)
-                                                    } else {
-                                                        Log.w("SyncManager", "Rejected illegal remote transition for plan ${remote.id}: ${local.status} -> ${remote.status}")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "canonical_plan_options" -> {
-                                            val remote = doc.toObject(CanonicalPlanOptionEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentPlanningDao().getOptionByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.treatmentPlanningDao().upsertOption(remote)
-                                            }
-                                        }
-                                        "canonical_option_groups" -> {
-                                            val remote = doc.toObject(CanonicalOptionGroupEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentPlanningDao().getGroupByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.treatmentPlanningDao().upsertGroup(remote)
-                                            }
-                                        }
-                                        "canonical_plan_phases" -> {
-                                            val remote = doc.toObject(CanonicalPlanPhaseEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.treatmentPlanningDao().getPhaseByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.treatmentPlanningDao().upsertPhase(remote)
-                                            }
-                                        }
-                                        "canonical_planned_treatments" -> {
-                                            val remote = doc.toObject(CanonicalPlannedTreatmentEntity::class.java).copy(id = docId)
-                                            if (remote.performedProcedureId != null || remote.status == PlannedTreatmentStatus.EXECUTED) {
-                                                Log.w("SyncManager", "Rejected remote planned treatment ${remote.id}: EXECUTED / performedProcedureId not allowed in current phase")
-                                            } else {
-                                                val local = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, docId)
-                                                if (local == null) {
-                                                    dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-                                                } else if (remote.version >= local.version) {
-                                                    if (local.status == remote.status) {
-                                                        dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-                                                    } else {
-                                                        val validation = PlannedTreatmentTransitionValidator.validate(local.status, remote.status)
-                                                        if (validation is TransitionValidationResult.Valid) {
-                                                            dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-                                                        } else {
-                                                            Log.w("SyncManager", "Rejected illegal remote transition for planned treatment ${remote.id}: ${local.status} -> ${remote.status}")
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "patient_allergies" -> {
-                                            val remote = doc.toObject(PatientAllergyEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientAllergyDao().getByIdOnce(clinicId, docId)
-                                            val copyId = allergyConflictCopyId(remote)
-                                            val existingAtCopyId = dbInstance.patientAllergyDao().getByIdOnce(clinicId, copyId)
-                                            when (decideAllergyPull(local, remote, clinicId, existingAtCopyId)) {
-                                                AllergyPullAction.INSERT, AllergyPullAction.REPLACE -> {
-                                                    dbInstance.patientAllergyDao().upsert(remote)
-                                                }
-                                                AllergyPullAction.CONFLICT_COPY -> {
-                                                    val conflictRecord = buildAllergyConflictCopy(remote, copyId)
-                                                    dbInstance.patientAllergyDao().upsert(conflictRecord)
-                                                }
-                                                AllergyPullAction.IGNORE, AllergyPullAction.IGNORE_METADATA_ONLY -> {}
-                                                AllergyPullAction.IGNORE_CLINIC_MISMATCH -> {
-                                                    Log.w("SyncManager", "Ignored allergy pull due to clinic mismatch for doc $docId")
-                                                }
-                                                AllergyPullAction.ID_COLLISION -> {
-                                                    Log.e("SyncManager", "ID collision during allergy conflict copy for doc $docId")
-                                                }
-                                            }
-                                        }
-                                        "patient_allergy_history" -> {
-                                            val remote = doc.toObject(PatientAllergyHistoryEntity::class.java).copy(id = docId)
-                                            val historyList = dbInstance.patientAllergyDao().historyForergyOnce(clinicId, remote.allergyId)
-                                            val existing = historyList.find { it.id == docId }
-                                            if (existing == null) {
-                                                dbInstance.patientAllergyDao().upsertHistory(remote)
-                                            } else {
-                                                if (existing != remote) {
-                                                    val integrityConflict = remote.copy(
-                                                        id = "ALG_CONFLICT_HIST_${remote.id}_${System.currentTimeMillis()}",
-                                                        notes = "INTEGRITY_CONFLICT: History ID ${remote.id} arrived with differing payload."
-                                                    )
-                                                    dbInstance.patientAllergyDao().upsertHistory(integrityConflict)
-                                                }
-                                            }
-                                        }
-                                        "patient_medications" -> {
-                                            val remote = doc.toObject(PatientMedicationEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientMedicationDao().getByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.patientMedicationDao().upsert(remote)
-                                            } else {
-                                                when {
-                                                    remote.revisionId == local.revisionId -> {
-                                                        // Case 1: Same revision (idempotent no-op)
-                                                    }
-                                                    remote.parentRevisionId == local.revisionId -> {
-                                                        // Case 2: Remote causal successor
-                                                        dbInstance.patientMedicationDao().upsert(remote)
-                                                    }
-                                                    local.parentRevisionId == remote.revisionId -> {
-                                                        // Case 3: Local causal successor
-                                                        // retain local
-                                                    }
-                                                    else -> {
-                                                        val history = dbInstance.patientMedicationDao().historyForMedicationOnce(clinicId, docId)
-                                                        val commonAncestor = computeMedicationCommonAncestor(history, local.revisionId, remote.revisionId)
-                                                        val conflict = PatientMedicationConflictEntity(
-                                                            id = IdGenerator.generate("MED_CONF_"),
-                                                            clinicId = clinicId,
-                                                            patientId = local.patientId,
-                                                            medicationId = docId,
-                                                            localRevisionId = local.revisionId,
-                                                            remoteRevisionId = remote.revisionId,
-                                                            commonAncestorRevisionId = commonAncestor,
-                                                            sourceDeviceId = remote.sourceDeviceId,
-                                                            conflictState = "PENDING",
-                                                            localMedicationName = local.medicationName,
-                                                            localDose = local.dose,
-                                                            localUnit = local.unit,
-                                                            localRoute = local.route,
-                                                            localFrequency = local.frequency,
-                                                            localIndication = local.indication,
-                                                            localStartDate = local.startDate,
-                                                            localStopDate = local.stopDate,
-                                                            localStatus = local.status,
-                                                            localNotes = local.notes,
-                                                            localVerificationState = local.verificationState,
-                                                            localProvenanceSource = local.provenanceSource,
-                                                            conflictingMedicationName = remote.medicationName,
-                                                            conflictingDose = remote.dose,
-                                                            conflictingUnit = remote.unit,
-                                                            conflictingRoute = remote.route,
-                                                            conflictingFrequency = remote.frequency,
-                                                            conflictingIndication = remote.indication,
-                                                            conflictingStartDate = remote.startDate,
-                                                            conflictingStopDate = remote.stopDate,
-                                                            conflictingStatus = remote.status,
-                                                            conflictingNotes = remote.notes,
-                                                            conflictingVerificationState = remote.verificationState,
-                                                            conflictingProvenanceSource = remote.provenanceSource,
-                                                            createdAt = System.currentTimeMillis()
-                                                        )
-                                                        dbInstance.patientMedicationDao().upsertConflict(conflict)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "patient_medication_history" -> {
-                                            val remote = doc.toObject(PatientMedicationHistoryEntity::class.java).copy(id = docId)
-                                            val historyList = dbInstance.patientMedicationDao().historyForMedicationOnce(clinicId, remote.medicationId)
-                                            val existing = historyList.find { it.id == docId }
-                                            if (existing == null) {
-                                                dbInstance.patientMedicationDao().upsertHistory(remote)
-                                            } else {
-                                                if (existing != remote) {
-                                                    val integrityConflict = remote.copy(
-                                                        id = "MED_CONFLICT_HIST_${remote.id}_${System.currentTimeMillis()}",
-                                                        notes = "INTEGRITY_CONFLICT: History ID ${remote.id} arrived with differing payload."
-                                                    )
-                                                    dbInstance.patientMedicationDao().upsertHistory(integrityConflict)
-                                                }
-                                            }
-                                        }
-                                        "patient_conditions" -> {
-                                            val remote = doc.toObject(PatientConditionEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientConditionDao().getByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.patientConditionDao().upsert(remote)
-                                            } else {
-                                                when {
-                                                    remote.revisionId == local.revisionId -> {}
-                                                    remote.parentRevisionId == local.revisionId -> {
-                                                        dbInstance.patientConditionDao().upsert(remote)
-                                                    }
-                                                    local.parentRevisionId == remote.revisionId -> {}
-                                                    else -> {
-                                                        val history = dbInstance.patientConditionDao().historyForConditionOnce(clinicId, docId)
-                                                        val commonAncestor = computeConditionCommonAncestor(history, local.revisionId, remote.revisionId)
-                                                        val conflict = PatientConditionConflictEntity(
-                                                            id = IdGenerator.generate("COND_CONF_"),
-                                                            clinicId = clinicId,
-                                                            patientId = local.patientId,
-                                                            conditionId = docId,
-                                                            localRevisionId = local.revisionId,
-                                                            remoteRevisionId = remote.revisionId,
-                                                            commonAncestorRevisionId = commonAncestor,
-                                                            sourceDeviceId = remote.sourceDeviceId,
-                                                            conflictState = "PENDING",
-                                                            localConditionName = local.conditionName,
-                                                            localClinicalStatus = local.clinicalStatus,
-                                                            localVerificationStatus = local.verificationStatus,
-                                                            localSeverity = local.severity,
-                                                            localOnsetDate = local.onsetDate,
-                                                            localAbatementDate = local.abatementDate,
-                                                            localNotes = local.notes,
-                                                            localProvenanceSource = local.provenanceSource,
-                                                            conflictingConditionName = remote.conditionName,
-                                                            conflictingClinicalStatus = remote.clinicalStatus,
-                                                            conflictingVerificationStatus = remote.verificationStatus,
-                                                            conflictingSeverity = remote.severity,
-                                                            conflictingOnsetDate = remote.onsetDate,
-                                                            conflictingAbatementDate = remote.abatementDate,
-                                                            conflictingNotes = remote.notes,
-                                                            conflictingProvenanceSource = remote.provenanceSource,
-                                                            createdAt = System.currentTimeMillis()
-                                                        )
-                                                        dbInstance.patientConditionDao().upsertConflict(conflict)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "patient_condition_history" -> {
-                                            val remote = doc.toObject(PatientConditionHistoryEntity::class.java).copy(id = docId)
-                                            val historyList = dbInstance.patientConditionDao().historyForConditionOnce(clinicId, remote.conditionId)
-                                            val existing = historyList.find { it.id == docId }
-                                            if (existing == null) {
-                                                dbInstance.patientConditionDao().upsertHistory(remote)
-                                            }
-                                        }
-                                        "patient_risks" -> {
-                                            val remote = doc.toObject(PatientRiskEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientRiskDao().getByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.patientRiskDao().upsert(remote)
-                                            } else {
-                                                when {
-                                                    remote.revisionId == local.revisionId -> {}
-                                                    remote.parentRevisionId == local.revisionId -> {
-                                                        dbInstance.patientRiskDao().upsert(remote)
-                                                    }
-                                                    local.parentRevisionId == remote.revisionId -> {}
-                                                    else -> {
-                                                        val history = dbInstance.patientRiskDao().historyForRiskOnce(clinicId, docId)
-                                                        val commonAncestor = computeRiskCommonAncestor(history, local.revisionId, remote.revisionId)
-                                                        val conflict = PatientRiskConflictEntity(
-                                                            id = IdGenerator.generate("RISK_CONF_"),
-                                                            clinicId = clinicId,
-                                                            patientId = local.patientId,
-                                                            riskId = docId,
-                                                            localRevisionId = local.revisionId,
-                                                            remoteRevisionId = remote.revisionId,
-                                                            commonAncestorRevisionId = commonAncestor,
-                                                            sourceDeviceId = remote.sourceDeviceId,
-                                                            conflictState = "PENDING",
-                                                            localRiskName = local.riskName,
-                                                            localClinicalStatus = local.clinicalStatus,
-                                                            localVerificationStatus = local.verificationStatus,
-                                                            localSeverity = local.severity,
-                                                            localRiskCategory = local.riskCategory,
-                                                            localOnsetDate = local.onsetDate,
-                                                            localClearanceDate = local.clearanceDate,
-                                                            localNotes = local.notes,
-                                                            localProvenanceSource = local.provenanceSource,
-                                                            conflictingRiskName = remote.riskName,
-                                                            conflictingClinicalStatus = remote.clinicalStatus,
-                                                            conflictingVerificationStatus = remote.verificationStatus,
-                                                            conflictingSeverity = remote.severity,
-                                                            conflictingRiskCategory = remote.riskCategory,
-                                                            conflictingOnsetDate = remote.onsetDate,
-                                                            conflictingClearanceDate = remote.clearanceDate,
-                                                            conflictingNotes = remote.notes,
-                                                            conflictingProvenanceSource = remote.provenanceSource,
-                                                            createdAt = System.currentTimeMillis()
-                                                        )
-                                                        dbInstance.patientRiskDao().upsertConflict(conflict)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "patient_risk_history" -> {
-                                            val remote = doc.toObject(PatientRiskHistoryEntity::class.java).copy(id = docId)
-                                            val historyList = dbInstance.patientRiskDao().historyForRiskOnce(clinicId, remote.riskId)
-                                            val existing = historyList.find { it.id == docId }
-                                            if (existing == null) {
-                                                dbInstance.patientRiskDao().upsertHistory(remote)
-                                            }
-                                        }
-                                        "patient_surgical_history" -> {
-                                            val remote = doc.toObject(PatientSurgicalHistoryEntity::class.java).copy(id = docId)
-                                            val local = dbInstance.patientSurgicalHistoryDao().getByIdOnce(clinicId, docId)
-                                            if (local == null) {
-                                                dbInstance.patientSurgicalHistoryDao().upsert(remote)
-                                            } else {
-                                                when {
-                                                    remote.revisionId == local.revisionId -> {}
-                                                    remote.parentRevisionId == local.revisionId -> {
-                                                        dbInstance.patientSurgicalHistoryDao().upsert(remote)
-                                                    }
-                                                    local.parentRevisionId == remote.revisionId -> {}
-                                                    else -> {
-                                                        val history = dbInstance.patientSurgicalHistoryDao().historyForSurgicalHistoryOnce(clinicId, docId)
-                                                        val commonAncestor = computeSurgicalHistoryCommonAncestor(history, local.revisionId, remote.revisionId)
-                                                        val conflict = PatientSurgicalHistoryConflictEntity(
-                                                            id = IdGenerator.generate("SURG_CONF_"),
-                                                            clinicId = clinicId,
-                                                            patientId = local.patientId,
-                                                            surgicalHistoryId = docId,
-                                                            localRevisionId = local.revisionId,
-                                                            remoteRevisionId = remote.revisionId,
-                                                            commonAncestorRevisionId = commonAncestor,
-                                                            sourceDeviceId = remote.sourceDeviceId,
-                                                            conflictState = "PENDING",
-                                                            localProcedureName = local.procedureName,
-                                                            localBodySite = local.bodySite,
-                                                            localDatePrecision = local.datePrecision,
-                                                            localEventDate = local.eventDate,
-                                                            localEventYear = local.eventYear,
-                                                            localApproximateDateText = local.approximateDateText,
-                                                            localAgeAtEvent = local.ageAtEvent,
-                                                            localAgeRangeStart = local.ageRangeStart,
-                                                            localAgeRangeEnd = local.ageRangeEnd,
-                                                            localFacilityName = local.facilityName,
-                                                            localSurgeonName = local.surgeonName,
-                                                            localIndication = local.indication,
-                                                            localOutcome = local.outcome,
-                                                            localComplications = local.complications,
-                                                            localNotes = local.notes,
-                                                            localVerificationStatus = local.verificationStatus,
-                                                            localProvenanceSource = local.provenanceSource,
-                                                            conflictingProcedureName = remote.procedureName,
-                                                            conflictingBodySite = remote.bodySite,
-                                                            conflictingDatePrecision = remote.datePrecision,
-                                                            conflictingEventDate = remote.eventDate,
-                                                            conflictingEventYear = remote.eventYear,
-                                                            conflictingApproximateDateText = remote.approximateDateText,
-                                                            conflictingAgeAtEvent = remote.ageAtEvent,
-                                                            conflictingAgeRangeStart = remote.ageRangeStart,
-                                                            conflictingAgeRangeEnd = remote.ageRangeEnd,
-                                                            conflictingFacilityName = remote.facilityName,
-                                                            conflictingSurgeonName = remote.surgeonName,
-                                                            conflictingIndication = remote.indication,
-                                                            conflictingOutcome = remote.outcome,
-                                                            conflictingComplications = remote.complications,
-                                                            conflictingNotes = remote.notes,
-                                                            conflictingVerificationStatus = remote.verificationStatus,
-                                                            conflictingProvenanceSource = remote.provenanceSource,
-                                                            createdAt = System.currentTimeMillis()
-                                                        )
-                                                        dbInstance.patientSurgicalHistoryDao().upsertConflict(conflict)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "patient_surgical_history_history" -> {
-                                            val remote = doc.toObject(PatientSurgicalHistoryHistoryEntity::class.java).copy(id = docId)
-                                            val historyList = dbInstance.patientSurgicalHistoryDao().historyForSurgicalHistoryOnce(clinicId, remote.surgicalHistoryId)
-                                            val existing = historyList.find { it.id == docId }
-                                            if (existing == null) {
-                                                dbInstance.patientSurgicalHistoryDao().upsertHistory(remote)
-                                            }
-                                        }
+                                        "patients" -> applyRemotePatients(doc, docId, clinicId)
+                                        "appointments" -> applyRemoteAppointments(doc, docId, clinicId)
+                                        "visits" -> applyRemoteVisits(doc, docId, clinicId)
+                                        "tooth_records" -> applyRemoteToothRecords(doc, docId, clinicId)
+                                        "ledger_entries" -> applyRemoteLedgerEntries(doc, docId, clinicId)
+                                        "lab_orders" -> applyRemoteLabOrders(doc, docId, clinicId)
+                                        "expenses" -> applyRemoteExpenses(doc, docId, clinicId)
+                                        "memos" -> applyRemoteMemos(doc, docId, clinicId)
+                                        "price_list" -> applyRemotePriceList(doc, docId, clinicId)
+                                        "medical_reports" -> applyRemoteMedicalReports(doc, docId, clinicId)
+                                        "media" -> applyRemoteMedia(doc, docId, clinicId)
+                                        "treatment_cases" -> applyRemoteTreatmentCases(doc, docId, clinicId)
+                                        "treatment_recommendations" -> applyRemoteTreatmentRecommendations(doc, docId, clinicId)
+                                        "lab_order_history" -> applyRemoteLabOrderHistory(doc, docId, clinicId)
+                                        "lab_order_visits" -> applyRemoteLabOrderVisits(doc, docId, clinicId)
+                                        "clinical_facts" -> applyRemoteClinicalFacts(doc, docId, clinicId)
+                                        "canonical_clinical_findings" -> applyRemoteCanonicalClinicalFindings(doc, docId, clinicId)
+                                        "canonical_tooth_states" -> applyRemoteCanonicalToothStates(doc, docId, clinicId)
+                                        "canonical_treatment_plans" -> applyRemoteCanonicalTreatmentPlans(doc, docId, clinicId)
+                                        "canonical_plan_options" -> applyRemoteCanonicalPlanOptions(doc, docId, clinicId)
+                                        "canonical_option_groups" -> applyRemoteCanonicalOptionGroups(doc, docId, clinicId)
+                                        "canonical_plan_phases" -> applyRemoteCanonicalPlanPhases(doc, docId, clinicId)
+                                        "canonical_planned_treatments" -> applyRemoteCanonicalPlannedTreatments(doc, docId, clinicId)
+                                        "patient_allergies" -> applyRemotePatientAllergies(doc, docId, clinicId)
+                                        "patient_allergy_history" -> applyRemotePatientAllergyHistory(doc, docId, clinicId)
+                                        "patient_medications" -> applyRemotePatientMedications(doc, docId, clinicId)
+                                        "patient_medication_history" -> applyRemotePatientMedicationHistory(doc, docId, clinicId)
+                                        "patient_conditions" -> applyRemotePatientConditions(doc, docId, clinicId)
+                                        "patient_condition_history" -> applyRemotePatientConditionHistory(doc, docId, clinicId)
+                                        "patient_risks" -> applyRemotePatientRisks(doc, docId, clinicId)
+                                        "patient_risk_history" -> applyRemotePatientRiskHistory(doc, docId, clinicId)
+                                        "patient_surgical_history" -> applyRemotePatientSurgicalHistory(doc, docId, clinicId)
+                                        "patient_surgical_history_history" -> applyRemotePatientSurgicalHistoryHistory(doc, docId, clinicId)
                                     }
                                 } catch (e: Exception) {
                                     Log.e("SyncManager", "Failed to apply remote change for $collectionName/${change.document.id}: ${e.message}", e)
@@ -727,6 +261,549 @@ class SyncManager @Inject constructor(
                     }
                 }
             activeListeners.add(listener)
+        }
+    }
+
+    private suspend fun applyRemotePatients(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.patientDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteAppointments(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(AppointmentEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.appointmentDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteVisits(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(VisitEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.visitDao().getByIdOnce(docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.visitDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteToothRecords(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = parseToothRecord(doc, docId, clinicId)
+        val local = dbInstance.toothRecordDao().getByIdOnce(docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.toothRecordDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteLedgerEntries(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(LedgerEntry::class.java)!!.copy(id = docId)
+        val normalized = remote.copy(
+            amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres),
+            labFeePiastres = Piastres.resolve(remote.labFee, remote.labFeePiastres)
+        )
+        val local = dbInstance.ledgerDao().getById(docId)
+        if (local == null || normalized.version >= local.version) {
+            dbInstance.ledgerDao().upsert(normalized)
+        }
+    }
+
+    private suspend fun applyRemoteLabOrders(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(LabOrderEntity::class.java)!!.copy(id = docId)
+        val normalized = remote.copy(
+            costPiastres = if (remote.costPiastres == null && remote.cost != null) Piastres.fromPounds(remote.cost) else remote.costPiastres
+        )
+        val local = dbInstance.labOrderDao().getByIdOnce(docId)
+        if (local == null || normalized.version >= local.version) {
+            dbInstance.labOrderDao().upsert(normalized)
+        }
+    }
+
+    private suspend fun applyRemoteExpenses(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(ExpenseEntity::class.java)!!.copy(id = docId)
+        val normalized = remote.copy(
+            amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres)
+        )
+        val local = dbInstance.expenseDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.expenseDao().upsert(normalized)
+        }
+    }
+
+    private suspend fun applyRemoteMemos(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(MemoEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.memoDao().getByIdOnce(docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.memoDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemotePriceList(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PriceListEntity::class.java)!!.copy(id = docId)
+        val normalized = remote.copy(
+            pricePiastres = Piastres.resolve(remote.price, remote.pricePiastres)
+        )
+        val local = dbInstance.priceListDao().getByIdOnce(docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.priceListDao().upsert(normalized)
+        }
+    }
+
+    private suspend fun applyRemoteMedicalReports(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(MedicalReportEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.medicalReportDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.medicalReportDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteMedia(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(MediaEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.mediaDao().getAllOnce(clinicId).find { it.id == docId }
+        if (local == null || remote.version >= local.version) {
+            dbInstance.mediaDao().upsert(remote)
+            if (!remote.isDeleted && remote.fileName.isNotBlank() && remote.visitId.isNotBlank()) {
+                if (BuildConfig.MEDIA_CLOUD_UPLOAD_ENABLED) {
+                    applicationScope.launch {
+                        mediaManager.downloadFromCloud(clinicId, remote.visitId, remote.fileName)
+                    }
+                } else {
+                    Log.i("SyncManager", "Media binary cloud download skipped via BuildConfig.MEDIA_CLOUD_UPLOAD_ENABLED for ${remote.fileName}")
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemoteTreatmentCases(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(TreatmentCaseEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentCaseDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.treatmentCaseDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteTreatmentRecommendations(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(TreatmentRecommendationEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentRecommendationDao().getByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.treatmentRecommendationDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteLabOrderHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(LabOrderHistoryEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.labOrderHistoryDao().getByIdOnce(docId)
+        if (local == null) {
+            dbInstance.labOrderHistoryDao().insert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteLabOrderVisits(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(LabOrderVisitEntity::class.java)!!
+        dbInstance.labOrderVisitDao().linkVisit(remote)
+    }
+
+    private suspend fun applyRemoteClinicalFacts(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(ClinicalFactEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.clinicalFactDao().getFactByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.clinicalFactDao().insertFact(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalClinicalFindings(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalClinicalFindingEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.canonicalProcedureDao().getFindingByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.canonicalProcedureDao().upsertFinding(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalToothStates(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalToothStateEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.canonicalProcedureDao().getToothStateByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.canonicalProcedureDao().upsertToothState(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalTreatmentPlans(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalTreatmentPlanEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentPlanningDao().getPlanByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.treatmentPlanningDao().upsertPlan(remote)
+        } else if (remote.version >= local.version) {
+            if (local.status == remote.status) {
+                dbInstance.treatmentPlanningDao().upsertPlan(remote)
+            } else {
+                val validation = TreatmentPlanTransitionValidator.validate(local.status, remote.status)
+                if (validation is TransitionValidationResult.Valid) {
+                    dbInstance.treatmentPlanningDao().upsertPlan(remote)
+                } else {
+                    Log.w("SyncManager", "Rejected illegal remote transition for plan ${remote.id}: ${local.status} -> ${remote.status}")
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalPlanOptions(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalPlanOptionEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentPlanningDao().getOptionByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.treatmentPlanningDao().upsertOption(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalOptionGroups(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalOptionGroupEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentPlanningDao().getGroupByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.treatmentPlanningDao().upsertGroup(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalPlanPhases(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalPlanPhaseEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.treatmentPlanningDao().getPhaseByIdOnce(clinicId, docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.treatmentPlanningDao().upsertPhase(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalPlannedTreatments(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalPlannedTreatmentEntity::class.java)!!.copy(id = docId)
+        if (remote.performedProcedureId != null || remote.status == PlannedTreatmentStatus.EXECUTED) {
+            Log.w("SyncManager", "Rejected remote planned treatment ${remote.id}: EXECUTED / performedProcedureId not allowed in current phase")
+        } else {
+            val local = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, docId)
+            if (local == null) {
+                dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
+            } else if (remote.version >= local.version) {
+                if (local.status == remote.status) {
+                    dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
+                } else {
+                    val validation = PlannedTreatmentTransitionValidator.validate(local.status, remote.status)
+                    if (validation is TransitionValidationResult.Valid) {
+                        dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
+                    } else {
+                        Log.w("SyncManager", "Rejected illegal remote transition for planned treatment ${remote.id}: ${local.status} -> ${remote.status}")
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientAllergies(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientAllergyEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientAllergyDao().getByIdOnce(clinicId, docId)
+        val copyId = allergyConflictCopyId(remote)
+        val existingAtCopyId = dbInstance.patientAllergyDao().getByIdOnce(clinicId, copyId)
+        when (decideAllergyPull(local, remote, clinicId, existingAtCopyId)) {
+            AllergyPullAction.INSERT, AllergyPullAction.REPLACE -> {
+                dbInstance.patientAllergyDao().upsert(remote)
+            }
+            AllergyPullAction.CONFLICT_COPY -> {
+                val conflictRecord = buildAllergyConflictCopy(remote, copyId)
+                dbInstance.patientAllergyDao().upsert(conflictRecord)
+            }
+            AllergyPullAction.IGNORE, AllergyPullAction.IGNORE_METADATA_ONLY -> {}
+            AllergyPullAction.IGNORE_CLINIC_MISMATCH -> {
+                Log.w("SyncManager", "Ignored allergy pull due to clinic mismatch for doc $docId")
+            }
+            AllergyPullAction.ID_COLLISION -> {
+                Log.e("SyncManager", "ID collision during allergy conflict copy for doc $docId")
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientAllergyHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientAllergyHistoryEntity::class.java)!!.copy(id = docId)
+        val historyList = dbInstance.patientAllergyDao().historyForergyOnce(clinicId, remote.allergyId)
+        val existing = historyList.find { it.id == docId }
+        if (existing == null) {
+            dbInstance.patientAllergyDao().upsertHistory(remote)
+        } else {
+            if (existing != remote) {
+                val integrityConflict = remote.copy(
+                    id = "ALG_CONFLICT_HIST_${remote.id}_${System.currentTimeMillis()}",
+                    notes = "INTEGRITY_CONFLICT: History ID ${remote.id} arrived with differing payload."
+                )
+                dbInstance.patientAllergyDao().upsertHistory(integrityConflict)
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientMedications(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientMedicationEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientMedicationDao().getByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.patientMedicationDao().upsert(remote)
+        } else {
+            when {
+                remote.revisionId == local.revisionId -> {
+                    // Case 1: Same revision (idempotent no-op)
+                }
+                remote.parentRevisionId == local.revisionId -> {
+                    // Case 2: Remote causal successor
+                    dbInstance.patientMedicationDao().upsert(remote)
+                }
+                local.parentRevisionId == remote.revisionId -> {
+                    // Case 3: Local causal successor
+                    // retain local
+                }
+                else -> {
+                    val history = dbInstance.patientMedicationDao().historyForMedicationOnce(clinicId, docId)
+                    val commonAncestor = computeMedicationCommonAncestor(history, local.revisionId, remote.revisionId)
+                    val conflict = PatientMedicationConflictEntity(
+                        id = IdGenerator.generate("MED_CONF_"),
+                        clinicId = clinicId,
+                        patientId = local.patientId,
+                        medicationId = docId,
+                        localRevisionId = local.revisionId,
+                        remoteRevisionId = remote.revisionId,
+                        commonAncestorRevisionId = commonAncestor,
+                        sourceDeviceId = remote.sourceDeviceId,
+                        conflictState = "PENDING",
+                        localMedicationName = local.medicationName,
+                        localDose = local.dose,
+                        localUnit = local.unit,
+                        localRoute = local.route,
+                        localFrequency = local.frequency,
+                        localIndication = local.indication,
+                        localStartDate = local.startDate,
+                        localStopDate = local.stopDate,
+                        localStatus = local.status,
+                        localNotes = local.notes,
+                        localVerificationState = local.verificationState,
+                        localProvenanceSource = local.provenanceSource,
+                        conflictingMedicationName = remote.medicationName,
+                        conflictingDose = remote.dose,
+                        conflictingUnit = remote.unit,
+                        conflictingRoute = remote.route,
+                        conflictingFrequency = remote.frequency,
+                        conflictingIndication = remote.indication,
+                        conflictingStartDate = remote.startDate,
+                        conflictingStopDate = remote.stopDate,
+                        conflictingStatus = remote.status,
+                        conflictingNotes = remote.notes,
+                        conflictingVerificationState = remote.verificationState,
+                        conflictingProvenanceSource = remote.provenanceSource,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.patientMedicationDao().upsertConflict(conflict)
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientMedicationHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientMedicationHistoryEntity::class.java)!!.copy(id = docId)
+        val historyList = dbInstance.patientMedicationDao().historyForMedicationOnce(clinicId, remote.medicationId)
+        val existing = historyList.find { it.id == docId }
+        if (existing == null) {
+            dbInstance.patientMedicationDao().upsertHistory(remote)
+        } else {
+            if (existing != remote) {
+                val integrityConflict = remote.copy(
+                    id = "MED_CONFLICT_HIST_${remote.id}_${System.currentTimeMillis()}",
+                    notes = "INTEGRITY_CONFLICT: History ID ${remote.id} arrived with differing payload."
+                )
+                dbInstance.patientMedicationDao().upsertHistory(integrityConflict)
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientConditions(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientConditionEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientConditionDao().getByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.patientConditionDao().upsert(remote)
+        } else {
+            when {
+                remote.revisionId == local.revisionId -> {}
+                remote.parentRevisionId == local.revisionId -> {
+                    dbInstance.patientConditionDao().upsert(remote)
+                }
+                local.parentRevisionId == remote.revisionId -> {}
+                else -> {
+                    val history = dbInstance.patientConditionDao().historyForConditionOnce(clinicId, docId)
+                    val commonAncestor = computeConditionCommonAncestor(history, local.revisionId, remote.revisionId)
+                    val conflict = PatientConditionConflictEntity(
+                        id = IdGenerator.generate("COND_CONF_"),
+                        clinicId = clinicId,
+                        patientId = local.patientId,
+                        conditionId = docId,
+                        localRevisionId = local.revisionId,
+                        remoteRevisionId = remote.revisionId,
+                        commonAncestorRevisionId = commonAncestor,
+                        sourceDeviceId = remote.sourceDeviceId,
+                        conflictState = "PENDING",
+                        localConditionName = local.conditionName,
+                        localClinicalStatus = local.clinicalStatus,
+                        localVerificationStatus = local.verificationStatus,
+                        localSeverity = local.severity,
+                        localOnsetDate = local.onsetDate,
+                        localAbatementDate = local.abatementDate,
+                        localNotes = local.notes,
+                        localProvenanceSource = local.provenanceSource,
+                        conflictingConditionName = remote.conditionName,
+                        conflictingClinicalStatus = remote.clinicalStatus,
+                        conflictingVerificationStatus = remote.verificationStatus,
+                        conflictingSeverity = remote.severity,
+                        conflictingOnsetDate = remote.onsetDate,
+                        conflictingAbatementDate = remote.abatementDate,
+                        conflictingNotes = remote.notes,
+                        conflictingProvenanceSource = remote.provenanceSource,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.patientConditionDao().upsertConflict(conflict)
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientConditionHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientConditionHistoryEntity::class.java)!!.copy(id = docId)
+        val historyList = dbInstance.patientConditionDao().historyForConditionOnce(clinicId, remote.conditionId)
+        val existing = historyList.find { it.id == docId }
+        if (existing == null) {
+            dbInstance.patientConditionDao().upsertHistory(remote)
+        }
+    }
+
+    private suspend fun applyRemotePatientRisks(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientRiskEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientRiskDao().getByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.patientRiskDao().upsert(remote)
+        } else {
+            when {
+                remote.revisionId == local.revisionId -> {}
+                remote.parentRevisionId == local.revisionId -> {
+                    dbInstance.patientRiskDao().upsert(remote)
+                }
+                local.parentRevisionId == remote.revisionId -> {}
+                else -> {
+                    val history = dbInstance.patientRiskDao().historyForRiskOnce(clinicId, docId)
+                    val commonAncestor = computeRiskCommonAncestor(history, local.revisionId, remote.revisionId)
+                    val conflict = PatientRiskConflictEntity(
+                        id = IdGenerator.generate("RISK_CONF_"),
+                        clinicId = clinicId,
+                        patientId = local.patientId,
+                        riskId = docId,
+                        localRevisionId = local.revisionId,
+                        remoteRevisionId = remote.revisionId,
+                        commonAncestorRevisionId = commonAncestor,
+                        sourceDeviceId = remote.sourceDeviceId,
+                        conflictState = "PENDING",
+                        localRiskName = local.riskName,
+                        localClinicalStatus = local.clinicalStatus,
+                        localVerificationStatus = local.verificationStatus,
+                        localSeverity = local.severity,
+                        localRiskCategory = local.riskCategory,
+                        localOnsetDate = local.onsetDate,
+                        localClearanceDate = local.clearanceDate,
+                        localNotes = local.notes,
+                        localProvenanceSource = local.provenanceSource,
+                        conflictingRiskName = remote.riskName,
+                        conflictingClinicalStatus = remote.clinicalStatus,
+                        conflictingVerificationStatus = remote.verificationStatus,
+                        conflictingSeverity = remote.severity,
+                        conflictingRiskCategory = remote.riskCategory,
+                        conflictingOnsetDate = remote.onsetDate,
+                        conflictingClearanceDate = remote.clearanceDate,
+                        conflictingNotes = remote.notes,
+                        conflictingProvenanceSource = remote.provenanceSource,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.patientRiskDao().upsertConflict(conflict)
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientRiskHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientRiskHistoryEntity::class.java)!!.copy(id = docId)
+        val historyList = dbInstance.patientRiskDao().historyForRiskOnce(clinicId, remote.riskId)
+        val existing = historyList.find { it.id == docId }
+        if (existing == null) {
+            dbInstance.patientRiskDao().upsertHistory(remote)
+        }
+    }
+
+    private suspend fun applyRemotePatientSurgicalHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientSurgicalHistoryEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.patientSurgicalHistoryDao().getByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.patientSurgicalHistoryDao().upsert(remote)
+        } else {
+            when {
+                remote.revisionId == local.revisionId -> {}
+                remote.parentRevisionId == local.revisionId -> {
+                    dbInstance.patientSurgicalHistoryDao().upsert(remote)
+                }
+                local.parentRevisionId == remote.revisionId -> {}
+                else -> {
+                    val history = dbInstance.patientSurgicalHistoryDao().historyForSurgicalHistoryOnce(clinicId, docId)
+                    val commonAncestor = computeSurgicalHistoryCommonAncestor(history, local.revisionId, remote.revisionId)
+                    val conflict = PatientSurgicalHistoryConflictEntity(
+                        id = IdGenerator.generate("SURG_CONF_"),
+                        clinicId = clinicId,
+                        patientId = local.patientId,
+                        surgicalHistoryId = docId,
+                        localRevisionId = local.revisionId,
+                        remoteRevisionId = remote.revisionId,
+                        commonAncestorRevisionId = commonAncestor,
+                        sourceDeviceId = remote.sourceDeviceId,
+                        conflictState = "PENDING",
+                        localProcedureName = local.procedureName,
+                        localBodySite = local.bodySite,
+                        localDatePrecision = local.datePrecision,
+                        localEventDate = local.eventDate,
+                        localEventYear = local.eventYear,
+                        localApproximateDateText = local.approximateDateText,
+                        localAgeAtEvent = local.ageAtEvent,
+                        localAgeRangeStart = local.ageRangeStart,
+                        localAgeRangeEnd = local.ageRangeEnd,
+                        localFacilityName = local.facilityName,
+                        localSurgeonName = local.surgeonName,
+                        localIndication = local.indication,
+                        localOutcome = local.outcome,
+                        localComplications = local.complications,
+                        localNotes = local.notes,
+                        localVerificationStatus = local.verificationStatus,
+                        localProvenanceSource = local.provenanceSource,
+                        conflictingProcedureName = remote.procedureName,
+                        conflictingBodySite = remote.bodySite,
+                        conflictingDatePrecision = remote.datePrecision,
+                        conflictingEventDate = remote.eventDate,
+                        conflictingEventYear = remote.eventYear,
+                        conflictingApproximateDateText = remote.approximateDateText,
+                        conflictingAgeAtEvent = remote.ageAtEvent,
+                        conflictingAgeRangeStart = remote.ageRangeStart,
+                        conflictingAgeRangeEnd = remote.ageRangeEnd,
+                        conflictingFacilityName = remote.facilityName,
+                        conflictingSurgeonName = remote.surgeonName,
+                        conflictingIndication = remote.indication,
+                        conflictingOutcome = remote.outcome,
+                        conflictingComplications = remote.complications,
+                        conflictingNotes = remote.notes,
+                        conflictingVerificationStatus = remote.verificationStatus,
+                        conflictingProvenanceSource = remote.provenanceSource,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.patientSurgicalHistoryDao().upsertConflict(conflict)
+                }
+            }
+        }
+    }
+
+    private suspend fun applyRemotePatientSurgicalHistoryHistory(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(PatientSurgicalHistoryHistoryEntity::class.java)!!.copy(id = docId)
+        val historyList = dbInstance.patientSurgicalHistoryDao().historyForSurgicalHistoryOnce(clinicId, remote.surgicalHistoryId)
+        val existing = historyList.find { it.id == docId }
+        if (existing == null) {
+            dbInstance.patientSurgicalHistoryDao().upsertHistory(remote)
         }
     }
 
