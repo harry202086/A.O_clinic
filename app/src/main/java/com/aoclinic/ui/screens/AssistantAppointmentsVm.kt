@@ -19,6 +19,7 @@ import kotlinx.serialization.json.Json
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.Calendar
@@ -183,32 +184,44 @@ class AssistantAppointmentsVm @Inject constructor(
         return AppointmentWithPatient(appt, patient, true, finance)
     }
 
+    private val isRecordingSession = AtomicBoolean(false)
     fun recordSessionPayment(patientId: String, amount: Double) {
+        if (!isRecordingSession.compareAndSet(false, true)) return
         viewModelScope.launch {
-            ledgerEngine.recordPayment(
-                paymentId = IdGenerator.transaction(),
-                patientId = patientId,
-                visitId = null,
-                amount = amount,
-                discount = 0.0,
-                doctorId = "",
-                note = "Payment from Assistant Dashboard",
-                source = TransactionSource.CASH
-            )
+            try {
+                ledgerEngine.recordPayment(
+                    paymentId = IdGenerator.transaction(),
+                    patientId = patientId,
+                    visitId = null,
+                    amount = amount,
+                    discount = 0.0,
+                    doctorId = "",
+                    note = "Payment from Assistant Dashboard",
+                    source = TransactionSource.CASH
+                )
+            } finally {
+                isRecordingSession.set(false)
+            }
         }
     }
 
+    private val isRecordingQuick = AtomicBoolean(false)
     fun recordQuickPayment(patientId: String, amount: Double, discount: Double, source: TransactionSource) {
+        if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
-            recordPaymentUseCase(
-                patientId = patientId,
-                amount = amount,
-                discount = discount,
-                note = "Quick Payment",
-                doctorId = "",
-                source = source,
-                visitId = null
-            )
+            try {
+                recordPaymentUseCase(
+                    patientId = patientId,
+                    amount = amount,
+                    discount = discount,
+                    note = "Quick Payment",
+                    doctorId = "",
+                    source = source,
+                    visitId = null
+                )
+            } finally {
+                isRecordingQuick.set(false)
+            }
         }
     }
 

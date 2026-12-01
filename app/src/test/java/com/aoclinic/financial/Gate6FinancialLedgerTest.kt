@@ -177,10 +177,9 @@ class Gate6FinancialLedgerTest {
     fun testWalletConsumptionAfterOverpaymentCreditWorks() = runBlocking<Unit> {
         val pat = "PAT_10"
         ledgerEngine.chargeForProcedure("rec_10a", pat, "vis_1", 100.0, 0.0, "doc_1", 0.0, null, System.currentTimeMillis())
-        ledgerEngine.recordPayment("pay_10a", pat, "vis_1", 150.0, source = TransactionSource.CASH) // debt 0, wallet 50
+        ledgerEngine.recordPayment("pay_10a", pat, "vis_1", 150.0, source = TransactionSource.CASH) // debt 0, credit 50
 
-        ledgerEngine.chargeForProcedure("rec_10b", pat, "vis_1", 100.0, 0.0, "doc_1", 0.0, null, System.currentTimeMillis()) // debt 100
-        ledgerEngine.recordPayment("pay_10b", pat, "vis_1", 50.0, source = TransactionSource.WALLET) // consume 50 credit
+        ledgerEngine.chargeForProcedure("rec_10b", pat, "vis_1", 100.0, 0.0, "doc_1", 0.0, null, System.currentTimeMillis()) // debt 50, credit auto-applied
 
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         val finance = ledgerEngine.calculate(pat, entries)
@@ -194,8 +193,8 @@ class Gate6FinancialLedgerTest {
         val pat = "PAT_11"
         ledgerEngine.recordPayment("pay_11", pat, null, 100.0, source = TransactionSource.CASH)
         
-        ledgerEngine.reverseEntry("WIN_pay_11")
-        ledgerEngine.reverseEntry("WIN_pay_11") // idempotent second call
+        ledgerEngine.reverseEntry("PAY_pay_11")
+        ledgerEngine.reverseEntry("PAY_pay_11") // idempotent second call
 
         val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
         assertEquals(2, entries.size) // 1 original + 1 reversal
@@ -630,5 +629,73 @@ class Gate6FinancialLedgerTest {
         assertEquals(2600.0, finance.walletBalance, 0.001)
         assertEquals(0.0, finance.debt, 0.001)
         assertEquals(400.0, finance.totalCharged, 0.001)
+    }
+
+    @Test
+    fun testF6iPaymentNoChargeIncomeAndDebt() = runBlocking<Unit> {
+        val pat = "PAT_F6I_A"
+        // a) payment 100 with no charge -> one PAYMENT 100, debt 0, paidCredit 100, income includes 100
+        ledgerEngine.recordPayment("p100", pat, null, 100.0, source = TransactionSource.CASH)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
+        assertEquals(1, entries.size)
+        assertEquals(LedgerEntryType.PAYMENT, entries[0].type)
+        assertEquals(100.0, entries[0].amount, 0.001)
+
+        val finance = ledgerEngine.calculate(pat, entries)
+        assertEquals(0.0, finance.debt, 0.001)
+        assertEquals(100.0, finance.paidCredit, 0.001)
+
+        val summary = ledgerEngine.getFinancialSummaryFlow(0L).first()
+        val inc = summary.detailedIncomeList.find { it.id == "PAY_p100" }
+        assertNotNull(inc)
+        assertEquals(100.0, inc!!.amount, 0.001)
+
+        // b) then CHARGE 300 -> debt 200, paidCredit 0
+        ledgerEngine.chargeForProcedure("chg300", pat, "vis_1", 300.0, 0.0, "doc_1", 0.0, null, System.currentTimeMillis())
+        val entriesAfterCharge = db.ledgerDao().forPatientOnce("clinic-A", pat)
+        val financeAfterCharge = ledgerEngine.calculate(pat, entriesAfterCharge)
+        assertEquals(200.0, financeAfterCharge.debt, 0.001)
+        assertEquals(0.0, financeAfterCharge.paidCredit, 0.001)
+
+        // c) payment 500 against charge 300 -> debt 0, paidCredit 200, income includes 500
+        val patC = "PAT_F6I_C"
+        ledgerEngine.chargeForProcedure("chg300c", patC, "vis_1", 300.0, 0.0, "doc_1", 0.0, null, System.currentTimeMillis())
+        ledgerEngine.recordPayment("p500", patC, "vis_1", 500.0, source = TransactionSource.CASH)
+        val entriesC = db.ledgerDao().forPatientOnce("clinic-A", patC)
+        val financeC = ledgerEngine.calculate(patC, entriesC)
+        assertEquals(0.0, financeC.debt, 0.001)
+        assertEquals(200.0, financeC.paidCredit, 0.001)
+
+        val summaryC = ledgerEngine.getFinancialSummaryFlow(0L).first()
+        val incC = summaryC.detailedIncomeList.find { it.id == "PAY_p500" }
+        assertNotNull(incC)
+        assertEquals(500.0, incC!!.amount, 0.001)
+    }
+
+    @Test
+    fun testF6iEntryOrderEquivalenceAndIdempotencyAndDiscount() = runBlocking<Unit> {
+        // d) same set of entries in two different orders gives identical calculate() results
+        val entryCharge = LedgerEntry(id = "CHG_1", clinicId = "clinic-A", patientId = "PAT_ORD", type = LedgerEntryType.CHARGE, amount = 300.0, amountPiastres = 30000L, date = 10L)
+        val entryPay = LedgerEntry(id = "PAY_1", clinicId = "clinic-A", patientId = "PAT_ORD", type = LedgerEntryType.PAYMENT, amount = 500.0, amountPiastres = 50000L, source = TransactionSource.CASH, date = 20L)
+
+        val fin1 = ledgerEngine.calculate("PAT_ORD", listOf(entryCharge, entryPay))
+        val fin2 = ledgerEngine.calculate("PAT_ORD", listOf(entryPay, entryCharge))
+        assertEquals(fin1, fin2)
+
+        // e) a second recordPayment with the same paymentId writes nothing
+        val patE = "PAT_F6I_E"
+        ledgerEngine.recordPayment("dup_1", patE, null, 100.0, source = TransactionSource.CASH)
+        ledgerEngine.recordPayment("dup_1", patE, null, 200.0, source = TransactionSource.CASH)
+        val entriesE = db.ledgerDao().forPatientOnce("clinic-A", patE)
+        assertEquals(1, entriesE.size)
+        assertEquals(100.0, entriesE[0].amount, 0.001)
+
+        // f) a payment with discount still writes the DSC_PAY_ entry
+        val patF = "PAT_F6I_F"
+        ledgerEngine.recordPayment("disc_1", patF, null, 100.0, discount = 20.0, source = TransactionSource.CASH)
+        val entriesF = db.ledgerDao().forPatientOnce("clinic-A", patF)
+        assertEquals(2, entriesF.size)
+        assertTrue(entriesF.any { it.id == "PAY_disc_1" })
+        assertTrue(entriesF.any { it.id == "DSC_PAY_disc_1" })
     }
 }

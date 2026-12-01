@@ -11,6 +11,7 @@ import com.aoclinic.system.UserRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -19,15 +20,19 @@ class AssistantPaymentVm @Inject constructor(
     private val authManager: AuthManager
 ) : ViewModel() {
 
+    private val isRecording = AtomicBoolean(false)
+
     /**
      * المساعد يمكنه فقط إضافة مبلغ إلى "amountPaid" الحالي.
      * لا يمكنه تعديل totalCost أو discount أو refund.
      */
     fun addPayment(visit: VisitEntity, amountToAdd: Double) {
         if (amountToAdd <= 0) return
+        if (!authManager.hasAccess(UserRole.ASSISTANT)) return
+        if (!isRecording.compareAndSet(false, true)) return
 
-        if (authManager.hasAccess(UserRole.ASSISTANT)) {
-            viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
                 ledgerEngine.recordPayment(
                     paymentId = IdGenerator.transaction(),
                     patientId = visit.patientId,
@@ -38,6 +43,8 @@ class AssistantPaymentVm @Inject constructor(
                     note = "Payment via Visit Screen",
                     source = TransactionSource.CASH
                 )
+            } finally {
+                isRecording.set(false)
             }
         }
     }

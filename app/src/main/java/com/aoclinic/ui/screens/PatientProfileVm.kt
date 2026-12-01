@@ -26,6 +26,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.FileOutputStream
 import java.util.Calendar
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class EncounterResolutionStatus {
@@ -117,6 +118,7 @@ class PatientProfileVm @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _patientId = MutableStateFlow<String?>(null)
     private val _appointmentId = MutableStateFlow<String?>(null)
+    private val isRecordingPaymentAction = AtomicBoolean(false)
     val appointmentIdState: StateFlow<String?> = _appointmentId
     private val _isLoading = MutableStateFlow(false)
 
@@ -861,27 +863,37 @@ class PatientProfileVm @Inject constructor(
             val patientId = _patientId.value ?: return@launch
             when (event) {
                 is PatientProfileUiEvent.AddPayment -> {
-                    recordPaymentUseCase(
-                        patientId = patientId,
-                        amount = event.amount,
-                        discount = 0.0,
-                        note = event.desc,
-                        doctorId = currentUserUid ?: "",
-                        source = event.source,
-                        visitId = null
-                    )
+                    if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
+                    try {
+                        recordPaymentUseCase(
+                            patientId = patientId,
+                            amount = event.amount,
+                            discount = 0.0,
+                            note = event.desc,
+                            doctorId = currentUserUid ?: "",
+                            source = event.source,
+                            visitId = null
+                        )
+                    } finally {
+                        isRecordingPaymentAction.set(false)
+                    }
                 }
                 is PatientProfileUiEvent.AddDiscount -> {
-                    ledgerEngine.recordPayment(
-                        paymentId = IdGenerator.transaction(),
-                        patientId = patientId,
-                        visitId = null,
-                        amount = 0.0,
-                        discount = event.amount,
-                        doctorId = currentUserUid ?: "",
-                        note = event.desc,
-                        source = TransactionSource.CASH
-                    )
+                    if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
+                    try {
+                        ledgerEngine.recordPayment(
+                            paymentId = IdGenerator.transaction(),
+                            patientId = patientId,
+                            visitId = null,
+                            amount = 0.0,
+                            discount = event.amount,
+                            doctorId = currentUserUid ?: "",
+                            note = event.desc,
+                            source = TransactionSource.CASH
+                        )
+                    } finally {
+                        isRecordingPaymentAction.set(false)
+                    }
                 }
                 is PatientProfileUiEvent.AddRefund -> {
                     if (event.reason == RefundReason.TREATMENT_CANCELLED) {
@@ -928,15 +940,20 @@ class PatientProfileVm @Inject constructor(
                     )
                 }
                 is PatientProfileUiEvent.UseWallet -> {
-                    ledgerEngine.recordPayment(
-                        paymentId = IdGenerator.transaction(),
-                        patientId = patientId,
-                        visitId = null,
-                        amount = event.amount,
-                        note = "Wallet payment",
-                        source = TransactionSource.WALLET,
-                        doctorId = currentUserUid ?: ""
-                    )
+                    if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
+                    try {
+                        ledgerEngine.recordPayment(
+                            paymentId = IdGenerator.transaction(),
+                            patientId = patientId,
+                            visitId = null,
+                            amount = event.amount,
+                            note = "Wallet payment",
+                            source = TransactionSource.WALLET,
+                            doctorId = currentUserUid ?: ""
+                        )
+                    } finally {
+                        isRecordingPaymentAction.set(false)
+                    }
                 }
                 is PatientProfileUiEvent.TransferCase -> {
                     val p = uiState.value.patient ?: return@launch
@@ -966,16 +983,21 @@ class PatientProfileVm @Inject constructor(
                     upsertMediaUseCase(m.copy(annotationsJson = event.json, updatedAt = System.currentTimeMillis()))
                 }
                 is PatientProfileUiEvent.ApplyGlobalDiscount -> {
-                    ledgerEngine.recordPayment(
-                        paymentId = IdGenerator.transaction(),
-                        patientId = patientId,
-                        visitId = null,
-                        amount = 0.0,
-                        discount = event.amount,
-                        doctorId = currentUserUid ?: "",
-                        note = event.desc,
-                        source = TransactionSource.CASH
-                    )
+                    if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
+                    try {
+                        ledgerEngine.recordPayment(
+                            paymentId = IdGenerator.transaction(),
+                            patientId = patientId,
+                            visitId = null,
+                            amount = 0.0,
+                            discount = event.amount,
+                            doctorId = currentUserUid ?: "",
+                            note = event.desc,
+                            source = TransactionSource.CASH
+                        )
+                    } finally {
+                        isRecordingPaymentAction.set(false)
+                    }
                 }
                 is PatientProfileUiEvent.ReopenProcedure -> {
                     val record = toothRecordRepo.getAllToothRecordsOnce().find { it.id == event.id } ?: return@launch

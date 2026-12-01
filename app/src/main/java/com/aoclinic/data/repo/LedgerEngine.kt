@@ -466,6 +466,10 @@ class LedgerEngine @Inject constructor(
         val now = System.currentTimeMillis()
 
         db.withTransaction {
+            if (db.ledgerDao().getById("PAY_$paymentId") != null) {
+                return@withTransaction
+            }
+
             if (p(amount) > 0L) {
                 if (source == TransactionSource.WALLET) {
                     // Wallet credit consumption payment
@@ -495,94 +499,26 @@ class LedgerEngine @Inject constructor(
                         )
                     )
                 } else {
-                    // Normal Cash/Card/Bank payment with atomic overpayment handling
-                    val currentEntries = db.ledgerDao().forPatientOnce(targetClinicId, patientId)
-                    val currentFinance = calculate(patientId, currentEntries)
-                    val currentDebt = currentFinance.debt
-
-                    if (p(currentDebt) <= 0L) {
-                        // Debt is zero -> entire amount becomes WALLET_IN credit
-                        val walletEntry = LedgerEntry(
-                            id = "WIN_$paymentId",
-                            clinicId = targetClinicId, patientId = patientId,
-                            visitId = visitId,
-                            type = LedgerEntryType.WALLET_IN, amount = amount,
-                            amountPiastres = p(amount),
-                            source = source,
-                            note = if (note.isBlank() || note == "Payment") "Wallet credit overpayment" else note,
-                            date = now, doctorId = doctorId, updatedAt = now, deviceId = deviceId
+                    // Normal payment (always write ONE PAYMENT entry)
+                    val entry = LedgerEntry(
+                        id = "PAY_$paymentId",
+                        clinicId = targetClinicId, patientId = patientId,
+                        visitId = visitId,
+                        type = LedgerEntryType.PAYMENT, amount = amount,
+                        amountPiastres = p(amount),
+                        source = source,
+                        note = note, date = now,
+                        doctorId = doctorId, doctorShare = doctorShare,
+                        labFee = labFee, labFeePiastres = p(labFee),
+                        updatedAt = now, deviceId = deviceId
+                    )
+                    db.ledgerDao().upsert(entry)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = entry.id, collection = "ledger_entries", documentId = entry.id,
+                            clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
                         )
-                        db.ledgerDao().upsert(walletEntry)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = walletEntry.id, collection = "ledger_entries", documentId = walletEntry.id,
-                                clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
-                            )
-                        )
-                    } else if (amount > currentDebt) {
-                        // Amount exceeds current debt -> split into PAYMENT (currentDebt) + WALLET_IN (excess)
-                        val paymentPortion = currentDebt
-                        val excessPortion = amount - currentDebt
-
-                        val payEntry = LedgerEntry(
-                            id = "PAY_$paymentId",
-                            clinicId = targetClinicId, patientId = patientId,
-                            visitId = visitId,
-                            type = LedgerEntryType.PAYMENT, amount = paymentPortion,
-                            amountPiastres = p(paymentPortion),
-                            source = source,
-                            note = note, date = now,
-                            doctorId = doctorId, doctorShare = doctorShare,
-                            labFee = labFee, labFeePiastres = p(labFee),
-                            updatedAt = now, deviceId = deviceId
-                        )
-                        db.ledgerDao().upsert(payEntry)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = payEntry.id, collection = "ledger_entries", documentId = payEntry.id,
-                                clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
-                            )
-                        )
-
-                        val walletEntry = LedgerEntry(
-                            id = "WIN_${paymentId}_OVR",
-                            clinicId = targetClinicId, patientId = patientId,
-                            visitId = visitId,
-                            type = LedgerEntryType.WALLET_IN, amount = excessPortion,
-                            amountPiastres = p(excessPortion),
-                            source = source,
-                            note = "Wallet credit overpayment", date = now,
-                            doctorId = doctorId, updatedAt = now, deviceId = deviceId
-                        )
-                        db.ledgerDao().upsert(walletEntry)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = walletEntry.id, collection = "ledger_entries", documentId = walletEntry.id,
-                                clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
-                            )
-                        )
-                    } else {
-                        // Amount <= current debt -> normal PAYMENT
-                        val entry = LedgerEntry(
-                            id = "PAY_$paymentId",
-                            clinicId = targetClinicId, patientId = patientId,
-                            visitId = visitId,
-                            type = LedgerEntryType.PAYMENT, amount = amount,
-                            amountPiastres = p(amount),
-                            source = source,
-                            note = note, date = now,
-                            doctorId = doctorId, doctorShare = doctorShare,
-                            labFee = labFee, labFeePiastres = p(labFee),
-                            updatedAt = now, deviceId = deviceId
-                        )
-                        db.ledgerDao().upsert(entry)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = entry.id, collection = "ledger_entries", documentId = entry.id,
-                                clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
-                            )
-                        )
-                    }
+                    )
                 }
             }
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.*
+import java.util.concurrent.atomic.AtomicBoolean
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -259,17 +260,23 @@ class DashboardVm @Inject constructor(
         _errorMessage.value = null
     }
 
+    private val isRecordingQuick = AtomicBoolean(false)
     fun recordQuickPayment(patientId: String, amount: Double, discount: Double, source: TransactionSource) {
+        if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
-            recordPaymentUseCase(
-                patientId = patientId,
-                amount = amount,
-                discount = discount,
-                note = "Quick Payment",
-                doctorId = auth.userProfile.value?.uid ?: "",
-                source = source,
-                visitId = null
-            )
+            try {
+                recordPaymentUseCase(
+                    patientId = patientId,
+                    amount = amount,
+                    discount = discount,
+                    note = "Quick Payment",
+                    doctorId = auth.userProfile.value?.uid ?: "",
+                    source = source,
+                    visitId = null
+                )
+            } finally {
+                isRecordingQuick.set(false)
+            }
         }
     }
 }
