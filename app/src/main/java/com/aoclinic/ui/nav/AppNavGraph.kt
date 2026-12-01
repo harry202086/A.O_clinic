@@ -440,5 +440,9 @@ fun AppNavGraph(
         composable(Routes.PRICE_LIST) {
             PriceListScreen(onBack = { navController.popBackStack() })
         }
+
+        composable(Routes.SYNC_REVIEW) {
+            SyncReviewScreen(onBack = { navController.popBackStack() })
+        }
     }
 }

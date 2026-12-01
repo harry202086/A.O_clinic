@@ -114,8 +114,12 @@ class SyncManager @Inject constructor(
     val isSynced = _syncStatus.map { it == SyncStatus.SYNCED }
         .stateIn(applicationScope, SharingStarted.Eagerly, true)
 
-    val uiState: Flow<SyncUiState> = combine(syncStatus, pendingPushDao.countPendingFlow()) { s, c ->
-        SyncUiState(s, c)
+    val uiState: Flow<SyncUiState> = combine(
+        syncStatus,
+        pendingPushDao.countPendingFlow(),
+        pendingPushDao.countReviewableFlow()
+    ) { s, pendingCount, reviewableCount ->
+        SyncUiState(s, pendingCount, reviewableCount)
     }
 
     private var isOnline = true

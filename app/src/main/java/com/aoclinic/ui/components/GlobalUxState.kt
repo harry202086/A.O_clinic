@@ -1,6 +1,7 @@
 package com.aoclinic.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -23,23 +24,36 @@ enum class SyncStateIndicator {
 
 fun SyncUiState.toIndicator(): SyncStateIndicator? = when {
     status == SyncStatus.NO_INTERNET -> SyncStateIndicator.SAVED_LOCALLY
-    status == SyncStatus.FIREBASE_ERROR -> SyncStateIndicator.NEEDS_ATTENTION
     pendingCount > 0 -> SyncStateIndicator.SYNCING
+    reviewableCount > 0 || status == SyncStatus.FIREBASE_ERROR -> SyncStateIndicator.NEEDS_ATTENTION
     else -> null
 }
 
 @Composable
-fun SyncStatusBanner(state: SyncStateIndicator, pendingCount: Int = 0, modifier: Modifier = Modifier) {
+fun SyncStatusBanner(
+    state: SyncStateIndicator,
+    pendingCount: Int = 0,
+    reviewCount: Int = 0,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     val syncingText = if (pendingCount > 0) "Syncing changes... ($pendingCount pending)" else "Syncing changes..."
+    val needsAttentionText = if (reviewCount > 0) "Sync needs attention ($reviewCount)" else "Sync needs attention"
     val (bgColor, textColor, text, icon) = when (state) {
         SyncStateIndicator.SAVED_LOCALLY -> Quad(Layer2, TextSecondary, "Saved locally", Icons.Rounded.CloudOff)
         SyncStateIndicator.SYNCING -> Quad(CyanDim, Cyan, syncingText, Icons.Rounded.Sync)
         SyncStateIndicator.SYNCED -> Quad(GreenDim, Green, "All changes synced", Icons.Rounded.CloudDone)
-        SyncStateIndicator.NEEDS_ATTENTION -> Quad(RedDim, Red, "Sync needs attention", Icons.Rounded.Error)
+        SyncStateIndicator.NEEDS_ATTENTION -> Quad(RedDim, Red, needsAttentionText, Icons.Rounded.Error)
+    }
+
+    val surfaceModifier = if (onClick != null) {
+        modifier.fillMaxWidth().clickable { onClick() }
+    } else {
+        modifier.fillMaxWidth()
     }
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = surfaceModifier,
         color = bgColor
     ) {
         Row(

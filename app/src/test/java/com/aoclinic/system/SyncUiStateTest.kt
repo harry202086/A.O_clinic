@@ -26,5 +26,9 @@ class SyncUiStateTest {
         // FIREBASE_ERROR + 0 -> NEEDS_ATTENTION
         val state4 = SyncUiState(status = SyncStatus.FIREBASE_ERROR, pendingCount = 0)
         assertEquals(SyncStateIndicator.NEEDS_ATTENTION, state4.toIndicator())
+
+        // SYNCED + reviewableCount > 0 -> NEEDS_ATTENTION
+        val state5 = SyncUiState(status = SyncStatus.SYNCED, pendingCount = 0, reviewableCount = 2)
+        assertEquals(SyncStateIndicator.NEEDS_ATTENTION, state5.toIndicator())
     }
 }

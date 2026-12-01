@@ -62,6 +62,12 @@ interface PendingPushDao {
     @Query("SELECT COUNT(*) FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE')")
     fun countPendingFlow(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM pending_pushes WHERE status IN ('PERMANENT_FAILURE','AUTHORIZATION_BLOCKED')")
+    fun countReviewableFlow(): Flow<Int>
+
+    @Query("SELECT * FROM pending_pushes WHERE status IN ('PERMANENT_FAILURE','AUTHORIZATION_BLOCKED') ORDER BY createdAt DESC")
+    fun getReviewableFlow(): Flow<List<PendingPushEntity>>
+
     @Query("SELECT * FROM pending_pushes WHERE status = 'AUTHORIZATION_BLOCKED' ORDER BY createdAt ASC")
     suspend fun getAuthorizationBlocked(): List<PendingPushEntity>
 

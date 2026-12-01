@@ -61,6 +61,7 @@ import com.aoclinic.ui.theme.*
 import com.aoclinic.data.sync.SyncUiState
 import com.aoclinic.system.SyncStatus
 import com.aoclinic.ui.components.SyncStatusBanner
+import com.aoclinic.ui.components.SyncStateIndicator
 import com.aoclinic.ui.components.toIndicator
 import com.aoclinic.ui.components.FloatingGlassNav
 import com.aoclinic.ui.components.AppDrawer
@@ -323,7 +324,16 @@ class MainActivity : FragmentActivity() {
                                             ) { innerPadding ->
                                                 Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                                                     if (indicator != null) {
-                                                        SyncStatusBanner(state = indicator, pendingCount = syncState.pendingCount)
+                                                        val reviewCount = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) syncState.reviewableCount else 0
+                                                        val bannerClick: (() -> Unit)? = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) {
+                                                            { nav.navigate(Routes.SYNC_REVIEW) }
+                                                        } else null
+                                                        SyncStatusBanner(
+                                                            state = indicator,
+                                                            pendingCount = syncState.pendingCount,
+                                                            reviewCount = reviewCount,
+                                                            onClick = bannerClick
+                                                        )
                                                     }
                                                     AppNavGraph(
                                                         navController = nav,
