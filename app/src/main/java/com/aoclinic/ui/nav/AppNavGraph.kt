@@ -442,7 +442,14 @@ fun AppNavGraph(
         }
 
         composable(Routes.SYNC_REVIEW) {
-            SyncReviewScreen(onBack = { navController.popBackStack() })
+            SyncReviewScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToConflicts = { navController.navigate(Routes.SYNC_CONFLICTS) }
+            )
+        }
+
+        composable(Routes.SYNC_CONFLICTS) {
+            ConflictsScreen(onBack = { navController.popBackStack() })
         }
     }
 }

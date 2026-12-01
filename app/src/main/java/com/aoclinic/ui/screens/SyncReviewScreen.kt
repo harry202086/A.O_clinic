@@ -1,8 +1,10 @@
 package com.aoclinic.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.data.db.PendingPushDao
+import com.aoclinic.data.db.SyncConflictDao
+import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SyncWorker
 import com.aoclinic.ui.components.AOClinicCard
 import com.aoclinic.ui.components.DetailTopBar
@@ -32,27 +36,35 @@ import java.util.Locale
 @InstallIn(SingletonComponent::class)
 interface PendingPushDaoEntryPoint {
     fun pendingPushDao(): PendingPushDao
+    fun syncConflictDao(): SyncConflictDao
+    fun sessionManager(): SessionManager
 }
 
 @Composable
 fun SyncReviewScreen(
     onBack: () -> Unit,
+    onNavigateToConflicts: () -> Unit = {},
     viewModel: SyncReviewViewModel = run {
         val context = LocalContext.current
-        val pendingPushDao = remember {
+        val entryPoint = remember {
             EntryPointAccessors.fromApplication(
                 context.applicationContext,
                 PendingPushDaoEntryPoint::class.java
-            ).pendingPushDao()
+            )
         }
         viewModel {
-            SyncReviewViewModel(pendingPushDao) {
+            SyncReviewViewModel(
+                pendingPushDao = entryPoint.pendingPushDao(),
+                syncConflictDao = entryPoint.syncConflictDao(),
+                sessionManager = entryPoint.sessionManager()
+            ) {
                 SyncWorker.enqueue(context)
             }
         }
     }
 ) {
     val items by viewModel.reviewableItems.collectAsState()
+    val conflictsCount by viewModel.unresolvedConflictsCount.collectAsState()
     var itemToDiscard by remember { mutableStateOf<String?>(null) }
 
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
@@ -71,73 +83,114 @@ fun SyncReviewScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (items.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Conflicts Row with badge
+                AOClinicCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToConflicts() }
                 ) {
-                    AOClinicText(
-                        text = "No items need review",
-                        color = TextSecondary,
-                        fontSize = 16
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(items, key = { it.id }) { push ->
-                        AOClinicCard(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AOClinicText(
+                            text = "Conflicts",
+                            isTitle = true,
+                            fontSize = 16,
+                            color = Color.White
+                        )
+
+                        if (conflictsCount > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Red
                             ) {
                                 AOClinicText(
-                                    text = "Collection: ${push.collection}",
-                                    isTitle = true,
-                                    fontSize = 16,
-                                    color = Color.White
+                                    text = "$conflictsCount",
+                                    color = Color.White,
+                                    fontSize = 12,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
-                                AOClinicText(
-                                    text = "Document ID: ${push.documentId}",
-                                    color = TextSecondary,
-                                    fontSize = 14
-                                )
-                                AOClinicText(
-                                    text = "Status: ${push.status}",
-                                    color = Red,
-                                    fontSize = 13,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                AOClinicText(
-                                    text = "Created: ${dateFormat.format(Date(push.createdAt))}",
-                                    color = TextSecondary,
-                                    fontSize = 12
-                                )
+                            }
+                        }
+                    }
+                }
 
-                                Spacer(Modifier.height(8.dp))
-
-                                Row(
+                if (items.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AOClinicText(
+                            text = "No items need review",
+                            color = TextSecondary,
+                            fontSize = 16
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(items, key = { it.id }) { push ->
+                            AOClinicCard(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Button(
-                                        onClick = { viewModel.retry(push.id) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                                        modifier = Modifier.weight(1f)
+                                    AOClinicText(
+                                        text = "Collection: ${push.collection}",
+                                        isTitle = true,
+                                        fontSize = 16,
+                                        color = Color.White
+                                    )
+                                    AOClinicText(
+                                        text = "Document ID: ${push.documentId}",
+                                        color = TextSecondary,
+                                        fontSize = 14
+                                    )
+                                    AOClinicText(
+                                        text = "Status: ${push.status}",
+                                        color = Red,
+                                        fontSize = 13,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    AOClinicText(
+                                        text = "Created: ${dateFormat.format(Date(push.createdAt))}",
+                                        color = TextSecondary,
+                                        fontSize = 12
+                                    )
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        AOClinicText("Retry", color = Color.White, fontWeight = FontWeight.Bold)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { itemToDiscard = push.id },
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Red),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        AOClinicText("Discard", color = Red, fontWeight = FontWeight.Bold)
+                                        Button(
+                                            onClick = { viewModel.retry(push.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            AOClinicText("Retry", color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { itemToDiscard = push.id },
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Red),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            AOClinicText("Discard", color = Red, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
