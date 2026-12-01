@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.domain.*
+import com.aoclinic.domain.MoneyFormat
 import com.aoclinic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +82,7 @@ fun QuickPaymentSheet(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = "$debtRemaining",
+                    text = MoneyFormat.formatPounds(debtRemaining),
                     color = Red,
                     style = MonoStyle.copy(fontSize = 14.sp)
                 )
@@ -90,11 +91,11 @@ fun QuickPaymentSheet(
             // Amount Input
             OutlinedTextField(
                 value = amountText,
-                onValueChange = { if (it.all { c -> c.isDigit() }) amountText = it },
+                onValueChange = { s -> if (s.all { c -> c.isDigit() || c == '.' } && s.count { it == '.' } <= 1 && s.substringAfter('.', "").length <= 2) amountText = s },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = MonoStyle.copy(fontSize = 32.sp, textAlign = TextAlign.End, color = Cyan),
                 placeholder = { Text("0", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End, color = Layer3, style = MonoStyle.copy(fontSize = 32.sp)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,

@@ -14,6 +14,5 @@ fun TransactionSource.displayLabel(): String = when (this) {
 }
 
 val PAYMENT_PICKER_SOURCES: List<TransactionSource> = listOf(
-    TransactionSource.CASH, TransactionSource.INSTAPAY, TransactionSource.VODAFONE_CASH,
-    TransactionSource.VISA, TransactionSource.BANK_TRANSFER, TransactionSource.OTHER
+    TransactionSource.CASH, TransactionSource.INSTAPAY, TransactionSource.VODAFONE_CASH
 )

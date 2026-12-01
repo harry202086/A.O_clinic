@@ -44,8 +44,13 @@ class PaymentSourceTest {
 
     @Test
     fun testPickerHasNoWalletOrUnknown() {
+        assertEquals(3, PAYMENT_PICKER_SOURCES.size)
+        assertTrue(PAYMENT_PICKER_SOURCES.contains(TransactionSource.CASH))
         assertTrue(PAYMENT_PICKER_SOURCES.contains(TransactionSource.INSTAPAY))
         assertTrue(PAYMENT_PICKER_SOURCES.contains(TransactionSource.VODAFONE_CASH))
+        assertFalse(PAYMENT_PICKER_SOURCES.contains(TransactionSource.VISA))
+        assertFalse(PAYMENT_PICKER_SOURCES.contains(TransactionSource.BANK_TRANSFER))
+        assertFalse(PAYMENT_PICKER_SOURCES.contains(TransactionSource.OTHER))
         assertFalse(PAYMENT_PICKER_SOURCES.contains(TransactionSource.WALLET))
         assertFalse(PAYMENT_PICKER_SOURCES.contains(TransactionSource.UNKNOWN))
     }
