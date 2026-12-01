@@ -1,5 +1,6 @@
 package com.aoclinic.ui.screens
 
+import com.aoclinic.domain.Piastres
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -397,6 +398,7 @@ fun AddEditPathologyDialog(
                             workType = testType,
                             category = "PATHOLOGY",
                             cost = cost.toDoubleOrNull(),
+                            costPiastres = cost.toDoubleOrNull()?.let { Piastres.fromPounds(it) },
                             orderImageUrl = reqImg,
                             prosthesisImageUrl = specImg,
                             preInsertionImageUrl = repImg,

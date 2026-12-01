@@ -3,6 +3,7 @@ package com.aoclinic.data.repo
 import com.aoclinic.data.db.PriceListDao
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.Piastres
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,8 +29,9 @@ class PriceListRepositoryImpl @Inject constructor(
         dao.getPricesForProcedure(clinicId, type)
 
     override suspend fun upsertPrice(item: PriceListEntity) {
-        dao.upsert(item)
-        syncManager.pushPrice(item)
+        val fixed = item.copy(pricePiastres = Piastres.fromPounds(item.price))
+        dao.upsert(fixed)
+        syncManager.pushPrice(fixed)
     }
 
     override suspend fun deletePrice(id: String) {

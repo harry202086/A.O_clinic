@@ -3,6 +3,7 @@ package com.aoclinic.data.repo
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
+import com.aoclinic.domain.Piastres
 import com.aoclinic.system.ClockProvider
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -30,7 +31,7 @@ class ExpenseRepository @Inject constructor(
         val now = clock.now()
         val sessionClinicId = (try { sessionManager.session.value } catch (_: Exception) { null } as? ClinicSession)?.activeClinicId
         val clinicId = if (!sessionClinicId.isNullOrBlank()) sessionClinicId else (expense.clinicId.ifBlank { syncManager.authManager.userProfile.value?.clinicId ?: "" })
-        val updated = expense.copy(clinicId = clinicId, updatedAt = now, version = expense.version + 1)
+        val updated = expense.copy(clinicId = clinicId, updatedAt = now, version = expense.version + 1, amountPiastres = Piastres.fromPounds(expense.amount))
         db.withTransaction {
             val rowId = expenseDao.upsert(updated)
             if (rowId != -1L) {

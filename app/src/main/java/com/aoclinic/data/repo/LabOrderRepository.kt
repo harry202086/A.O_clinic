@@ -838,6 +838,7 @@ class LabOrderRepository @Inject constructor(
 
             val updatedLabOrder = labOrder.copy(
                 cost = newFee,
+                costPiastres = newFee?.let { Piastres.fromPounds(it) },
                 updatedAt = now,
                 version = labOrder.version + 1
             )
