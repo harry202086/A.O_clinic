@@ -33,6 +33,8 @@ object SyncTables {
         UserRole.NONE -> emptyList()
     }
 
+    fun appliesRemoval(collection: String): Boolean = collection in setOf("appointments", "expenses", "memos", "lab_orders")
+
     val POLICY: Map<String, SyncPolicy> = COLLECTIONS.associateWith { name ->
         when (name) {
             "ledger_entries",

@@ -83,4 +83,16 @@ class SyncTablesTest {
             assertTrue(SyncTables.COLLECTIONS.contains(name))
         }
     }
+
+    @Test
+    fun testAppliesRemoval() {
+        val expectedTrue = setOf("appointments", "expenses", "memos", "lab_orders")
+        for (col in SyncTables.COLLECTIONS) {
+            if (col in expectedTrue) {
+                assertTrue("Expected appliesRemoval to be true for $col", SyncTables.appliesRemoval(col))
+            } else {
+                assertFalse("Expected appliesRemoval to be false for $col", SyncTables.appliesRemoval(col))
+            }
+        }
+    }
 }

@@ -264,11 +264,27 @@ class SyncManager @Inject constructor(
                         applicationScope.launch {
                             docs.documentChanges.forEach { change ->
                                 try {
+                                    val doc = change.document
+                                    val docId = doc.id
+
+                                    if (change.type == DocumentChange.Type.REMOVED) {
+                                        if (SyncTables.appliesRemoval(collectionName)) {
+                                            Log.i("SyncManager", "Hard removal received for $collectionName/$docId. Deleting locally.")
+                                            when (collectionName) {
+                                                "appointments" -> appointmentRepository.deleteAppointmentLocallyOnly(docId)
+                                                "expenses" -> expenseRepository.deleteExpenseLocallyOnly(docId)
+                                                "memos" -> memoRepository.deleteMemoLocallyOnly(docId)
+                                                "lab_orders" -> labOrderRepository.deleteLabOrderLocallyOnly(docId)
+                                            }
+                                        } else {
+                                            Log.d("SyncManager", "Ignoring REMOVED change for $collectionName/$docId")
+                                        }
+                                        return@forEach
+                                    }
+
                                     if (change.document.metadata.hasPendingWrites()) {
                                         return@forEach
                                     }
-                                    val doc = change.document
-                                    val docId = doc.id
 
                                     val handler = syncHandlers[collectionName]
                                     if (handler == null) {
