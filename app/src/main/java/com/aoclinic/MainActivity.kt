@@ -48,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.components.rememberLogoutHandler
 import com.aoclinic.system.NotificationHelper
 import com.aoclinic.system.UserRole
 import com.aoclinic.system.SessionManager
@@ -171,6 +172,7 @@ class MainActivity : FragmentActivity() {
                     LocalStrings provides appStrings,
                     LocalLayoutDirection provides layoutDirection
                 ) {
+                    val logoutHandler = rememberLogoutHandler { scope.launch { auth.logout() } }
                     val lockEnabled by produceState<Boolean?>(initialValue = null) {
                         security.lockEnabledFlow.collect { value = it }
                     }
@@ -205,7 +207,7 @@ class MainActivity : FragmentActivity() {
                             }
                             SessionState.ONBOARDING_REQUIRED -> {
                                 ClinicOnboardingScreen(
-                                    onLogout = { scope.launch { auth.logout() } }
+                                    onLogout = logoutHandler
                                 )
                             }
                             SessionState.EMAIL_VERIFICATION_REQUIRED -> {
@@ -216,16 +218,14 @@ class MainActivity : FragmentActivity() {
                                             sessionManager.resolveSession(firebaseUser.uid, firebaseUser.email ?: "")
                                         }
                                     },
-                                    onLogout = { scope.launch { auth.logout() } }
+                                    onLogout = logoutHandler
                                 )
                             }
                             SessionState.SESSION_ERROR -> {
                                 SessionErrorState(
                                     message = "Session resolution failed or membership unverified.",
                                     onRetry = {
-                                        scope.launch {
-                                            auth.logout()
-                                        }
+                                        sessionManager.retryResolve()
                                     }
                                 )
                             }
@@ -254,9 +254,7 @@ class MainActivity : FragmentActivity() {
                                     SessionErrorState(
                                         message = "Active clinic membership is not active or unauthorized.",
                                         onRetry = {
-                                            scope.launch {
-                                                auth.logout()
-                                            }
+                                            sessionManager.retryResolve()
                                         }
                                     )
                                 } else {
@@ -313,10 +311,8 @@ class MainActivity : FragmentActivity() {
                                                         nav.navigate(route)
                                                     },
                                                     onLogout = {
-                                                        scope.launch {
-                                                            drawerState.close()
-                                                            auth.logout()
-                                                        }
+                                                        scope.launch { drawerState.close() }
+                                                        logoutHandler()
                                                     },
                                                     customContent = customDrawerContent.value
                                                 )

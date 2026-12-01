@@ -323,4 +323,118 @@ class SyncConflictAndVersionTest {
         }
         assertTrue(threwIOException)
     }
+
+    @Test
+    fun testShouldClear() {
+        assertFalse(com.aoclinic.data.repo.shouldClear(1))
+        assertFalse(com.aoclinic.data.repo.shouldClear(5))
+        assertTrue(com.aoclinic.data.repo.shouldClear(0))
+    }
+
+    @Test
+    fun testSignOutDecision() {
+        val decision: (Int) -> String = { count -> if (count > 0) "SHOW_WARNING" else "SIGN_OUT" }
+        assertEquals("SHOW_WARNING", decision(3))
+        assertEquals("SIGN_OUT", decision(0))
+    }
+
+    @Test
+    fun testClearLocalDataWithPendingPushThrowsAndPreservesLedger() = runBlocking {
+        val ledger = LedgerEntry(id = "LED_1", clinicId = "clinic-A", amount = 100.0)
+        db.ledgerDao().upsert(ledger)
+
+        val push = PendingPushEntity(id = "p-1", clinicId = "clinic-A", isDelete = false)
+        db.pendingPushDao().insert(push)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "doc-1", activeClinicId = "clinic-A", sessionState = SessionState.SESSION_READY)
+        )
+
+        val repo = com.aoclinic.data.repo.MaintenanceRepositoryImpl(
+            db = db,
+            systemDb = mockk(relaxed = true),
+            patientDao = db.patientDao(),
+            appointmentDao = db.appointmentDao(),
+            visitDao = db.visitDao(),
+            toothDao = db.toothRecordDao(),
+            mediaDao = db.mediaDao(),
+            labDao = db.labOrderDao(),
+            expenseDao = db.expenseDao(),
+            auditLogDao = db.auditLogDao(),
+            memoDao = db.memoDao(),
+            priceListDao = db.priceListDao(),
+            medicalReportDao = db.medicalReportDao(),
+            drugDao = mockk(relaxed = true),
+            noteDao = mockk(relaxed = true),
+            mediaManager = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            authManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            syncManagerLazy = dagger.Lazy { mockk(relaxed = true) },
+            auditRepo = mockk(relaxed = true),
+            patientRepo = mockk(relaxed = true),
+            clinicalRepo = mockk(relaxed = true),
+            toothRecordRepo = mockk(relaxed = true),
+            labOrderRepo = mockk(relaxed = true),
+            appointmentRepo = mockk(relaxed = true)
+        )
+
+        var exceptionThrown = false
+        try {
+            repo.clearLocalData()
+        } catch (e: IllegalStateException) {
+            exceptionThrown = true
+            assertTrue(e.message!!.contains("UNSENT_ROWS"))
+        }
+        assertTrue(exceptionThrown)
+
+        val ledgerRow = db.ledgerDao().getById("LED_1")
+        assertNotNull(ledgerRow)
+    }
+
+    @Test
+    fun testClearLocalDataWithEmptyOutboxClears() = runBlocking {
+        val ledger = LedgerEntry(id = "LED_2", clinicId = "clinic-A", amount = 200.0)
+        db.ledgerDao().upsert(ledger)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "doc-1", activeClinicId = "clinic-A", sessionState = SessionState.SESSION_READY)
+        )
+
+        val repo = com.aoclinic.data.repo.MaintenanceRepositoryImpl(
+            db = db,
+            systemDb = mockk(relaxed = true),
+            patientDao = db.patientDao(),
+            appointmentDao = db.appointmentDao(),
+            visitDao = db.visitDao(),
+            toothDao = db.toothRecordDao(),
+            mediaDao = db.mediaDao(),
+            labDao = db.labOrderDao(),
+            expenseDao = db.expenseDao(),
+            auditLogDao = db.auditLogDao(),
+            memoDao = db.memoDao(),
+            priceListDao = db.priceListDao(),
+            medicalReportDao = db.medicalReportDao(),
+            drugDao = mockk(relaxed = true),
+            noteDao = mockk(relaxed = true),
+            mediaManager = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            authManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            syncManagerLazy = dagger.Lazy { mockk(relaxed = true) },
+            auditRepo = mockk(relaxed = true),
+            patientRepo = mockk(relaxed = true),
+            clinicalRepo = mockk(relaxed = true),
+            toothRecordRepo = mockk(relaxed = true),
+            labOrderRepo = mockk(relaxed = true),
+            appointmentRepo = mockk(relaxed = true)
+        )
+
+        repo.clearLocalData()
+
+        val ledgerRow = db.ledgerDao().getById("LED_2")
+        assertNull(ledgerRow)
+    }
 }

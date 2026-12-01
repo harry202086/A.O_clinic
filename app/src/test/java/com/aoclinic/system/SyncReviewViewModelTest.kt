@@ -58,6 +58,7 @@ class SyncReviewViewModelTest {
         override suspend fun deleteStale(maxRetries: Int) {}
         override suspend fun deleteAll() {}
         override suspend fun deleteAllForClinic(clinicId: String) {}
+        override suspend fun countNonDeleteForClinic(clinicId: String): Int = 0
         override suspend fun getForClinic(clinicId: String): List<PendingPushEntity> = emptyList()
     }
 

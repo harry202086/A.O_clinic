@@ -45,7 +45,12 @@ fun SettingsScreen(
     val auth = vm.authManager
     val userProfile by auth.userProfile.collectAsState()
     val scope = rememberCoroutineScope()
-    var showLogoutConfirm by remember { mutableStateOf(false) }
+    val logoutHandler = rememberLogoutHandler {
+        scope.launch {
+            auth.logout()
+            onNavigate(Routes.LOGIN)
+        }
+    }
     var showMoneyCheckDialog by remember { mutableStateOf(false) }
     var moneyCheckResults by remember { mutableStateOf<List<com.aoclinic.data.db.ReversalAnomalyProjection>?>(null) }
 
@@ -197,34 +202,11 @@ fun SettingsScreen(
                     text = L.logout,
                     variant = ButtonVariant.DANGER,
                     icon = Icons.AutoMirrored.Rounded.Logout,
-                    onClick = { showLogoutConfirm = true },
+                    onClick = { logoutHandler() },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
-    }
-
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Logout?") },
-            text = { Text("Are you sure you want to sign out from your account?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        auth.logout()
-                        onNavigate(Routes.LOGIN)
-                    }
-                }) {
-                    Text("Logout", color = Red)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 
     if (showMoneyCheckDialog) {

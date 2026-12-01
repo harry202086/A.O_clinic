@@ -344,4 +344,11 @@ class SessionManager @Inject constructor(
         teardownSession()
         auth.signOut()
     }
+
+    fun retryResolve() {
+        val currentUser = auth.currentUser
+        if (currentUser != null) {
+            resolveSession(currentUser.uid, currentUser.email ?: "")
+        }
+    }
 }

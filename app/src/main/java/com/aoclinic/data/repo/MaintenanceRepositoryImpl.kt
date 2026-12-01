@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+fun shouldClear(pendingCount: Int): Boolean = pendingCount == 0
+
 @Singleton
 class MaintenanceRepositoryImpl @Inject constructor(
     private val db: AppDatabase,
@@ -68,6 +70,11 @@ class MaintenanceRepositoryImpl @Inject constructor(
         val clinicId = (sessionManager.session.value as? ClinicSession)?.activeClinicId ?: ""
         if (clinicId.isBlank() || clinicId == "DEFAULT_CLINIC") {
             throw IllegalStateException("SECURITY_VIOLATION: No active authenticated clinicId found for clearLocalData. Failing closed.")
+        }
+        val nonDeleteCount = db.pendingPushDao().countNonDeleteForClinic(clinicId)
+        if (!shouldClear(nonDeleteCount)) {
+            android.util.Log.w("MaintenanceRepo", "Refusing to clear local data for clinic $clinicId because outbox has $nonDeleteCount unsent non-delete rows.")
+            throw IllegalStateException("UNSENT_ROWS: refusing to clear local data while the outbox has rows")
         }
         db.withTransaction {
             patientDao.deleteAllForClinic(clinicId)

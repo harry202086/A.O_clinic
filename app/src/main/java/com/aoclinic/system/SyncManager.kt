@@ -147,9 +147,13 @@ class SyncManager @Inject constructor(
                         pendingPushDao.requeueBlockedForSession(newUid, newClinicId)
                     }
 
-                    if (currentActiveClinicId != null) {
+                    if (currentActiveClinicId != null && newClinicId != null && newClinicId != currentActiveClinicId) {
                         Log.d("SyncManager", "Teardown old clinic data for clinicId='$currentActiveClinicId'")
-                        maintenanceRepository.clearLocalData()
+                        try {
+                            maintenanceRepository.clearLocalData()
+                        } catch (e: Exception) {
+                            Log.e("SyncManager", "Failed to clear local data: ${e.message}", e)
+                        }
                     }
                     
                     currentActiveClinicId = newClinicId
