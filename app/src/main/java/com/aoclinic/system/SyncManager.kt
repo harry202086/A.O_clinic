@@ -108,7 +108,7 @@ class SyncManager @Inject constructor(
         // No-op or clear collections if needed
     }
 
-    val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
+    private val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
     val syncStatus = _syncStatus.asStateFlow()
     
     val isSynced = _syncStatus.map { it == SyncStatus.SYNCED }

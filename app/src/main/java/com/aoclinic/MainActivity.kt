@@ -66,7 +66,6 @@ import com.aoclinic.ui.components.FloatingGlassNav
 import com.aoclinic.ui.components.AppDrawer
 import com.aoclinic.ui.components.GlobalLoadingState
 import com.aoclinic.ui.components.SessionErrorState
-import com.aoclinic.system.UpdateManager
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.SecurityManager
@@ -119,8 +118,6 @@ class MainActivity : FragmentActivity() {
         
         NotificationHelper.createNotificationChannel(this)
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        
-        UpdateManager(this).checkForUpdates()
 
         requestIgnoreBatteryOptimizations()
         checkAndRequestPermissions()
