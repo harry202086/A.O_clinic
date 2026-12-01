@@ -187,6 +187,42 @@ class SyncManager @Inject constructor(
         Log.d("SyncManager", "Clinic listeners removed")
     }
 
+    private val syncHandlers: Map<String, suspend (DocumentSnapshot, String, String) -> Unit> = mapOf(
+        "patients" to ::applyRemotePatients,
+        "appointments" to ::applyRemoteAppointments,
+        "visits" to ::applyRemoteVisits,
+        "tooth_records" to ::applyRemoteToothRecords,
+        "ledger_entries" to ::applyRemoteLedgerEntries,
+        "lab_orders" to ::applyRemoteLabOrders,
+        "expenses" to ::applyRemoteExpenses,
+        "memos" to ::applyRemoteMemos,
+        "price_list" to ::applyRemotePriceList,
+        "medical_reports" to ::applyRemoteMedicalReports,
+        "media" to ::applyRemoteMedia,
+        "treatment_cases" to ::applyRemoteTreatmentCases,
+        "treatment_recommendations" to ::applyRemoteTreatmentRecommendations,
+        "lab_order_history" to ::applyRemoteLabOrderHistory,
+        "lab_order_visits" to ::applyRemoteLabOrderVisits,
+        "clinical_facts" to ::applyRemoteClinicalFacts,
+        "canonical_clinical_findings" to ::applyRemoteCanonicalClinicalFindings,
+        "canonical_tooth_states" to ::applyRemoteCanonicalToothStates,
+        "canonical_treatment_plans" to ::applyRemoteCanonicalTreatmentPlans,
+        "canonical_plan_options" to ::applyRemoteCanonicalPlanOptions,
+        "canonical_option_groups" to ::applyRemoteCanonicalOptionGroups,
+        "canonical_plan_phases" to ::applyRemoteCanonicalPlanPhases,
+        "canonical_planned_treatments" to ::applyRemoteCanonicalPlannedTreatments,
+        "patient_allergies" to ::applyRemotePatientAllergies,
+        "patient_allergy_history" to ::applyRemotePatientAllergyHistory,
+        "patient_medications" to ::applyRemotePatientMedications,
+        "patient_medication_history" to ::applyRemotePatientMedicationHistory,
+        "patient_conditions" to ::applyRemotePatientConditions,
+        "patient_condition_history" to ::applyRemotePatientConditionHistory,
+        "patient_risks" to ::applyRemotePatientRisks,
+        "patient_risk_history" to ::applyRemotePatientRiskHistory,
+        "patient_surgical_history" to ::applyRemotePatientSurgicalHistory,
+        "patient_surgical_history_history" to ::applyRemotePatientSurgicalHistoryHistory
+    )
+
     private fun setupClinicListeners(clinicId: String) {
         if (isRestoreQuiesced.get()) return
         teardownClinicSync()
@@ -215,44 +251,13 @@ class SyncManager @Inject constructor(
                                     }
                                     val doc = change.document
                                     val docId = doc.id
-                                    val serverVersion = doc.getLong("version") ?: 0L
-                                    val deleted = doc.getBoolean("deleted") ?: doc.getBoolean("isDeleted") ?: false
 
-                                    when (collectionName) {
-                                        "patients" -> applyRemotePatients(doc, docId, clinicId)
-                                        "appointments" -> applyRemoteAppointments(doc, docId, clinicId)
-                                        "visits" -> applyRemoteVisits(doc, docId, clinicId)
-                                        "tooth_records" -> applyRemoteToothRecords(doc, docId, clinicId)
-                                        "ledger_entries" -> applyRemoteLedgerEntries(doc, docId, clinicId)
-                                        "lab_orders" -> applyRemoteLabOrders(doc, docId, clinicId)
-                                        "expenses" -> applyRemoteExpenses(doc, docId, clinicId)
-                                        "memos" -> applyRemoteMemos(doc, docId, clinicId)
-                                        "price_list" -> applyRemotePriceList(doc, docId, clinicId)
-                                        "medical_reports" -> applyRemoteMedicalReports(doc, docId, clinicId)
-                                        "media" -> applyRemoteMedia(doc, docId, clinicId)
-                                        "treatment_cases" -> applyRemoteTreatmentCases(doc, docId, clinicId)
-                                        "treatment_recommendations" -> applyRemoteTreatmentRecommendations(doc, docId, clinicId)
-                                        "lab_order_history" -> applyRemoteLabOrderHistory(doc, docId, clinicId)
-                                        "lab_order_visits" -> applyRemoteLabOrderVisits(doc, docId, clinicId)
-                                        "clinical_facts" -> applyRemoteClinicalFacts(doc, docId, clinicId)
-                                        "canonical_clinical_findings" -> applyRemoteCanonicalClinicalFindings(doc, docId, clinicId)
-                                        "canonical_tooth_states" -> applyRemoteCanonicalToothStates(doc, docId, clinicId)
-                                        "canonical_treatment_plans" -> applyRemoteCanonicalTreatmentPlans(doc, docId, clinicId)
-                                        "canonical_plan_options" -> applyRemoteCanonicalPlanOptions(doc, docId, clinicId)
-                                        "canonical_option_groups" -> applyRemoteCanonicalOptionGroups(doc, docId, clinicId)
-                                        "canonical_plan_phases" -> applyRemoteCanonicalPlanPhases(doc, docId, clinicId)
-                                        "canonical_planned_treatments" -> applyRemoteCanonicalPlannedTreatments(doc, docId, clinicId)
-                                        "patient_allergies" -> applyRemotePatientAllergies(doc, docId, clinicId)
-                                        "patient_allergy_history" -> applyRemotePatientAllergyHistory(doc, docId, clinicId)
-                                        "patient_medications" -> applyRemotePatientMedications(doc, docId, clinicId)
-                                        "patient_medication_history" -> applyRemotePatientMedicationHistory(doc, docId, clinicId)
-                                        "patient_conditions" -> applyRemotePatientConditions(doc, docId, clinicId)
-                                        "patient_condition_history" -> applyRemotePatientConditionHistory(doc, docId, clinicId)
-                                        "patient_risks" -> applyRemotePatientRisks(doc, docId, clinicId)
-                                        "patient_risk_history" -> applyRemotePatientRiskHistory(doc, docId, clinicId)
-                                        "patient_surgical_history" -> applyRemotePatientSurgicalHistory(doc, docId, clinicId)
-                                        "patient_surgical_history_history" -> applyRemotePatientSurgicalHistoryHistory(doc, docId, clinicId)
+                                    val handler = syncHandlers[collectionName]
+                                    if (handler == null) {
+                                        Log.w("SyncManager", "No sync handler for collection=$collectionName doc=$docId")
+                                        return@forEach
                                     }
+                                    handler(doc, docId, clinicId)
                                 } catch (e: Exception) {
                                     Log.e("SyncManager", "Failed to apply remote change for $collectionName/${change.document.id}: ${e.message}", e)
                                 }
