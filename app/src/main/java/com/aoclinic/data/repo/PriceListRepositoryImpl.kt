@@ -1,5 +1,7 @@
 package com.aoclinic.data.repo
 
+import com.aoclinic.data.db.PendingPushDao
+import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.data.db.PriceListDao
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
@@ -11,6 +13,7 @@ import javax.inject.Singleton
 @Singleton
 class PriceListRepositoryImpl @Inject constructor(
     private val dao: PriceListDao,
+    private val pendingPushDao: PendingPushDao,
     private val syncManagerLazy: dagger.Lazy<com.aoclinic.system.SyncManager>
 ) : PriceListRepository {
 
@@ -31,12 +34,37 @@ class PriceListRepositoryImpl @Inject constructor(
     override suspend fun upsertPrice(item: PriceListEntity) {
         val fixed = item.copy(pricePiastres = Piastres.fromPounds(item.price))
         dao.upsert(fixed)
-        syncManager.pushPrice(fixed)
+        pendingPushDao.insert(
+            PendingPushEntity(
+                id = fixed.id,
+                collection = "price_list",
+                documentId = fixed.id,
+                clinicId = fixed.clinicId,
+                dataJson = "",
+                createdAt = System.currentTimeMillis(),
+                isDelete = false
+            )
+        )
+        try { syncManager.pushPrice(fixed) } catch (_: Exception) {}
     }
 
     override suspend fun deletePrice(id: String) {
+        val item = dao.getByIdOnce(id)
         dao.delete(id)
-        syncManager.deletePrice(id)
+        if (item != null) {
+            pendingPushDao.insert(
+                PendingPushEntity(
+                    id = id,
+                    collection = "price_list",
+                    documentId = id,
+                    clinicId = item.clinicId,
+                    dataJson = "",
+                    createdAt = System.currentTimeMillis(),
+                    isDelete = true
+                )
+            )
+        }
+        try { syncManager.deletePrice(id) } catch (_: Exception) {}
     }
 
     override suspend fun upsertPriceLocallyOnly(item: PriceListEntity) {

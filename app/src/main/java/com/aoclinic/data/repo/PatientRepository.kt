@@ -298,7 +298,19 @@ class PatientRepository @Inject constructor(
                 version = report.version + 1
             )
             medicalReportDao.upsert(updated)
-            syncManager.pushMedicalReport(updated)
+            db.pendingPushDao().insert(
+                PendingPushEntity(
+                    id = updated.id,
+                    uid = syncManager.authManager.currentUid ?: "",
+                    collection = "medical_reports",
+                    documentId = updated.id,
+                    clinicId = activeClinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = false
+                )
+            )
+            try { syncManager.pushMedicalReport(updated) } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Upsert medical report failed", e))
@@ -315,7 +327,19 @@ class PatientRepository @Inject constructor(
             val now = clock.now()
             val updated = report.copy(isDeleted = true, deletedAt = now, updatedAt = now, version = report.version + 1)
             medicalReportDao.upsert(updated)
-            syncManager.pushMedicalReport(updated, null)
+            db.pendingPushDao().insert(
+                PendingPushEntity(
+                    id = updated.id,
+                    uid = syncManager.authManager.currentUid ?: "",
+                    collection = "medical_reports",
+                    documentId = updated.id,
+                    clinicId = activeClinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = true
+                )
+            )
+            try { syncManager.pushMedicalReport(updated, null) } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete medical report failed", e))

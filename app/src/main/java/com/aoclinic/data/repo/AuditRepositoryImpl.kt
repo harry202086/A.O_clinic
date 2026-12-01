@@ -2,6 +2,8 @@ package com.aoclinic.data.repo
 
 import com.aoclinic.data.db.AuditLogDao
 import com.aoclinic.data.db.AuditLogEntity
+import com.aoclinic.data.db.PendingPushDao
+import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -14,6 +16,7 @@ import javax.inject.Singleton
 @Singleton
 class AuditRepositoryImpl @Inject constructor(
     private val auditLogDao: AuditLogDao,
+    private val pendingPushDao: PendingPushDao,
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
     private val syncManagerLazy: Lazy<SyncManager>
@@ -55,7 +58,18 @@ class AuditRepositoryImpl @Inject constructor(
             timestamp = System.currentTimeMillis()
         )
         auditLogDao.insert(log)
-        syncManager.pushAuditLog(log)
+        pendingPushDao.insert(
+            PendingPushEntity(
+                id = log.id,
+                collection = "audit_logs",
+                documentId = log.id,
+                clinicId = clinicId,
+                dataJson = "",
+                createdAt = System.currentTimeMillis(),
+                isDelete = false
+            )
+        )
+        try { syncManager.pushAuditLog(log) } catch (_: Exception) {}
     }
 
     override suspend fun getAuditLogByIdOnce(id: String): AuditLogEntity? = auditLogDao.getByIdOnce(getActiveClinicId(), id)
