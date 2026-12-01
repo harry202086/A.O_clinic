@@ -166,4 +166,7 @@ object DatabaseModule {
 
     @Provides
     fun providePatientSurgicalHistoryDao(db: AppDatabase): PatientSurgicalHistoryDao = db.patientSurgicalHistoryDao()
+
+    @Provides
+    fun provideSyncConflictDao(db: AppDatabase): SyncConflictDao = db.syncConflictDao()
 }

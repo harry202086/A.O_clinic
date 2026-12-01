@@ -671,6 +671,36 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate_135_136_seeded() {
+        val db = helper.createDatabase(TEST_DB, 135)
+        db.execSQL("INSERT INTO pending_pushes (id, uid, collection, documentId, dataJson, clinicId, createdAt, retryCount, lastAttemptAt, isDelete, status) VALUES ('PUSH_1', 'UID_1', 'patients', 'P1', '{}', 'CL1', 1000, 0, 0, 0, 'PENDING')")
+        db.execSQL("INSERT INTO ledger_entries (id, clinicId, patientId, type, amount, amountPiastres, source, note, date, doctorId, doctorShare, labFee, labFeePiastres, isDeleted, updatedAt, version, deviceId) VALUES ('CHG_1', 'CL1', 'P1', 'CHARGE', 100.0, 10000, 'CASH', 'Note', 1000, 'DOC1', 0.0, 0.0, 0, 0, 1000, 1, 'DEV1')")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 136, true, AppDatabase.MIGRATION_135_136)
+
+        val pushCursor = migratedDb.query("SELECT id, attempts, status FROM pending_pushes WHERE id = 'PUSH_1'")
+        assertTrue(pushCursor.moveToFirst())
+        assertEquals("PUSH_1", pushCursor.getString(0))
+        assertEquals(0, pushCursor.getInt(1))
+        assertEquals("PENDING", pushCursor.getString(2))
+        pushCursor.close()
+
+        val ledgerCursor = migratedDb.query("SELECT id, amount FROM ledger_entries WHERE id = 'CHG_1'")
+        assertTrue(ledgerCursor.moveToFirst())
+        assertEquals("CHG_1", ledgerCursor.getString(0))
+        assertEquals(100.0, ledgerCursor.getDouble(1), 0.001)
+        ledgerCursor.close()
+
+        val conflictsCursor = migratedDb.query("SELECT COUNT(*) FROM sync_conflicts")
+        assertTrue(conflictsCursor.moveToFirst())
+        assertEquals(0, conflictsCursor.getInt(0))
+        conflictsCursor.close()
+
+        migratedDb.close()
+    }
+
+    @Test
     @Ignore("real finding: chain gap, see docs")
     fun chain_100_to_121() {
         helper.createDatabase(TEST_DB, 100).close()

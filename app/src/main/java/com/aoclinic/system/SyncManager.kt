@@ -311,9 +311,45 @@ class SyncManager @Inject constructor(
         }
     }
 
-    private suspend fun applyRemoteAppointments(doc: DocumentSnapshot, docId: String, clinicId: String) {
+    internal suspend fun applyRemoteAppointments(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(AppointmentEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)
+        if (local != null) {
+            val contentDiffers = local.date != remote.date ||
+                                 local.notes != remote.notes ||
+                                 local.nextStep != remote.nextStep ||
+                                 local.contactStatus != remote.contactStatus ||
+                                 local.isCompleted != remote.isCompleted ||
+                                 local.isDeleted != remote.isDeleted
+
+            val hasPendingOutbox = pendingPushDao.getPendingPush("appointments", docId) != null
+
+            if (contentDiffers && (remote.version == local.version || hasPendingOutbox)) {
+                val existingConflict = dbInstance.syncConflictDao().getUnresolvedByDocAndVersions(
+                    clinicId = clinicId,
+                    docId = docId,
+                    localVersion = local.version,
+                    remoteVersion = remote.version
+                )
+                if (existingConflict == null) {
+                    val conflict = SyncConflictEntity(
+                        id = IdGenerator.generate("CONF_"),
+                        clinicId = clinicId,
+                        collection = "appointments",
+                        docId = docId,
+                        localJson = json.encodeToString(local),
+                        remoteJson = json.encodeToString(remote),
+                        localVersion = local.version,
+                        remoteVersion = remote.version,
+                        localUpdatedAt = local.updatedAt,
+                        remoteUpdatedAt = remote.updatedAt,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.syncConflictDao().insert(conflict)
+                }
+            }
+        }
+
         if (SyncTables.shouldApplyRemote(local?.version, local?.updatedAt ?: 0L, remote.version, remote.updatedAt)) {
             dbInstance.appointmentDao().upsert(remote)
         }

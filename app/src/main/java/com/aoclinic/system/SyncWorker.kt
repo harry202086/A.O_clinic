@@ -178,23 +178,31 @@ class SyncWorker @AssistedInject constructor(
                     Log.w("SyncWorker", "Permanent failure: Unsupported collection for push ${push.collection}/${push.documentId}. Marking PERMANENT_FAILURE.")
                     pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
                 } else {
-                    val isPermissionDenied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
-                                             e.message?.contains("PERMISSION_DENIED") == true ||
-                                             e.message?.contains("permission-denied") == true
+                    val newAttempts = push.attempts + 1
+                    if (newAttempts >= 8) {
+                        Log.w("SyncWorker", "Push attempts reached $newAttempts for ${push.collection}/${push.documentId}. Marking AUTHORIZATION_BLOCKED.")
+                        pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                    } else {
+                        val isPermissionDenied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                                                 e.message?.contains("PERMISSION_DENIED") == true ||
+                                                 e.message?.contains("permission-denied") == true
 
-                    if (isPermissionDenied) {
-                        val currentSession = sessionManager.session.value as? ClinicSession
-                        val isAuth = currentSession?.isAuthorized == true
-                        if (!isAuth) {
-                            Log.w("SyncWorker", "Authorization blocked (PERMISSION_DENIED) with unauthorized session for ${push.collection}/${push.documentId}. Marking AUTHORIZATION_BLOCKED.")
-                            pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                        if (isPermissionDenied) {
+                            val currentSession = sessionManager.session.value as? ClinicSession
+                            val isAuth = currentSession?.isAuthorized == true
+                            if (!isAuth) {
+                                Log.w("SyncWorker", "Authorization blocked (PERMISSION_DENIED) with unauthorized session for ${push.collection}/${push.documentId}. Marking AUTHORIZATION_BLOCKED.")
+                                pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                            } else {
+                                Log.w("SyncWorker", "Permission denied encountered for ${push.collection}/${push.documentId} while session remains authorized. Preserving push.")
+                                pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, push.status)
+                                hasFailures = true
+                            }
                         } else {
-                            Log.w("SyncWorker", "Permission denied encountered for ${push.collection}/${push.documentId} while session remains authorized. Preserving push.")
+                            Log.e("SyncWorker", "Transient sync failure for ${push.collection}/${push.documentId}: ${e.message}", e)
+                            pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, push.status)
                             hasFailures = true
                         }
-                    } else {
-                        Log.e("SyncWorker", "Transient sync failure for ${push.collection}/${push.documentId}: ${e.message}", e)
-                        hasFailures = true
                     }
                 }
             }

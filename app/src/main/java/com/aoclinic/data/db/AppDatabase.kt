@@ -60,9 +60,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PatientRiskConflictEntity::class,
         PatientSurgicalHistoryEntity::class,
         PatientSurgicalHistoryHistoryEntity::class,
-        PatientSurgicalHistoryConflictEntity::class
+        PatientSurgicalHistoryConflictEntity::class,
+        SyncConflictEntity::class
     ],
-    version = 135,
+    version = 136,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -78,6 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun memoDao(): MemoDao
     abstract fun priceListDao(): PriceListDao
     abstract fun pendingPushDao(): PendingPushDao
+    abstract fun syncConflictDao(): SyncConflictDao
     abstract fun patientAllergyDao(): PatientAllergyDao
     abstract fun patientMedicationDao(): PatientMedicationDao
     abstract fun patientConditionDao(): PatientConditionDao
@@ -103,6 +105,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
+        val MIGRATION_135_136 = object : Migration(135, 136) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 135->136: Add sync_conflicts table and attempts column to pending_pushes")
+                database.execSQL("CREATE TABLE IF NOT EXISTS `sync_conflicts` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `collection` TEXT NOT NULL, `docId` TEXT NOT NULL, `localJson` TEXT NOT NULL, `remoteJson` TEXT NOT NULL, `localVersion` INTEGER NOT NULL, `remoteVersion` INTEGER NOT NULL, `localUpdatedAt` INTEGER NOT NULL, `remoteUpdatedAt` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `resolvedAt` INTEGER, `resolution` TEXT, PRIMARY KEY(`id`))")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_conflicts_clinicId_resolvedAt` ON `sync_conflicts` (`clinicId`, `resolvedAt`)")
+                database.execSQL("ALTER TABLE `pending_pushes` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val MIGRATION_132_133 = object : Migration(132, 133) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 Log.i("AppDatabase", "MIGRATION 132->133: Add ageAtEvent, ageRangeStart, ageRangeEnd to patient_surgical_histories, patient_surgical_history_history, patient_surgical_history_conflicts")
@@ -1596,7 +1607,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_111_112, MIGRATION_112_113, MIGRATION_113_114, MIGRATION_114_115, MIGRATION_115_116,
             MIGRATION_116_117, MIGRATION_117_118, MIGRATION_118_119, MIGRATION_119_120, MIGRATION_120_121,
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
-            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135
+            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136
         )
     }
 }

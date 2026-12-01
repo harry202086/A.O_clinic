@@ -904,12 +904,15 @@ class LabOrderRepository @Inject constructor(
 
     suspend fun upsertLabOrder(order: LabOrderEntity): AppResult<Unit> = try {
         val now = clock.now()
+        val existing = labDao.getByIdOnce(order.id)
+        val newVersion = maxOf(existing?.version ?: order.version, order.version) + 1L
         val updated = order.copy(
             clinicId = order.clinicId.ifBlank { sessionManager.session.value.activeClinicId },
             sentDate = if (order.sentDate == 0L) now else order.sentDate,
             expectedDate = if (order.expectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else order.expectedDate,
             lastModifiedBy = syncManager.deviceId,
-            updatedAt = now
+            updatedAt = now,
+            version = newVersion
         )
         withContext(NonCancellable) {
             db.withTransaction {

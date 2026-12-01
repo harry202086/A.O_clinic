@@ -56,6 +56,9 @@ interface PendingPushDao {
     @Query("UPDATE pending_pushes SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: String, status: PendingPushStatus)
 
+    @Query("UPDATE pending_pushes SET attempts = :attempts, status = :status WHERE id = :id")
+    suspend fun updateAttemptsAndStatus(id: String, attempts: Int, status: PendingPushStatus)
+
     @Query("SELECT * FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE') ORDER BY createdAt ASC LIMIT 50")
     suspend fun getProcessablePushes(): List<PendingPushEntity>
 

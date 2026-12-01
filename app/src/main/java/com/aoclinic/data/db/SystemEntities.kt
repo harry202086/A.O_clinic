@@ -51,6 +51,7 @@ data class PendingPushEntity(
     val retryCount: Int = 0,
     val lastAttemptAt: Long = 0,
     val isDelete: Boolean = false,
+    val attempts: Int = 0,
     val status: PendingPushStatus = PendingPushStatus.PENDING
 )
 
