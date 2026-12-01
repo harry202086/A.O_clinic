@@ -2,6 +2,7 @@ package com.aoclinic.system
 
 import com.aoclinic.BuildConfig
 import com.aoclinic.data.db.*
+import com.aoclinic.data.sync.SyncTables
 import com.aoclinic.data.repo.AppointmentRepository
 import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.ExpenseRepository
@@ -192,22 +193,7 @@ class SyncManager @Inject constructor(
         
         Log.i("SyncManager", "Registering listeners for clinicId='$clinicId'")
 
-        val collections = listOf(
-            "patients", "appointments", "visits",
-            "tooth_records", "ledger_entries",
-            "lab_orders", "expenses", "memos",
-            "price_list", "medical_reports", "media",
-            "treatment_cases", "treatment_recommendations",
-            "lab_order_history", "lab_order_visits",
-            "clinical_facts", "canonical_clinical_findings", "canonical_tooth_states",
-            "canonical_treatment_plans", "canonical_plan_options", "canonical_option_groups",
-            "canonical_plan_phases", "canonical_planned_treatments",
-            "patient_allergies", "patient_allergy_history",
-            "patient_medications", "patient_medication_history",
-            "patient_conditions", "patient_condition_history",
-            "patient_risks", "patient_risk_history",
-            "patient_surgical_history", "patient_surgical_history_history"
-        )
+        val collections = SyncTables.COLLECTIONS
 
         collections.forEach { collectionName ->
             val listener = db.collection("clinics").document(clinicId).collection(collectionName)

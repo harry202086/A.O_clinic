@@ -1,0 +1,61 @@
+package com.aoclinic.system
+
+import com.aoclinic.data.sync.SyncPolicy
+import com.aoclinic.data.sync.SyncTables
+import org.junit.Assert.*
+import org.junit.Test
+
+class SyncTablesTest {
+
+    @Test
+    fun testCollectionsCountAndNoDuplicates() {
+        assertEquals(33, SyncTables.COLLECTIONS.size)
+        assertEquals(SyncTables.COLLECTIONS.size, SyncTables.COLLECTIONS.toSet().size)
+    }
+
+    @Test
+    fun testCollectionsSet() {
+        val expected = setOf(
+            "patients", "appointments", "visits",
+            "tooth_records", "ledger_entries",
+            "lab_orders", "expenses", "memos",
+            "price_list", "medical_reports", "media",
+            "treatment_cases", "treatment_recommendations",
+            "lab_order_history", "lab_order_visits",
+            "clinical_facts", "canonical_clinical_findings", "canonical_tooth_states",
+            "canonical_treatment_plans", "canonical_plan_options", "canonical_option_groups",
+            "canonical_plan_phases", "canonical_planned_treatments",
+            "patient_allergies", "patient_allergy_history",
+            "patient_medications", "patient_medication_history",
+            "patient_conditions", "patient_condition_history",
+            "patient_risks", "patient_risk_history",
+            "patient_surgical_history", "patient_surgical_history_history"
+        )
+        assertEquals(expected, SyncTables.COLLECTIONS.toSet())
+    }
+
+    @Test
+    fun testPolicyEntries() {
+        for (col in SyncTables.COLLECTIONS) {
+            assertTrue(SyncTables.POLICY.containsKey(col))
+        }
+    }
+
+    @Test
+    fun testSpecificPolicies() {
+        val appendOnlyCollections = listOf(
+            "ledger_entries", "audit_logs", "lab_order_history",
+            "patient_allergy_history", "patient_medication_history",
+            "patient_condition_history", "patient_risk_history",
+            "patient_surgical_history_history"
+        )
+        for (col in appendOnlyCollections) {
+            assertEquals(SyncPolicy.APPEND_ONLY, SyncTables.POLICY[col])
+        }
+
+        val versionWinsCollections = listOf("patients", "visits", "expenses", "price_list")
+        for (col in versionWinsCollections) {
+            assertEquals(SyncPolicy.VERSION_WINS, SyncTables.POLICY[col])
+        }
+    }
+}
