@@ -242,9 +242,13 @@ class SyncManager @Inject constructor(
                                         }
                                         "ledger_entries" -> {
                                             val remote = doc.toObject(LedgerEntry::class.java).copy(id = docId)
+                                            val normalized = remote.copy(
+                                                amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres),
+                                                labFeePiastres = Piastres.resolve(remote.labFee, remote.labFeePiastres)
+                                            )
                                             val local = dbInstance.ledgerDao().getById(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.ledgerDao().upsert(remote)
+                                            if (local == null || normalized.version >= local.version) {
+                                                dbInstance.ledgerDao().upsert(normalized)
                                             }
                                         }
                                         "tooth_records" -> {
@@ -270,16 +274,22 @@ class SyncManager @Inject constructor(
                                         }
                                         "expenses" -> {
                                             val remote = doc.toObject(ExpenseEntity::class.java).copy(id = docId)
+                                            val normalized = remote.copy(
+                                                amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres)
+                                            )
                                             val local = dbInstance.expenseDao().getByIdOnce(clinicId, docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.expenseDao().upsert(remote)
+                                            if (local == null || normalized.version >= local.version) {
+                                                dbInstance.expenseDao().upsert(normalized)
                                             }
                                         }
                                         "lab_orders" -> {
                                             val remote = doc.toObject(LabOrderEntity::class.java).copy(id = docId)
+                                            val normalized = remote.copy(
+                                                costPiastres = if (remote.costPiastres == null && remote.cost != null) Piastres.fromPounds(remote.cost) else remote.costPiastres
+                                            )
                                             val local = dbInstance.labOrderDao().getByIdOnce(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.labOrderDao().upsert(remote)
+                                            if (local == null || normalized.version >= local.version) {
+                                                dbInstance.labOrderDao().upsert(normalized)
                                             }
                                         }
                                         "memos" -> {
@@ -291,9 +301,12 @@ class SyncManager @Inject constructor(
                                         }
                                         "price_list" -> {
                                             val remote = doc.toObject(PriceListEntity::class.java).copy(id = docId)
+                                            val normalized = remote.copy(
+                                                pricePiastres = Piastres.resolve(remote.price, remote.pricePiastres)
+                                            )
                                             val local = dbInstance.priceListDao().getByIdOnce(docId)
-                                            if (local == null || remote.version >= local.version) {
-                                                dbInstance.priceListDao().upsert(remote)
+                                            if (local == null || normalized.version >= local.version) {
+                                                dbInstance.priceListDao().upsert(normalized)
                                             }
                                         }
                                         "medical_reports" -> {
@@ -743,17 +756,23 @@ class SyncManager @Inject constructor(
         val status = try { RecordStatus.valueOf(statusStr) } catch (_: Exception) { RecordStatus.ACTIVE }
         val detailsJson = doc.getString("detailsJson") ?: "{}"
         val cost = doc.getDouble("cost") ?: 0.0
+        val costPiastresLong = doc.getLong("costPiastres") ?: 0L
         val discount = doc.getDouble("discount") ?: 0.0
+        val discountPiastresLong = doc.getLong("discountPiastres") ?: 0L
         val doctorId = doc.getString("doctorId") ?: ""
         val doctorName = doc.getString("doctorName") ?: ""
         val doctorShareAmount = doc.getDouble("doctorShareAmount") ?: 0.0
         val symptomsJson = doc.getString("symptomsJson") ?: "{}"
         val snapshotPrice = doc.getDouble("snapshotPrice") ?: 0.0
+        val snapshotPricePiastresLong = doc.getLong("snapshotPricePiastres") ?: 0L
         val snapshotVariant = doc.getString("snapshotVariant") ?: "DEFAULT"
         val refund = doc.getDouble("refund") ?: 0.0
+        val refundPiastresLong = doc.getLong("refundPiastres") ?: 0L
         val isClosed = doc.getBoolean("closed") ?: doc.getBoolean("isClosed") ?: false
         val totalCost = doc.getDouble("totalCost") ?: cost
+        val totalCostPiastresLong = doc.getLong("totalCostPiastres") ?: 0L
         val amountPaid = doc.getDouble("amountPaid") ?: 0.0
+        val amountPaidPiastresLong = doc.getLong("amountPaidPiastres") ?: 0L
         val creationTimestamp = doc.getLong("creationTimestamp") ?: 0L
         val syncStatus = doc.getString("syncStatus") ?: "SYNCED"
         val lastModifiedBy = doc.getString("lastModifiedBy") ?: ""
@@ -774,16 +793,23 @@ class SyncManager @Inject constructor(
             status = status,
             detailsJson = detailsJson,
             cost = cost,
+            costPiastres = Piastres.resolve(cost, costPiastresLong),
             discount = discount,
+            discountPiastres = Piastres.resolve(discount, discountPiastresLong),
             doctorId = doctorId,
             doctorName = doctorName,
             doctorShareAmount = doctorShareAmount,
             symptomsJson = symptomsJson,
             snapshotPrice = snapshotPrice,
+            snapshotPricePiastres = Piastres.resolve(snapshotPrice, snapshotPricePiastresLong),
             snapshotVariant = snapshotVariant,
+            refund = refund,
+            refundPiastres = Piastres.resolve(refund, refundPiastresLong),
             isClosed = isClosed,
             totalCost = totalCost,
+            totalCostPiastres = Piastres.resolve(totalCost, totalCostPiastresLong),
             amountPaid = amountPaid,
+            amountPaidPiastres = Piastres.resolve(amountPaid, amountPaidPiastresLong),
             creationTimestamp = creationTimestamp,
             syncStatus = syncStatus,
             lastModifiedBy = lastModifiedBy,
