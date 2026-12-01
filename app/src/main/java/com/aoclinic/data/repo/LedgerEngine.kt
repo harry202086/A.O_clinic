@@ -126,13 +126,13 @@ class LedgerEngine @Inject constructor(
     ) {
         validateIdentity(patientId, visitId)
         val targetClinicId = getAuthenticatedClinicId()
-        if (labFee > 0.01 && labOrderId.isNullOrBlank()) {
+        if (p(labFee) > 0L && labOrderId.isNullOrBlank()) {
             throw IllegalStateException("LAB_ORDER_REQUIRED: يجب تحديد طلب معمل (Lab Order) لتسجيل رسوم المعمل.")
         }
         val expId = if (!labOrderId.isNullOrBlank()) "EXP_LAB_${recordId}_$labOrderId" else "EXP_LAB_$recordId"
 
         db.withTransaction {
-            if (cost > 0.01) {
+            if (p(cost) > 0L) {
                 val existingRev = db.ledgerDao().getById("REV_$recordId")
                 if (existingRev != null && !existingRev.isDeleted) {
                     val now = System.currentTimeMillis()
@@ -195,7 +195,7 @@ class LedgerEngine @Inject constructor(
                     )
                 )
             }
-            if (discount > 0.01) {
+            if (p(discount) > 0L) {
                 val disc = LedgerEntry(
                     id = "DSC_$recordId",
                     clinicId = targetClinicId, patientId = patientId,
@@ -219,7 +219,7 @@ class LedgerEngine @Inject constructor(
                     )
                 )
             }
-            if (labFee > 0.01 && !labOrderId.isNullOrBlank()) {
+            if (p(labFee) > 0L && !labOrderId.isNullOrBlank()) {
                 val labOrder = db.labOrderDao().getByIdOnce(labOrderId)
                     ?: throw IllegalStateException("SECURITY_VIOLATION: Selected LabOrder not found.")
                 if (labOrder.clinicId != targetClinicId || labOrder.patientId != patientId) {
@@ -287,7 +287,7 @@ class LedgerEngine @Inject constructor(
             try {
                 db.ledgerDao().getById("CHG_$recordId")?.let { push(it) }
                 db.ledgerDao().getById("DSC_$recordId")?.let { push(it) }
-                if (labFee > 0.01 && !labOrderId.isNullOrBlank()) {
+                if (p(labFee) > 0L && !labOrderId.isNullOrBlank()) {
                     db.expenseDao().getByIdOnce(expId)?.let { exp ->
                         try { syncManager.pushExpense(exp) } catch (_: Exception) {}
                     }
@@ -466,7 +466,7 @@ class LedgerEngine @Inject constructor(
         val now = System.currentTimeMillis()
 
         db.withTransaction {
-            if (amount > 0.01) {
+            if (p(amount) > 0L) {
                 if (source == TransactionSource.WALLET) {
                     // Wallet credit consumption payment
                     val entry = LedgerEntry(
@@ -500,7 +500,7 @@ class LedgerEngine @Inject constructor(
                     val currentFinance = calculate(patientId, currentEntries)
                     val currentDebt = currentFinance.debt
 
-                    if (currentDebt <= 0.01) {
+                    if (p(currentDebt) <= 0L) {
                         // Debt is zero -> entire amount becomes WALLET_IN credit
                         val walletEntry = LedgerEntry(
                             id = "WIN_$paymentId",
@@ -586,7 +586,7 @@ class LedgerEngine @Inject constructor(
                 }
             }
 
-            if (discount > 0.01) {
+            if (p(discount) > 0L) {
                 val disc = LedgerEntry(
                     id = "DSC_PAY_$paymentId",
                     clinicId = targetClinicId, patientId = patientId,
@@ -624,7 +624,7 @@ class LedgerEngine @Inject constructor(
         note: String = "Refund",
         source: TransactionSource? = null
     ) {
-        if (amount <= 0.01) return
+        if (p(amount) <= 0L) return
         validateIdentity(patientId, visitId)
         val targetClinicId = getAuthenticatedClinicId()
         val now = System.currentTimeMillis()
@@ -634,14 +634,14 @@ class LedgerEngine @Inject constructor(
             val finance = calculate(patientId, allEntries)
             val walletAvailable = (finance.walletBalance - finance.paidCredit).coerceAtLeast(0.0)
 
-            val totalNormalPaid = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amount }
-            val totalDebtRefund = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { it.amount }
-            val procedurePaidAvailable = (totalNormalPaid - totalDebtRefund).coerceAtLeast(0.0)
+            val totalNormalPaidP = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
+            val totalDebtRefundP = allEntries.filter { !it.isDeleted && it.type == LedgerEntryType.REFUND && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
+            val procedurePaidAvailable = (totalNormalPaidP - totalDebtRefundP).coerceAtLeast(0L)
 
-            val maxRefundable = walletAvailable + procedurePaidAvailable
+            val maxRefundableP = p(walletAvailable) + procedurePaidAvailable
 
-            if (amount > maxRefundable + 0.01) {
-                throw IllegalStateException("REFUND_EXCEEDS_LIMIT: Requested refund ($amount) exceeds maximum refundable limit ($maxRefundable).")
+            if (p(amount) > maxRefundableP) {
+                throw IllegalStateException("REFUND_EXCEEDS_LIMIT: Requested refund ($amount) exceeds maximum refundable limit (${maxRefundableP / 100.0}).")
             }
 
             if (source != null) {
@@ -671,7 +671,7 @@ class LedgerEngine @Inject constructor(
             remaining -= walletComp
             val procComp = remaining
 
-            if (walletComp > 0.01) {
+            if (p(walletComp) > 0L) {
                 val wEntry = LedgerEntry(
                     id = "REF_${refundId}_W",
                     clinicId = targetClinicId, patientId = patientId,
@@ -691,7 +691,7 @@ class LedgerEngine @Inject constructor(
                 )
             }
 
-            if (procComp > 0.01) {
+            if (p(procComp) > 0L) {
                 val pEntry = LedgerEntry(
                     id = "REF_${refundId}_P",
                     clinicId = targetClinicId, patientId = patientId,
@@ -727,7 +727,7 @@ class LedgerEngine @Inject constructor(
         amount: Double,
         doctorId: String = ""
     ) {
-        if (amount <= 0.01) return
+        if (p(amount) <= 0L) return
         val targetClinicId = getAuthenticatedClinicId()
         val now = System.currentTimeMillis()
         db.withTransaction {
@@ -770,7 +770,7 @@ class LedgerEngine @Inject constructor(
     }
 
     suspend fun walletDeposit(depositId: String, patientId: String, amount: Double, source: TransactionSource = TransactionSource.CASH) {
-        if (amount <= 0.01) return
+        if (p(amount) <= 0L) return
         val targetClinicId = getAuthenticatedClinicId()
         db.withTransaction {
             val entry = LedgerEntry(

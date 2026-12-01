@@ -3,6 +3,7 @@ package com.aoclinic.data.coordination
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
+import com.aoclinic.domain.Piastres
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -82,7 +83,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val timestamp = System.currentTimeMillis()
-        if (cost > 0.001 || discount > 0.001) {
+        if (Piastres.fromPounds(cost) > 0 || Piastres.fromPounds(discount) > 0) {
             ledgerEngine.chargeForProcedure(
                 recordId = procedureId,
                 patientId = patientId,
@@ -250,7 +251,7 @@ class TransactionCoordinator @Inject constructor(
                 }
 
                 // 1. Patient-level refund (committed only after all clinical procedures are successfully validated)
-                if (refundAmount > 0.001) {
+                if (Piastres.fromPounds(refundAmount) > 0) {
                     ledgerEngine.recordRefund(
                         refundId = "REF_$operationId",
                         patientId = patientId,
@@ -302,11 +303,11 @@ class TransactionCoordinator @Inject constructor(
                     val charges = ledgerEngine.getLedgerByRecordIdOnce(procId).filter { !it.isDeleted && it.type == LedgerEntryType.CHARGE }
                     val chargeAmt = if (charges.isNotEmpty()) charges.sumOf { it.amount } else originalChargeAmount
 
-                    if (targetLifecycle == ProcedureLifecycle.CANCELLED && chargeAmt > 0.001) {
+                    if (targetLifecycle == ProcedureLifecycle.CANCELLED && Piastres.fromPounds(chargeAmt) > 0) {
                         val keep = minOf(retainedLeft, chargeAmt)
                         retainedLeft -= keep
                         val reverseAmt = chargeAmt - keep
-                        if (reverseAmt > 0.001) {
+                        if (Piastres.fromPounds(reverseAmt) > 0) {
                             ledgerEngine.reverseProcedureCharge(
                                 procedureId = procId,
                                 patientId = patientId,
@@ -495,7 +496,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val timestamp = System.currentTimeMillis()
-        if (amount > 0.001) {
+        if (Piastres.fromPounds(amount) > 0) {
             ledgerEngine.recordPayment(
                 paymentId = paymentId,
                 patientId = patientId,

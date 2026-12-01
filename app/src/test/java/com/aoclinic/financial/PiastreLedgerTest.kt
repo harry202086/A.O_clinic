@@ -155,4 +155,48 @@ class PiastreLedgerTest {
         assertNotNull(rev)
         assertEquals(-1000L, rev!!.amountPiastres)
     }
+
+    @Test
+    fun testChargeOnePiastre() = runBlocking<Unit> {
+        val pat = "PAT_ONE_PIASTRE"
+        ledgerEngine.chargeForProcedure("rec_one", pat, "vis_1", 0.01, 0.0, "doc_1", 0.0, null, System.currentTimeMillis())
+
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
+        val chg = entries.find { it.type == LedgerEntryType.CHARGE }
+        assertNotNull(chg)
+        assertEquals(1L, chg!!.amountPiastres)
+
+        val finance = ledgerEngine.calculate(pat, entries)
+        assertEquals(0.01, finance.debt, 0.001)
+    }
+
+    @Test
+    fun testZeroPaymentCreatesNoEntry() = runBlocking<Unit> {
+        val pat = "PAT_ZERO_PAY"
+        ledgerEngine.recordPayment("pay_zero", pat, "vis_1", 0.0, source = TransactionSource.CASH)
+
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
+        assertTrue(entries.isEmpty())
+    }
+
+    @Test
+    fun testRefundLimit() = runBlocking<Unit> {
+        val pat = "PAT_REFUND_LIMIT"
+        ledgerEngine.chargeForProcedure("rec_ref", pat, "vis_1", 50.00, 0.0, "doc_1", 0.0, null, System.currentTimeMillis())
+        ledgerEngine.recordPayment("pay_ref", pat, "vis_1", 50.00, source = TransactionSource.CASH)
+
+        var thrown = false
+        try {
+            ledgerEngine.recordRefund("ref_1", pat, "vis_1", 50.01, source = TransactionSource.CASH)
+        } catch (e: IllegalStateException) {
+            thrown = true
+        }
+        assertTrue(thrown)
+
+        ledgerEngine.recordRefund("ref_2", pat, "vis_1", 50.00, source = TransactionSource.CASH)
+        val entries = db.ledgerDao().forPatientOnce("clinic-A", pat)
+        val ref = entries.find { it.id == "REF_ref_2" }
+        assertNotNull(ref)
+        assertEquals(5000L, ref!!.amountPiastres)
+    }
 }
