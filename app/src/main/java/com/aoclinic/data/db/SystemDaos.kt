@@ -74,10 +74,10 @@ interface PendingPushDao {
     @Query("SELECT * FROM pending_pushes WHERE status = 'AUTHORIZATION_BLOCKED' ORDER BY createdAt ASC")
     suspend fun getAuthorizationBlocked(): List<PendingPushEntity>
 
-    @Query("UPDATE pending_pushes SET status = 'PENDING', retryCount = 0 WHERE id = :id")
+    @Query("UPDATE pending_pushes SET status = 'PENDING', retryCount = 0, attempts = 0 WHERE id = :id")
     suspend fun requeue(id: String)
 
-    @Query("UPDATE pending_pushes SET status = 'PENDING', retryCount = 0 WHERE status = 'AUTHORIZATION_BLOCKED' AND uid = :uid AND clinicId = :clinicId")
+    @Query("UPDATE pending_pushes SET status = 'PENDING', retryCount = 0, attempts = 0 WHERE status = 'AUTHORIZATION_BLOCKED' AND uid = :uid AND clinicId = :clinicId")
     suspend fun requeueBlockedForSession(uid: String, clinicId: String): Int
 
     @Query("SELECT COUNT(*) FROM pending_pushes")

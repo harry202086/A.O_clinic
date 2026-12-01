@@ -174,9 +174,12 @@ class SyncWorker @AssistedInject constructor(
                     }
                 }
             } catch (e: Exception) {
+                hasFailures = true
                 if (e is IllegalArgumentException && (e.message?.startsWith("Unknown collection:") == true || e.message?.contains("Unknown collection") == true)) {
                     Log.w("SyncWorker", "Permanent failure: Unsupported collection for push ${push.collection}/${push.documentId}. Marking PERMANENT_FAILURE.")
                     pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
+                } else if (isNetworkError(e)) {
+                    Log.w("SyncWorker", "Network error encountered for ${push.collection}/${push.documentId}: ${e.message}")
                 } else {
                     val newAttempts = push.attempts + 1
                     if (newAttempts >= 8) {
@@ -196,12 +199,10 @@ class SyncWorker @AssistedInject constructor(
                             } else {
                                 Log.w("SyncWorker", "Permission denied encountered for ${push.collection}/${push.documentId} while session remains authorized. Preserving push.")
                                 pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, push.status)
-                                hasFailures = true
                             }
                         } else {
                             Log.e("SyncWorker", "Transient sync failure for ${push.collection}/${push.documentId}: ${e.message}", e)
                             pendingPushDao.updateAttemptsAndStatus(push.id, newAttempts, push.status)
-                            hasFailures = true
                         }
                     }
                 }
@@ -212,6 +213,19 @@ class SyncWorker @AssistedInject constructor(
     }
 
     companion object {
+        fun isNetworkError(e: Throwable): Boolean {
+            if (e is java.io.IOException) return true
+            if (e is FirebaseFirestoreException) {
+                when (e.code) {
+                    FirebaseFirestoreException.Code.UNAVAILABLE,
+                    FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+                    FirebaseFirestoreException.Code.CANCELLED -> return true
+                    else -> {}
+                }
+            }
+            return false
+        }
+
         fun enqueue(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)

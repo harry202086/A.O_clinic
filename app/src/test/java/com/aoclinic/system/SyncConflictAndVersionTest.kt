@@ -174,4 +174,103 @@ class SyncConflictAndVersionTest {
         val conflicts3 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
         assertEquals(1, conflicts3.size)
     }
+
+    @Test
+    fun testIsNetworkErrorClassifier() {
+        assertTrue(SyncWorker.isNetworkError(java.io.IOException("Socket timeout")))
+        assertTrue(SyncWorker.isNetworkError(com.google.firebase.firestore.FirebaseFirestoreException("Unavailable", com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE)))
+        assertTrue(SyncWorker.isNetworkError(com.google.firebase.firestore.FirebaseFirestoreException("Deadline", com.google.firebase.firestore.FirebaseFirestoreException.Code.DEADLINE_EXCEEDED)))
+        assertTrue(SyncWorker.isNetworkError(com.google.firebase.firestore.FirebaseFirestoreException("Cancelled", com.google.firebase.firestore.FirebaseFirestoreException.Code.CANCELLED)))
+
+        assertFalse(SyncWorker.isNetworkError(com.google.firebase.firestore.FirebaseFirestoreException("Permission denied", com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)))
+        assertFalse(SyncWorker.isNetworkError(IllegalStateException("Invalid state")))
+    }
+
+    @Test
+    fun testCapNonNetworkFailuresVs20NetworkFailures() = runBlocking {
+        val pushNet = PendingPushEntity(
+            id = "p-net-1",
+            uid = "doc-1",
+            collection = "patients",
+            documentId = "doc-net-1",
+            clinicId = "clinic-A",
+            attempts = 0,
+            status = PendingPushStatus.PENDING
+        )
+        db.pendingPushDao().insert(pushNet)
+
+        val syncWorker = SyncWorker(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true),
+            patientRepo, clinicalRepo, toothRecordRepo,
+            treatmentCaseRepo, treatmentPlanRepo, mediaRepo, labOrderRepo,
+            appointmentRepo, expenseRepo, memoRepo, priceListRepo,
+            db.pendingPushDao(), syncManager, sessionManager, db
+        )
+
+        coEvery { patientRepo.getPatientByIdOnce("doc-net-1") } returns PatientEntity(id = "doc-net-1", clinicId = "clinic-A")
+        coEvery { syncManager.pushPatient(match { it.id == "doc-net-1" }, any()) } throws java.io.IOException("Network offline")
+
+        repeat(20) {
+            val result = syncWorker.doWork()
+            assertEquals(androidx.work.ListenableWorker.Result.retry(), result)
+        }
+
+        val updatedNetPush = db.pendingPushDao().getPendingPush("patients", "doc-net-1")
+        assertNotNull(updatedNetPush)
+        assertEquals(0, updatedNetPush!!.attempts)
+        assertEquals(PendingPushStatus.PENDING, updatedNetPush.status)
+
+        val pushNonNet = PendingPushEntity(
+            id = "p-nonnet-1",
+            uid = "doc-1",
+            collection = "patients",
+            documentId = "doc-nonnet-1",
+            clinicId = "clinic-A",
+            attempts = 0,
+            status = PendingPushStatus.PENDING
+        )
+        db.pendingPushDao().insert(pushNonNet)
+
+        coEvery { patientRepo.getPatientByIdOnce("doc-nonnet-1") } returns PatientEntity(id = "doc-nonnet-1", clinicId = "clinic-A")
+        coEvery { syncManager.pushPatient(match { it.id == "doc-nonnet-1" }, any()) } throws RuntimeException("Non-network error")
+
+        repeat(8) {
+            val result = syncWorker.doWork()
+            assertEquals(androidx.work.ListenableWorker.Result.retry(), result)
+        }
+
+        val updatedNonNetPush = db.pendingPushDao().getPendingPush("patients", "doc-nonnet-1")
+        assertNotNull(updatedNonNetPush)
+        assertEquals(8, updatedNonNetPush!!.attempts)
+        assertEquals(PendingPushStatus.AUTHORIZATION_BLOCKED, updatedNonNetPush.status)
+    }
+
+    @Test
+    fun testRequeueResetsAttemptsToZero() = runBlocking {
+        val push = PendingPushEntity(
+            id = "p-blocked-1",
+            uid = "doc-1",
+            collection = "patients",
+            documentId = "doc-blocked-1",
+            clinicId = "clinic-A",
+            attempts = 8,
+            status = PendingPushStatus.AUTHORIZATION_BLOCKED
+        )
+        db.pendingPushDao().insert(push)
+
+        db.pendingPushDao().requeueBlockedForSession("doc-1", "clinic-A")
+
+        val requeued = db.pendingPushDao().getPendingPush("patients", "doc-blocked-1")
+        assertNotNull(requeued)
+        assertEquals(0, requeued!!.attempts)
+        assertEquals(PendingPushStatus.PENDING, requeued.status)
+
+        db.pendingPushDao().updateAttemptsAndStatus("p-blocked-1", 5, PendingPushStatus.AUTHORIZATION_BLOCKED)
+        db.pendingPushDao().requeue("p-blocked-1")
+        val requeuedSingle = db.pendingPushDao().getPendingPush("patients", "doc-blocked-1")
+        assertNotNull(requeuedSingle)
+        assertEquals(0, requeuedSingle!!.attempts)
+        assertEquals(PendingPushStatus.PENDING, requeuedSingle.status)
+    }
 }
