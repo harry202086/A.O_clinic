@@ -314,7 +314,7 @@ class SyncManager @Inject constructor(
     private suspend fun applyRemoteAppointments(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(AppointmentEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)
-        if (local == null || remote.version >= local.version) {
+        if (SyncTables.shouldApplyRemote(local?.version, local?.updatedAt ?: 0L, remote.version, remote.updatedAt)) {
             dbInstance.appointmentDao().upsert(remote)
         }
     }

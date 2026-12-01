@@ -35,6 +35,18 @@ object SyncTables {
 
     fun appliesRemoval(collection: String): Boolean = collection in setOf("appointments", "expenses", "memos", "lab_orders")
 
+    fun shouldApplyRemote(
+        localVersion: Long?,
+        localUpdatedAt: Long,
+        remoteVersion: Long,
+        remoteUpdatedAt: Long
+    ): Boolean {
+        if (localVersion == null) return true
+        if (remoteVersion > localVersion) return true
+        if (remoteVersion < localVersion) return false
+        return remoteUpdatedAt >= localUpdatedAt
+    }
+
     val POLICY: Map<String, SyncPolicy> = COLLECTIONS.associateWith { name ->
         when (name) {
             "ledger_entries",

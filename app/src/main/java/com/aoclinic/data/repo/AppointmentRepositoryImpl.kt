@@ -91,13 +91,16 @@ class AppointmentRepositoryImpl @Inject constructor(
             else -> a.arrivedAt
         }
 
+        val newVersion = maxOf(existing?.version ?: 0L, a.version) + 1L
+        val now = System.currentTimeMillis()
+
         val entityToSave = if (a.clinicId.isBlank() || a.clinicId == "DEFAULT_CLINIC") {
-            a.copy(clinicId = clinicId, arrivedAt = resolvedArrivedAt)
+            a.copy(clinicId = clinicId, arrivedAt = resolvedArrivedAt, version = newVersion, updatedAt = now)
         } else {
             if (a.clinicId != clinicId) {
                 throw IllegalStateException("SECURITY_VIOLATION: Appointment clinicId (${a.clinicId}) does not match active session clinicId ($clinicId)")
             }
-            a.copy(arrivedAt = resolvedArrivedAt)
+            a.copy(arrivedAt = resolvedArrivedAt, version = newVersion, updatedAt = now)
         }
 
         db.withTransaction {

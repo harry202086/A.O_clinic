@@ -95,4 +95,25 @@ class SyncTablesTest {
             }
         }
     }
+
+    @Test
+    fun testShouldApplyRemoteDecisionTable() {
+        // no local -> true
+        assertTrue(SyncTables.shouldApplyRemote(null, 100L, 1L, 100L))
+
+        // remote higher -> true
+        assertTrue(SyncTables.shouldApplyRemote(2L, 100L, 3L, 50L))
+
+        // remote lower -> false
+        assertFalse(SyncTables.shouldApplyRemote(3L, 100L, 2L, 200L))
+
+        // equal version, remote newer -> true
+        assertTrue(SyncTables.shouldApplyRemote(2L, 100L, 2L, 150L))
+
+        // equal version, remote older -> false
+        assertFalse(SyncTables.shouldApplyRemote(2L, 100L, 2L, 50L))
+
+        // equal both -> true
+        assertTrue(SyncTables.shouldApplyRemote(2L, 100L, 2L, 100L))
+    }
 }
