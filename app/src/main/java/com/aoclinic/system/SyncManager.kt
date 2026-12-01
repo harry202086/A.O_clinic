@@ -199,6 +199,50 @@ class SyncManager @Inject constructor(
                     }
                 }
         }
+
+        // 4. Foreground ticker
+        applicationScope.launch {
+            var tickerJob: Job? = null
+            pendingPushDao.countPendingFlow()
+                .distinctUntilChanged()
+                .collect { count ->
+                    val shouldTick = count > 0 && isOnline && sessionManager.session.value.isAuthorized && !isRestoreQuiesced.get()
+                    if (shouldTick && tickerJob == null) {
+                        tickerJob = launch {
+                            while (true) {
+                                val currentCount = try { pendingPushDao.countPendingFlow().first() } catch (e: Exception) { 0 }
+                                val activeSession = sessionManager.session.value
+                                if (currentCount > 0 && isOnline && activeSession.isAuthorized && !isRestoreQuiesced.get()) {
+                                    Log.i("SyncManager", "Foreground ticker: kicking SyncWorker (pending=$currentCount)")
+                                    SyncWorker.kick(context)
+                                    delay(60_000L)
+                                } else {
+                                    break
+                                }
+                            }
+                            tickerJob = null
+                        }
+                    } else if (!shouldTick) {
+                        tickerJob?.cancel()
+                        tickerJob = null
+                    }
+                }
+        }
+    }
+
+    fun onAppForeground() {
+        applicationScope.launch {
+            try {
+                val pendingCount = pendingPushDao.countPendingFlow().first()
+                val session = sessionManager.session.value
+                if (pendingCount > 0 && isOnline && session.isAuthorized && !isRestoreQuiesced.get()) {
+                    Log.i("SyncManager", "App foreground: pending count is $pendingCount (> 0). Enqueuing SyncWorker (REPLACE).")
+                    SyncWorker.enqueue(context)
+                }
+            } catch (e: Exception) {
+                Log.e("SyncManager", "Failed to check pending count on app foreground", e)
+            }
+        }
     }
 
     private fun updateStatus(newStatus: SyncStatus) {
@@ -1171,13 +1215,21 @@ class SyncManager @Inject constructor(
             Log.d("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud collection=$collection id=$id clinicId=$clinicId isDelete=$isDelete timestamp=${System.currentTimeMillis()}")
 
             if (isDelete) {
-                db.collection("clinics").document(clinicId).collection(collection)
-                    .document(id).delete().await()
+                withTimeout(20_000L) {
+                    db.collection("clinics").document(clinicId).collection(collection)
+                        .document(id).delete().await()
+                }
             } else {
-                db.collection("clinics").document(clinicId).collection(collection)
-                    .document(id).set(data, SetOptions.merge()).await()
+                withTimeout(20_000L) {
+                    db.collection("clinics").document(clinicId).collection(collection)
+                        .document(id).set(data, SetOptions.merge()).await()
+                }
             }
             if (isOnline) updateStatus(SyncStatus.SYNCED)
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud TIMEOUT collection=$collection id=$id", e)
+            if (isOnline) updateStatus(SyncStatus.FIREBASE_ERROR)
+            throw java.io.IOException("push timeout", e)
         } catch (e: Exception) {
             Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud EXCEPTION collection=$collection id=$id: ${e.javaClass.simpleName} - ${e.message}", e)
             if (isOnline) updateStatus(SyncStatus.FIREBASE_ERROR)

@@ -41,6 +41,7 @@ class AOClinicApplication : Application(), Configuration.Provider {
         authManager.startProfileSync(mediaManager)
         syncManager.startRealtimeSync()
         com.aoclinic.system.SyncWorker.enqueue(this)
+        com.aoclinic.system.SyncWorker.enqueuePeriodic(this)
 
         // تفعيل App Check لضمان أمان البيانات
         val firebaseAppCheck = FirebaseAppCheck.getInstance()

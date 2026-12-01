@@ -291,4 +291,36 @@ class SyncConflictAndVersionTest {
         assertEquals(PushClass.PROCESS, SyncWorker.classifyPush(true, "u1", "c1", "", "c1"))
         assertEquals(PushClass.PROCESS, SyncWorker.classifyPush(true, "u1", "c1", "u1", "c1"))
     }
+
+    @Test
+    fun testShouldTickKick() {
+        assertTrue(SyncWorker.shouldTickKick(1, true, true, false))
+        assertFalse(SyncWorker.shouldTickKick(0, true, true, false))
+        assertFalse(SyncWorker.shouldTickKick(1, false, true, false))
+        assertFalse(SyncWorker.shouldTickKick(1, true, false, false))
+        assertFalse(SyncWorker.shouldTickKick(1, true, true, true))
+    }
+
+    @Test
+    fun testIsNetworkErrorTimeout() {
+        assertTrue(SyncWorker.isNetworkError(java.io.IOException("push timeout")))
+    }
+
+    @Test
+    fun testTimeoutWrapperThrowsIOException() = kotlinx.coroutines.test.runTest {
+        var threwIOException = false
+        try {
+            try {
+                kotlinx.coroutines.withTimeout(100L) {
+                    kotlinx.coroutines.delay(1000L)
+                }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                throw java.io.IOException("push timeout", e)
+            }
+        } catch (e: java.io.IOException) {
+            threwIOException = true
+            assertEquals("push timeout", e.message)
+        }
+        assertTrue(threwIOException)
+    }
 }

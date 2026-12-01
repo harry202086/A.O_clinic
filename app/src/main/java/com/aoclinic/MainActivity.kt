@@ -109,6 +109,11 @@ class MainActivity : FragmentActivity() {
         lastInteraction.longValue = System.currentTimeMillis()
     }
 
+    override fun onStart() {
+        super.onStart()
+        syncManager.onAppForeground()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         

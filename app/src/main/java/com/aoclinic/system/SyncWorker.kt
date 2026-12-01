@@ -269,6 +269,31 @@ class SyncWorker @AssistedInject constructor(
             )
         }
 
+        fun shouldTickKick(
+            pendingCount: Int,
+            online: Boolean,
+            sessionAuthorized: Boolean,
+            quiesced: Boolean
+        ): Boolean {
+            return pendingCount > 0 && online && sessionAuthorized && !quiesced
+        }
+
+        fun enqueuePeriodic(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val periodicRequest = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "sync_periodic",
+                ExistingPeriodicWorkPolicy.KEEP,
+                periodicRequest
+            )
+        }
+
         fun classifyPush(
             sessionReady: Boolean,
             currentUid: String?,
