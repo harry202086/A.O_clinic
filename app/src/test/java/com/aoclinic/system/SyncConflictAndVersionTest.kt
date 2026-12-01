@@ -273,4 +273,22 @@ class SyncConflictAndVersionTest {
         assertEquals(0, requeuedSingle!!.attempts)
         assertEquals(PendingPushStatus.PENDING, requeuedSingle.status)
     }
+
+    @Test
+    fun testClassifyPush() {
+        // WAIT when not ready or clinic blank or uid null
+        assertEquals(PushClass.WAIT, SyncWorker.classifyPush(false, "u1", "c1", "u1", "c1"))
+        assertEquals(PushClass.WAIT, SyncWorker.classifyPush(true, "u1", "", "u1", "c1"))
+        assertEquals(PushClass.WAIT, SyncWorker.classifyPush(true, null, "c1", "u1", "c1"))
+
+        // BLOCK when ready and clinic differs
+        assertEquals(PushClass.BLOCK, SyncWorker.classifyPush(true, "u1", "c1", "u1", "c2"))
+
+        // BLOCK when ready and uid differs
+        assertEquals(PushClass.BLOCK, SyncWorker.classifyPush(true, "u1", "c1", "u2", "c1"))
+
+        // PROCESS when ready and both match (blank push.uid allowed)
+        assertEquals(PushClass.PROCESS, SyncWorker.classifyPush(true, "u1", "c1", "", "c1"))
+        assertEquals(PushClass.PROCESS, SyncWorker.classifyPush(true, "u1", "c1", "u1", "c1"))
+    }
 }

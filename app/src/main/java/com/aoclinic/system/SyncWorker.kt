@@ -52,28 +52,38 @@ class SyncWorker @AssistedInject constructor(
             return Result.retry()
         }
 
+        val session = sessionManager.session.value as? ClinicSession
+        val sessionReady = session != null && session.isAuthorized
+        val currentUid = if (sessionReady) session.uid else FirebaseAuth.getInstance().currentUser?.uid
+        val activeClinicId = if (sessionReady) session.activeClinicId else null
+
+        if (!sessionReady || activeClinicId.isNullOrBlank() || currentUid.isNullOrBlank()) {
+            Log.w("SyncWorker", "Session not ready or clinic blank or uid null. Exiting with Result.retry()")
+            return Result.retry()
+        }
+
         val pending = pendingPushDao.getProcessablePushes()
         if (pending.isEmpty()) return Result.success()
 
         Log.d("SyncWorker", "Retrying ${pending.size} processable pending pushes in background")
         var hasFailures = false
 
-        val session = sessionManager.session.value as? ClinicSession
-        val currentUid = if (session != null && session.isAuthorized) session.uid else FirebaseAuth.getInstance().currentUser?.uid
-        val activeClinicId = if (session != null && session.isAuthorized) session.activeClinicId else null
-
         pending.forEach { push ->
             try {
-                // Security check: verify outbox intent belongs to current authenticated session and clinic
-                if (currentUid == null || (push.uid.isNotBlank() && push.uid != currentUid)) {
-                    Log.w("SyncWorker", "Security violation or stale session: push uid '${push.uid}' does not match current uid '$currentUid'. Marking AUTHORIZATION_BLOCKED.")
-                    pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
-                    return@forEach
-                }
-                if (activeClinicId.isNullOrBlank() || push.clinicId != activeClinicId) {
-                    Log.w("SyncWorker", "Stale tenant outbox intent: push clinic '${push.clinicId}' does not match active clinic '$activeClinicId'. Marking AUTHORIZATION_BLOCKED.")
-                    pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
-                    return@forEach
+                val classification = classifyPush(sessionReady, currentUid, activeClinicId, push.uid, push.clinicId)
+                when (classification) {
+                    PushClass.WAIT -> {
+                        return@forEach
+                    }
+                    PushClass.BLOCK -> {
+                        Log.w("SyncWorker", "Security violation or stale intent: push uid '${push.uid}' / clinic '${push.clinicId}' does not match current session. Marking AUTHORIZATION_BLOCKED.")
+                        pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
+                        hasFailures = true
+                        return@forEach
+                    }
+                    PushClass.PROCESS -> {
+                        // proceed
+                    }
                 }
 
                 if (push.isDelete) {
@@ -242,5 +252,46 @@ class SyncWorker @AssistedInject constructor(
                 request
             )
         }
+
+        fun kick(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val request = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "sync_push_now",
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request
+            )
+        }
+
+        fun classifyPush(
+            sessionReady: Boolean,
+            currentUid: String?,
+            activeClinicId: String?,
+            pushUid: String,
+            pushClinicId: String
+        ): PushClass {
+            if (!sessionReady || currentUid.isNullOrBlank() || activeClinicId.isNullOrBlank()) {
+                return PushClass.WAIT
+            }
+            if (pushClinicId.isNotBlank() && pushClinicId != activeClinicId) {
+                return PushClass.BLOCK
+            }
+            if (pushUid.isNotBlank() && pushUid != currentUid) {
+                return PushClass.BLOCK
+            }
+            return PushClass.PROCESS
+        }
     }
+}
+
+enum class PushClass {
+    PROCESS,
+    WAIT,
+    BLOCK
 }

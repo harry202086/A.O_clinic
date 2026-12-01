@@ -49,6 +49,7 @@ enum class SyncStatus {
     NO_INTERNET     
 }
 
+@OptIn(FlowPreview::class)
 @Singleton
 class SyncManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -184,6 +185,19 @@ class SyncManager @Inject constructor(
                     updateStatus(SyncStatus.NO_INTERNET)
                 }
             }
+        }
+
+        // 3. Outbox pending push kick trigger
+        applicationScope.launch {
+            pendingPushDao.countPendingFlow()
+                .debounce(1500L)
+                .distinctUntilChanged()
+                .collect { count ->
+                    if (count > 0 && isOnline && !currentActiveClinicId.isNullOrBlank() && !isRestoreQuiesced.get()) {
+                        Log.i("SyncManager", "Pending push count is $count (> 0). Kicking SyncWorker.")
+                        SyncWorker.kick(context)
+                    }
+                }
         }
     }
 
