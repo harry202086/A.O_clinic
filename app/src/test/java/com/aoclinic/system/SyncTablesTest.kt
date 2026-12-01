@@ -58,4 +58,29 @@ class SyncTablesTest {
             assertEquals(SyncPolicy.VERSION_WINS, SyncTables.POLICY[col])
         }
     }
+
+    @Test
+    fun testCollectionsForRoles() {
+        // (a) collectionsFor(OWNER) and SPECIALIST == COLLECTIONS
+        assertEquals(SyncTables.COLLECTIONS, SyncTables.collectionsFor(UserRole.OWNER))
+        assertEquals(SyncTables.COLLECTIONS, SyncTables.collectionsFor(UserRole.SPECIALIST))
+
+        // (b) ASSISTANT and RECEPTION return exactly the 7 names, all contained in COLLECTIONS
+        val assistantCols = SyncTables.collectionsFor(UserRole.ASSISTANT)
+        val receptionCols = SyncTables.collectionsFor(UserRole.RECEPTION)
+        assertEquals(7, assistantCols.size)
+        assertEquals(7, receptionCols.size)
+        assertEquals(SyncTables.ASSISTANT_READABLE, assistantCols.toSet())
+        assertEquals(SyncTables.ASSISTANT_READABLE, receptionCols.toSet())
+        assertTrue(SyncTables.COLLECTIONS.containsAll(assistantCols))
+        assertTrue(SyncTables.COLLECTIONS.containsAll(receptionCols))
+
+        // (c) NONE is empty
+        assertTrue(SyncTables.collectionsFor(UserRole.NONE).isEmpty())
+
+        // (d) every name in ASSISTANT_READABLE exists in COLLECTIONS
+        for (name in SyncTables.ASSISTANT_READABLE) {
+            assertTrue(SyncTables.COLLECTIONS.contains(name))
+        }
+    }
 }

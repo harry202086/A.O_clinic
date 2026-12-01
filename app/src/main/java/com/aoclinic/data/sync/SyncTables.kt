@@ -1,5 +1,7 @@
 package com.aoclinic.data.sync
 
+import com.aoclinic.system.UserRole
+
 enum class SyncPolicy {
     APPEND_ONLY,
     VERSION_WINS
@@ -22,6 +24,14 @@ object SyncTables {
         "patient_risks", "patient_risk_history",
         "patient_surgical_history", "patient_surgical_history_history"
     )
+
+    val ASSISTANT_READABLE: Set<String> = setOf("patients","appointments","visits","lab_orders","media","memos","ledger_entries")
+
+    fun collectionsFor(role: UserRole): List<String> = when (role) {
+        UserRole.OWNER, UserRole.SPECIALIST -> COLLECTIONS
+        UserRole.ASSISTANT, UserRole.RECEPTION -> COLLECTIONS.filter { it in ASSISTANT_READABLE }
+        UserRole.NONE -> emptyList()
+    }
 
     val POLICY: Map<String, SyncPolicy> = COLLECTIONS.associateWith { name ->
         when (name) {

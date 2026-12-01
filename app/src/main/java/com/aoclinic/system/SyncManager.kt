@@ -13,6 +13,7 @@ import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.data.repo.PriceListRepository
 import com.aoclinic.data.repo.ToothRecordRepository
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -152,7 +153,7 @@ class SyncManager @Inject constructor(
                     
                     currentActiveClinicId = newClinicId
                     currentActiveUid = newUid
-                    setupClinicListeners(newClinicId)
+                    setupClinicListeners(newClinicId, session.role)
                     
                     // Trigger outbox sync once session is authorized
                     if (isOnline && !isRestoreQuiesced.get()) {
@@ -232,18 +233,26 @@ class SyncManager @Inject constructor(
         "patient_surgical_history_history" to ::applyRemotePatientSurgicalHistoryHistory
     )
 
-    private fun setupClinicListeners(clinicId: String) {
+    private fun setupClinicListeners(clinicId: String, role: UserRole) {
         if (isRestoreQuiesced.get()) return
         teardownClinicSync()
         
         Log.i("SyncManager", "Registering listeners for clinicId='$clinicId'")
 
-        val collections = SyncTables.COLLECTIONS
+        val collections = SyncTables.collectionsFor(role)
+        Log.i("SyncManager", "Listening to ${collections.size} of 33 collections for role $role")
 
         collections.forEach { collectionName ->
             val listener = db.collection("clinics").document(clinicId).collection(collectionName)
                 .addSnapshotListener { snapshots, e ->
                     if (e != null) {
+                        val isPermissionDenied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                                                 e.message?.contains("PERMISSION_DENIED") == true ||
+                                                 e.message?.contains("permission-denied") == true
+                        if (isPermissionDenied) {
+                            Log.w("SyncManager", "Permission denied for $collectionName: ${e.message}")
+                            return@addSnapshotListener
+                        }
                         Log.e("SyncManager", "Listener failed for $collectionName: ${e.message}", e)
                         if (isOnline) updateStatus(SyncStatus.FIREBASE_ERROR)
                         return@addSnapshotListener
