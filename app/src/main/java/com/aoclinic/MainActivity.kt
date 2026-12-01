@@ -58,6 +58,10 @@ import com.aoclinic.ui.screens.LockScreen
 import com.aoclinic.ui.screens.ClinicOnboardingScreen
 import com.aoclinic.ui.screens.EmailVerificationScreen
 import com.aoclinic.ui.theme.*
+import com.aoclinic.data.sync.SyncUiState
+import com.aoclinic.system.SyncStatus
+import com.aoclinic.ui.components.SyncStatusBanner
+import com.aoclinic.ui.components.toIndicator
 import com.aoclinic.ui.components.FloatingGlassNav
 import com.aoclinic.ui.components.AppDrawer
 import com.aoclinic.ui.components.GlobalLoadingState
@@ -80,7 +84,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
     @Inject lateinit var security: SecurityManager
     @Inject lateinit var auth: AuthManager
-    @Inject lateinit var sync: SyncManager
+    @Inject lateinit var syncManager: com.aoclinic.system.SyncManager
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var legacyMediaMigrator: LegacyMediaMigrator
     @Inject lateinit var backupSecretStore: BackupSecretStore
@@ -289,6 +293,9 @@ class MainActivity : FragmentActivity() {
                                         Routes.FINANCIAL_CENTER
                                     ) || currentRoute?.startsWith(Routes.DAILY_SETTLEMENT) == true)
 
+                                    val syncState by syncManager.uiState.collectAsState(initial = SyncUiState(SyncStatus.SYNCED, 0))
+                                    val indicator = syncState.toIndicator()
+
                                     GlassBackground {
                                         ModalNavigationDrawer(
                                             drawerState = drawerState,
@@ -317,13 +324,18 @@ class MainActivity : FragmentActivity() {
                                                 containerColor = Color.Transparent,
                                                 contentWindowInsets = WindowInsets.systemBars
                                             ) { innerPadding ->
-                                                AppNavGraph(
-                                                    navController = nav,
-                                                    authManager = auth,
-                                                    drawerState = drawerState,
-                                                    setCustomDrawer = { content -> customDrawerContent.value = content },
-                                                    modifier = Modifier.fillMaxSize().padding(innerPadding)
-                                                )
+                                                Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                                    if (indicator != null) {
+                                                        SyncStatusBanner(state = indicator, pendingCount = syncState.pendingCount)
+                                                    }
+                                                    AppNavGraph(
+                                                        navController = nav,
+                                                        authManager = auth,
+                                                        drawerState = drawerState,
+                                                        setCustomDrawer = { content -> customDrawerContent.value = content },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
                                             }
                                         }
                                     }

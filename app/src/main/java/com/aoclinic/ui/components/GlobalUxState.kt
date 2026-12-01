@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aoclinic.data.sync.SyncUiState
+import com.aoclinic.system.SyncStatus
 import com.aoclinic.ui.theme.*
 
 enum class SyncStateIndicator {
@@ -19,11 +21,19 @@ enum class SyncStateIndicator {
     NEEDS_ATTENTION
 }
 
+fun SyncUiState.toIndicator(): SyncStateIndicator? = when {
+    status == SyncStatus.NO_INTERNET -> SyncStateIndicator.SAVED_LOCALLY
+    status == SyncStatus.FIREBASE_ERROR -> SyncStateIndicator.NEEDS_ATTENTION
+    pendingCount > 0 -> SyncStateIndicator.SYNCING
+    else -> null
+}
+
 @Composable
-fun SyncStatusBanner(state: SyncStateIndicator, modifier: Modifier = Modifier) {
+fun SyncStatusBanner(state: SyncStateIndicator, pendingCount: Int = 0, modifier: Modifier = Modifier) {
+    val syncingText = if (pendingCount > 0) "Syncing changes... ($pendingCount pending)" else "Syncing changes..."
     val (bgColor, textColor, text, icon) = when (state) {
         SyncStateIndicator.SAVED_LOCALLY -> Quad(Layer2, TextSecondary, "Saved locally", Icons.Rounded.CloudOff)
-        SyncStateIndicator.SYNCING -> Quad(CyanDim, Cyan, "Syncing changes...", Icons.Rounded.Sync)
+        SyncStateIndicator.SYNCING -> Quad(CyanDim, Cyan, syncingText, Icons.Rounded.Sync)
         SyncStateIndicator.SYNCED -> Quad(GreenDim, Green, "All changes synced", Icons.Rounded.CloudDone)
         SyncStateIndicator.NEEDS_ATTENTION -> Quad(RedDim, Red, "Sync needs attention", Icons.Rounded.Error)
     }

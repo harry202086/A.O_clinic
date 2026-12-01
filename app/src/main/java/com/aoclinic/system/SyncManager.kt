@@ -3,6 +3,7 @@ package com.aoclinic.system
 import com.aoclinic.BuildConfig
 import com.aoclinic.data.db.*
 import com.aoclinic.data.sync.SyncTables
+import com.aoclinic.data.sync.SyncUiState
 import com.aoclinic.data.repo.AppointmentRepository
 import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.ExpenseRepository
@@ -107,11 +108,15 @@ class SyncManager @Inject constructor(
         // No-op or clear collections if needed
     }
 
-    private val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
+    val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
     val syncStatus = _syncStatus.asStateFlow()
     
     val isSynced = _syncStatus.map { it == SyncStatus.SYNCED }
         .stateIn(applicationScope, SharingStarted.Eagerly, true)
+
+    val uiState: Flow<SyncUiState> = combine(syncStatus, pendingPushDao.countPendingFlow()) { s, c ->
+        SyncUiState(s, c)
+    }
 
     private var isOnline = true
 

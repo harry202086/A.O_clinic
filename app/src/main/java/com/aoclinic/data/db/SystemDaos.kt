@@ -59,6 +59,9 @@ interface PendingPushDao {
     @Query("SELECT * FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE') ORDER BY createdAt ASC LIMIT 50")
     suspend fun getProcessablePushes(): List<PendingPushEntity>
 
+    @Query("SELECT COUNT(*) FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE')")
+    fun countPendingFlow(): Flow<Int>
+
     @Query("SELECT * FROM pending_pushes WHERE status = 'AUTHORIZATION_BLOCKED' ORDER BY createdAt ASC")
     suspend fun getAuthorizationBlocked(): List<PendingPushEntity>
 
