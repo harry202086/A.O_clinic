@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.system.UserRole
+import com.aoclinic.domain.MoneyFormat
 import com.aoclinic.domain.displayLabel
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.components.*
@@ -331,7 +332,7 @@ fun SettlementCollectionCard(item: SettlementCollectionItem, onClick: () -> Unit
                 Text(text = "${item.procedureName} • Source: ${item.source.displayLabel()}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = "${item.amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Green, fontWeight = FontWeight.Bold))
+                Text(text = "${MoneyFormat.formatPounds(item.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Green, fontWeight = FontWeight.Bold))
                 Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(item.date)), style = MonoStyle.copy(fontSize = 9.sp), color = TextSecondary)
             }
         }
@@ -354,7 +355,7 @@ fun SettlementExpenseCard(exp: SettlementExpenseItem) {
                 Text(text = exp.description, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = "${exp.amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Red, fontWeight = FontWeight.Bold))
+                Text(text = "${MoneyFormat.formatPounds(exp.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Red, fontWeight = FontWeight.Bold))
                 Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(exp.date)), style = MonoStyle.copy(fontSize = 9.sp), color = TextSecondary)
             }
         }
@@ -364,9 +365,9 @@ fun SettlementExpenseCard(exp: SettlementExpenseItem) {
 @Composable
 fun SettlementAdjustmentCard(adj: SettlementAdjustmentItem) {
     val (label, amountText, color) = when (adj.type) {
-        "REFUND" -> Triple("Cash refund", "-${adj.amount.toInt()} EGP", Red)
-        "REVERSAL" -> Triple("Cancelled charge (no cash)", "${adj.amount.toInt()} EGP", TextSecondary)
-        else -> Triple(adj.type, "${adj.amount.toInt()} EGP", Gold)
+        "REFUND" -> Triple("Cash refund", "-${MoneyFormat.formatPounds(adj.amount)} EGP", Red)
+        "REVERSAL" -> Triple("Cancelled charge (no cash)", "${MoneyFormat.formatPounds(adj.amount)} EGP", TextSecondary)
+        else -> Triple(adj.type, "${MoneyFormat.formatPounds(adj.amount)} EGP", Gold)
     }
     AOClinicCard(containerColor = Layer1) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -388,7 +389,7 @@ fun SettlementWalletCard(w: SettlementWalletItem) {
             Column(Modifier.weight(1f)) {
                 Text(text = "Wallet ${w.type}: ${w.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Cyan)
             }
-            Text(text = "${w.amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 14.sp, color = Cyan, fontWeight = FontWeight.Bold))
+            Text(text = "${MoneyFormat.formatPounds(w.amount)} EGP", style = MonoStyle.copy(fontSize = 14.sp, color = Cyan, fontWeight = FontWeight.Bold))
         }
     }
 }
