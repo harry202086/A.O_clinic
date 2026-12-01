@@ -199,4 +199,29 @@ class SyncWorkerCanonicalOutboxTest {
         coVerify(exactly = 1) { syncManager.pushPatientSurgicalHistoryHistory(entity, "clinic-A") }
         coVerify(exactly = 1) { pendingPushDao.delete("p-surg-h1") }
     }
+
+    @Test
+    fun testUnknownCollectionBecomesPermanentFailure() = runBlocking {
+        val push = PendingPushEntity(id = "p-unk-1", uid = "doc-1", collection = "unknown_collection", documentId = "UNK_1", clinicId = "clinic-A")
+        coEvery { pendingPushDao.getProcessablePushes() } returns listOf(push)
+
+        val result = syncWorker.doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        coVerify(exactly = 1) { pendingPushDao.updateStatus("p-unk-1", PendingPushStatus.PERMANENT_FAILURE) }
+        coVerify(exactly = 0) { pendingPushDao.delete(any()) }
+    }
+
+    @Test
+    fun testMissingEntityBecomesPermanentFailure() = runBlocking {
+        val push = PendingPushEntity(id = "p-pat-1", uid = "doc-1", collection = "patients", documentId = "PAT_MISSING", clinicId = "clinic-A")
+        coEvery { pendingPushDao.getProcessablePushes() } returns listOf(push)
+        coEvery { patientRepo.getPatientByIdOnce("PAT_MISSING") } returns null
+
+        val result = syncWorker.doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        coVerify(exactly = 1) { pendingPushDao.updateStatus("p-pat-1", PendingPushStatus.PERMANENT_FAILURE) }
+        coVerify(exactly = 0) { pendingPushDao.delete(any()) }
+    }
 }

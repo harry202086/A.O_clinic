@@ -107,6 +107,7 @@ class TransactionCoordinatorTest {
         assertTrue(result2 is CoordinationResult.IdempotentReplay)
         coVerify(exactly = 1) { ledgerEngine.chargeForProcedure(any(), any(), any(), 150.0, 20.0, any(), any(), any(), any()) }
         coVerify(exactly = 0) { ledgerDao.upsert(any()) }
+        coVerify(exactly = 0) { pendingPushDao.insert(any()) }
     }
 
     @Test
@@ -156,6 +157,7 @@ class TransactionCoordinatorTest {
         assertTrue(result is CoordinationResult.Success)
         coVerify(exactly = 0) { ledgerEngine.chargeForProcedure(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { ledgerDao.upsert(any()) }
+        coVerify(exactly = 0) { pendingPushDao.insert(any()) }
     }
 
     @Test

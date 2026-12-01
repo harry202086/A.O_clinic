@@ -110,20 +110,6 @@ class TransactionCoordinator @Inject constructor(
             )
         )
 
-        val currentUid = authManager.currentUid ?: ""
-
-        val payload = mapOf("procedureId" to procedureId, "visitId" to visitId, "cost" to cost.toString(), "operationId" to operationId)
-        db.pendingPushDao().insert(
-            PendingPushEntity(
-                id = "PUSH_$operationId",
-                uid = currentUid,
-                collection = "clinical_procedures",
-                documentId = procedureId,
-                dataJson = json.encodeToString(payload),
-                clinicId = activeClinicId,
-                createdAt = timestamp
-            )
-        )
 
         CoordinationResult.Success(operationId)
     } as CoordinationResult
@@ -182,20 +168,6 @@ class TransactionCoordinator @Inject constructor(
             )
         )
 
-        val currentUid = authManager.currentUid ?: ""
-
-        val payload = mapOf("procedureId" to procedureId, "lifecycle" to "COMPLETED", "operationId" to operationId)
-        db.pendingPushDao().insert(
-            PendingPushEntity(
-                id = "PUSH_$operationId",
-                uid = currentUid,
-                collection = "clinical_procedures",
-                documentId = procedureId,
-                dataJson = json.encodeToString(payload),
-                clinicId = activeClinicId,
-                createdAt = timestamp
-            )
-        )
 
         CoordinationResult.Success(operationId)
     } as CoordinationResult
@@ -332,19 +304,6 @@ class TransactionCoordinator @Inject constructor(
                         )
                     )
 
-                    val currentUid = authManager.currentUid ?: ""
-                    val payload = mapOf("procedureId" to procId, "lifecycle" to targetLifecycle.name, "operationId" to operationId)
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = "PUSH_${operationId}_$procId",
-                            uid = currentUid,
-                            collection = "clinical_procedures",
-                            documentId = procId,
-                            dataJson = json.encodeToString(payload),
-                            clinicId = activeClinicId,
-                            createdAt = timestamp
-                        )
-                    )
                 }
 
                 CoordinationResult.Success(operationId)
@@ -453,19 +412,6 @@ class TransactionCoordinator @Inject constructor(
             )
         )
 
-        val currentUid = authManager.currentUid ?: ""
-        val payload = mapOf("procedureId" to procedureId, "lifecycle" to "ACTIVE", "operationId" to operationId)
-        db.pendingPushDao().insert(
-            PendingPushEntity(
-                id = "PUSH_$operationId",
-                uid = currentUid,
-                collection = "clinical_procedures",
-                documentId = procedureId,
-                dataJson = json.encodeToString(payload),
-                clinicId = activeClinicId,
-                createdAt = timestamp
-            )
-        )
 
         CoordinationResult.Success(operationId)
     } as CoordinationResult

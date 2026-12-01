@@ -121,11 +121,17 @@ class SyncWorker @AssistedInject constructor(
                         "patient_risk_history" -> entity = dbInstance.patientRiskDao().getHistoryByIdOnce(push.clinicId, push.documentId)
                         "patient_surgical_history" -> entity = dbInstance.patientSurgicalHistoryDao().getByIdOnce(push.clinicId, push.documentId)
                         "patient_surgical_history_history" -> entity = dbInstance.patientSurgicalHistoryDao().getHistoryByIdOnce(push.clinicId, push.documentId)
+                        else -> {
+                            Log.w("SyncWorker", "Unsupported collection for push ${push.collection}/${push.documentId}. Marking PERMANENT_FAILURE.")
+                            pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
+                            return@forEach
+                        }
                     }
 
                     if (entity == null) {
-                        Log.w("SyncWorker", "Local entity not found for non-delete push: ${push.collection}/${push.documentId}. Retaining intent to prevent data loss.")
-                        hasFailures = true
+                        Log.w("SyncWorker", "Local entity no longer exists for ${push.collection}/${push.documentId}. Parking for review.")
+                        pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
+                        return@forEach
                     } else {
                         val targetClinic = push.clinicId.ifBlank { null }
                         when (push.collection) {
