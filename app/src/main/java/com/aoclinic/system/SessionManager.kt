@@ -91,8 +91,10 @@ fun classifyError(e: Throwable): ErrorKind {
         return when (e.code) {
             FirebaseFirestoreException.Code.PERMISSION_DENIED -> ErrorKind.PERMISSION_DENIED
             FirebaseFirestoreException.Code.UNAVAILABLE,
-            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> ErrorKind.TRANSIENT
-            else -> ErrorKind.TRANSIENT
+            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+            FirebaseFirestoreException.Code.ABORTED,
+            FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> ErrorKind.TRANSIENT
+            else -> ErrorKind.OTHER
         }
     }
     if (e is IOException || e is java.net.SocketTimeoutException || e is java.net.UnknownHostException) {
@@ -361,11 +363,7 @@ class SessionManager @Inject constructor(
                 }
 
                 if (candidates.isEmpty()) {
-                    val cached = loadSessionCache()
                     val firebaseUser = auth.currentUser
-                    if (cached != null && cached.uid == uid && firebaseUser != null && classifyError(Exception("no candidates")) == ErrorKind.TRANSIENT) {
-                        // If offline/transient and cached exists, use cache
-                    }
                     if (firebaseUser != null && !firebaseUser.isEmailVerified) {
                         Log.i("SessionManager", "Email unverified and no clinics for uid=$uid, routing to EMAIL_VERIFICATION_REQUIRED")
                         updateState(
