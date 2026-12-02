@@ -157,7 +157,7 @@ fun AppDrawer(
                     if (userRole == UserRole.OWNER) {
                         GlassyNavigationItem(
                             item = DrawerItemData(
-                                label = if (isArabic) "حالة المزامنة" else "Sync status",
+                                label = "Sync status",
                                 icon = Icons.Rounded.CloudSync,
                                 route = Routes.SYNC_REVIEW,
                                 badgeText = badgeText

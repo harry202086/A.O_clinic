@@ -124,4 +124,11 @@ class SyncTablesTest {
         val six = setOf("f", "e", "d", "c", "b", "a")
         assertEquals("Not allowed to read: a, b, c, d, e +1 more", SyncTables.deniedMessage(six))
     }
+
+    @Test
+    fun testFriendlyName() {
+        assertEquals("Patients", SyncTables.friendlyName("patients"))
+        assertEquals("Appointments", SyncTables.friendlyName("appointments"))
+        assertEquals("some_unknown", SyncTables.friendlyName("some_unknown"))
+    }
 }

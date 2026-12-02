@@ -40,7 +40,6 @@ object Routes {
     const val PRICE_LIST = "price_list"
     const val DEBT_DETAILS = "debt_details"
     const val SYNC_REVIEW = "sync_review"
-    const val SYNC_CONFLICTS = "sync_conflicts"
     const val ARCHIVED_PATIENTS = "archived_patients"
 
     fun procedureWorkspace(visitId: String, tooth: Int, type: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {

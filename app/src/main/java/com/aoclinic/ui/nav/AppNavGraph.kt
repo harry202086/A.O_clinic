@@ -443,13 +443,8 @@ fun AppNavGraph(
 
         composable(Routes.SYNC_REVIEW) {
             SyncReviewScreen(
-                onBack = { navController.popBackStack() },
-                onNavigateToConflicts = { navController.navigate(Routes.SYNC_CONFLICTS) }
+                onBack = { navController.popBackStack() }
             )
-        }
-
-        composable(Routes.SYNC_CONFLICTS) {
-            ConflictsScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Routes.ARCHIVED_PATIENTS) {

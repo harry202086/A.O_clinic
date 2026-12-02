@@ -74,4 +74,10 @@ object SyncTables {
             "Not allowed to read: $first5 +$extra more"
         }
     }
+
+    fun friendlyName(collection: String): String = when (collection) {
+        "patients" -> "Patients"
+        "appointments" -> "Appointments"
+        else -> collection
+    }
 }
