@@ -17,6 +17,7 @@ import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -30,6 +31,7 @@ import org.robolectric.annotation.Config
 class SyncConflictAndVersionTest {
 
     private lateinit var db: AppDatabase
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val sessionManager = mockk<SessionManager>(relaxed = true)
     private val syncManager = mockk<SyncManager>(relaxed = true)
     private val patientRepo = mockk<com.aoclinic.data.repo.PatientRepository>(relaxed = true)
@@ -563,7 +565,7 @@ class SyncConflictAndVersionTest {
     }
 
     @Test
-    fun testPatientArchiveProtectionAndConflicts() = runBlocking {
+    fun testPatientArchiveProtectionArchivedLocalOlderRemote() = runBlocking {
         val syncManagerInst = SyncManager(
             ApplicationProvider.getApplicationContext(),
             mockk(relaxed = true), sessionManager, mockk(relaxed = true),
@@ -573,75 +575,164 @@ class SyncConflictAndVersionTest {
             priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
         )
 
-        // 1. Archived local (v3, isDeleted = true) + older remote (v2, deleted = false) -> local stays archived, no conflict row
-        val localArchived = PatientEntity(id = "PAT_PULL_1", clinicId = "clinic-A", name = "John", version = 3L, isDeleted = true, updatedAt = 1000L)
+        val patientId = "PAT_testPatientArchiveProtectionArchivedLocalOlderRemote"
+        // Archived local (v3, isDeleted = true) + older remote (v2, deleted = false) -> local stays archived, no conflict row
+        val localArchived = PatientEntity(id = patientId, clinicId = "clinic-A", name = "John", version = 3L, isDeleted = true, updatedAt = 1000L)
         db.patientDao().upsert(localArchived)
 
         val remoteOlderDoc = mockk<DocumentSnapshot>(relaxed = true)
         val remoteOlder = localArchived.copy(name = "John Remote", version = 2L, isDeleted = false, updatedAt = 500L)
         every { remoteOlderDoc.toObject(PatientEntity::class.java) } returns remoteOlder
-        every { remoteOlderDoc.id } returns "PAT_PULL_1"
+        every { remoteOlderDoc.id } returns patientId
 
-        syncManagerInst.applyRemotePatients(remoteOlderDoc, "PAT_PULL_1", "clinic-A")
+        syncManagerInst.applyRemotePatients(remoteOlderDoc, patientId, "clinic-A")
 
-        val fetched1 = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_PULL_1")
+        val fetched1 = db.patientDao().getAnyByIdOnce("clinic-A", patientId)
         assertNotNull(fetched1)
         assertTrue(fetched1!!.isDeleted)
         assertEquals(3L, fetched1.version)
-        val conflicts1 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
-        assertTrue(conflicts1.isEmpty())
+        val conflictForDoc = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", patientId, 3L, 2L)
+        assertNull(conflictForDoc)
+    }
 
-        // 2. Equal version with different name -> one conflict row, deduped on a second call
-        val localEqual = PatientEntity(id = "PAT_PULL_2", clinicId = "clinic-A", name = "Local Name", version = 2L, updatedAt = 1000L)
+    @Test
+    fun testPatientEqualVersionConflictAndDedupe() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val patientId = "PAT_testPatientEqualVersionConflictAndDedupe"
+        // Equal version with different name -> one conflict row, deduped on a second call
+        val localEqual = PatientEntity(id = patientId, clinicId = "clinic-A", name = "Local Name", version = 2L, updatedAt = 1000L)
         db.patientDao().upsert(localEqual)
 
         val remoteEqualDoc = mockk<DocumentSnapshot>(relaxed = true)
         val remoteEqual = localEqual.copy(name = "Remote Name", version = 2L, updatedAt = 1100L)
         every { remoteEqualDoc.toObject(PatientEntity::class.java) } returns remoteEqual
-        every { remoteEqualDoc.id } returns "PAT_PULL_2"
+        every { remoteEqualDoc.id } returns patientId
 
-        syncManagerInst.applyRemotePatients(remoteEqualDoc, "PAT_PULL_2", "clinic-A")
-        val conflicts2 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
+        syncManagerInst.applyRemotePatients(remoteEqualDoc, patientId, "clinic-A")
+        val conflicts1 = db.syncConflictDao().unresolvedFlow("clinic-A").first().filter { it.docId == patientId }
+        assertEquals(1, conflicts1.size)
+
+        // Second call -> deduped (still 1 conflict for this docId)
+        syncManagerInst.applyRemotePatients(remoteEqualDoc, patientId, "clinic-A")
+        val conflicts2 = db.syncConflictDao().unresolvedFlow("clinic-A").first().filter { it.docId == patientId }
         assertEquals(1, conflicts2.size)
+    }
 
-        // Second call -> deduped (still 1 conflict)
-        syncManagerInst.applyRemotePatients(remoteEqualDoc, "PAT_PULL_2", "clinic-A")
-        val conflicts3 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
-        assertEquals(1, conflicts3.size)
+    @Test
+    fun testPatientRemoteHigherVersionApplied() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
 
-        // 3. Remote higher version, no pending -> applied, no conflict
-        val localHigher = PatientEntity(id = "PAT_PULL_3", clinicId = "clinic-A", name = "Local", version = 1L, updatedAt = 1000L)
+        val patientId = "PAT_testPatientRemoteHigherVersionApplied"
+        // Remote higher version, no pending -> applied, no conflict
+        val localHigher = PatientEntity(id = patientId, clinicId = "clinic-A", name = "Local", version = 1L, updatedAt = 1000L)
         db.patientDao().upsert(localHigher)
 
         val remoteHigherDoc = mockk<DocumentSnapshot>(relaxed = true)
         val remoteHigher = localHigher.copy(name = "Remote New", version = 2L, updatedAt = 1200L)
         every { remoteHigherDoc.toObject(PatientEntity::class.java) } returns remoteHigher
-        every { remoteHigherDoc.id } returns "PAT_PULL_3"
+        every { remoteHigherDoc.id } returns patientId
 
-        syncManagerInst.applyRemotePatients(remoteHigherDoc, "PAT_PULL_3", "clinic-A")
-        val fetchedHigher = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_PULL_3")
+        syncManagerInst.applyRemotePatients(remoteHigherDoc, patientId, "clinic-A")
+        val fetchedHigher = db.patientDao().getAnyByIdOnce("clinic-A", patientId)
         assertNotNull(fetchedHigher)
         assertEquals("Remote New", fetchedHigher!!.name)
         assertEquals(2L, fetchedHigher.version)
-        val unresolvedAfterHigher = db.syncConflictDao().unresolvedFlow("clinic-A").first()
-        assertEquals(1, unresolvedAfterHigher.size) // only PAT_PULL_2 conflict remains
+        val conflictForDoc = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", patientId, 1L, 2L)
+        assertNull(conflictForDoc)
+    }
 
-        // 4. Local pending outbox + remote different -> conflict
-        val localPending = PatientEntity(id = "PAT_PULL_4", clinicId = "clinic-A", name = "Pending Local", version = 2L, updatedAt = 1000L)
+    @Test
+    fun testPatientLocalPendingOutboxConflict() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val patientId = "PAT_testPatientLocalPendingOutboxConflict"
+        // Local pending outbox + remote different -> conflict
+        val localPending = PatientEntity(id = patientId, clinicId = "clinic-A", name = "Pending Local", version = 2L, updatedAt = 1000L)
         db.patientDao().upsert(localPending)
-        db.pendingPushDao().insert(PendingPushEntity(id = "PAT_PULL_4", collection = "patients", documentId = "PAT_PULL_4", clinicId = "clinic-A", isDelete = false))
+        db.pendingPushDao().insert(PendingPushEntity(id = patientId, collection = "patients", documentId = patientId, clinicId = "clinic-A", isDelete = false))
 
         val remotePendingDoc = mockk<DocumentSnapshot>(relaxed = true)
         val remotePending = localPending.copy(name = "Remote Diff", version = 2L, updatedAt = 1100L)
         every { remotePendingDoc.toObject(PatientEntity::class.java) } returns remotePending
-        every { remotePendingDoc.id } returns "PAT_PULL_4"
+        every { remotePendingDoc.id } returns patientId
 
-        syncManagerInst.applyRemotePatients(remotePendingDoc, "PAT_PULL_4", "clinic-A")
-        val unresolvedAfterPending = db.syncConflictDao().unresolvedFlow("clinic-A").first()
-        assertTrue(unresolvedAfterPending.any { it.docId == "PAT_PULL_4" })
+        syncManagerInst.applyRemotePatients(remotePendingDoc, patientId, "clinic-A")
+        val conflictForDoc = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", patientId, 2L, 2L)
+        assertNotNull(conflictForDoc)
+    }
 
-        // 5. Resolver keep mine and keep theirs on a patient conflict -> version max+1 and outbox row for keep mine
-        val conflictToResolve = unresolvedAfterPending.first { it.docId == "PAT_PULL_4" }
+    @Test
+    fun testPatientResolverKeepMineAndKeepTheirs() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val patientIdMine = "PAT_testPatientResolverKeepMineAndKeepTheirs_MINE"
+        val patientIdTheirs = "PAT_testPatientResolverKeepMineAndKeepTheirs_THEIRS"
+
+        // Resolver keep mine and keep theirs on a patient conflict -> version max+1 and outbox row for keep mine, and keep theirs
+        val localConflictPatientMine = PatientEntity(id = patientIdMine, clinicId = "clinic-A", name = "Local Mine", version = 2L, updatedAt = 1000L)
+        val remoteConflictPatientMine = localConflictPatientMine.copy(name = "Remote Theirs", version = 2L, updatedAt = 1100L)
+        db.patientDao().upsert(localConflictPatientMine)
+
+        val conflictMine = SyncConflictEntity(
+            id = "CONF_" + patientIdMine,
+            clinicId = "clinic-A",
+            collection = "patients",
+            docId = patientIdMine,
+            localJson = json.encodeToString(localConflictPatientMine),
+            remoteJson = json.encodeToString(remoteConflictPatientMine),
+            localVersion = 2L,
+            remoteVersion = 2L,
+            localUpdatedAt = 1000L,
+            remoteUpdatedAt = 1100L
+        )
+        db.syncConflictDao().insert(conflictMine)
+
+        val localConflictPatientTheirs = PatientEntity(id = patientIdTheirs, clinicId = "clinic-A", name = "Local Mine", version = 2L, updatedAt = 1000L)
+        val remoteConflictPatientTheirs = localConflictPatientTheirs.copy(name = "Remote Theirs", version = 2L, updatedAt = 1100L)
+
+        val conflictTheirs = SyncConflictEntity(
+            id = "CONF_" + patientIdTheirs,
+            clinicId = "clinic-A",
+            collection = "patients",
+            docId = patientIdTheirs,
+            localJson = json.encodeToString(localConflictPatientTheirs),
+            remoteJson = json.encodeToString(remoteConflictPatientTheirs),
+            localVersion = 2L,
+            remoteVersion = 2L,
+            localUpdatedAt = 1000L,
+            remoteUpdatedAt = 1100L
+        )
+        db.syncConflictDao().insert(conflictTheirs)
+
         val patientRepoReal = PatientRepository(
             db = db,
             patientDao = db.patientDao(),
@@ -660,14 +751,23 @@ class SyncConflictAndVersionTest {
         )
         val resolver = ConflictResolver(db, appointmentRepo, patientRepoReal)
 
-        resolver.resolve(conflictToResolve.id, ResolutionChoice.LOCAL)
+        // Test Keep Mine
+        resolver.resolve("CONF_" + patientIdMine, ResolutionChoice.LOCAL)
 
-        val resolvedPatient = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_PULL_4")
-        assertNotNull(resolvedPatient)
-        assertEquals("Pending Local", resolvedPatient!!.name)
-        assertEquals(3L, resolvedPatient.version) // max(2,2)+1 = 3
-        val outboxRow = db.pendingPushDao().getPendingPush("patients", "PAT_PULL_4")
+        val savedLocal = db.patientDao().getAnyByIdOnce("clinic-A", patientIdMine)
+        assertNotNull(savedLocal)
+        assertEquals("Local Mine", savedLocal!!.name)
+        assertEquals(3L, savedLocal.version) // max(2,2)+1 = 3
+        val outboxRow = db.pendingPushDao().getPendingPush("patients", patientIdMine)
         assertNotNull(outboxRow)
         assertFalse(outboxRow!!.isDelete)
+
+        // Test Keep Theirs
+        resolver.resolve("CONF_" + patientIdTheirs, ResolutionChoice.REMOTE)
+
+        val savedRemote = db.patientDao().getAnyByIdOnce("clinic-A", patientIdTheirs)
+        assertNotNull(savedRemote)
+        assertEquals("Remote Theirs", savedRemote!!.name) // Keep-theirs resolver assertion: name = remote name
+        assertEquals(3L, savedRemote.version) // version = max(2,2) + 1 = 3
     }
 }
