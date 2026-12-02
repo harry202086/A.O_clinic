@@ -201,15 +201,19 @@ class PatientRepository @Inject constructor(
             val now = clock.now()
             val userId = syncManager.getCurrentUserUid()
 
-            val ledgerEntries = db.ledgerDao().forPatientOnce(activeClinicId, id)
-            val appointments = appointmentDao.forPatientOnce(activeClinicId, id)
-            val labOrders = labDao.forPatientOnce(id)
+            var ledgerEntries = emptyList<LedgerEntry>()
+            var appointments = emptyList<AppointmentEntity>()
+            var labOrders = emptyList<LabOrderEntity>()
 
             withContext(NonCancellable) {
                 db.withTransaction {
                     visitDao.getByPatientIdOnce(id).forEach { visit ->
                         clinicalRepoLazy.get().deleteVisit(visit.id)
                     }
+
+                    ledgerEntries = db.ledgerDao().forPatientOnce(activeClinicId, id)
+                    appointments = appointmentDao.forPatientOnce(activeClinicId, id)
+                    labOrders = labDao.forPatientOnce(id)
 
                     ledgerEntries.forEach { entry ->
                         val updated = entry.copy(
