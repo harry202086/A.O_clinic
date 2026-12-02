@@ -145,7 +145,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "LAB_ORDER_CREATED",
                         entityType = "LAB_ORDER",
@@ -169,7 +169,7 @@ class LabOrderRepository @Inject constructor(
                         eventType = "CREATED",
                         cycleNumber = 0,
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Lab order created"
                     )
@@ -284,7 +284,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = updated.clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = updated.patientId,
                         action = "LAB_ORDER_EDITED",
                         entityType = "LAB_ORDER",
@@ -319,7 +319,7 @@ class LabOrderRepository @Inject constructor(
                             newValue = newValues,
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "Doctor" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Laboratory identity changed: $oldValues -> $newValues"
                         )
@@ -335,7 +335,7 @@ class LabOrderRepository @Inject constructor(
                             newValue = "WorkType: $workType, Shade: $shade",
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "Doctor" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Post-send revision"
                         )
@@ -386,7 +386,7 @@ class LabOrderRepository @Inject constructor(
                             eventType = "DOCTOR_ACCEPTED",
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "Doctor" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Accepted by Doctor"
                         )
@@ -432,7 +432,7 @@ class LabOrderRepository @Inject constructor(
                             eventType = "DOCTOR_REJECTED",
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "Doctor" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Rejection Reason: $rejectionReason"
                         )
@@ -497,7 +497,7 @@ class LabOrderRepository @Inject constructor(
                             oldValue = "Cycle ${original.remakeCount} (${original.status})",
                             newValue = "Cycle ${updatedOrder.remakeCount} (CREATED)",
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "Doctor" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Remake requested for cycle #${updatedOrder.remakeCount} for LabOrder #${original.id}"
                         )
@@ -518,7 +518,7 @@ class LabOrderRepository @Inject constructor(
                             id = IdGenerator.audit(),
                             clinicId = updatedOrder.clinicId,
                             doctorId = session.uid,
-                            doctorName = session.email.ifBlank { "Doctor" },
+                            doctorName = session.actorName,
                             patientId = updatedOrder.patientId,
                             action = "LAB_REMAKE_CREATED",
                             entityType = "LAB_ORDER",
@@ -592,7 +592,7 @@ class LabOrderRepository @Inject constructor(
                             eventType = mappedStatus,
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "User" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Status set to $mappedStatus"
                         )
@@ -613,7 +613,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = updated.clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "User" },
+                        doctorName = session.actorName,
                         patientId = updated.patientId,
                         action = "LAB_ORDER_STATUS_$mappedStatus",
                         entityType = "LAB_ORDER",
@@ -671,7 +671,7 @@ class LabOrderRepository @Inject constructor(
                             eventType = "SENT",
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "User" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Lab order sent to laboratory"
                         )
@@ -692,7 +692,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = updated.clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "User" },
+                        doctorName = session.actorName,
                         patientId = updated.patientId,
                         action = "LAB_ORDER_SENT",
                         entityType = "LAB_ORDER",
@@ -752,7 +752,7 @@ class LabOrderRepository @Inject constructor(
                             eventType = "RETURNED",
                             cycleNumber = updated.remakeCount,
                             actorId = session.uid,
-                            actorName = session.email.ifBlank { "User" },
+                            actorName = session.actorName,
                             timestamp = now,
                             notes = "Returned to lab. Reason: $returnReason"
                         )
@@ -773,7 +773,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = updated.clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "User" },
+                        doctorName = session.actorName,
                         patientId = updated.patientId,
                         action = "LAB_ORDER_RETURNED",
                         entityType = "LAB_ORDER",
@@ -871,7 +871,7 @@ class LabOrderRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = targetClinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "LAB_FEE_UPDATED",
                         entityType = "LAB_ORDER",

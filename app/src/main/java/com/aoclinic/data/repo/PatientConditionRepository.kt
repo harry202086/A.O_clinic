@@ -80,7 +80,7 @@ class PatientConditionRepository @Inject constructor(
                 notes = notes.trim(),
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
-                actorName = session.email.ifBlank { "Doctor" },
+                actorName = session.actorName,
                 createdAt = now,
                 updatedAt = now,
                 version = 1L,
@@ -108,7 +108,7 @@ class PatientConditionRepository @Inject constructor(
                         provenanceSource = provenanceSource,
                         newValue = "Condition: $conditionName, Status: $clinicalStatus, Verification: $verificationStatus, Rev: $revId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Condition record created",
                         revisionId = revId,
@@ -144,7 +144,7 @@ class PatientConditionRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "PATIENT_CONDITION_CREATED",
                         entityType = "PatientCondition",
@@ -253,7 +253,7 @@ class PatientConditionRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
@@ -271,7 +271,7 @@ class PatientConditionRepository @Inject constructor(
             oldValue = currentStatus,
             newValue = newStatus,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -333,7 +333,7 @@ class PatientConditionRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_CONDITION_$eventType",
                         entityType = "PatientCondition",
@@ -382,7 +382,7 @@ class PatientConditionRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
@@ -400,7 +400,7 @@ class PatientConditionRepository @Inject constructor(
             oldValue = existing.verificationStatus,
             newValue = newVerification,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -462,7 +462,7 @@ class PatientConditionRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_CONDITION_$eventType",
                         entityType = "PatientCondition",
@@ -511,7 +511,7 @@ class PatientConditionRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
@@ -529,7 +529,7 @@ class PatientConditionRepository @Inject constructor(
             oldValue = existing.conditionName,
             newValue = updated.conditionName,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -591,7 +591,7 @@ class PatientConditionRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_CONDITION_$eventType",
                         entityType = "PatientCondition",
@@ -645,7 +645,7 @@ class PatientConditionRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "COND_HIST_${conditionId}_v${updated.version}_${revId.take(6)}"
@@ -663,7 +663,7 @@ class PatientConditionRepository @Inject constructor(
             oldValue = "Conflict resolved",
             newValue = "Resolved via explicit conflict resolution",
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Resolved conflict ID $conflictId",
             revisionId = revId,
@@ -732,7 +732,7 @@ class PatientConditionRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = updated.patientId,
                         action = "PATIENT_CONDITION_CONFLICT_RESOLVED",
                         entityType = "PatientCondition",

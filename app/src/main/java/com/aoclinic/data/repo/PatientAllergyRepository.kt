@@ -76,7 +76,7 @@ class PatientAllergyRepository @Inject constructor(
                 lifecycleState = "ACTIVE",
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
-                actorName = session.email.ifBlank { "Doctor" },
+                actorName = session.actorName,
                 createdAt = now,
                 updatedAt = now,
                 version = 1L,
@@ -99,7 +99,7 @@ class PatientAllergyRepository @Inject constructor(
                         eventType = "CREATED",
                         newValue = "Allergen: $allergen, State: UNVERIFIED, Rev: $revId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Allergy record created"
                     )
@@ -132,7 +132,7 @@ class PatientAllergyRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "PATIENT_ALLERGY_CREATED",
                         entityType = "PatientAllergy",
@@ -224,7 +224,7 @@ class PatientAllergyRepository @Inject constructor(
                         oldValue = "Allergen: ${existing.allergen}, Type: ${existing.allergyType}, Severity: ${existing.severity}, Rev: ${existing.revisionId}",
                         newValue = "Allergen: $allergen, Type: $allergyType, Severity: $severity, Rev: $newRevId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Allergy details updated"
                     )
@@ -257,7 +257,7 @@ class PatientAllergyRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_ALLERGY_MODIFIED",
                         entityType = "PatientAllergy",
@@ -364,7 +364,7 @@ class PatientAllergyRepository @Inject constructor(
                         oldValue = "Conflict resolved from ${conflict.id}",
                         newValue = "Resolved Allergen: $chosenAllergen, Rev: $newRevId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Conflict resolved by clinician"
                     )
@@ -397,7 +397,7 @@ class PatientAllergyRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_ALLERGY_CONFLICT_RESOLVED",
                         entityType = "PatientAllergy",
@@ -488,7 +488,7 @@ class PatientAllergyRepository @Inject constructor(
                         oldValue = "State: ${existing.verificationState}/${existing.lifecycleState}, Rev: ${existing.revisionId}",
                         newValue = "State: ${updated.verificationState}/${updated.lifecycleState}, Rev: $newRevId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = notes
                     )
@@ -521,7 +521,7 @@ class PatientAllergyRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = existing.patientId,
                         action = "PATIENT_ALLERGY_$eventType",
                         entityType = "PatientAllergy",

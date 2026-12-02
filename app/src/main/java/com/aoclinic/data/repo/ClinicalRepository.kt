@@ -572,7 +572,7 @@ class ClinicalRepository @Inject constructor(
                     val snapshotJson = ProcedureSerializer.serializeClinicalSnapshot(details)
                     val existingSessions = details.sessions.toMutableList()
                     val existingSession = existingSessions.firstOrNull { it.visitId == visitObj.id }
-                    val currentDocName = session.email.ifBlank { "Doctor" }
+                    val currentDocName = session.actorName
                     val effectiveDoctorId = doctorId.ifBlank { session.uid }
                     val incomingNotes = procedureNotes.ifBlank { "Clinical work performed" }
 
@@ -641,7 +641,7 @@ class ClinicalRepository @Inject constructor(
                         groupId = if (isEdit) existingRecord?.groupId else groupId,
                         objectiveId = existingRecord?.objectiveId,
                         doctorId = doctorId,
-                        doctorName = if (existingRecord?.doctorName.orEmpty().isNotBlank()) existingRecord!!.doctorName else session.email.ifBlank { "Doctor" },
+                        doctorName = if (existingRecord?.doctorName.orEmpty().isNotBlank()) existingRecord!!.doctorName else session.actorName,
                         doctorShareAmount = 0.0,
                         logicalClock = logicalClockProvider.nextClock(),
                         sourceDeviceId = syncManager.deviceId
@@ -717,7 +717,7 @@ class ClinicalRepository @Inject constructor(
                             id = "AUD_${now}_${updatedPt.id}",
                             clinicId = clinicId,
                             doctorId = session.uid.ifBlank { doctorId },
-                            doctorName = session.email.ifBlank { "Doctor" },
+                            doctorName = session.actorName,
                             patientId = patientId,
                             action = "TRANSITION_PLANNED_TREATMENT_STATUS_EXECUTED",
                             entityType = "CanonicalPlannedTreatment",
@@ -1145,7 +1145,7 @@ class ClinicalRepository @Inject constructor(
                         id = auditLogId,
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "CHARTED_FINDING",
                         entityType = "Finding",
@@ -1263,7 +1263,7 @@ class ClinicalRepository @Inject constructor(
                         id = auditLogId,
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "CHARTED_CONDITION",
                         entityType = "Condition",

@@ -131,7 +131,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 verificationStatus = verificationStatus,
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
-                actorName = session.email.ifBlank { "Doctor" },
+                actorName = session.actorName,
                 createdAt = now,
                 updatedAt = now,
                 version = 1L,
@@ -159,7 +159,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                         provenanceSource = provenanceSource,
                         newValue = "Procedure: $procedureName, Precision: $datePrecision, Rev: $revId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Surgical history record created",
                         revisionId = revId,
@@ -198,7 +198,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "PATIENT_SURGICAL_HISTORY_CREATED",
                         entityType = "PatientSurgicalHistory",
@@ -275,7 +275,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "SURG_HIST_HIST_${id}_v${updated.version}_${revId.take(6)}"
@@ -293,7 +293,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             oldValue = existing.procedureName,
             newValue = updated.procedureName,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Record corrected",
             revisionId = revId,
@@ -315,7 +315,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     id = IdGenerator.audit(),
                     clinicId = clinicId,
                     doctorId = session.uid,
-                    doctorName = session.email.ifBlank { "Doctor" },
+                    doctorName = session.actorName,
                     patientId = existing.patientId,
                     action = "PATIENT_SURGICAL_HISTORY_CORRECTED",
                     entityType = "PatientSurgicalHistory",
@@ -368,7 +368,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "SURG_HIST_HIST_${id}_v${updated.version}_${revId.take(6)}"
@@ -386,7 +386,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             oldValue = existing.verificationStatus,
             newValue = newVerification,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -408,7 +408,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     id = IdGenerator.audit(),
                     clinicId = clinicId,
                     doctorId = session.uid,
-                    doctorName = session.email.ifBlank { "Doctor" },
+                    doctorName = session.actorName,
                     patientId = existing.patientId,
                     action = "PATIENT_SURGICAL_HISTORY_$eventType",
                     entityType = "PatientSurgicalHistory",
@@ -455,7 +455,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = winningEntity.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "SURG_HIST_HIST_${id}_v${updated.version}_${revId.take(6)}"
@@ -473,7 +473,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             oldValue = "Conflict resolved",
             newValue = "Resolved via explicit conflict resolution",
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Resolved conflict ID $conflictId",
             revisionId = revId,
@@ -502,7 +502,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     id = IdGenerator.audit(),
                     clinicId = clinicId,
                     doctorId = session.uid,
-                    doctorName = session.email.ifBlank { "Doctor" },
+                    doctorName = session.actorName,
                     patientId = updated.patientId,
                     action = "PATIENT_SURGICAL_HISTORY_CONFLICT_RESOLVED",
                     entityType = "PatientSurgicalHistory",

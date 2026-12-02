@@ -129,7 +129,7 @@ class ReportExportManager @Inject constructor(
             } else {
                 caseVisits.forEachIndexed { idx, visit ->
                     val visitProcs = procedures.filter { it.visitId == visit.id }
-                    val docName = visitProcs.firstNotNullOfOrNull { it.doctorName.takeIf { d -> d.isNotBlank() } } ?: "Not recorded"
+                    val docName = displayDoctor(visitProcs.firstNotNullOfOrNull { it.doctorName.takeIf { d -> d.isNotBlank() } }, sessionManager.session.value)
                     caseLines.add("  Session ${idx + 1} — ${df.format(Date(visit.visitDate))}")
                     caseLines.add("    Chief Complaint: ${visit.complaint.ifBlank { "None" }}")
                     caseLines.add("    What was done: ${visitProcs.joinToString(", ") { "${it.procedureType.name} (Tooth #${it.toothNumber})" }.ifBlank { "Clinical encounter" }}")
@@ -145,7 +145,7 @@ class ReportExportManager @Inject constructor(
         if (unlinkedVisits.isNotEmpty()) {
             sections.add(PdfCanvasRenderer.DocumentSection("Independent Clinical Encounters", unlinkedVisits.mapIndexed { idx, visit ->
                 val visitProcs = procedures.filter { it.visitId == visit.id }
-                val docName = visitProcs.firstNotNullOfOrNull { it.doctorName.takeIf { d -> d.isNotBlank() } } ?: "Not recorded"
+                val docName = displayDoctor(visitProcs.firstNotNullOfOrNull { it.doctorName.takeIf { d -> d.isNotBlank() } }, sessionManager.session.value)
                 val procSummary = visitProcs.joinToString(", ") { "${it.procedureType.name} (Tooth #${it.toothNumber})" }.ifBlank { "None" }
                 "Encounter ${idx + 1} — ${df.format(Date(visit.visitDate))}\n  Chief Complaint: ${visit.complaint.ifBlank { "None" }}\n  Procedures: $procSummary\n  Notes: ${visit.notes.ifBlank { "None" }}\n  Treating Doctor: $docName"
             }))
@@ -169,7 +169,7 @@ class ReportExportManager @Inject constructor(
         }))
 
         sections.add(PdfCanvasRenderer.DocumentSection("Authentication & Sign-Off", listOf(
-            "Exported By: ${sessionManager.session.value.email}",
+            "Exported By: ${sessionManager.session.value.actorName}",
             "Timestamp: ${SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.ENGLISH).format(Date())}",
             "Treating Doctor / Specialist Signature: ___________________________"
         )))
@@ -178,7 +178,7 @@ class ReportExportManager @Inject constructor(
             title = "Complete Patient Report: ${patient.name}",
             subtitle = "Period: ${config.period.name}",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             sections = sections,
             headers = emptyList(),
             rows = emptyList()
@@ -240,7 +240,7 @@ class ReportExportManager @Inject constructor(
             title = "Daily Financial Settlement & Reconciliation Report",
             subtitle = "Date: $dateStr",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             sections = sections,
             headers = headers,
             rows = rows
@@ -347,7 +347,7 @@ class ReportExportManager @Inject constructor(
         )))
 
         sections.add(PdfCanvasRenderer.DocumentSection("Authentication & Sign-Off", listOf(
-            "Exported By: ${sessionManager.session.value.email}",
+            "Exported By: ${sessionManager.session.value.actorName}",
             "Timestamp: ${SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.ENGLISH).format(Date())}",
             "Chief Accountant / Management Signature: ___________________________"
         )))
@@ -356,7 +356,7 @@ class ReportExportManager @Inject constructor(
             title = "Accountant Detailed Monthly Financial Report",
             subtitle = "Comprehensive Financial Ledger & Reconciliation",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             sections = sections,
             headers = emptyList(),
             rows = emptyList()
@@ -468,7 +468,7 @@ class ReportExportManager @Inject constructor(
             title = "Expense Breakdown Report",
             subtitle = "Period Itemized Expenses",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             sections = sections,
             headers = headers,
             rows = rows
@@ -512,7 +512,7 @@ class ReportExportManager @Inject constructor(
             title = "Patient Debtors Statement Report",
             subtitle = "Cumulative Current Debt Status",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             sections = sections,
             headers = headers,
             rows = rows
@@ -551,7 +551,7 @@ class ReportExportManager @Inject constructor(
             title = "Lab Orders Status Report",
             subtitle = "Period Orders: ${labs.size}",
             settings = settings,
-            userName = sessionManager.session.value.email,
+            userName = sessionManager.session.value.actorName,
             headers = headers,
             rows = rows
         )

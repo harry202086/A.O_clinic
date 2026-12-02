@@ -153,7 +153,7 @@ class PatientRiskRepository @Inject constructor(
                 notes = notes.trim(),
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
-                actorName = session.email.ifBlank { "Doctor" },
+                actorName = session.actorName,
                 createdAt = now,
                 updatedAt = now,
                 version = 1L,
@@ -181,7 +181,7 @@ class PatientRiskRepository @Inject constructor(
                         provenanceSource = provenanceSource,
                         newValue = "Risk: $riskName, Status: $clinicalStatus, Verification: $verificationStatus, Rev: $revId",
                         actorId = session.uid,
-                        actorName = session.email.ifBlank { "Doctor" },
+                        actorName = session.actorName,
                         timestamp = now,
                         notes = "Risk record created",
                         revisionId = revId,
@@ -217,7 +217,7 @@ class PatientRiskRepository @Inject constructor(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
-                        doctorName = session.email.ifBlank { "Doctor" },
+                        doctorName = session.actorName,
                         patientId = patientId,
                         action = "PATIENT_RISK_CREATED",
                         entityType = "PatientRisk",
@@ -491,12 +491,12 @@ class PatientRiskRepository @Inject constructor(
             clinicalStatus = "CLEARED",
             clearanceDate = now,
             reviewedByActorId = session.uid,
-            reviewedByActorName = session.email.ifBlank { "Doctor" },
+            reviewedByActorName = session.actorName,
             reviewedAt = now,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -514,7 +514,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = "Active derived risk",
             newValue = "Suppressed: $reason",
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Clinician suppressed risk: $reason",
             revisionId = revId,
@@ -529,7 +529,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = existing.patientId,
             action = "PATIENT_RISK_CLINICIAN_SUPPRESSED",
             entityType = "PatientRisk",
@@ -556,12 +556,12 @@ class PatientRiskRepository @Inject constructor(
         val updated = existing.copy(
             verificationStatus = "CONFIRMED",
             reviewedByActorId = session.uid,
-            reviewedByActorName = session.email.ifBlank { "Doctor" },
+            reviewedByActorName = session.actorName,
             reviewedAt = now,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -579,7 +579,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = existing.verificationStatus,
             newValue = "CONFIRMED",
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Clinician confirmed risk",
             revisionId = revId,
@@ -594,7 +594,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = existing.patientId,
             action = "PATIENT_RISK_VERIFIED",
             entityType = "PatientRisk",
@@ -693,7 +693,7 @@ class PatientRiskRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -711,7 +711,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = currentStatus,
             newValue = newStatus,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -726,7 +726,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = existing.patientId,
             action = "PATIENT_RISK_$eventType",
             entityType = "PatientRisk",
@@ -760,7 +760,7 @@ class PatientRiskRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -778,7 +778,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = existing.verificationStatus,
             newValue = newVerification,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -793,7 +793,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = existing.patientId,
             action = "PATIENT_RISK_$eventType",
             entityType = "PatientRisk",
@@ -827,7 +827,7 @@ class PatientRiskRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -845,7 +845,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = existing.riskName,
             newValue = updated.riskName,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = notes,
             revisionId = revId,
@@ -860,7 +860,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = existing.patientId,
             action = "PATIENT_RISK_$eventType",
             entityType = "PatientRisk",
@@ -902,7 +902,7 @@ class PatientRiskRepository @Inject constructor(
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" }
+            actorName = session.actorName
         )
 
         val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
@@ -920,7 +920,7 @@ class PatientRiskRepository @Inject constructor(
             oldValue = "Conflict resolved",
             newValue = "Resolved via explicit conflict resolution",
             actorId = session.uid,
-            actorName = session.email.ifBlank { "Doctor" },
+            actorName = session.actorName,
             timestamp = now,
             notes = "Resolved conflict ID $conflictId",
             revisionId = revId,
@@ -941,7 +941,7 @@ class PatientRiskRepository @Inject constructor(
             id = IdGenerator.audit(),
             clinicId = clinicId,
             doctorId = session.uid,
-            doctorName = session.email.ifBlank { "Doctor" },
+            doctorName = session.actorName,
             patientId = updated.patientId,
             action = "PATIENT_RISK_CONFLICT_RESOLVED",
             entityType = "PatientRisk",

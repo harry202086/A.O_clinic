@@ -117,7 +117,7 @@ class ChartVm @Inject constructor(
             }
 
             val doctorIdVal = sessionManager.session.value.uid.takeIf { it.isNotBlank() } ?: authManager.currentUid ?: ""
-            val doctorNameVal = sessionManager.session.value.email.ifBlank { "Doctor" }
+            val doctorNameVal = sessionManager.session.value.actorName
 
             upsertToothRecordUseCase(
                 ToothRecordEntity(
