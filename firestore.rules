@@ -109,7 +109,7 @@ service cloud.firestore {
     }
 
     match /clinics/{clinicId}/ledger_entries/{documentId} {
-      allow read: if isClinicOwner(clinicId);
+      allow read: if isClinicMember(clinicId);
       // F5d: anyone active can ADD a record
       allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
       // F5d: existing records change only by the owner; a doctor may change a CHARGE;
@@ -366,7 +366,7 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.auth.uid == uid && (
         ( !exists(clinicPath(clinicId))
           && getAfter(clinicPath(clinicId)).data.ownerUid == uid
-          && request.resource.data.keys().hasOnly(['uid','clinicId','role','status','createdAt','updatedAt','createdBy','source'])
+          && request.resource.data.keys().hasOnly(['uid','clinicId','role','status','createdAt','updatedAt','createdBy','source','name','email'])
           && request.resource.data.uid == uid
           && request.resource.data.clinicId == clinicId
           && request.resource.data.role == 'OWNER'
@@ -391,6 +391,11 @@ service cloud.firestore {
         && request.resource.data.role in ['SPECIALIST','ASSISTANT','RECEPTION']
         && request.resource.data.status in ['ACTIVE','SUSPENDED','REVOKED']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','status','updatedAt']);
+      allow update: if isAuthenticated() && request.auth.uid == uid
+        && resource.data.status == 'ACTIVE'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','updatedAt'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 80))
+        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email.lower());
       allow delete: if false;
     }
 

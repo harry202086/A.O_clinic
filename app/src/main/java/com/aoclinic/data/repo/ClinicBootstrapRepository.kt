@@ -29,7 +29,8 @@ class ClinicBootstrapRepository @Inject constructor(
         val currentUser = FirebaseAuth.getInstance().currentUser
             ?: return AppResult.Error(AppError.AuthError("المستخدم غير مسجل دخول"))
         val uid = currentUser.uid
-        val email = currentUser.email ?: ""
+        val email = (currentUser.email ?: "").lowercase()
+        val displayName = currentUser.displayName?.trim() ?: ""
 
         val now = System.currentTimeMillis()
 
@@ -75,7 +76,7 @@ class ClinicBootstrapRepository @Inject constructor(
                 batch.set(clinicRef, clinicMap)
 
                 val memberRef = clinicRef.collection("members").document(uid)
-                val memberMap = mapOf(
+                val memberMap = mutableMapOf<String, Any>(
                     "uid" to uid,
                     "clinicId" to clinicId,
                     "role" to "OWNER",
@@ -83,8 +84,12 @@ class ClinicBootstrapRepository @Inject constructor(
                     "createdAt" to now,
                     "updatedAt" to now,
                     "createdBy" to uid,
-                    "source" to "CLINIC_BOOTSTRAP"
+                    "source" to "CLINIC_BOOTSTRAP",
+                    "email" to email
                 )
+                if (displayName.isNotBlank()) {
+                    memberMap["name"] = displayName
+                }
                 batch.set(memberRef, memberMap)
 
                 val updatedClinicIds = (oldClinicIds + clinicId).distinct()

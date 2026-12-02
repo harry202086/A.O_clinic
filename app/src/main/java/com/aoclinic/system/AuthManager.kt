@@ -1,10 +1,13 @@
 package com.aoclinic.system
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -33,6 +36,34 @@ data class UserProfile(
     val availableClinics: List<ClinicInfo> = emptyList() 
 )
 
+fun buildMemberProfileUpdatePayload(
+    currentName: String,
+    currentEmail: String,
+    docName: String?,
+    docEmail: String?
+): Map<String, Any>? {
+    val trimmedName = currentName.trim()
+    val lowerEmail = currentEmail.trim().lowercase()
+    val normalizedDocName = docName?.trim() ?: ""
+    val normalizedDocEmail = docEmail?.trim()?.lowercase() ?: ""
+
+    val nameChanged = trimmedName.isNotBlank() && trimmedName != normalizedDocName
+    val emailChanged = lowerEmail.isNotBlank() && lowerEmail != normalizedDocEmail
+
+    if (!nameChanged && !emailChanged) {
+        return null
+    }
+
+    val map = mutableMapOf<String, Any>("updatedAt" to System.currentTimeMillis())
+    if (nameChanged) {
+        map["name"] = trimmedName
+    }
+    if (emailChanged) {
+        map["email"] = lowerEmail
+    }
+    return map
+}
+
 class AuthManager(
     private val auth: FirebaseAuth,
     private val db: FirebaseFirestore,
@@ -42,6 +73,7 @@ class AuthManager(
     private val scope = CoroutineScope(Dispatchers.IO)
     private var profileListener: ListenerRegistration? = null
     private var staffListener: ListenerRegistration? = null
+    private var lastReadyClinicId: String? = null
 
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
     val userProfile: StateFlow<UserProfile?> = _userProfile
@@ -62,8 +94,9 @@ class AuthManager(
                 if (e != null) return@addSnapshotListener
                 val staff = snapshot?.documents?.mapNotNull { doc ->
                     val uid = doc.id
-                    val name = doc.getString("name") ?: ""
                     val email = doc.getString("email") ?: ""
+                    val rawName = doc.getString("name") ?: ""
+                    val name = rawName.ifBlank { email }
                     val roleStr = doc.getString("role") ?: "NONE"
                     val role = when(roleStr) {
                         "OWNER" -> UserRole.OWNER
@@ -98,6 +131,15 @@ class AuthManager(
 
         scope.launch {
             sessionManager?.session?.collect { session ->
+                if (session.sessionState == SessionState.SESSION_READY && session.activeClinicId.isNotBlank()) {
+                    if (lastReadyClinicId != session.activeClinicId) {
+                        lastReadyClinicId = session.activeClinicId
+                        ensureMemberProfile()
+                    }
+                } else if (session.sessionState != SessionState.SESSION_READY) {
+                    lastReadyClinicId = null
+                }
+
                 val currentProfile = _userProfile.value
                 if (currentProfile != null && session.activeClinicId.isNotBlank()) {
                     val updatedClinicId = if (session.activeClinicId.isNotBlank()) session.activeClinicId else currentProfile.clinicId
@@ -109,6 +151,46 @@ class AuthManager(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    fun ensureMemberProfile() {
+        val session = sessionManager?.session?.value ?: return
+        if (session.sessionState != SessionState.SESSION_READY || session.activeClinicId.isBlank() || session.uid.isBlank()) {
+            return
+        }
+        val currentUser = auth.currentUser ?: return
+        val currentName = currentUser.displayName?.trim() ?: ""
+        val currentEmail = (currentUser.email ?: "").lowercase()
+
+        scope.launch(Dispatchers.IO) {
+            try {
+                val context = com.google.firebase.FirebaseApp.getInstance().applicationContext
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                val isOnline = cm?.activeNetwork != null
+                if (!isOnline) return@launch
+
+                val memberRef = db.collection("clinics").document(session.activeClinicId).collection("members").document(session.uid)
+                val doc = memberRef.get().await()
+                if (!doc.exists()) return@launch
+
+                val docName = doc.getString("name")
+                val docEmail = doc.getString("email")
+
+                val payload = buildMemberProfileUpdatePayload(currentName, currentEmail, docName, docEmail)
+                if (payload != null && payload.isNotEmpty()) {
+                    memberRef.set(payload, SetOptions.merge()).await()
+                }
+            } catch (e: Exception) {
+                if (e is com.google.firebase.firestore.FirebaseFirestoreException && e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    return@launch
+                }
+                val msg = e.message ?: ""
+                if (msg.contains("PERMISSION_DENIED", ignoreCase = true)) {
+                    return@launch
+                }
+                Log.w("AuthManager", "ensureMemberProfile failed: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -212,6 +294,7 @@ class AuthManager(
         clinicName?.let { updates["clinicName"] = it }
         profileImage?.let { updates["profileImage"] = it }
         db.collection("users").document(uid).update(updates).await()
+        ensureMemberProfile()
     }
 
     suspend fun changePassword(newPassword: String): Boolean {
@@ -229,8 +312,9 @@ class AuthManager(
             val snapshot = db.collection("clinics").document(clinicId).collection("members").get().await()
             snapshot.documents.mapNotNull { doc ->
                 val uid = doc.id
-                val name = doc.getString("name") ?: ""
                 val email = doc.getString("email") ?: ""
+                val rawName = doc.getString("name") ?: ""
+                val name = rawName.ifBlank { email }
                 val roleStr = doc.getString("role") ?: "NONE"
                 val role = when(roleStr) {
                     "OWNER" -> UserRole.OWNER
