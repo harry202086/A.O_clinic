@@ -21,6 +21,9 @@ interface PatientDao {
     @Query("SELECT * FROM patients WHERE id = :id AND clinicId = :clinicId AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(clinicId: String, id: String): PatientEntity?
 
+    @Query("SELECT * FROM patients WHERE id = :id AND clinicId = :clinicId LIMIT 1")
+    suspend fun getAnyByIdOnce(clinicId: String, id: String): PatientEntity?
+
     @Query("SELECT * FROM patients WHERE familyId = :fId AND clinicId = :clinicId AND isDeleted = 0")
     fun getFamilyMembers(clinicId: String, fId: String): Flow<List<PatientEntity>>
 

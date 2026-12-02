@@ -98,7 +98,7 @@ class SyncWorker @AssistedInject constructor(
                 } else {
                     var entity: Any? = null
                     when (push.collection) {
-                        "patients" -> entity = patientRepository.getPatientByIdOnce(push.documentId)
+                        "patients" -> entity = dbInstance.patientDao().getAnyByIdOnce(push.clinicId, push.documentId)
                         "ledger_entries" -> entity = dbInstance.ledgerDao().getById(push.documentId)
                         "tooth_records" -> entity = toothRecordRepo.getToothRecordByIdOnce(push.documentId)
                         "visits" -> entity = clinicalRepository.getVisitById(push.documentId)

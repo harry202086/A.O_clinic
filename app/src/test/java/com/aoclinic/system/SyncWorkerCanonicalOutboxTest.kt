@@ -216,7 +216,7 @@ class SyncWorkerCanonicalOutboxTest {
     fun testMissingEntityBecomesPermanentFailure() = runBlocking {
         val push = PendingPushEntity(id = "p-pat-1", uid = "doc-1", collection = "patients", documentId = "PAT_MISSING", clinicId = "clinic-A")
         coEvery { pendingPushDao.getProcessablePushes() } returns listOf(push)
-        coEvery { patientRepo.getPatientByIdOnce("PAT_MISSING") } returns null
+        coEvery { dbInstance.patientDao().getAnyByIdOnce("clinic-A", "PAT_MISSING") } returns null
 
         val result = syncWorker.doWork()
 

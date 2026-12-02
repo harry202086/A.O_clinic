@@ -188,6 +188,10 @@ class PatientRepository @Inject constructor(
     }
 
     suspend fun deletePatient(id: String): AppResult<Unit> {
+        val session = sessionManager.session.value
+        if (!accessPolicy.can(Capability.PATIENT_ARCHIVE, session)) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: PATIENT_ARCHIVE"))
+        }
         return try {
             val activeClinicId = getActiveClinicId()
             val patient = patientDao.getByIdOnce(activeClinicId, id) ?: return AppResult.Success(Unit)
@@ -242,7 +246,7 @@ class PatientRepository @Inject constructor(
                             clinicId = activeClinicId,
                             dataJson = "",
                             createdAt = now,
-                            isDelete = true
+                            isDelete = false
                         )
                     )
                     syncManager.pushPatient(updatedPatient, null)

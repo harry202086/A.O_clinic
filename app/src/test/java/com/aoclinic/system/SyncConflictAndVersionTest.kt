@@ -6,6 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.LabOrderRepository
 import com.aoclinic.data.repo.LedgerEngine
+import com.aoclinic.data.repo.PatientRepository
+import com.aoclinic.domain.AppError
+import com.aoclinic.domain.AppResult
+import com.aoclinic.system.ClockProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +64,8 @@ class SyncConflictAndVersionTest {
             )
         )
 
+        every { accessPolicy.can(any(), any()) } returns true
+
         labOrderRepo = LabOrderRepository(
             db = db,
             labDao = db.labOrderDao(),
@@ -95,6 +101,7 @@ class SyncConflictAndVersionTest {
 
     @Test
     fun testPushAttemptsReaches8MovesToBlockedState() = runBlocking {
+        db.patientDao().upsert(PatientEntity(id = "doc-1", clinicId = "clinic-A"))
         val push = PendingPushEntity(
             id = "p-fail-1",
             uid = "doc-1",
@@ -115,7 +122,6 @@ class SyncConflictAndVersionTest {
             db.pendingPushDao(), syncManager, sessionManager, db
         )
 
-        coEvery { patientRepo.getPatientByIdOnce(any()) } returns PatientEntity(id = "doc-1", clinicId = "clinic-A")
         coEvery { syncManager.pushPatient(any(), any()) } throws RuntimeException("Network Error")
 
         syncWorker.doWork()
@@ -188,6 +194,7 @@ class SyncConflictAndVersionTest {
 
     @Test
     fun testCapNonNetworkFailuresVs20NetworkFailures() = runBlocking {
+        db.patientDao().upsert(PatientEntity(id = "doc-net-1", clinicId = "clinic-A"))
         val pushNet = PendingPushEntity(
             id = "p-net-1",
             uid = "doc-1",
@@ -208,7 +215,6 @@ class SyncConflictAndVersionTest {
             db.pendingPushDao(), syncManager, sessionManager, db
         )
 
-        coEvery { patientRepo.getPatientByIdOnce("doc-net-1") } returns PatientEntity(id = "doc-net-1", clinicId = "clinic-A")
         coEvery { syncManager.pushPatient(match { it.id == "doc-net-1" }, any()) } throws java.io.IOException("Network offline")
 
         repeat(20) {
@@ -221,6 +227,7 @@ class SyncConflictAndVersionTest {
         assertEquals(0, updatedNetPush!!.attempts)
         assertEquals(PendingPushStatus.PENDING, updatedNetPush.status)
 
+        db.patientDao().upsert(PatientEntity(id = "doc-nonnet-1", clinicId = "clinic-A"))
         val pushNonNet = PendingPushEntity(
             id = "p-nonnet-1",
             uid = "doc-1",
@@ -232,7 +239,6 @@ class SyncConflictAndVersionTest {
         )
         db.pendingPushDao().insert(pushNonNet)
 
-        coEvery { patientRepo.getPatientByIdOnce("doc-nonnet-1") } returns PatientEntity(id = "doc-nonnet-1", clinicId = "clinic-A")
         coEvery { syncManager.pushPatient(match { it.id == "doc-nonnet-1" }, any()) } throws RuntimeException("Non-network error")
 
         repeat(8) {
@@ -244,6 +250,122 @@ class SyncConflictAndVersionTest {
         assertNotNull(updatedNonNetPush)
         assertEquals(8, updatedNonNetPush!!.attempts)
         assertEquals(PendingPushStatus.AUTHORIZATION_BLOCKED, updatedNonNetPush.status)
+    }
+
+    @Test
+    fun testAssistantDeletePatientAuthErrorPatientUnchangedZeroOutbox() = runBlocking {
+        val patient = PatientEntity(id = "PAT_ASSISTANT", clinicId = "clinic-A", name = "Test Patient", isDeleted = false)
+        db.patientDao().upsert(patient)
+
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "UID_ASSISTANT", activeClinicId = "clinic-A", role = UserRole.ASSISTANT, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
+        )
+        clearMocks(accessPolicy)
+        every { accessPolicy.can(Capability.PATIENT_ARCHIVE, any()) } returns false
+
+        val patientRepo = PatientRepository(
+            db = db,
+            patientDao = db.patientDao(),
+            medicalReportDao = db.medicalReportDao(),
+            medicalHistoryDao = mockk(relaxed = true),
+            mediaDao = db.mediaDao(),
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            labDao = db.labOrderDao(),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            sessionManager = sessionManager,
+            clock = mockk(relaxed = true) { every { now() } returns 1000L },
+            mediaRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            clinicalRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            accessPolicy = accessPolicy
+        )
+
+        val result = patientRepo.deletePatient("PAT_ASSISTANT")
+        assertTrue(result is AppResult.Error)
+        val err = (result as AppResult.Error).error
+        assertTrue(err is AppError.AuthError)
+        assertTrue(err.message.contains("PERMISSION_DENIED"))
+        assertTrue(err.message.contains("PATIENT_ARCHIVE"))
+
+        val saved = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_ASSISTANT")
+        assertNotNull(saved)
+        assertFalse(saved!!.isDeleted)
+
+        val outbox = db.pendingPushDao().getAll()
+        assertEquals(0, outbox.size)
+    }
+
+    @Test
+    fun testOwnerDeletePatientSetsIsDeletedAndOutboxIsDeleteFalse() = runBlocking {
+        val patient = PatientEntity(id = "PAT_OWNER", clinicId = "clinic-A", name = "Owner Patient", isDeleted = false)
+        db.patientDao().upsert(patient)
+
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "UID_OWNER", activeClinicId = "clinic-A", role = UserRole.OWNER, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
+        )
+        every { accessPolicy.can(Capability.PATIENT_ARCHIVE, any()) } returns true
+
+        val patientRepo = PatientRepository(
+            db = db,
+            patientDao = db.patientDao(),
+            medicalReportDao = db.medicalReportDao(),
+            medicalHistoryDao = mockk(relaxed = true),
+            mediaDao = db.mediaDao(),
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            labDao = db.labOrderDao(),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            sessionManager = sessionManager,
+            clock = mockk(relaxed = true) { every { now() } returns 1000L },
+            mediaRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            clinicalRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            accessPolicy = accessPolicy
+        )
+
+        val result = patientRepo.deletePatient("PAT_OWNER")
+        assertTrue(result is AppResult.Success)
+
+        val saved = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_OWNER")
+        assertNotNull(saved)
+        assertTrue(saved!!.isDeleted)
+
+        val outbox = db.pendingPushDao().getAll()
+        assertEquals(1, outbox.size)
+        assertFalse(outbox[0].isDelete)
+    }
+
+    @Test
+    fun testWorkerLoaderReturnsArchivedPatient() = runBlocking {
+        val archivedPatient = PatientEntity(id = "PAT_ARCHIVED", clinicId = "clinic-A", name = "Archived", isDeleted = true)
+        db.patientDao().upsert(archivedPatient)
+
+        val loaded = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_ARCHIVED")
+        assertNotNull(loaded)
+        assertTrue(loaded!!.isDeleted)
+    }
+
+    @Test
+    fun testAssistantLabOrderAuthErrorAndOwnerSpecialistSucceed() = runBlocking {
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "UID_ASSISTANT", activeClinicId = "clinic-A", role = UserRole.ASSISTANT, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
+        )
+        every { accessPolicy.can(any(), any()) } returns false
+
+        val order = LabOrderEntity(id = "LAB_NEW", clinicId = "clinic-A", patientId = "P1", labName = "Lab")
+        val resCreate = labOrderRepo.upsertLabOrder(order)
+        assertTrue(resCreate is AppResult.Error)
+        assertEquals(0, db.pendingPushDao().getAll().size)
+
+        db.labOrderDao().upsert(order)
+        val resUpdate = labOrderRepo.upsertLabOrder(order)
+        assertTrue(resUpdate is AppResult.Error)
+
+        val resDelete = labOrderRepo.deleteLabOrder("LAB_NEW")
+        assertTrue(resDelete is AppResult.Error)
+
+        every { accessPolicy.can(any(), any()) } returns true
+        val resOwnerCreate = labOrderRepo.upsertLabOrder(order)
+        assertTrue(resOwnerCreate is AppResult.Success)
     }
 
     @Test

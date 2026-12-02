@@ -902,40 +902,48 @@ class LabOrderRepository @Inject constructor(
         }
     }
 
-    suspend fun upsertLabOrder(order: LabOrderEntity): AppResult<Unit> = try {
-        val now = clock.now()
-        val existing = labDao.getByIdOnce(order.id)
-        val newVersion = maxOf(existing?.version ?: order.version, order.version) + 1L
-        val updated = order.copy(
-            clinicId = order.clinicId.ifBlank { sessionManager.session.value.activeClinicId },
-            sentDate = if (order.sentDate == 0L) now else order.sentDate,
-            expectedDate = if (order.expectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else order.expectedDate,
-            lastModifiedBy = syncManager.deviceId,
-            updatedAt = now,
-            version = newVersion
-        )
-        withContext(NonCancellable) {
-            db.withTransaction {
-                val rowId = labDao.upsert(updated)
-                if (rowId != -1L) {
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "lab_orders",
-                            documentId = updated.id,
-                            clinicId = updated.clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
+    suspend fun upsertLabOrder(order: LabOrderEntity): AppResult<Unit> {
+        return try {
+            val session = sessionManager.session.value
+            val existing = labDao.getByIdOnce(order.id)
+            val capability = if (existing == null) Capability.LAB_ORDER_CREATE else Capability.LAB_ORDER_EDIT
+            if (!accessPolicy.can(capability, session)) {
+                return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: $capability"))
+            }
+
+            val now = clock.now()
+            val newVersion = maxOf(existing?.version ?: order.version, order.version) + 1L
+            val updated = order.copy(
+                clinicId = order.clinicId.ifBlank { session.activeClinicId },
+                sentDate = if (order.sentDate == 0L) now else order.sentDate,
+                expectedDate = if (order.expectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else order.expectedDate,
+                lastModifiedBy = syncManager.deviceId,
+                updatedAt = now,
+                version = newVersion
+            )
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowId = labDao.upsert(updated)
+                    if (rowId != -1L) {
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = updated.id,
+                                collection = "lab_orders",
+                                documentId = updated.id,
+                                clinicId = updated.clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
                         )
-                    )
+                    }
                 }
             }
+            syncManager.pushLabOrder(updated)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Upsert lab order failed", e))
         }
-        syncManager.pushLabOrder(updated)
-        AppResult.Success(Unit)
-    } catch (e: Exception) {
-        AppResult.Error(AppError.DatabaseError("Upsert lab order failed", e))
     }
 
     suspend fun upsertLabOrderLocallyOnly(order: LabOrderEntity): AppResult<Unit> = try {
@@ -945,36 +953,43 @@ class LabOrderRepository @Inject constructor(
         AppResult.Error(AppError.DatabaseError("Local upsert lab order failed", e))
     }
 
-    suspend fun deleteLabOrder(id: String): AppResult<Unit> = try {
-        val order = labDao.getByIdOnce(id) ?: return AppResult.Success(Unit)
-        val now = clock.now()
-        val updated = order.copy(
-            isDeleted = true,
-            deletedAt = now,
-            deletedBy = syncManager.getCurrentUserUid(),
-            updatedAt = now,
-            version = order.version + 1
-        )
-        withContext(NonCancellable) {
-            db.withTransaction {
-                labDao.upsert(updated)
-                db.pendingPushDao().insert(
-                    PendingPushEntity(
-                        id = order.id,
-                        collection = "lab_orders",
-                        documentId = order.id,
-                        clinicId = order.clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = true
-                    )
-                )
+    suspend fun deleteLabOrder(id: String): AppResult<Unit> {
+        return try {
+            val session = sessionManager.session.value
+            if (!accessPolicy.can(Capability.LAB_ORDER_EDIT, session)) {
+                return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: LAB_ORDER_EDIT"))
             }
+
+            val order = labDao.getByIdOnce(id) ?: return AppResult.Success(Unit)
+            val now = clock.now()
+            val updated = order.copy(
+                isDeleted = true,
+                deletedAt = now,
+                deletedBy = syncManager.getCurrentUserUid(),
+                updatedAt = now,
+                version = order.version + 1
+            )
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    labDao.upsert(updated)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = order.id,
+                            collection = "lab_orders",
+                            documentId = order.id,
+                            clinicId = order.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                }
+            }
+            syncManager.pushLabOrder(updated, null)
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Soft delete lab order failed", e))
         }
-        syncManager.pushLabOrder(updated, null)
-        AppResult.Success(Unit)
-    } catch (e: Exception) {
-        AppResult.Error(AppError.DatabaseError("Soft delete lab order failed", e))
     }
 
     suspend fun deleteLabOrderLocallyOnly(id: String): AppResult<Unit> = try {
