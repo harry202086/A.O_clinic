@@ -154,6 +154,9 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): LedgerEntry?
 
+    @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND id = :id LIMIT 1")
+    suspend fun getAnyByIdOnce(clinicId: String, id: String): LedgerEntry?
+
     @Query("SELECT * FROM ledger_entries WHERE visitId = :visitId AND isDeleted = 0")
     suspend fun forVisitOnce(visitId: String): List<LedgerEntry>
 

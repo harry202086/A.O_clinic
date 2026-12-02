@@ -770,4 +770,90 @@ class SyncConflictAndVersionTest {
         assertEquals("Remote Theirs", savedRemote!!.name) // Keep-theirs resolver assertion: name = remote name
         assertEquals(3L, savedRemote.version) // version = max(2,2) + 1 = 3
     }
+
+    @Test
+    fun testDeletePatientOfflineWithCascadeAndPushExceptions() = runBlocking {
+        val patientId = "PAT_OFFLINE_DEL"
+        val patient = PatientEntity(id = patientId, clinicId = "clinic-A", name = "Offline Patient", isDeleted = false)
+        db.patientDao().upsert(patient)
+
+        val ledgerEntry = LedgerEntry(id = "LEDGER_1", clinicId = "clinic-A", patientId = patientId, amount = 100.0, isDeleted = false)
+        db.ledgerDao().upsert(ledgerEntry)
+
+        val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = patientId, isDeleted = false)
+        db.appointmentDao().upsert(appt)
+
+        val lab = LabOrderEntity(id = "LAB_1", clinicId = "clinic-A", patientId = patientId, isDeleted = false)
+        db.labOrderDao().upsert(lab)
+
+        val visit = VisitEntity(id = "VISIT_1", clinicId = "clinic-A", patientId = patientId, isDeleted = false)
+        db.visitDao().upsert(visit)
+
+        val preLedger = db.ledgerDao().forPatientOnce("clinic-A", patientId)
+        assertEquals(1, preLedger.size)
+
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "doc-1", activeClinicId = "clinic-A", role = UserRole.OWNER, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
+        )
+        every { accessPolicy.can(Capability.PATIENT_ARCHIVE, any()) } returns true
+
+        val mockSyncManager = mockk<SyncManager>(relaxed = true)
+        coEvery { mockSyncManager.pushLedgerEntry(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushAppointment(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushLabOrder(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushPatient(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushAuditLog(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.getCurrentUserUid() } returns "doc-1"
+
+        val patientRepoReal = PatientRepository(
+            db = db,
+            patientDao = db.patientDao(),
+            medicalReportDao = db.medicalReportDao(),
+            medicalHistoryDao = mockk(relaxed = true),
+            mediaDao = db.mediaDao(),
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            labDao = db.labOrderDao(),
+            syncManagerLazy = dagger.Lazy { mockSyncManager },
+            sessionManager = sessionManager,
+            clock = SystemClockProvider(),
+            mediaRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            clinicalRepoLazy = dagger.Lazy { clinicalRepo },
+            accessPolicy = accessPolicy
+        )
+
+        val result = patientRepoReal.deletePatient(patientId)
+        assertTrue(result is AppResult.Success)
+
+        val deletedPatient = db.patientDao().getAnyByIdOnce("clinic-A", patientId)
+        assertNotNull(deletedPatient)
+        assertTrue(deletedPatient!!.isDeleted)
+
+        val deletedLedger = db.ledgerDao().getAnyByIdOnce("clinic-A", "LEDGER_1")
+        assertNotNull(deletedLedger)
+        assertTrue(deletedLedger!!.isDeleted)
+
+        val deletedAppt = db.appointmentDao().getAnyByIdOnce("clinic-A", "APT_1")
+        assertNotNull(deletedAppt)
+        assertTrue(deletedAppt!!.isDeleted)
+
+        val deletedLab = db.labOrderDao().getAnyByIdOnce("clinic-A", "LAB_1")
+        assertNotNull(deletedLab)
+        assertTrue(deletedLab!!.isDeleted)
+
+        val activePatients = patientRepoReal.getAllPatientsOnce()
+        assertTrue(activePatients.none { it.id == patientId })
+
+        assertNotNull(db.pendingPushDao().getPendingPush("patients", patientId))
+        assertFalse(db.pendingPushDao().getPendingPush("patients", patientId)!!.isDelete)
+
+        assertNotNull(db.pendingPushDao().getPendingPush("ledger_entries", "LEDGER_1"))
+        assertFalse(db.pendingPushDao().getPendingPush("ledger_entries", "LEDGER_1")!!.isDelete)
+
+        assertNotNull(db.pendingPushDao().getPendingPush("appointments", "APT_1"))
+        assertFalse(db.pendingPushDao().getPendingPush("appointments", "APT_1")!!.isDelete)
+
+        assertNotNull(db.pendingPushDao().getPendingPush("lab_orders", "LAB_1"))
+        assertFalse(db.pendingPushDao().getPendingPush("lab_orders", "LAB_1")!!.isDelete)
+    }
 }

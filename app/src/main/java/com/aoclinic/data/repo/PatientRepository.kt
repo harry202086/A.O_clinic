@@ -201,13 +201,17 @@ class PatientRepository @Inject constructor(
             val now = clock.now()
             val userId = syncManager.getCurrentUserUid()
 
+            val ledgerEntries = db.ledgerDao().forPatientOnce(activeClinicId, id)
+            val appointments = appointmentDao.forPatientOnce(activeClinicId, id)
+            val labOrders = labDao.forPatientOnce(id)
+
             withContext(NonCancellable) {
                 db.withTransaction {
                     visitDao.getByPatientIdOnce(id).forEach { visit ->
                         clinicalRepoLazy.get().deleteVisit(visit.id)
                     }
 
-                    db.ledgerDao().forPatientOnce(activeClinicId, id).forEach { entry ->
+                    ledgerEntries.forEach { entry ->
                         val updated = entry.copy(
                             isDeleted = true,
                             deletedAt = now,
@@ -215,19 +219,57 @@ class PatientRepository @Inject constructor(
                             version = entry.version + 1
                         )
                         db.ledgerDao().upsert(updated)
-                        syncManager.pushLedgerEntry(updated)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = entry.id,
+                                collection = "ledger_entries",
+                                documentId = entry.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     }
 
-                    appointmentDao.forPatientOnce(activeClinicId, id).forEach { appt ->
-                        val updated = appt.copy(isDeleted = true, updatedAt = now, version = appt.version + 1)
+                    appointments.forEach { appt ->
+                        val updated = appt.copy(
+                            isDeleted = true,
+                            updatedAt = now,
+                            version = appt.version + 1
+                        )
                         appointmentDao.upsert(updated)
-                        syncManager.pushAppointment(updated)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = appt.id,
+                                collection = "appointments",
+                                documentId = appt.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     }
 
-                    labDao.forPatientOnce(id).forEach { lab ->
-                        val updated = lab.copy(isDeleted = true, updatedAt = now, version = lab.version + 1)
+                    labOrders.forEach { lab ->
+                        val updated = lab.copy(
+                            isDeleted = true,
+                            updatedAt = now,
+                            version = lab.version + 1
+                        )
                         labDao.upsert(updated)
-                        syncManager.pushLabOrder(updated)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = lab.id,
+                                collection = "lab_orders",
+                                documentId = lab.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     }
 
                     val updatedPatient = patient.copy(
@@ -249,10 +291,12 @@ class PatientRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    syncManager.pushPatient(updatedPatient, null)
 
-                    syncManager.pushAuditLog(AuditLogEntity(
+                    db.auditLogDao().insert(AuditLogEntity(
+                        id = "AUD_${now}_${id}",
+                        clinicId = activeClinicId,
                         doctorId = userId,
+                        doctorName = "System Doctor",
                         patientId = id,
                         action = "SOFT_DELETE_PATIENT",
                         entityType = "Patient",
@@ -261,6 +305,40 @@ class PatientRepository @Inject constructor(
                     ))
                 }
             }
+
+            try {
+                ledgerEntries.forEach { entry ->
+                    val updated = entry.copy(isDeleted = true, deletedAt = now, updatedAt = now, version = entry.version + 1)
+                    syncManager.pushLedgerEntry(updated)
+                }
+                appointments.forEach { appt ->
+                    val updated = appt.copy(isDeleted = true, updatedAt = now, version = appt.version + 1)
+                    syncManager.pushAppointment(updated)
+                }
+                labOrders.forEach { lab ->
+                    val updated = lab.copy(isDeleted = true, updatedAt = now, version = lab.version + 1)
+                    syncManager.pushLabOrder(updated, null)
+                }
+                val updatedPatient = patient.copy(
+                    isDeleted = true,
+                    deletedAt = now,
+                    deletedBy = userId,
+                    updatedAt = now,
+                    version = patient.version + 1
+                )
+                syncManager.pushPatient(updatedPatient, null)
+                syncManager.pushAuditLog(AuditLogEntity(
+                    doctorId = userId,
+                    patientId = id,
+                    action = "SOFT_DELETE_PATIENT",
+                    entityType = "Patient",
+                    entityId = id,
+                    timestamp = now
+                ))
+            } catch (e: Exception) {
+                android.util.Log.e("PatientRepo", "Background sync push deferred: ${e.message}", e)
+            }
+
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete patient failed", e))
