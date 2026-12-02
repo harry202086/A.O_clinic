@@ -6,7 +6,9 @@ import com.aoclinic.data.db.PendingPushDao
 import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.data.db.PendingPushStatus
 import com.aoclinic.data.db.SyncConflictDao
+import com.aoclinic.data.sync.SyncTables
 import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SyncManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -16,6 +18,7 @@ class SyncReviewViewModel(
     private val pendingPushDao: PendingPushDao,
     private val syncConflictDao: SyncConflictDao? = null,
     private val sessionManager: SessionManager? = null,
+    private val syncManager: SyncManager? = null,
     private val enqueueSync: () -> Unit
 ) : ViewModel() {
 
@@ -32,6 +35,14 @@ class SyncReviewViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     } else {
         MutableStateFlow(0)
+    }
+
+    val deniedMessage: StateFlow<String?> = if (syncManager != null) {
+        syncManager.deniedCollections
+            .map { SyncTables.deniedMessage(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    } else {
+        MutableStateFlow(null)
     }
 
     fun retry(id: String) {

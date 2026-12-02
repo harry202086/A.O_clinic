@@ -112,6 +112,9 @@ class SyncManager @Inject constructor(
 
     private val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
     val syncStatus = _syncStatus.asStateFlow()
+
+    private val _deniedCollections = MutableStateFlow<Set<String>>(emptySet())
+    val deniedCollections: StateFlow<Set<String>> = _deniedCollections.asStateFlow()
     
     val isSynced = _syncStatus.map { it == SyncStatus.SYNCED }
         .stateIn(applicationScope, SharingStarted.Eagerly, true)
@@ -256,6 +259,7 @@ class SyncManager @Inject constructor(
     private fun teardownClinicSync() {
         activeListeners.forEach { it.remove() }
         activeListeners.clear()
+        _deniedCollections.value = emptySet()
         Log.d("SyncManager", "Clinic listeners removed")
     }
 
@@ -313,6 +317,7 @@ class SyncManager @Inject constructor(
                                                  e.message?.contains("permission-denied") == true
                         if (isPermissionDenied) {
                             Log.w("SyncManager", "Permission denied for $collectionName: ${e.message}")
+                            _deniedCollections.value = _deniedCollections.value + collectionName
                             return@addSnapshotListener
                         }
                         Log.e("SyncManager", "Listener failed for $collectionName: ${e.message}", e)
@@ -320,6 +325,7 @@ class SyncManager @Inject constructor(
                         return@addSnapshotListener
                     }
                     
+                    _deniedCollections.value = _deniedCollections.value - collectionName
                     updateStatus(SyncStatus.SYNCED)
 
                     snapshots?.let { docs ->

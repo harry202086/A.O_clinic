@@ -116,4 +116,12 @@ class SyncTablesTest {
         // equal both -> true
         assertTrue(SyncTables.shouldApplyRemote(2L, 100L, 2L, 100L))
     }
+
+    @Test
+    fun testDeniedMessage() {
+        assertNull(SyncTables.deniedMessage(emptySet()))
+        assertEquals("Not allowed to read: b", SyncTables.deniedMessage(setOf("b")))
+        val six = setOf("f", "e", "d", "c", "b", "a")
+        assertEquals("Not allowed to read: a, b, c, d, e +1 more", SyncTables.deniedMessage(six))
+    }
 }

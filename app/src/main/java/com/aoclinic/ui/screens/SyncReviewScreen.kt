@@ -38,6 +38,7 @@ interface PendingPushDaoEntryPoint {
     fun pendingPushDao(): PendingPushDao
     fun syncConflictDao(): SyncConflictDao
     fun sessionManager(): SessionManager
+    fun syncManager(): com.aoclinic.system.SyncManager
 }
 
 @Composable
@@ -56,7 +57,8 @@ fun SyncReviewScreen(
             SyncReviewViewModel(
                 pendingPushDao = entryPoint.pendingPushDao(),
                 syncConflictDao = entryPoint.syncConflictDao(),
-                sessionManager = entryPoint.sessionManager()
+                sessionManager = entryPoint.sessionManager(),
+                syncManager = entryPoint.syncManager()
             ) {
                 SyncWorker.enqueue(context)
             }
@@ -65,6 +67,7 @@ fun SyncReviewScreen(
 ) {
     val items by viewModel.reviewableItems.collectAsState()
     val conflictsCount by viewModel.unresolvedConflictsCount.collectAsState()
+    val deniedMsg by viewModel.deniedMessage.collectAsState()
     var itemToDiscard by remember { mutableStateOf<String?>(null) }
 
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
@@ -89,6 +92,30 @@ fun SyncReviewScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (deniedMsg != null) {
+                    AOClinicCard(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            AOClinicText(
+                                text = deniedMsg ?: "",
+                                isTitle = true,
+                                fontSize = 16,
+                                color = Color.White
+                            )
+                            AOClinicText(
+                                text = "غير مسموح بقراءة بعض البيانات لهذا الدور. أبلغ المالك.",
+                                color = Red,
+                                fontSize = 14,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
                 // Conflicts Row with badge
                 AOClinicCard(
                     modifier = Modifier

@@ -60,4 +60,16 @@ object SyncTables {
             else -> SyncPolicy.VERSION_WINS
         }
     } + ("audit_logs" to SyncPolicy.APPEND_ONLY)
+
+    fun deniedMessage(denied: Set<String>): String? {
+        if (denied.isEmpty()) return null
+        val sorted = denied.sorted()
+        return if (sorted.size <= 5) {
+            "Not allowed to read: " + sorted.joinToString(", ")
+        } else {
+            val first5 = sorted.take(5).joinToString(", ")
+            val extra = sorted.size - 5
+            "Not allowed to read: $first5 +$extra more"
+        }
+    }
 }
