@@ -56,7 +56,24 @@ class ConflictResolverTest {
             syncManagerLazy = dagger.Lazy { syncManager }
         )
 
-        resolver = ConflictResolver(db, appointmentRepo)
+        val patientRepo = com.aoclinic.data.repo.PatientRepository(
+            db = db,
+            patientDao = db.patientDao(),
+            medicalReportDao = db.medicalReportDao(),
+            medicalHistoryDao = mockk(relaxed = true),
+            mediaDao = db.mediaDao(),
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            labDao = db.labOrderDao(),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            sessionManager = sessionManager,
+            clock = SystemClockProvider(),
+            mediaRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            clinicalRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            accessPolicy = mockk(relaxed = true) { every { can(any(), any()) } returns true }
+        )
+
+        resolver = ConflictResolver(db, appointmentRepo, patientRepo)
     }
 
     @After
@@ -221,5 +238,38 @@ class ConflictResolverTest {
 
         val unresolvedClinicB = resolver.unresolved("clinic-B").first()
         assertEquals(1, unresolvedClinicB.size)
+    }
+
+    @Test
+    fun testPatientConflictResolutionKeepLocal() = runBlocking {
+        val localPatient = PatientEntity(id = "PAT_1", clinicId = "clinic-A", version = 2L, name = "Local Patient")
+        val remotePatient = localPatient.copy(name = "Remote Patient", version = 2L)
+
+        db.patientDao().upsert(localPatient)
+
+        val conflict = SyncConflictEntity(
+            id = "CONF_PAT_1",
+            clinicId = "clinic-A",
+            collection = "patients",
+            docId = "PAT_1",
+            localJson = json.encodeToString(localPatient),
+            remoteJson = json.encodeToString(remotePatient),
+            localVersion = 2L,
+            remoteVersion = 2L,
+            localUpdatedAt = 1000L,
+            remoteUpdatedAt = 1100L
+        )
+        db.syncConflictDao().insert(conflict)
+
+        resolver.resolve("CONF_PAT_1", ResolutionChoice.LOCAL)
+
+        val saved = db.patientDao().getAnyByIdOnce("clinic-A", "PAT_1")
+        assertNotNull(saved)
+        assertEquals("Local Patient", saved!!.name)
+        assertEquals(3L, saved.version)
+
+        val outbox = db.pendingPushDao().getPendingPush("patients", "PAT_1")
+        assertNotNull(outbox)
+        assertFalse(outbox!!.isDelete)
     }
 }

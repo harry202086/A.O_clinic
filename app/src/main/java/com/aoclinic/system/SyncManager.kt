@@ -371,10 +371,66 @@ class SyncManager @Inject constructor(
         }
     }
 
-    private suspend fun applyRemotePatients(doc: DocumentSnapshot, docId: String, clinicId: String) {
+    internal suspend fun applyRemotePatients(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(PatientEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.patientDao().getByIdOnce(clinicId, docId)
-        if (local == null || remote.version >= local.version) {
+        val local = dbInstance.patientDao().getAnyByIdOnce(clinicId, docId)
+        if (local != null) {
+            val contentDiffers = local.name != remote.name ||
+                                 local.phone != remote.phone ||
+                                 local.age != remote.age ||
+                                 local.gender != remote.gender ||
+                                 local.address != remote.address ||
+                                 local.medicalHistory != remote.medicalHistory ||
+                                 local.chronicMeds != remote.chronicMeds ||
+                                 local.surgicalHistory != remote.surgicalHistory ||
+                                 local.forbiddenDrugs != remote.forbiddenDrugs ||
+                                 local.hasHeartDisease != remote.hasHeartDisease ||
+                                 local.hasAllergy != remote.hasAllergy ||
+                                 local.isOnBloodThinners != remote.isOnBloodThinners ||
+                                 local.hasDiabetes != remote.hasDiabetes ||
+                                 local.hasHepatitis != remote.hasHepatitis ||
+                                 local.hasPregnancy != remote.hasPregnancy ||
+                                 local.otherChronicConditions != remote.otherChronicConditions ||
+                                 local.tags != remote.tags ||
+                                 local.assignedDoctorId != remote.assignedDoctorId ||
+                                 local.isTransferred != remote.isTransferred ||
+                                 local.familyId != remote.familyId ||
+                                 local.familyRole != remote.familyRole ||
+                                 local.hasActiveCase != remote.hasActiveCase ||
+                                 local.isDeleted != remote.isDeleted
+
+            val hasPendingOutbox = pendingPushDao.getPendingPush("patients", docId) != null
+
+            if (contentDiffers && (remote.version == local.version || hasPendingOutbox)) {
+                val existingConflict = dbInstance.syncConflictDao().getUnresolvedByDocAndVersions(
+                    clinicId = clinicId,
+                    docId = docId,
+                    localVersion = local.version,
+                    remoteVersion = remote.version
+                )
+                if (existingConflict == null) {
+                    val conflict = SyncConflictEntity(
+                        id = IdGenerator.generate("CONF_"),
+                        clinicId = clinicId,
+                        collection = "patients",
+                        docId = docId,
+                        localJson = json.encodeToString(local),
+                        remoteJson = json.encodeToString(remote),
+                        localVersion = local.version,
+                        remoteVersion = remote.version,
+                        localUpdatedAt = local.updatedAt,
+                        remoteUpdatedAt = remote.updatedAt,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dbInstance.syncConflictDao().insert(conflict)
+                }
+            }
+        }
+
+        val shouldApply = SyncTables.shouldApplyRemote(local?.version, local?.updatedAt ?: 0L, remote.version, remote.updatedAt) &&
+            !(local?.isDeleted == true && !remote.isDeleted && local.version > remote.version)
+
+        if (shouldApply) {
             dbInstance.patientDao().upsert(remote)
         }
     }
