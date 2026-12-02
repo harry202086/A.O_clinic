@@ -11,6 +11,7 @@ import com.aoclinic.domain.AppError
 import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.ConflictResolver
 import com.aoclinic.domain.ResolutionChoice
+import com.aoclinic.domain.RecordStatus
 import com.aoclinic.system.ClockProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import io.mockk.*
@@ -855,5 +856,82 @@ class SyncConflictAndVersionTest {
 
         assertNotNull(db.pendingPushDao().getPendingPush("lab_orders", "LAB_1"))
         assertFalse(db.pendingPushDao().getPendingPush("lab_orders", "LAB_1")!!.isDelete)
+    }
+
+    @Test
+    fun testDeletePatientOfflineWithCascadeAndLedgerReversal() = runBlocking {
+        val patientId = "PAT_REV_DEL"
+        val patient = PatientEntity(id = patientId, clinicId = "clinic-A", name = "Reversal Patient", isDeleted = false)
+        db.patientDao().upsert(patient)
+
+        val chgEntry = LedgerEntry(id = "CHG_PROC_1", clinicId = "clinic-A", patientId = patientId, type = LedgerEntryType.CHARGE, amount = 100.0, isDeleted = false)
+        db.ledgerDao().upsert(chgEntry)
+
+        val revEntry = LedgerEntry(id = "REV_CHG_PROC_1", clinicId = "clinic-A", patientId = patientId, type = LedgerEntryType.CHARGE, amount = -100.0, isDeleted = false)
+        db.ledgerDao().upsert(revEntry)
+
+        val visit = VisitEntity(id = "VISIT_REV", clinicId = "clinic-A", patientId = patientId, isDeleted = false)
+        db.visitDao().upsert(visit)
+
+        val toothRecord = ToothRecordEntity(id = "PROC_1", visitId = "VISIT_REV", clinicId = "clinic-A", toothNumber = 11, status = RecordStatus.ACTIVE)
+        db.toothRecordDao().upsert(toothRecord)
+
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(uid = "doc-1", activeClinicId = "clinic-A", role = UserRole.OWNER, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
+        )
+        every { accessPolicy.can(Capability.PATIENT_ARCHIVE, any()) } returns true
+
+        val mockSyncManager = mockk<SyncManager>(relaxed = true)
+        coEvery { mockSyncManager.pushLedgerEntry(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushPatient(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.pushAuditLog(any(), any()) } throws java.io.IOException("Offline")
+        coEvery { mockSyncManager.getCurrentUserUid() } returns "doc-1"
+
+        val patientRepoReal = PatientRepository(
+            db = db,
+            patientDao = db.patientDao(),
+            medicalReportDao = db.medicalReportDao(),
+            medicalHistoryDao = mockk(relaxed = true),
+            mediaDao = db.mediaDao(),
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            labDao = db.labOrderDao(),
+            syncManagerLazy = dagger.Lazy { mockSyncManager },
+            sessionManager = sessionManager,
+            clock = SystemClockProvider(),
+            mediaRepoLazy = dagger.Lazy { mockk(relaxed = true) },
+            clinicalRepoLazy = dagger.Lazy { clinicalRepo },
+            accessPolicy = accessPolicy
+        )
+
+        val result = patientRepoReal.deletePatient(patientId)
+        assertTrue(result is AppResult.Success)
+
+        val deletedPatient = db.patientDao().getAnyByIdOnce("clinic-A", patientId)
+        assertNotNull(deletedPatient)
+        assertTrue(deletedPatient!!.isDeleted)
+
+        val chgLedger = db.ledgerDao().getAnyByIdOnce("clinic-A", "CHG_PROC_1")
+        assertNotNull(chgLedger)
+        assertTrue(chgLedger!!.isDeleted)
+
+        val revLedger = db.ledgerDao().getAnyByIdOnce("clinic-A", "REV_CHG_PROC_1")
+        assertNotNull(revLedger)
+        assertTrue(revLedger!!.isDeleted)
+
+        val activeLedger = db.ledgerDao().forPatientOnce("clinic-A", patientId)
+        assertTrue(activeLedger.isEmpty())
+
+        assertNotNull(db.pendingPushDao().getPendingPush("ledger_entries", "CHG_PROC_1"))
+        assertFalse(db.pendingPushDao().getPendingPush("ledger_entries", "CHG_PROC_1")!!.isDelete)
+
+        assertNotNull(db.pendingPushDao().getPendingPush("ledger_entries", "REV_CHG_PROC_1"))
+        assertFalse(db.pendingPushDao().getPendingPush("ledger_entries", "REV_CHG_PROC_1")!!.isDelete)
+
+        // SyncWorker-style reload check via any-query
+        val reloadedChg = db.ledgerDao().getAnyByIdOnce("clinic-A", "CHG_PROC_1")
+        assertNotNull(reloadedChg)
+        val reloadedRev = db.ledgerDao().getAnyByIdOnce("clinic-A", "REV_CHG_PROC_1")
+        assertNotNull(reloadedRev)
     }
 }
