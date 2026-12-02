@@ -93,6 +93,9 @@ interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(clinicId: String, id: String): AppointmentEntity?
 
+    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND id = :id LIMIT 1")
+    suspend fun getAnyByIdOnce(clinicId: String, id: String): AppointmentEntity?
+
     @Query("SELECT * FROM appointments WHERE isDeleted = 0")
     suspend fun getAllOnce(): List<AppointmentEntity> = getAllOnce("DEFAULT_CLINIC")
 

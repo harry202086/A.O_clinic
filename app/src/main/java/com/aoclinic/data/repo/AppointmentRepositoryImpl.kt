@@ -139,9 +139,18 @@ class AppointmentRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAppointment(id: String) {
         val clinicId = resolveActiveClinicId()
+        val existing = appointmentDao.getAnyByIdOnce(clinicId, id) ?: return
         val now = System.currentTimeMillis()
+        val userId = sessionManager.session.value.uid
+        val updated = existing.copy(
+            isDeleted = true,
+            deletedAt = now,
+            deletedBy = userId,
+            updatedAt = now,
+            version = existing.version + 1
+        )
         db.withTransaction {
-            appointmentDao.delete(clinicId, id)
+            appointmentDao.upsert(updated)
             db.pendingPushDao().insert(
                 PendingPushEntity(
                     id = id,
@@ -150,11 +159,11 @@ class AppointmentRepositoryImpl @Inject constructor(
                     clinicId = clinicId,
                     dataJson = "",
                     createdAt = now,
-                    isDelete = true
+                    isDelete = false
                 )
             )
         }
-        syncManager.deleteAppointment(id)
+        syncManager.pushAppointment(updated)
     }
 
     override suspend fun deleteAppointmentLocallyOnly(id: String) {

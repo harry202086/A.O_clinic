@@ -48,7 +48,17 @@ class MemoRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteMemo(memoId: String) {
-        memoDao.delete(memoId)
+        val existing = memoDao.getAnyByIdOnce(memoId) ?: return
+        val now = clock.now()
+        val userId = sessionManager.session.value.uid
+        val updated = existing.copy(
+            isDeleted = true,
+            deletedAt = now,
+            deletedBy = userId,
+            updatedAt = now,
+            version = existing.version + 1
+        )
+        memoDao.upsert(updated)
         pendingPushDao.insert(
             PendingPushEntity(
                 id = memoId,
@@ -56,11 +66,11 @@ class MemoRepositoryImpl @Inject constructor(
                 documentId = memoId,
                 clinicId = sessionManager.session.value.activeClinicId,
                 dataJson = "",
-                createdAt = clock.now(),
-                isDelete = true
+                createdAt = now,
+                isDelete = false
             )
         )
-        try { syncManager.deleteMemo(memoId) } catch (_: Exception) {}
+        try { syncManager.pushMemo(updated) } catch (_: Exception) {}
     }
 
     override suspend fun upsertMemoLocallyOnly(memo: MemoEntity) {

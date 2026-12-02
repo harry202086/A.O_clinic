@@ -194,6 +194,9 @@ interface LabOrderDao {
     @Query("SELECT * FROM lab_orders WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(id: String): LabOrderEntity?
 
+    @Query("SELECT * FROM lab_orders WHERE clinicId = :clinicId AND id = :id LIMIT 1")
+    suspend fun getAnyByIdOnce(clinicId: String, id: String): LabOrderEntity?
+
     @Query("SELECT * FROM lab_orders WHERE isDeleted = 0")
     suspend fun getAllOnce(): List<LabOrderEntity>
 
@@ -319,6 +322,9 @@ interface MemoDao {
 
     @Query("SELECT * FROM memos WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(id: String): MemoEntity?
+
+    @Query("SELECT * FROM memos WHERE id = :id LIMIT 1")
+    suspend fun getAnyByIdOnce(id: String): MemoEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(memo: MemoEntity)
