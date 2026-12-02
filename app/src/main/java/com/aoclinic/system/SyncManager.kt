@@ -76,6 +76,7 @@ class SyncManager @Inject constructor(
     private val activeListeners = mutableListOf<ListenerRegistration>()
     private var currentActiveClinicId: String? = null
     private var currentActiveUid: String? = null
+    private var currentRole: UserRole? = null
 
     private val quiescenceMutex = Mutex()
     private val isRestoreQuiesced = AtomicBoolean(false)
@@ -138,10 +139,11 @@ class SyncManager @Inject constructor(
             sessionManager.session.collect { session ->
                 val newClinicId = if (session.isAuthorized) session.activeClinicId else null
                 val newUid = if (session.isAuthorized) session.uid else null
+                val newRole = if (session.isAuthorized) session.role else null
 
                 val sessionChanged = newClinicId != null &&
                         newUid != null &&
-                        (newClinicId != currentActiveClinicId || newUid != currentActiveUid)
+                        (newClinicId != currentActiveClinicId || newUid != currentActiveUid || newRole != currentRole)
                 
                 if (sessionChanged) {
                     Log.i("SyncManager", "Canonical Session READY: Starting sync & recovery for uid='$newUid' clinicId='$newClinicId'")
@@ -161,6 +163,7 @@ class SyncManager @Inject constructor(
                     
                     currentActiveClinicId = newClinicId
                     currentActiveUid = newUid
+                    currentRole = newRole
                     setupClinicListeners(newClinicId, session.role)
                     
                     // Trigger outbox sync once session is authorized
@@ -259,6 +262,9 @@ class SyncManager @Inject constructor(
     private fun teardownClinicSync() {
         activeListeners.forEach { it.remove() }
         activeListeners.clear()
+        currentActiveClinicId = null
+        currentActiveUid = null
+        currentRole = null
         _deniedCollections.value = emptySet()
         Log.d("SyncManager", "Clinic listeners removed")
     }
