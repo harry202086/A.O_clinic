@@ -25,8 +25,12 @@ data class ClinicSession(
     val activeClinicId: String = "",
     val role: UserRole = UserRole.NONE,
     val membershipStatus: MembershipStatus = MembershipStatus.REVOKED,
-    val sessionState: SessionState = SessionState.SIGNED_OUT
+    val sessionState: SessionState = SessionState.SIGNED_OUT,
+    val displayName: String = ""
 ) {
+    val actorName: String
+        get() = displayName.trim().ifBlank { email.ifBlank { "Doctor" } }
+
     val isAuthorized: Boolean
         get() = sessionState == SessionState.SESSION_READY &&
                 activeClinicId.isNotBlank() &&

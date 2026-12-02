@@ -81,6 +81,7 @@ class SettingsVm @Inject constructor(
 
     suspend fun updateProfile(name: String, clinicName: String? = null, profileImage: String? = null) {
         authManager.updateProfile(name, clinicName, profileImage)
+        authManager.sessionManager?.updateDisplayName(name)
     }
 
     suspend fun changePassword(newPassword: String): Boolean {

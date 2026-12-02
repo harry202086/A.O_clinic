@@ -62,6 +62,13 @@ class SessionManager @Inject constructor(
         updateState(ClinicSession(sessionState = SessionState.SIGNED_OUT), "User signed out or session torn down")
     }
 
+    fun updateDisplayName(name: String) {
+        val current = _session.value
+        if (current.uid.isNotBlank()) {
+            updateState(current.copy(displayName = name.trim()), "Updated display name")
+        }
+    }
+
     fun resolveSession(uid: String, email: String, candidateClinicIdOverride: String? = null) {
         userListener?.remove()
         memberListener?.remove()
@@ -89,6 +96,8 @@ class SessionManager @Inject constructor(
                     return@launch
                 }
 
+                val displayName = userSnapshot.getString("name") ?: ""
+
                 val candidates = mutableListOf<String>()
                 if (!candidateClinicIdOverride.isNullOrBlank()) {
                     candidates.add(candidateClinicIdOverride)
@@ -113,13 +122,13 @@ class SessionManager @Inject constructor(
                     if (firebaseUser != null && !firebaseUser.isEmailVerified) {
                         Log.i("SessionManager", "Email unverified and no clinics for uid=$uid, routing to EMAIL_VERIFICATION_REQUIRED")
                         updateState(
-                            ClinicSession(uid = uid, email = email, sessionState = SessionState.EMAIL_VERIFICATION_REQUIRED),
+                            ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.EMAIL_VERIFICATION_REQUIRED),
                             "Email unverified and no candidate clinics"
                         )
                     } else {
                         Log.i("SessionManager", "No candidate clinics found for uid=$uid, routing to ONBOARDING_REQUIRED")
                         updateState(
-                            ClinicSession(uid = uid, email = email, sessionState = SessionState.ONBOARDING_REQUIRED),
+                            ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.ONBOARDING_REQUIRED),
                             "No candidate clinics found"
                         )
                     }
@@ -188,7 +197,7 @@ class SessionManager @Inject constructor(
                 if (memberReadFailed) {
                     Log.e("SessionManager", "Session resolution failed due to membership read error: $memberReadErrorMsg")
                     updateState(
-                        ClinicSession(uid = uid, email = email, sessionState = SessionState.SESSION_ERROR),
+                        ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.SESSION_ERROR),
                         "Membership read error: $memberReadErrorMsg"
                     )
                     return@launch
@@ -199,17 +208,17 @@ class SessionManager @Inject constructor(
                     if (firebaseUser != null && !firebaseUser.isEmailVerified) {
                         Log.i("SessionManager", "Email unverified and no active memberships for uid=$uid, routing to EMAIL_VERIFICATION_REQUIRED")
                         updateState(
-                            ClinicSession(uid = uid, email = email, sessionState = SessionState.EMAIL_VERIFICATION_REQUIRED),
+                            ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.EMAIL_VERIFICATION_REQUIRED),
                             "Email unverified and no active memberships"
                         )
                     } else if (restrictedMemberships.isNotEmpty()) {
                         updateState(
-                            ClinicSession(uid = uid, email = email, sessionState = SessionState.SESSION_ERROR),
+                            ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.SESSION_ERROR),
                             "Restricted memberships present"
                         )
                     } else {
                         updateState(
-                            ClinicSession(uid = uid, email = email, sessionState = SessionState.ONBOARDING_REQUIRED),
+                            ClinicSession(uid = uid, email = email, displayName = displayName, sessionState = SessionState.ONBOARDING_REQUIRED),
                             "No active memberships"
                         )
                     }
@@ -235,6 +244,7 @@ class SessionManager @Inject constructor(
                         ClinicSession(
                             uid = uid,
                             email = email,
+                            displayName = displayName,
                             sessionState = SessionState.SESSION_ERROR
                         ),
                         "Multiple active memberships without valid selection"
@@ -261,7 +271,8 @@ class SessionManager @Inject constructor(
                         activeClinicId = selected.clinicId,
                         role = selected.role,
                         membershipStatus = MembershipStatus.ACTIVE,
-                        sessionState = SessionState.SESSION_READY
+                        sessionState = SessionState.SESSION_READY,
+                        displayName = displayName
                     ),
                     "Session ready for clinic=${selected.clinicId}"
                 )
@@ -328,7 +339,8 @@ class SessionManager @Inject constructor(
                     activeClinicId = targetClinicId,
                     role = role,
                     membershipStatus = MembershipStatus.ACTIVE,
-                    sessionState = SessionState.SESSION_READY
+                    sessionState = SessionState.SESSION_READY,
+                    displayName = currentSession.displayName
                 ),
                 "Switched clinic to $targetClinicId successfully"
             )
