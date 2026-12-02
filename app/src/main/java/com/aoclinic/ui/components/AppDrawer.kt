@@ -27,7 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.data.sync.SyncUiState
+import com.aoclinic.system.SyncManager
+import com.aoclinic.system.SyncStatus
 import com.aoclinic.system.UserRole
+import com.aoclinic.system.syncBadgeText
 import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.theme.GlassBorder
 import com.aoclinic.ui.theme.GlassWhite
@@ -35,6 +39,16 @@ import com.aoclinic.ui.theme.PrimaryBlue
 import com.aoclinic.ui.theme.BackgroundDark
 import compose.icons.TablerIcons
 import compose.icons.tablericons.*
+import dagger.hilt.EntryPoint
+import dagger.hilt.EntryPoints
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface AppDrawerEntryPoint {
+    fun syncManager(): SyncManager
+}
 
 @Composable
 fun AppDrawer(
@@ -46,8 +60,24 @@ fun AppDrawer(
     customContent: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     val isArabic = userRole == UserRole.ASSISTANT || userRole == UserRole.RECEPTION
-    // Force Ltr to keep drawer on the left as requested
     val layoutDirection = LayoutDirection.Ltr
+
+    val context = LocalContext.current
+    val syncManager = remember(context) {
+        try {
+            EntryPoints.get(context.applicationContext, AppDrawerEntryPoint::class.java).syncManager()
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val syncUiState by syncManager?.uiState?.collectAsState(initial = SyncUiState(SyncStatus.SYNCED, 0)) ?: remember { mutableStateOf(null) }
+    val deniedSet by syncManager?.deniedCollections?.collectAsState(initial = emptySet()) ?: remember { mutableStateOf(emptySet()) }
+
+    val badgeText = syncBadgeText(
+        pendingCount = syncUiState?.pendingCount ?: 0,
+        reviewableCount = syncUiState?.reviewableCount ?: 0,
+        hasDeniedCollections = deniedSet.isNotEmpty()
+    )
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         ModalDrawerSheet(
@@ -76,12 +106,11 @@ fun AppDrawer(
             drawerTonalElevation = 0.dp
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Glassmorphism Background with Blur
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            androidx.compose.ui.graphics.Brush.radialGradient(
+                            Brush.radialGradient(
                                 colors = listOf(PrimaryBlue.copy(alpha = 0.05f), BackgroundDark),
                                 center = androidx.compose.ui.geometry.Offset(0f, 0f),
                                 radius = 1000f
@@ -94,12 +123,10 @@ fun AppDrawer(
                         .fillMaxSize()
                         .padding(horizontal = 16.dp)
                 ) {
-                    // Header with Logo
                     DrawerHeader(userName, userRole, isArabic)
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Navigation Items
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -127,7 +154,18 @@ fun AppDrawer(
                         }
                     }
 
-                    // Footer
+                    GlassyNavigationItem(
+                        item = DrawerItemData(
+                            label = if (isArabic) "حالة المزامنة" else "Sync status",
+                            icon = Icons.Rounded.CloudSync,
+                            route = Routes.SYNC_REVIEW,
+                            badgeText = badgeText
+                        ),
+                        isSelected = currentRoute == Routes.SYNC_REVIEW,
+                        onClick = { onNavigate(Routes.SYNC_REVIEW) }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     VersionInfo(isArabic)
                     LogoutButton(isArabic, onLogout)
                 }
@@ -255,22 +293,45 @@ fun GlassyNavigationItem(
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                tint = if (isSelected) PrimaryBlue else Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = item.label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.6f),
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = if (isSelected) PrimaryBlue else Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.6f),
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                )
+            }
+            item.badgeText?.let { badge ->
+                Surface(
+                    shape = CircleShape,
+                    color = if (badge == "!") Color(0xFFFF4D4D) else PrimaryBlue,
+                    modifier = Modifier.padding(start = 8.dp)
+                ) {
+                    Text(
+                        text = badge,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -313,7 +374,6 @@ fun LogoutButton(isArabic: Boolean, onLogout: () -> Unit) {
 
 private fun getMenuItems(isArabic: Boolean): List<DrawerItemData> {
     return if (isArabic) {
-        // Assistant Menu (Arabic)
         listOf(
             DrawerItemData("الرئيسية", TablerIcons.Dashboard, Routes.ASSISTANT_DASHBOARD),
             DrawerItemData("المرضى", TablerIcons.Users, Routes.PATIENTS),
@@ -321,7 +381,6 @@ private fun getMenuItems(isArabic: Boolean): List<DrawerItemData> {
             DrawerItemData("المعامل", TablerIcons.BuildingStore, Routes.LAB_ORDERS)
         )
     } else {
-        // Owner/Specialist Menu (English)
         listOf(
             DrawerItemData("Dashboard", TablerIcons.Dashboard, Routes.DASHBOARD),
             DrawerItemData("Patients", TablerIcons.Users, Routes.PATIENTS),
@@ -335,4 +394,9 @@ private fun getMenuItems(isArabic: Boolean): List<DrawerItemData> {
     }
 }
 
-data class DrawerItemData(val label: String, val icon: ImageVector, val route: String)
+data class DrawerItemData(
+    val label: String,
+    val icon: ImageVector,
+    val route: String,
+    val badgeText: String? = null
+)
