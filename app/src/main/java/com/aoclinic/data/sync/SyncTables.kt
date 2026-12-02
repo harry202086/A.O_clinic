@@ -33,6 +33,8 @@ object SyncTables {
         UserRole.NONE -> emptyList()
     }
 
+    fun isReadable(role: UserRole, collection: String): Boolean = collection in collectionsFor(role)
+
     fun appliesRemoval(collection: String): Boolean = collection in setOf("appointments", "expenses", "memos", "lab_orders")
 
     fun shouldApplyRemote(

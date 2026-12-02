@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aoclinic.data.db.*
+import com.aoclinic.data.sync.SyncTables
 import com.aoclinic.data.coordination.TransactionCoordinator
 import com.aoclinic.data.coordination.CoordinationResult
 import com.aoclinic.data.repo.*
@@ -125,6 +126,17 @@ class PatientProfileVm @Inject constructor(
     val canEditClinical: StateFlow<Boolean> = sessionManager.session
         .map { session -> accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val longitudinalAvailable: StateFlow<Boolean> = sessionManager.session
+        .map { session ->
+            if (session.role == UserRole.NONE) true
+            else SyncTables.isReadable(session.role, "patient_allergies") &&
+                 SyncTables.isReadable(session.role, "patient_medications") &&
+                 SyncTables.isReadable(session.role, "patient_conditions") &&
+                 SyncTables.isReadable(session.role, "patient_risks") &&
+                 SyncTables.isReadable(session.role, "patient_surgical_history")
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val longitudinalSummary: StateFlow<PatientLongitudinalSummary> = combine(

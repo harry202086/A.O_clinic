@@ -67,6 +67,7 @@ fun ClinicalTab(
     val patient by vm.patient.collectAsState()
     val allRecords by vm.allRecords.collectAsState()
     val longitudinalSummary by vm.longitudinalSummary.collectAsState()
+    val longitudinalAvailable by vm.longitudinalAvailable.collectAsState()
     val canEditClinical by vm.canEditClinical.collectAsState()
     val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
     val scope = rememberCoroutineScope()
@@ -145,6 +146,7 @@ fun ClinicalTab(
                 PatientLongitudinalSummaryCard(
                     summary = longitudinalSummary,
                     canEdit = canEditClinical && isDoctor,
+                    available = longitudinalAvailable,
                     onAddAllergy = { showAddAllergy = true },
                     onAddMedication = { showAddMedication = true },
                     onAddCondition = { showAddCondition = true },

@@ -26,6 +26,7 @@ import com.aoclinic.ui.theme.*
 fun PatientLongitudinalSummaryCard(
     summary: PatientLongitudinalSummary,
     canEdit: Boolean,
+    available: Boolean = true,
     onAddAllergy: () -> Unit,
     onAddMedication: () -> Unit,
     onAddCondition: () -> Unit,
@@ -99,6 +100,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Allergies",
                         items = summary.allergies,
                         canEdit = canEdit,
+                        available = available,
                         onAdd = onAddAllergy,
                         itemContent = { alg ->
                             Row(
@@ -172,6 +174,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Medications",
                         items = summary.medications,
                         canEdit = canEdit,
+                        available = available,
                         onAdd = onAddMedication,
                         itemContent = { med ->
                             Row(
@@ -204,6 +207,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Conditions / Problems",
                         items = summary.conditions,
                         canEdit = canEdit,
+                        available = available,
                         onAdd = onAddCondition,
                         itemContent = { cond ->
                             Row(
@@ -284,6 +288,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Risks & Derived Alerts",
                         items = summary.risks,
                         canEdit = canEdit,
+                        available = available,
                         onAdd = onAddRisk,
                         itemContent = { risk ->
                             val isDerived = risk.provenanceSource == "SYSTEM_DERIVED"
@@ -332,6 +337,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Surgical History",
                         items = summary.surgicalHistories,
                         canEdit = canEdit,
+                        available = available,
                         onAdd = onAddSurgery,
                         itemContent = { surg ->
                             Row(
@@ -370,6 +376,7 @@ fun <T> LongitudinalDomainSection(
     title: String,
     items: List<T>,
     canEdit: Boolean,
+    available: Boolean = true,
     onAdd: () -> Unit,
     itemContent: @Composable (T) -> Unit
 ) {
@@ -392,7 +399,7 @@ fun <T> LongitudinalDomainSection(
                 fontWeight = FontWeight.Bold,
                 color = Cyan
             )
-            if (canEdit) {
+            if (canEdit && available) {
                 TextButton(
                     onClick = onAdd,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
@@ -407,7 +414,7 @@ fun <T> LongitudinalDomainSection(
 
         if (items.isEmpty()) {
             Text(
-                text = "No recorded items",
+                text = if (!available) "Not available for your role / غير متاح لدورك" else "No recorded items",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
                 fontSize = 11.sp
