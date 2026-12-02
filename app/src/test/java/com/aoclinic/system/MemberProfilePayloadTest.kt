@@ -35,4 +35,15 @@ class MemberProfilePayloadTest {
         val payload = buildMemberProfileUpdatePayload("Dr. Smith", "CAPS@Example.COM", "Dr. Smith", "caps@example.com")
         assertNull(payload) // equal when lowercased
     }
+
+    @Test
+    fun testResolveCurrentNamePriority() {
+        // 1. Profile name prioritized over auth display name
+        assertEquals("Profile Name", resolveCurrentName("Profile Name", "Auth Display Name"))
+        // 2. Auth display name used when profile name is blank
+        assertEquals("Auth Display Name", resolveCurrentName("   ", "Auth Display Name"))
+        // 3. Blank when both are blank
+        assertEquals("", resolveCurrentName(null, "   "))
+        assertEquals("", resolveCurrentName("", ""))
+    }
 }

@@ -36,6 +36,14 @@ data class UserProfile(
     val availableClinics: List<ClinicInfo> = emptyList() 
 )
 
+fun resolveCurrentName(profileName: String?, authDisplayName: String?): String {
+    val pName = profileName?.trim() ?: ""
+    if (pName.isNotBlank()) return pName
+    val dName = authDisplayName?.trim() ?: ""
+    if (dName.isNotBlank()) return dName
+    return ""
+}
+
 fun buildMemberProfileUpdatePayload(
     currentName: String,
     currentEmail: String,
@@ -155,14 +163,17 @@ class AuthManager(
         }
     }
 
-    fun ensureMemberProfile() {
+    fun ensureMemberProfile(nameOverride: String? = null) {
         val session = sessionManager?.session?.value ?: return
         if (session.sessionState != SessionState.SESSION_READY || session.activeClinicId.isBlank() || session.uid.isBlank()) {
             return
         }
-        val currentUser = auth.currentUser ?: return
-        val currentName = currentUser.displayName?.trim() ?: ""
-        val currentEmail = (currentUser.email ?: "").lowercase()
+        val currentUser = auth.currentUser
+        val profileName = _userProfile.value?.name
+        val authDisplayName = currentUser?.displayName
+        val currentName = nameOverride?.trim().takeIf { !it.isNullOrBlank() }
+            ?: resolveCurrentName(profileName, authDisplayName)
+        val currentEmail = (currentUser?.email ?: "").lowercase()
 
         scope.launch(Dispatchers.IO) {
             try {
@@ -294,7 +305,7 @@ class AuthManager(
         clinicName?.let { updates["clinicName"] = it }
         profileImage?.let { updates["profileImage"] = it }
         db.collection("users").document(uid).update(updates).await()
-        ensureMemberProfile()
+        ensureMemberProfile(nameOverride = name)
     }
 
     suspend fun changePassword(newPassword: String): Boolean {
