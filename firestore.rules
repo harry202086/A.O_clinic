@@ -110,8 +110,23 @@ service cloud.firestore {
 
     match /clinics/{clinicId}/ledger_entries/{documentId} {
       allow read: if isClinicOwner(clinicId);
+      // F5d: anyone active can ADD a record
       allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      // F5d: existing records change only by the owner; a doctor may change a CHARGE;
+      // an identical re-send (retry) is always allowed
+      allow update: if isClinicMember(clinicId)
+        && request.resource.data.clinicId == resource.data.clinicId
+        && request.resource.data.clinicId == clinicId
+        && (
+          isClinicOwner(clinicId)
+          || request.resource.data == resource.data
+          || (
+            isOwnerOrSpecialist(clinicId)
+            && resource.data.type == 'CHARGE'
+            && request.resource.data.type == 'CHARGE'
+            && request.resource.data.patientId == resource.data.patientId
+          )
+        );
       allow delete: if isClinicOwner(clinicId);
     }
 
@@ -291,6 +306,40 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- F5c: collections the app syncs that had no rule (default deny before) ----
+    match /clinics/{clinicId}/lab_order_history/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/lab_order_visits/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/clinical_facts/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_clinical_findings/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canonical_tooth_states/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
     match /clinics/{clinicId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isAuthenticated()
@@ -388,6 +437,588 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ================= AO Clinic v3 =================
+
+    function v3ClinicPath(clinicId) {
+      return /databases/$(database)/documents/clinics_v3/$(clinicId);
+    }
+
+    function v3MemberPath(clinicId, uid) {
+      return /databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(uid);
+    }
+
+    function v3InvitationPath(clinicId, invitationId) {
+      return /databases/$(database)/documents/clinics_v3/$(clinicId)/invitations/$(invitationId);
+    }
+
+    function legacyMemberPath(clinicId, uid) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/members/$(uid);
+    }
+
+    function isV3Active(clinicId) {
+      return isAuthenticated()
+        && exists(v3MemberPath(clinicId, request.auth.uid))
+        && get(v3MemberPath(clinicId, request.auth.uid)).data.status == 'ACTIVE';
+    }
+
+    function isV3Owner(clinicId) {
+      return isV3Active(clinicId)
+        && get(v3MemberPath(clinicId, request.auth.uid)).data.role == 'OWNER';
+    }
+
+    function isLegacyActiveOwner(clinicId, uid) {
+      return exists(legacyMemberPath(clinicId, uid))
+        && get(legacyMemberPath(clinicId, uid)).data.role == 'OWNER'
+        && get(legacyMemberPath(clinicId, uid)).data.status == 'ACTIVE';
+    }
+
+    match /clinics_v3/{clinicId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isAuthenticated()
+        && request.auth.token.email_verified == true
+        && isLegacyActiveOwner(clinicId, request.auth.uid)
+        && request.resource.data.keys().hasOnly(['id','name','ownerUid','source','schemaVersion','createdAt','updatedAt'])
+        && request.resource.data.id == clinicId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.source == 'LEGACY_IMPORT'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && existsAfter(v3MemberPath(clinicId, request.auth.uid))
+        && getAfter(v3MemberPath(clinicId, request.auth.uid)).data.role == 'OWNER'
+        && getAfter(v3MemberPath(clinicId, request.auth.uid)).data.status == 'ACTIVE';
+      allow update: if isV3Owner(clinicId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','updatedAt']);
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/members/{uid} {
+      allow read: if isV3Active(clinicId) || (isAuthenticated() && request.auth.uid == uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['uid','clinicId','email','name','role','status','canTreat','perms','specialty','phone','photoUrl','language','color','workingHours','source','invitationId','createdBy','createdAt','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.clinicId == clinicId
+        && (
+          ( request.auth.uid == uid
+            && !exists(v3ClinicPath(clinicId))
+            && existsAfter(v3ClinicPath(clinicId))
+            && getAfter(v3ClinicPath(clinicId)).data.ownerUid == uid
+            && isLegacyActiveOwner(clinicId, uid)
+            && request.resource.data.role == 'OWNER'
+            && request.resource.data.status == 'ACTIVE'
+            && request.resource.data.source == 'LEGACY_IMPORT' )
+          ||
+          ( isV3Owner(clinicId)
+            && request.resource.data.source == 'LEGACY_IMPORT'
+            && request.resource.data.role in ['DOCTOR','ASSISTANT']
+            && request.resource.data.status in ['ACTIVE','SUSPENDED']
+            && exists(legacyMemberPath(clinicId, uid)) )
+          ||
+          ( request.auth.uid == uid
+            && request.auth.token.email_verified == true
+            && request.resource.data.source == 'INVITATION_ACCEPTANCE'
+            && request.resource.data.status == 'ACTIVE'
+            && exists(v3InvitationPath(clinicId, request.resource.data.invitationId))
+            && get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.status == 'PENDING'
+            && get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.targetEmailNormalized == request.auth.token.email.lower()
+            && get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.expiresAt > request.time.toMillis()
+            && request.resource.data.role == get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.role
+            && request.resource.data.get('canTreat', false) == get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.get('canTreat', false)
+            && request.resource.data.get('perms', {}) == get(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.get('perms', {})
+            && getAfter(v3InvitationPath(clinicId, request.resource.data.invitationId)).data.status == 'ACCEPTED' )
+        );
+
+      allow update: if isAuthenticated() && (
+        ( isV3Owner(clinicId)
+          && request.auth.uid != uid
+          && resource.data.role != 'OWNER'
+          && request.resource.data.role in ['DOCTOR','ASSISTANT']
+          && request.resource.data.status in ['ACTIVE','SUSPENDED']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','status','canTreat','perms','specialty','color','workingHours','updatedAt']) )
+        ||
+        ( request.auth.uid == uid
+          && isV3Active(clinicId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','photoUrl','language','updatedAt']) )
+      );
+
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/invitations/{invitationId} {
+      allow read: if isV3Owner(clinicId)
+        || (isAuthenticated()
+            && request.auth.token.email_verified == true
+            && request.auth.token.email.lower() == resource.data.targetEmailNormalized
+            && resource.data.status == 'PENDING'
+            && request.time.toMillis() < resource.data.expiresAt);
+
+      allow create: if isV3Owner(clinicId)
+        && request.resource.data.keys().hasOnly(['invitationId','clinicId','targetEmailNormalized','role','canTreat','perms','status','createdBy','createdAt','expiresAt','source'])
+        && request.resource.data.invitationId == invitationId
+        && request.resource.data.clinicId == clinicId
+        && request.resource.data.role in ['DOCTOR','ASSISTANT']
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.targetEmailNormalized is string
+        && request.resource.data.targetEmailNormalized.size() > 0
+        && request.resource.data.targetEmailNormalized == request.resource.data.targetEmailNormalized.lower()
+        && request.resource.data.createdAt is number
+        && request.resource.data.expiresAt is number
+        && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 604800000;
+
+      allow update: if (
+          isAuthenticated()
+          && request.auth.token.email_verified == true
+          && resource.data.status == 'PENDING'
+          && request.time.toMillis() < resource.data.expiresAt
+          && resource.data.targetEmailNormalized == request.auth.token.email.lower()
+          && request.resource.data.status == 'ACCEPTED'
+          && request.resource.data.acceptedByUid == request.auth.uid
+          && request.resource.data.acceptedAt is number
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','acceptedByUid','acceptedAt'])
+          && getAfter(v3MemberPath(clinicId, request.auth.uid)).data.status == 'ACTIVE'
+        ) || (
+          isV3Owner(clinicId)
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'CANCELLED'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/team_events/{eventId} {
+      allow read: if isV3Owner(clinicId);
+      allow create: if isV3Active(clinicId)
+        && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+        // ---------- v3 patients ----------
+    function v3PatientShapeOk(d) {
+      return d.keys().hasOnly(['id','clinicId','fullName','nameSearch','gender','ageYears','ageMonths','ageAsOf','phone','phoneOwner','phone2','address','source','assignedDoctorId','familyId','familyRole','notes','fileCode','status','balance','walletBalance','lastVisitAt','nextAppointmentAt','activeCasesCount','createdBy','createdAt','updatedAt','legacyId','legacyMedical','schemaVersion'])
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 120
+        && d.nameSearch is string
+        && d.gender in ['MALE','FEMALE']
+        && d.ageYears is int && d.ageYears >= 0 && d.ageYears <= 130
+        && d.phone is string && d.phone.size() >= 8 && d.phone.size() <= 20
+        && d.phoneOwner in ['PATIENT','FATHER','MOTHER','SPOUSE','OTHER']
+        && d.address is string && d.address.size() >= 1 && d.address.size() <= 300
+        && d.status in ['ACTIVE','ARCHIVED']
+        && (d.get('fileCode', null) == null || (d.fileCode is string && d.fileCode.size() == 5));
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Active(clinicId)
+        && v3PatientShapeOk(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'ACTIVE';
+      allow update: if isV3Active(clinicId)
+        && v3PatientShapeOk(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.get('legacyId', null) == resource.data.get('legacyId', null)
+        && (resource.data.get('fileCode', null) == null || request.resource.data.fileCode == resource.data.fileCode)
+        && (request.resource.data.status == resource.data.status || isV3Owner(clinicId));
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/counters/{counterId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Active(clinicId) && counterId == 'patients'
+        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
+        && request.resource.data.lastSequence == 1;
+      allow update: if isV3Active(clinicId) && counterId == 'patients'
+        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
+        && (request.resource.data.lastSequence == resource.data.lastSequence + 1
+            || (isV3Owner(clinicId) && request.resource.data.lastSequence > resource.data.lastSequence));
+      allow delete: if false;
+    }
+    // ---------- end v3 patients ----------
+
+    match /user_index_v3/{uid} {
+      allow read: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','clinicId','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.clinicId is string
+        && existsAfter(v3MemberPath(request.resource.data.clinicId, uid))
+        && getAfter(v3MemberPath(request.resource.data.clinicId, uid)).data.status == 'ACTIVE';
+      allow delete: if false;
+    }
+
+   // ---------- v3 patients: legacy import and code assignment ----------
+    function v3LegacyPatientShapeOk(d) {
+      return d.keys().hasOnly(['id','clinicId','fullName','nameSearch','gender','ageYears','ageMonths','ageAsOf','phone','phoneOwner','phone2','address','source','assignedDoctorId','familyId','familyRole','notes','fileCode','status','balance','walletBalance','lastVisitAt','nextAppointmentAt','activeCasesCount','createdBy','createdAt','updatedAt','legacyId','legacyMedical','schemaVersion'])
+        && d.get('legacyId', null) is string
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 120
+        && d.nameSearch is string
+        && d.gender in ['MALE','FEMALE']
+        && d.ageYears is int && d.ageYears >= 0 && d.ageYears <= 130
+        && d.phone is string && d.phone.size() <= 20
+        && d.phoneOwner in ['PATIENT','FATHER','MOTHER','SPOUSE','OTHER']
+        && d.address is string && d.address.size() <= 300
+        && d.status in ['ACTIVE','ARCHIVED']
+        && (d.get('fileCode', null) == null || (d.fileCode is string && d.fileCode.size() == 5));
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId} {
+      allow create: if isV3Owner(clinicId)
+        && v3LegacyPatientShapeOk(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isV3Active(clinicId)
+        && resource.data.get('fileCode', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fileCode','updatedAt'])
+        && request.resource.data.fileCode is string
+        && request.resource.data.fileCode.size() == 5;
+    }
+
+    match /clinics_v3/{clinicId}/counters/{counterId} {
+      allow create: if isV3Owner(clinicId) && counterId == 'patients'
+        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
+        && request.resource.data.lastSequence is int
+        && request.resource.data.lastSequence >= 1;
+    }
+    // ---------- end v3 patients: legacy import and code assignment ----------
+        // ---------- v3 price list ----------
+    match /clinics_v3/{clinicId}/price_rows/{rowId} {
+      allow read: if isV3Active(clinicId);
+      allow create, update: if isV3Owner(clinicId)
+        && request.resource.data.keys().hasOnly(['familyId','key','price','base','perTooth','active','catalogVersion','updatedAt','updatedBy'])
+        && request.resource.data.familyId is string
+        && request.resource.data.key is string
+        && request.resource.data.get('price', 0) is number
+        && request.resource.data.get('price', 0) >= 0
+        && request.resource.data.get('price', 0) <= 10000000
+        && request.resource.data.get('base', 0) is number
+        && request.resource.data.get('base', 0) >= 0
+        && request.resource.data.get('perTooth', 0) is number
+        && request.resource.data.get('perTooth', 0) >= 0
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/price_events/{eventId} {
+      allow read: if isV3Owner(clinicId);
+      allow create: if isV3Owner(clinicId)
+        && request.resource.data.keys().hasOnly(['rowId','familyId','key','oldPrice','newPrice','at','by'])
+        && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // ---------- end v3 price list ----------
+        // ---------- v3 findings (diagnosis layer) ----------
+    function isV3Clinician(clinicId) {
+      return isV3Active(clinicId)
+        && get(/databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(request.auth.uid)).data.role in ['OWNER','DOCTOR'];
+    }
+
+    function v3FindingShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','scope','teeth','quadrant','arch','type','surfaces','severity','note','status','examDate','visitId','recordedAt','recordedBy','updatedAt','updatedBy','resolvedAt','resolvedBy','resolveReason','planDismissed','source','schemaVersion'])
+        && d.id is string && d.patientId is string
+        && d.scope in ['TOOTH','QUADRANT','ARCH','FULL_MOUTH']
+        && d.type is string && d.type.size() >= 2 && d.type.size() <= 40
+        && d.status in ['ACTIVE','RESOLVED','CANCELLED']
+        && d.get('teeth', []) is list && d.get('teeth', []).size() <= 32
+        && d.get('surfaces', []) is list && d.get('surfaces', []).size() <= 5
+        && (d.get('note', null) == null || (d.note is string && d.note.size() <= 500))
+        && d.examDate is int && d.recordedAt is int;
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/findings/{findingId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Clinician(clinicId)
+        && v3FindingShapeOk(request.resource.data)
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.id == findingId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.recordedBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3FindingShapeOk(request.resource.data)
+        && request.resource.data.recordedBy == resource.data.recordedBy
+        && request.resource.data.recordedAt == resource.data.recordedAt
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.scope == resource.data.scope
+        && request.resource.data.get('teeth', []) == resource.data.get('teeth', []);
+      allow delete: if false;
+    }
+    // ---------- end v3 findings ----------
+        // ---------- v3 treatment plans ----------
+    function v3PlanShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','title','status','discountType','discountValue','discountReason','note','createdAt','createdBy','updatedAt','updatedBy','schemaVersion'])
+        && d.id is string && d.patientId is string
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+        && d.status in ['ACTIVE','ARCHIVED']
+        && d.get('discountType', 'NONE') in ['NONE','PERCENT','AMOUNT']
+        && d.get('discountValue', 0) is number && d.get('discountValue', 0) >= 0 && d.get('discountValue', 0) <= 10000000
+        && (d.get('discountType', 'NONE') != 'PERCENT' || d.get('discountValue', 0) <= 100)
+        && d.createdAt is int;
+    }
+
+    function v3PlanDiscountOk(clinicId, d) {
+      return d.get('discountType', 'NONE') == 'NONE'
+        || isV3Owner(clinicId)
+        || (d.discountType == 'PERCENT' && d.discountValue <= 10);
+    }
+
+    function v3PlanItemShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','planId','familyId','selections','teeth','scope','arch','quadrant','unitsCount','priceAmount','priceBreakdown','priceSource','priceReason','phase','sortOrder','optionGroupId','optionLabel','findingIds','note','status','statusReason','statusAt','statusBy','replacesItemId','createdAt','createdBy','updatedAt','updatedBy','schemaVersion'])
+        && d.id is string && d.patientId is string && d.planId is string && d.familyId is string
+        && d.get('selections', {}) is map
+        && d.get('teeth', []) is list && d.get('teeth', []).size() <= 32
+        && d.scope in ['TOOTH','ARCH','QUADRANT','FULL_MOUTH']
+        && d.status in ['PROPOSED','ACCEPTED','DECLINED','DEFERRED','IN_PROGRESS','COMPLETED','CANCELLED']
+        && d.get('priceAmount', 0) is number && d.get('priceAmount', 0) >= 0 && d.get('priceAmount', 0) <= 10000000
+        && d.get('priceSource', 'RESOLVER') in ['RESOLVER','MANUAL']
+        && (d.get('note', null) == null || (d.note is string && d.note.size() <= 500))
+        && d.createdAt is int;
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/plans/{planId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Clinician(clinicId)
+        && v3PlanShapeOk(request.resource.data)
+        && v3PlanDiscountOk(clinicId, request.resource.data)
+        && request.resource.data.id == planId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3PlanShapeOk(request.resource.data)
+        && v3PlanDiscountOk(clinicId, request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/plan_items/{itemId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Clinician(clinicId)
+        && v3PlanItemShapeOk(request.resource.data)
+        && request.resource.data.id == itemId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'PROPOSED'
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3PlanItemShapeOk(request.resource.data)
+        && resource.data.status in ['PROPOSED','ACCEPTED','DECLINED','DEFERRED','IN_PROGRESS']
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.planId == resource.data.planId
+        && request.resource.data.familyId == resource.data.familyId
+        && (request.resource.data.status != 'ACCEPTED' || request.resource.data.get('priceAmount', null) != null)
+        && (resource.data.status in ['PROPOSED','DEFERRED','DECLINED']
+            || (request.resource.data.get('priceAmount', null) == resource.data.get('priceAmount', null)
+                && request.resource.data.get('selections', {}) == resource.data.get('selections', {})
+                && request.resource.data.get('teeth', []) == resource.data.get('teeth', [])));
+      allow delete: if false;
+    }
+    // ---------- end v3 treatment plans ----------
+        // ---------- v3 execution (visits, procedures, sessions) ----------
+    function v3VisitShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','status','startedAt','startedBy','closedAt','closedBy','doctorId','chiefComplaint','nextStep','nextStepNote','source','appointmentId','updatedAt','updatedBy','schemaVersion'])
+        && d.id is string && d.patientId is string && d.startedBy is string
+        && d.status in ['OPEN','CLOSED']
+        && d.startedAt is int
+        && (d.get('chiefComplaint', null) == null || (d.chiefComplaint is string && d.chiefComplaint.size() <= 300))
+        && (d.get('nextStepNote', null) == null || (d.nextStepNote is string && d.nextStepNote.size() <= 300))
+        && d.get('nextStep', 'NONE') in ['NONE','BOOK','FOLLOWUP','NOT_NEEDED','DECLINED'];
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/visits/{visitId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Active(clinicId)
+        && v3VisitShapeOk(request.resource.data)
+        && request.resource.data.id == visitId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.startedBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3VisitShapeOk(request.resource.data)
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.startedBy == resource.data.startedBy
+        && request.resource.data.startedAt == resource.data.startedAt;
+      allow delete: if false;
+    }
+
+    function v3ProcedureShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','planItemId','familyId','selections','teeth','scope','arch','quadrant','unitsCount','status','startedAt','startedBy','visitId','completedAt','completedBy','cancelledAt','cancelledBy','cancelReason','holdReason','doctorId','priceAmount','priceSource','templateKey','adhoc','updatedAt','updatedBy','schemaVersion'])
+        && d.id is string && d.patientId is string && d.planItemId is string && d.familyId is string
+        && d.get('selections', {}) is map
+        && d.get('teeth', []) is list && d.get('teeth', []).size() <= 32
+        && d.scope in ['TOOTH','ARCH','QUADRANT','FULL_MOUTH']
+        && d.status in ['IN_PROGRESS','ON_HOLD','COMPLETED','CANCELLED']
+        && d.startedAt is int && d.startedBy is string
+        && d.get('priceAmount', 0) is number && d.get('priceAmount', 0) >= 0 && d.get('priceAmount', 0) <= 10000000;
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/procedures/{procedureId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Clinician(clinicId)
+        && v3ProcedureShapeOk(request.resource.data)
+        && request.resource.data.id == procedureId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'IN_PROGRESS'
+        && request.resource.data.startedBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3ProcedureShapeOk(request.resource.data)
+        && resource.data.status in ['IN_PROGRESS','ON_HOLD']
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.planItemId == resource.data.planItemId
+        && request.resource.data.familyId == resource.data.familyId
+        && request.resource.data.startedBy == resource.data.startedBy
+        && request.resource.data.startedAt == resource.data.startedAt
+        && request.resource.data.get('teeth', []) == resource.data.get('teeth', [])
+        && request.resource.data.get('selections', {}) == resource.data.get('selections', {})
+        && request.resource.data.get('priceAmount', null) == resource.data.get('priceAmount', null)
+        && (request.resource.data.status != 'CANCELLED' || isV3Owner(clinicId));
+      allow delete: if false;
+    }
+
+    function v3SessionShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','procedureId','visitId','sessionNo','status','sessionDate','data','note','complications','doctorId','createdAt','createdBy','updatedAt','updatedBy','doneAt','schemaVersion'])
+        && d.id is string && d.patientId is string && d.procedureId is string && d.visitId is string
+        && d.sessionNo is int && d.sessionNo >= 1 && d.sessionNo <= 50
+        && d.status in ['DRAFT','DONE']
+        && d.get('data', {}) is map
+        && (d.get('note', null) == null || (d.note is string && d.note.size() <= 2000))
+        && d.get('complications', []) is list && d.get('complications', []).size() <= 20
+        && d.createdAt is int && d.createdBy is string;
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/sessions/{sessionId} {
+      allow read: if isV3Active(clinicId);
+      allow create: if isV3Clinician(clinicId)
+        && v3SessionShapeOk(request.resource.data)
+        && request.resource.data.id == sessionId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'DRAFT'
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isV3Clinician(clinicId)
+        && v3SessionShapeOk(request.resource.data)
+        && resource.data.status == 'DRAFT'
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.procedureId == resource.data.procedureId
+        && request.resource.data.visitId == resource.data.visitId
+        && request.resource.data.sessionNo == resource.data.sessionNo
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+    // ---------- end v3 execution ----------
+        // ---------- v3 ledger (money) ----------
+    function v3MemberRoleOf(clinicId) {
+      return get(/databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function v3LedgerShapeOk(d) {
+      return d.keys().hasOnly(['id','patientId','type','amount','listAmount','discountAmount','discountReason','method','procedureId','planItemId','visitId','description','reason','reverses','createdAt','createdBy','schemaVersion'])
+        && d.id is string && d.patientId is string
+        && d.type in ['CHARGE','PAYMENT','REVERSAL','ADJUSTMENT']
+        && d.amount is number && d.amount > 0 && d.amount <= 10000000
+        && d.createdAt is int && d.createdBy is string
+        && (d.get('description', null) == null || (d.description is string && d.description.size() <= 200))
+        && (d.get('reason', null) == null || (d.reason is string && d.reason.size() <= 300))
+        && (d.get('discountReason', null) == null || (d.discountReason is string && d.discountReason.size() <= 300));
+    }
+
+    match /clinics_v3/{clinicId}/patients/{patientId}/ledger/{entryId} {
+      allow read: if isV3Active(clinicId) && v3MemberRoleOf(clinicId) in ['OWNER','ASSISTANT'];
+      allow create: if isV3Active(clinicId)
+        && v3LedgerShapeOk(request.resource.data)
+        && request.resource.data.id == entryId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.createdBy == request.auth.uid
+        && (
+          (request.resource.data.type == 'CHARGE'
+            && v3MemberRoleOf(clinicId) in ['OWNER','DOCTOR']
+            && request.resource.data.get('procedureId', null) is string
+            && request.resource.data.get('listAmount', null) is number
+            && request.resource.data.get('discountAmount', 0) is number
+            && request.resource.data.get('discountAmount', 0) >= 0
+            && request.resource.data.amount - (request.resource.data.listAmount - request.resource.data.get('discountAmount', 0)) < 0.01
+            && request.resource.data.amount - (request.resource.data.listAmount - request.resource.data.get('discountAmount', 0)) > -0.01
+            && (v3MemberRoleOf(clinicId) == 'OWNER'
+                || request.resource.data.get('discountAmount', 0) <= request.resource.data.listAmount * 0.1))
+          || (request.resource.data.type == 'PAYMENT'
+            && v3MemberRoleOf(clinicId) in ['OWNER','ASSISTANT']
+            && request.resource.data.get('method', null) in ['CASH','VODAFONE_CASH','INSTAPAY'])
+          || (request.resource.data.type == 'REVERSAL'
+            && v3MemberRoleOf(clinicId) == 'OWNER'
+            && request.resource.data.get('reverses', null) is string
+            && request.resource.data.get('reason', null) is string)
+          || (request.resource.data.type == 'ADJUSTMENT'
+            && v3MemberRoleOf(clinicId) == 'OWNER'
+            && request.resource.data.get('reason', null) is string)
+        );
+      allow update, delete: if false;
+    }
+    // ---------- end v3 ledger ----------
+        // ---------- v3 visits: complaint by any member ----------
+    match /clinics_v3/{clinicId}/patients/{patientId}/visits/{visitId} {
+      allow update: if isV3Active(clinicId)
+        && resource.data.status == 'OPEN'
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.get('chiefComplaint', '') is string
+        && request.resource.data.get('chiefComplaint', '').size() <= 300;
+    }
+    // ---------- end v3 visits: complaint by any member ----------
+    // ---------- v3 edit after close (R1) ----------
+match /clinics_v3/{clinicId}/patients/{patientId}/sessions/{sessionId} {
+  allow update: if isV3Clinician(clinicId)
+    && resource.data.status == 'DONE'
+    && request.resource.data.status == 'DONE'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','note','complications','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.get('data', {}) is map
+    && (request.resource.data.get('note', null) == null || (request.resource.data.note is string && request.resource.data.note.size() <= 2000))
+    && request.resource.data.get('complications', []) is list
+    && request.resource.data.get('complications', []).size() <= 20;
+}
+match /clinics_v3/{clinicId}/patients/{patientId}/procedures/{procedureId} {
+  allow update: if isV3Clinician(clinicId)
+    && resource.data.status == 'COMPLETED'
+    && request.resource.data.status == 'IN_PROGRESS'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt','completedBy','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy == request.auth.uid;
+}
+match /clinics_v3/{clinicId}/patients/{patientId}/visits/{visitId} {
+  allow update: if isV3Active(clinicId)
+    && resource.data.status == 'CLOSED'
+    && request.resource.data.status == 'CLOSED'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.get('chiefComplaint', '') is string
+    && request.resource.data.get('chiefComplaint', '').size() <= 300;
+}
+// ---------- end v3 edit after close (R1) ----------
+// ---------- v3 start procedure + balance + reopen item (R3) ----------
+match /clinics_v3/{clinicId}/patients/{patientId}/plan_items/{itemId} {
+  allow create: if isV3Clinician(clinicId)
+    && v3PlanItemShapeOk(request.resource.data)
+    && request.resource.data.id == itemId
+    && request.resource.data.patientId == patientId
+    && request.resource.data.status == 'IN_PROGRESS'
+    && request.resource.data.get('priceAmount', 0) > 0
+    && request.resource.data.createdBy == request.auth.uid;
+  allow update: if isV3Clinician(clinicId)
+    && resource.data.status == 'COMPLETED'
+    && request.resource.data.status == 'IN_PROGRESS'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','statusAt','statusBy','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy == request.auth.uid;
+}
+match /clinics_v3/{clinicId}/patients/{patientId} {
+  allow update: if isV3Active(clinicId)
+    && v3MemberRoleOf(clinicId) in ['OWNER','DOCTOR','ASSISTANT']
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','updatedAt'])
+    && request.resource.data.balance is number;
+}
+// ---------- end v3 start procedure + balance + reopen item (R3) ----------
+    // ================= end AO Clinic v3 =================
     match /{path=**}/invitations/{invitationId} {
       allow read: if isAuthenticated()
         && request.auth.token.email_verified == true
