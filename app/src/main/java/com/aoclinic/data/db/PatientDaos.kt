@@ -12,6 +12,9 @@ interface PatientDao {
     @Query("SELECT * FROM patients WHERE isDeleted = 0 AND clinicId = :clinicId ORDER BY createdAt DESC")
     fun all(clinicId: String): Flow<List<PatientEntity>>
 
+    @Query("SELECT * FROM patients WHERE clinicId = :clinicId AND isDeleted = 1 ORDER BY deletedAt DESC")
+    fun archivedFlow(clinicId: String): Flow<List<PatientEntity>>
+
     @Query("SELECT id, name FROM patients WHERE isDeleted = 0 AND clinicId = :clinicId")
     fun getAllNamesFlow(clinicId: String): Flow<List<PatientNameProjection>>
 
@@ -86,6 +89,9 @@ interface AppointmentDao {
 
     @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0")
     suspend fun forPatientOnce(clinicId: String, patientId: String): List<AppointmentEntity>
+
+    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND patientId = :patientId")
+    suspend fun forPatientAnyOnce(clinicId: String, patientId: String): List<AppointmentEntity>
     
     @Query("SELECT * FROM appointments WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(id: String): AppointmentEntity?

@@ -358,6 +358,232 @@ class PatientRepository @Inject constructor(
         }
     }
 
+    fun getArchivedPatients(): Flow<List<PatientEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized) patientDao.archivedFlow(session.activeClinicId)
+        else flowOf(emptyList())
+    }
+
+    suspend fun restorePatient(id: String): AppResult<Unit> {
+        val session = sessionManager.session.value
+        if (!accessPolicy.can(Capability.PATIENT_ARCHIVE, session)) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: PATIENT_ARCHIVE"))
+        }
+        return try {
+            val activeClinicId = getActiveClinicId()
+            val patient = patientDao.getAnyByIdOnce(activeClinicId, id) ?: return AppResult.Success(Unit)
+            if (!patient.isDeleted || patient.clinicId != activeClinicId) {
+                return AppResult.Success(Unit)
+            }
+
+            val now = clock.now()
+            val userId = syncManager.getCurrentUserUid()
+            val T = patient.deletedAt ?: patient.updatedAt
+            val windowStart = T - 1000L
+            val windowEnd = T + 60000L
+
+            val candidateVisits = visitDao.getByPatientIdAnyOnce(activeClinicId, id)
+                .filter { it.isDeleted && (it.deletedAt ?: it.updatedAt) in windowStart..windowEnd }
+
+            val candidateToothRecords = db.toothRecordDao().forPatientAnyOnce(activeClinicId, id)
+                .filter { it.isDeleted && (it.deletedAt ?: it.updatedAt) in windowStart..windowEnd }
+
+            val restoredToothRecordIds = candidateToothRecords.map { it.id }.toSet()
+
+            val candidateMedia = mediaDao.getByPatientIdAnyOnce(activeClinicId, id)
+                .filter { it.isDeleted && (it.deletedAt ?: it.updatedAt) in windowStart..windowEnd }
+
+            val revToSkip = restoredToothRecordIds.flatMap { listOf("REV_CHG_$it", "REV_DSC_$it") }.toSet()
+
+            val candidateLedger = db.ledgerDao().forPatientIncludingDeletedOnce(activeClinicId, id)
+                .filter { it.isDeleted && (it.deletedAt ?: it.updatedAt) in windowStart..windowEnd }
+                .filterNot { it.id in revToSkip }
+
+            val candidateAppointments = appointmentDao.forPatientAnyOnce(activeClinicId, id)
+                .filter { it.isDeleted && it.updatedAt in windowStart..windowEnd }
+
+            val candidateLabOrders = labDao.forPatientAnyOnce(id)
+                .filter { it.isDeleted && it.updatedAt in windowStart..windowEnd }
+
+            var restoredVisits = emptyList<VisitEntity>()
+            var restoredTooth = emptyList<ToothRecordEntity>()
+            var restoredMed = emptyList<MediaEntity>()
+            var restoredLedger = emptyList<LedgerEntry>()
+            var restoredAppts = emptyList<AppointmentEntity>()
+            var restoredLabs = emptyList<LabOrderEntity>()
+            var restoredPatientObj: PatientEntity? = null
+
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    restoredVisits = candidateVisits.map { v ->
+                        v.copy(isDeleted = false, deletedAt = null, version = v.version + 1, updatedAt = now)
+                    }
+                    restoredVisits.forEach { v ->
+                        visitDao.upsert(v)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = v.id,
+                                collection = "visits",
+                                documentId = v.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    restoredTooth = candidateToothRecords.map { t ->
+                        t.copy(isDeleted = false, deletedAt = null, version = t.version + 1, updatedAt = now)
+                    }
+                    restoredTooth.forEach { t ->
+                        db.toothRecordDao().upsert(t)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = t.id,
+                                collection = "tooth_records",
+                                documentId = t.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    restoredMed = candidateMedia.map { m ->
+                        m.copy(isDeleted = false, deletedAt = null, version = m.version + 1, updatedAt = now)
+                    }
+                    restoredMed.forEach { m ->
+                        mediaDao.upsert(m)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = m.id,
+                                collection = "media",
+                                documentId = m.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    restoredLedger = candidateLedger.map { l ->
+                        l.copy(isDeleted = false, deletedAt = null, version = l.version + 1, updatedAt = now)
+                    }
+                    restoredLedger.forEach { l ->
+                        db.ledgerDao().upsert(l)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = l.id,
+                                collection = "ledger_entries",
+                                documentId = l.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    restoredAppts = candidateAppointments.map { a ->
+                        a.copy(isDeleted = false, version = a.version + 1, updatedAt = now)
+                    }
+                    restoredAppts.forEach { a ->
+                        appointmentDao.upsert(a)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = a.id,
+                                collection = "appointments",
+                                documentId = a.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    restoredLabs = candidateLabOrders.map { l ->
+                        l.copy(isDeleted = false, version = l.version + 1, updatedAt = now)
+                    }
+                    restoredLabs.forEach { l ->
+                        labDao.upsert(l)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = l.id,
+                                collection = "lab_orders",
+                                documentId = l.id,
+                                clinicId = activeClinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    val restoredPatient = patient.copy(
+                        isDeleted = false,
+                        deletedAt = null,
+                        deletedBy = null,
+                        version = patient.version + 1,
+                        updatedAt = now
+                    )
+                    patientDao.upsert(restoredPatient)
+                    restoredPatientObj = restoredPatient
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = patient.id,
+                            collection = "patients",
+                            documentId = patient.id,
+                            clinicId = activeClinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+
+                    db.auditLogDao().insert(
+                        AuditLogEntity(
+                            id = "AUD_${now}_${id}",
+                            clinicId = activeClinicId,
+                            doctorId = userId,
+                            doctorName = "System Doctor",
+                            patientId = id,
+                            action = "RESTORE_PATIENT",
+                            entityType = "Patient",
+                            entityId = id,
+                            timestamp = now
+                        )
+                    )
+                }
+            }
+
+            try {
+                restoredLedger.forEach { syncManager.pushLedgerEntry(it) }
+                restoredAppts.forEach { syncManager.pushAppointment(it) }
+                restoredLabs.forEach { syncManager.pushLabOrder(it, null) }
+                restoredPatientObj?.let { syncManager.pushPatient(it, null) }
+                syncManager.pushAuditLog(
+                    AuditLogEntity(
+                        doctorId = userId,
+                        patientId = id,
+                        action = "RESTORE_PATIENT",
+                        entityType = "Patient",
+                        entityId = id,
+                        timestamp = now
+                    )
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("PatientRepo", "Restore background sync push deferred: ${e.message}", e)
+            }
+
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Restore patient failed", e))
+        }
+    }
+
     suspend fun getAllPatientsOnce(): List<PatientEntity> = patientDao.getAllOnce(getActiveClinicId())
 
     suspend fun getPatientOnce(id: String): PatientEntity? = patientDao.getByIdOnce(getActiveClinicId(), id)

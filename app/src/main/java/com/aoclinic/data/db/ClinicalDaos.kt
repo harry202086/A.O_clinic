@@ -26,6 +26,8 @@ interface VisitDao {
     suspend fun getByPatientIdOnce(patientId: String): List<VisitEntity>
     @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0")
     suspend fun getByPatientIdOnce(clinicId: String, patientId: String): List<VisitEntity>
+    @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND patientId = :patientId")
+    suspend fun getByPatientIdAnyOnce(clinicId: String, patientId: String): List<VisitEntity>
     @Query("SELECT * FROM visits WHERE visitDate >= :since AND isDeleted = 0 ORDER BY visitDate DESC")
     suspend fun getVisitsSince(since: Long): List<VisitEntity>
     @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND visitDate >= :since AND isDeleted = 0 ORDER BY visitDate DESC")
@@ -91,6 +93,9 @@ interface ToothRecordDao {
 
     @Query("SELECT * FROM tooth_records WHERE clinicId = :clinicId AND isDeleted = 0")
     fun allRecordsFlow(clinicId: String): Flow<List<ToothRecordEntity>>
+
+    @Query("SELECT * FROM tooth_records WHERE clinicId = :clinicId AND visitId IN (SELECT id FROM visits WHERE patientId = :patientId)")
+    suspend fun forPatientAnyOnce(clinicId: String, patientId: String): List<ToothRecordEntity>
 
     @Query("SELECT * FROM tooth_records WHERE isDeleted = 0")
     suspend fun getAllOnce(): List<ToothRecordEntity>
@@ -185,6 +190,9 @@ interface LabOrderDao {
     @Query("SELECT * FROM lab_orders WHERE patientId = :patientId AND isDeleted = 0")
     suspend fun forPatientOnce(patientId: String): List<LabOrderEntity>
 
+    @Query("SELECT * FROM lab_orders WHERE patientId = :patientId")
+    suspend fun forPatientAnyOnce(patientId: String): List<LabOrderEntity>
+
     @Query("SELECT * FROM lab_orders WHERE isDeleted = 0 ORDER BY sentDate DESC")
     fun allFlow(): Flow<List<LabOrderEntity>>
 
@@ -229,6 +237,9 @@ interface MediaDao {
     
     @Query("SELECT * FROM media WHERE clinicId = :clinicId AND (patientId = :patientId OR (visitId IN (SELECT id FROM visits WHERE patientId = :patientId AND isDeleted = 0))) AND isDeleted = 0 ORDER BY createdAt DESC")
     suspend fun getByPatientIdOnce(clinicId: String, patientId: String): List<MediaEntity>
+
+    @Query("SELECT * FROM media WHERE clinicId = :clinicId AND (patientId = :patientId OR (visitId IN (SELECT id FROM visits WHERE patientId = :patientId))) ORDER BY createdAt DESC")
+    suspend fun getByPatientIdAnyOnce(clinicId: String, patientId: String): List<MediaEntity>
 
     @Query("SELECT * FROM media WHERE clinicId = :clinicId AND procedureId = :procedureId AND isDeleted = 0 ORDER BY createdAt DESC")
     fun mediaForProcedure(clinicId: String, procedureId: String): Flow<List<MediaEntity>>

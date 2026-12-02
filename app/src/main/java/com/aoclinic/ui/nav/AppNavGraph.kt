@@ -451,5 +451,20 @@ fun AppNavGraph(
         composable(Routes.SYNC_CONFLICTS) {
             ConflictsScreen(onBack = { navController.popBackStack() })
         }
+
+        composable(Routes.ARCHIVED_PATIENTS) {
+            if (userProfile?.role == UserRole.OWNER) {
+                ArchivedPatientsScreen(
+                    onBack = { navController.popBackStack() },
+                    drawerState = drawerState
+                )
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Routes.DASHBOARD) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+        }
     }
 }

@@ -154,16 +154,27 @@ fun AppDrawer(
                         }
                     }
 
-                    GlassyNavigationItem(
-                        item = DrawerItemData(
-                            label = if (isArabic) "حالة المزامنة" else "Sync status",
-                            icon = Icons.Rounded.CloudSync,
-                            route = Routes.SYNC_REVIEW,
-                            badgeText = badgeText
-                        ),
-                        isSelected = currentRoute == Routes.SYNC_REVIEW,
-                        onClick = { onNavigate(Routes.SYNC_REVIEW) }
-                    )
+                    if (userRole == UserRole.OWNER) {
+                        GlassyNavigationItem(
+                            item = DrawerItemData(
+                                label = if (isArabic) "حالة المزامنة" else "Sync status",
+                                icon = Icons.Rounded.CloudSync,
+                                route = Routes.SYNC_REVIEW,
+                                badgeText = badgeText
+                            ),
+                            isSelected = currentRoute == Routes.SYNC_REVIEW,
+                            onClick = { onNavigate(Routes.SYNC_REVIEW) }
+                        )
+                        GlassyNavigationItem(
+                            item = DrawerItemData(
+                                label = if (isArabic) "المرضى المؤرشفون" else "Archived patients",
+                                icon = Icons.Rounded.Archive,
+                                route = Routes.ARCHIVED_PATIENTS
+                            ),
+                            isSelected = currentRoute == Routes.ARCHIVED_PATIENTS,
+                            onClick = { onNavigate(Routes.ARCHIVED_PATIENTS) }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
 
                     VersionInfo(isArabic)
