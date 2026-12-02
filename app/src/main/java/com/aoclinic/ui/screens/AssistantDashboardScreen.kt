@@ -46,6 +46,7 @@ fun AssistantDashboardScreen(
     val scope = rememberCoroutineScope()
     val userProfile by vm.userProfile.collectAsState()
     val todayAppointments by vm.todayAppointments.collectAsState()
+    val todayCollected by vm.todayCollected.collectAsState()
     val searchQuery by vm.searchQuery.collectAsState()
     val searchResults by vm.searchResults.collectAsState()
 
@@ -102,6 +103,39 @@ fun AssistantDashboardScreen(
                     PatientSearchResultRow(patient, onClick = { onOpenPatientProfile(patient.id) })
                 }
             } else {
+                // TODAY'S COLLECTED CARD
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = GlassDesign.SurfaceColor,
+                        border = BorderStroke(1.dp, Edge)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Collected today / المحصّل اليوم",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "$todayCollected EGP",
+                                style = MonoStyle.copy(
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Green
+                                )
+                            )
+                        }
+                    }
+                }
+
                 // 3. STATS STRIP
                 item {
                     AssistantStatsStrip(

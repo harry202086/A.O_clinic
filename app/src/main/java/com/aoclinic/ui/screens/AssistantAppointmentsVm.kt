@@ -11,6 +11,7 @@ import com.aoclinic.system.CommunicationManager
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.SessionManager
+import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -64,6 +65,19 @@ class AssistantAppointmentsVm @Inject constructor(
     }
 
     val userProfile = authManager.userProfile
+
+    val todayCollected: StateFlow<Long> = ledgerEngine.clinicEntriesFlow()
+        .map { all ->
+            val startOfToday = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val endOfToday = startOfToday + 86400000L
+            collectedBetween(all, startOfToday, endOfToday)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
     private val activeClinicIdFlow = sessionManager.session
         .map { session ->

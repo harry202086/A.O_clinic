@@ -134,9 +134,7 @@ class DashboardVm @Inject constructor(
             val dailyRevenue = (0..6).map { dayOffset ->
                 val dayStart = startOfToday - (6 - dayOffset) * dayMillis
                 val dayEnd = dayStart + dayMillis
-                val dayPayments = all.filter { it.date in dayStart until dayEnd && it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amount }
-                val dayRefunds = all.filter { it.date in dayStart until dayEnd && it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
-                (dayPayments - dayRefunds).coerceAtLeast(0.0)
+                collectedBetween(all, dayStart, dayEnd).toDouble()
             }
 
             val todayIncome = dailyRevenue.last()
