@@ -26,6 +26,19 @@ data class DashboardStats(
 
 enum class PatientFormMode { ADD, EDIT }
 
+enum class PatientTabChip { ALL, BALANCE, NEW, CHILDREN }
+
+enum class SpecialistScope { MY_PATIENTS, ALL_CLINIC }
+
+fun normalizeArabic(input: String?): String {
+    if (input.isNullOrBlank()) return ""
+    return input.lowercase()
+        .replace(Regex("[أإآا]"), "ا")
+        .replace(Regex("[ةه]"), "ه")
+        .replace(Regex("[ىي]"), "ي")
+        .replace(Regex("[ـ\\p{P}\\p{S}]"), "")
+}
+
 data class PatientFormUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -43,6 +56,8 @@ data class PatientDisplayModel(
     val hasActiveCase: Boolean
 )
 
+data class PatientFilterState<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
 @HiltViewModel
 @Suppress("DEPRECATION_ERROR")
 class PatientsVm @Inject constructor(
@@ -57,9 +72,9 @@ class PatientsVm @Inject constructor(
     private val accessPolicy: AccessPolicy
 ) : ViewModel() {
     val query = MutableStateFlow("")
-    val selectedSmartFilter = MutableStateFlow(PatientFilter.ALL)
-    val sortMode = MutableStateFlow(SortMode.LAST_VISIT)
-    val onlyWithWallets = MutableStateFlow(false)
+    val currentTabChip = MutableStateFlow(PatientTabChip.ALL)
+    val specialistScope = MutableStateFlow(SpecialistScope.MY_PATIENTS)
+    val extraFilter = MutableStateFlow<PatientFilter?>(null)
     
     val userProfile = authManager.userProfile
 
@@ -95,16 +110,21 @@ class PatientsVm @Inject constructor(
         .distinctUntilChanged { old, new -> old?.clinicId == new?.clinicId }
         .flatMapLatest { profile ->
             val cid = profile?.clinicId ?: ""
+            val userId = profile?.uid ?: ""
+            val isSpecialist = profile?.role == UserRole.SPECIALIST
             if (cid.isBlank()) return@flatMapLatest flowOf(emptyList())
             combine(
                 _allPatients,
                 ledgerEngine.clinicFinanceFlow(cid),
                 toothRecordRepo.getActiveCasePatientIds(cid).onStart { emit(emptyList()) },
                 clinicalRepo.getPatientLastVisits(cid).onStart { emit(emptyList()) },
-                combine(query, selectedSmartFilter, sortMode) { q, f, s -> Triple(q, f, s) }
-            ) { all, financeMap, activePatientIds, lastVisits, (q, filter, sort) ->
+                combine(query, currentTabChip, specialistScope, extraFilter) { q, tab, scope, extra ->
+                    PatientFilterState(q, tab, scope, extra)
+                }
+            ) { all, financeMap, activePatientIds, lastVisits, (q, tab, scope, extra) ->
                 val activeLookup = activePatientIds.toSet()
                 val visitLookup = lastVisits.associate { it.patientId to it.lastVisitDate }
+                val normQ = normalizeArabic(q)
 
                 all.map { p ->
                     val finance = financeMap[p.id] ?: PatientFinance(p.id)
@@ -116,30 +136,45 @@ class PatientsVm @Inject constructor(
                         hasActiveCase = activeLookup.contains(p.id)
                     )
                 }.filter { p ->
+                    val matchesSpecialistScope = if (isSpecialist && scope == SpecialistScope.MY_PATIENTS) {
+                        p.patient.assignedDoctorId == userId || p.patient.assignedDoctorId.isBlank()
+                    } else true
+
                     val matchesQuery = q.isBlank() ||
-                        p.patient.name.contains(q, true) ||
-                        p.patient.phone.contains(q, true)
-                    val matchesFilter = when (filter) {
-                        PatientFilter.ALL -> true
-                        PatientFilter.WITH_DEBT -> p.totalDebt > 0.1
-                        PatientFilter.WITH_WALLET -> p.walletBalance > 0.1
-                        PatientFilter.ACTIVE -> p.hasActiveCase
-                        PatientFilter.VIP -> p.patient.tags.contains("VIP", true)
-                        PatientFilter.MEDICAL_ALERT -> p.patient.hasHeartDisease || p.patient.hasAllergy ||
-                            p.patient.isOnBloodThinners || p.patient.hasDiabetes ||
-                            p.patient.hasHepatitis || p.patient.hasPregnancy
-                        PatientFilter.NO_VISIT_30 -> {
-                            val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
-                            p.lastVisitDate > 0 && p.lastVisitDate < thirtyDaysAgo
-                        }
+                        normalizeArabic(p.patient.name).contains(normQ) ||
+                        p.patient.phone.filter { it.isDigit() }.let { patientPhone ->
+                            val qDigits = q.filter { it.isDigit() }
+                            qDigits.isNotBlank() && (patientPhone.contains(qDigits) || patientPhone.takeLast(4).contains(qDigits))
+                        } ||
+                        p.patient.id.contains(q, true) ||
+                        p.patient.id.takeLast(6).contains(q, true)
+
+                    val matchesTab = when (tab) {
+                        PatientTabChip.ALL -> true
+                        PatientTabChip.BALANCE -> p.totalDebt > 0.1 || p.walletBalance > 0.1
+                        PatientTabChip.NEW -> System.currentTimeMillis() - p.patient.createdAt < 30L * 24 * 60 * 60 * 1000
+                        PatientTabChip.CHILDREN -> p.patient.age < 12
                     }
-                    matchesQuery && matchesFilter
-                }.sortedWith(when (sort) {
-                    SortMode.NAME_AZ -> compareBy { it.patient.name }
-                    SortMode.NAME_ZA -> compareByDescending { it.patient.name }
-                    SortMode.LAST_VISIT -> compareByDescending { it.lastVisitDate }
-                    SortMode.HIGHEST_DEBT -> compareByDescending { it.totalDebt }
-                })
+
+                    val matchesExtra = if (extra != null) {
+                        when (extra) {
+                            PatientFilter.ALL -> true
+                            PatientFilter.WITH_DEBT -> p.totalDebt > 0.1
+                            PatientFilter.WITH_WALLET -> p.walletBalance > 0.1
+                            PatientFilter.ACTIVE -> p.hasActiveCase
+                            PatientFilter.VIP -> p.patient.tags.contains("VIP", true)
+                            PatientFilter.MEDICAL_ALERT -> p.patient.hasHeartDisease || p.patient.hasAllergy ||
+                                p.patient.isOnBloodThinners || p.patient.hasDiabetes ||
+                                p.patient.hasHepatitis || p.patient.hasPregnancy
+                            PatientFilter.NO_VISIT_30 -> {
+                                val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+                                p.lastVisitDate > 0 && p.lastVisitDate < thirtyDaysAgo
+                            }
+                        }
+                    } else true
+
+                    matchesSpecialistScope && matchesQuery && matchesTab && matchesExtra
+                }.sortedByDescending { it.patient.createdAt }
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -158,12 +193,23 @@ class PatientsVm @Inject constructor(
         query.value = newQuery
     }
     
-    fun setSmartFilter(filter: PatientFilter) {
-        selectedSmartFilter.value = filter
+    fun setTabChip(chip: PatientTabChip) {
+        currentTabChip.value = chip
     }
 
-    fun setSortMode(mode: SortMode) {
-        sortMode.value = mode
+    fun setSpecialistScope(scope: SpecialistScope) {
+        specialistScope.value = scope
+    }
+
+    fun setExtraFilter(filter: PatientFilter?) {
+        extraFilter.value = filter
+    }
+
+    fun archivePatient(patientId: String, onDone: () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            patientRepo.deletePatient(patientId)
+            onDone()
+        }
     }
 
     // Patient Form State & Logic
@@ -235,7 +281,6 @@ class PatientsVm @Inject constructor(
                     if (selectedRelative.familyId != null) {
                         finalFamilyId = selectedRelative.familyId
                     } else {
-                        // Generate new family ID and update relative
                         val newFamilyId = "FAM_${IdGenerator.patient().takeLast(6)}"
                         upsertPatientUseCase(selectedRelative.copy(familyId = newFamilyId))
                         finalFamilyId = newFamilyId

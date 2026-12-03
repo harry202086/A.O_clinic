@@ -1,246 +1,349 @@
 package com.aoclinic.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.PatientEntity
-import com.aoclinic.domain.*
-import com.aoclinic.system.UserRole
+import com.aoclinic.domain.PatientFilter
+import com.aoclinic.domain.model.v2.PatientGender
 import com.aoclinic.system.SyncStatus
-import com.aoclinic.ui.theme.*
-import com.aoclinic.ui.components.*
-import kotlinx.coroutines.launch
-import android.content.Intent
-import android.net.Uri
-import java.text.SimpleDateFormat
-import java.util.*
+import com.aoclinic.system.UserRole
+import com.aoclinic.ui.components.v2.*
+import com.aoclinic.ui.nav.Routes
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PatientsScreen(
     onAdd: () -> Unit,
     onOpenPatient: (String) -> Unit,
+    onNavigate: (String) -> Unit = {},
     drawerState: DrawerState? = null,
     syncStatus: SyncStatus = SyncStatus.SYNCED,
     initialWalletsOnly: Boolean = false,
     vm: PatientsVm = hiltViewModel()
 ) {
     val userProfile by vm.userProfile.collectAsState()
+    val isArabic = LocalStrings.current === ArabicStrings
+    val strings = LocalStrings.current
+    val L = strings.patientGroup
 
     LaunchedEffect(initialWalletsOnly) {
         if (initialWalletsOnly) {
-            vm.setSmartFilter(PatientFilter.WITH_WALLET)
+            vm.setTabChip(PatientTabChip.BALANCE)
         }
     }
-    
-    // Role-based Language
-    val isDoctor = userProfile?.role == UserRole.OWNER || userProfile?.role == UserRole.SPECIALIST
-    val strings = if (isDoctor) EnglishStrings else ArabicStrings
-    
-    CompositionLocalProvider(LocalStrings provides strings) {
-        val L = LocalStrings.current
-        val scope = rememberCoroutineScope()
+
+    ScreenTheme {
+        val colors = LocalAppColors.current
         val context = LocalContext.current
         val query by vm.query.collectAsState()
         val patients by vm.patients.collectAsState()
-        val selectedFilter by vm.selectedSmartFilter.collectAsState()
+        val currentTab by vm.currentTabChip.collectAsState()
+        val specScope by vm.specialistScope.collectAsState()
         val stats by vm.stats.collectAsState()
 
-        GlassBackground {
-            Scaffold(
-                containerColor = Color.Transparent,
-                topBar = {
-                    MainTopBar(
-                        title = L.patients,
-                        date = "${stats.totalPatients} ${L.patient}",
-                        isSynced = syncStatus == SyncStatus.SYNCED,
-                        onMenuClick = { scope.launch { drawerState?.open() } },
-                        actions = {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.horizontalGradient(listOf(AOColors.AccentBlue, AOColors.AccentPurple)))
-                                    .clickable { onAdd() }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AOClinicText(
-                                    text = "+ ${L.add}",
-                                    fontSize = 10,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.Black
-                                )
-                            }
-                        }
-                    )
-                },
-                floatingActionButton = {
-                    Box(
-                        modifier = Modifier
-                            .padding(bottom = 16.dp, end = 16.dp)
-                            .size(56.dp)
-                            .shadow(
-                                elevation = 24.dp,
-                                shape = CircleShape,
-                                spotColor = AOColors.AccentBlue.copy(alpha = 0.35f),
-                                ambientColor = AOColors.AccentBlue.copy(alpha = 0.35f)
-                            )
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(AOColors.AccentBlue, AOColors.AccentPurple)))
-                            .clickable { onAdd() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("+", fontSize = 24.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            ) { pad ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(pad)
-                ) {
-                    // Search Bar
-                    AOClinicTextField(
-                        value = query,
-                        onValueChange = { vm.setQuery(it) },
-                        label = L.search_patient,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White.copy(0.4f)) }
-                    )
+        var showFiltersMenu by remember { mutableStateOf(false) }
+        var patientToArchive by remember { mutableStateOf<PatientEntity?>(null) }
 
-                    // Filter Chips Row
-                    LazyRow(
+        val isSpecialist = userProfile?.role == UserRole.SPECIALIST
+        val isOwner = userProfile?.role == UserRole.OWNER
+
+        AoScreenContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 80.dp)
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(text = L.patients, style = AoTitleStyle, fontWeight = FontWeight.Bold, color = colors.text)
+                        Text(text = "${stats.totalPatients} ${L.patient}", style = AoCaptionStyle, color = colors.textMuted)
+                    }
+                    AoButton(
+                        text = "+ ${L.add}",
+                        onClick = onAdd,
+                        style = AoButtonStyle.Primary,
+                        modifier = Modifier.height(40.dp)
+                    )
+                }
+
+                // Search Field
+                AoTextField(
+                    label = L.search_patient,
+                    value = query,
+                    onValueChange = { vm.setQuery(it) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = colors.textMuted) }
+                )
+
+                // Specialist My Patients / All Clinic toggle
+                if (isSpecialist) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(PatientFilter.entries.toTypedArray()) { filter ->
-                            val isActive = selectedFilter == filter
-                            val label = when(filter) {
-                                PatientFilter.ALL -> L.all_patients
-                                PatientFilter.WITH_DEBT -> L.with_debt
-                                PatientFilter.NO_VISIT_30 -> L.not_visited
-                                PatientFilter.WITH_WALLET -> L.wallet
-                                PatientFilter.VIP -> "VIP ✦"
-                                else -> if (strings == ArabicStrings) filter.labelAr else filter.label
-                            }
+                        FilterChip(
+                            selected = specScope == SpecialistScope.MY_PATIENTS,
+                            onClick = { vm.setSpecialistScope(SpecialistScope.MY_PATIENTS) },
+                            label = { Text("My Patients") }
+                        )
+                        FilterChip(
+                            selected = specScope == SpecialistScope.ALL_CLINIC,
+                            onClick = { vm.setSpecialistScope(SpecialistScope.ALL_CLINIC) },
+                            label = { Text("All Clinic") }
+                        )
+                    }
+                }
 
-                            Box(
-                                modifier = Modifier
-                                    .clip(ShapeChip)
-                                    .background(if (isActive) AOColors.AccentBlue else GlassDesign.SurfaceColor)
-                                    .then(if (!isActive) Modifier.border(0.5.dp, Color.White.copy(0.05f), ShapeChip) else Modifier)
-                                    .clickable { vm.setSmartFilter(filter) }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AOClinicText(
-                                    text = label,
-                                    color = if (isActive) Color.Black else TextSecondary,
-                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 12
-                                )
-                            }
-                        }
+                // Filter Chips Row: exactly 4 visible (All, With Balance, New, Children) + Filters button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val chips = listOf(
+                        PatientTabChip.ALL to L.filter_all,
+                        PatientTabChip.BALANCE to L.filter_balance,
+                        PatientTabChip.NEW to L.filter_new,
+                        PatientTabChip.CHILDREN to L.filter_children
+                    )
+                    chips.forEach { (chip, label) ->
+                        val isSelected = currentTab == chip
+                        AoPill(
+                            text = label,
+                            tone = if (isSelected) AoPillTone.Info else AoPillTone.Neutral,
+                            modifier = Modifier.clickable { vm.setTabChip(chip) }
+                        )
                     }
 
-                    // Patients List
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 100.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (patients.isEmpty()) {
-                            item {
-                                if (query.isNotBlank()) {
-                                    EmptyState(
-                                        emoji = "🔍",
-                                        title = "No results for '${query}'",
-                                        onAction = { vm.setQuery("") },
-                                        actionLabel = "Clear"
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Box {
+                        IconButton(onClick = { showFiltersMenu = true }) {
+                            Icon(Icons.Rounded.FilterList, contentDescription = L.filters_button, tint = colors.primary)
+                        }
+                        DropdownMenu(
+                            expanded = showFiltersMenu,
+                            onDismissRequest = { showFiltersMenu = false }
+                        ) {
+                            PatientFilter.entries.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(if (isArabic) filter.labelAr else filter.label) },
+                                    onClick = {
+                                        vm.setExtraFilter(filter)
+                                        showFiltersMenu = false
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(L.archived_patients) },
+                                onClick = {
+                                    showFiltersMenu = false
+                                    onNavigate(Routes.ARCHIVED_PATIENTS)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Patients List
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (patients.isEmpty()) {
+                        item {
+                            if (query.isNotBlank()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = L.no_search_v3,
+                                        style = AoBodyStyle,
+                                        color = colors.textMuted
                                     )
-                                } else {
-                                    EmptyState(
-                                        emoji = "👥",
-                                        title = L.no_patients,
-                                        actionLabel = L.no_patients_action,
-                                        onAction = onAdd
+                                    AoButton(
+                                        text = "+ ${L.add}",
+                                        onClick = onAdd,
+                                        style = AoButtonStyle.Primary
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = L.empty_patients_v3,
+                                        style = AoBodyStyle,
+                                        color = colors.textMuted
+                                    )
+                                    AoButton(
+                                        text = "+ ${L.add}",
+                                        onClick = onAdd,
+                                        style = AoButtonStyle.Primary
                                     )
                                 }
                             }
-                        } else {
-                            items(patients, key = { it.patient.id }) { model ->
-                                val patient = model.patient
-                                val dismissState = rememberSwipeToDismissBoxState(
-                                    confirmValueChange = {
-                                        if (it == SwipeToDismissBoxValue.EndToStart) {
-                                            scope.launch {
-                                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${patient.phone}"))
-                                                context.startActivity(intent)
-                                            }
-                                            false // Don't actually dismiss the card
-                                        } else false
-                                    }
-                                )
+                        }
+                    } else {
+                        items(patients, key = { it.patient.id }) { model ->
+                            val patient = model.patient
+                            var showLongPressMenu by remember { mutableStateOf(false) }
 
-                                SwipeToDismissBox(
-                                    state = dismissState,
-                                    backgroundContent = {
-                                        val direction = dismissState.dismissDirection
-                                        val color = if (direction == SwipeToDismissBoxValue.EndToStart) {
-                                            AOColors.Success
-                                        } else {
-                                            Color.Transparent
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(GlassDesign.RowCornerRadius))
-                                                .background(color)
-                                                .padding(horizontal = 20.dp),
-                                            contentAlignment = Alignment.CenterEnd
+                            val hideMoney = isSpecialist && patient.assignedDoctorId.isNotBlank() && patient.assignedDoctorId != userProfile?.uid
+
+                            Box {
+                                AoCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = { onOpenPatient(patient.id) },
+                                            onLongClick = { showLongPressMenu = true }
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            if (direction == SwipeToDismissBoxValue.EndToStart) {
-                                                Icon(
-                                                    Icons.Rounded.Phone,
-                                                    contentDescription = "Call",
-                                                    tint = Color.White
+                                            PatientAvatar(
+                                                gender = if (patient.gender.equals("FEMALE", true)) PatientGender.FEMALE else PatientGender.MALE,
+                                                ageYears = patient.age,
+                                                size = 48.dp
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = patient.name,
+                                                    style = AoSectionStyle,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = colors.text
+                                                )
+                                                Text(
+                                                    text = "${patient.age}y · ${patient.phone} • #${patient.id.takeLast(6)}",
+                                                    style = AoCaptionStyle,
+                                                    color = colors.textMuted
                                                 )
                                             }
                                         }
-                                    },
-                                    enableDismissFromStartToEnd = false
+
+                                        if (!hideMoney) {
+                                            val amount = when {
+                                                model.totalDebt > 0.1 -> model.totalDebt
+                                                model.walletBalance > 0.1 -> model.walletBalance
+                                                else -> 0.0
+                                            }
+                                            val label = when {
+                                                model.totalDebt > 0.1 -> L.debt
+                                                model.walletBalance > 0.1 -> L.balance
+                                                else -> L.settled
+                                            }
+                                            val badgeColor = when {
+                                                model.totalDebt > 0.1 -> colors.danger
+                                                model.walletBalance > 0.1 -> colors.primary
+                                                else -> colors.success
+                                            }
+
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(
+                                                    text = "${amount.toInt()}",
+                                                    style = AoSectionStyle,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = badgeColor
+                                                )
+                                                Text(
+                                                    text = label,
+                                                    style = AoCaptionStyle,
+                                                    color = badgeColor
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = showLongPressMenu,
+                                    onDismissRequest = { showLongPressMenu = false }
                                 ) {
-                                    RedesignedPatientCard(
-                                        model = model,
-                                        isDoctor = isDoctor,
-                                        onClick = { onOpenPatient(patient.id) }
+                                    DropdownMenuItem(
+                                        text = { Text(L.call) },
+                                        onClick = {
+                                            showLongPressMenu = false
+                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${patient.phone}"))
+                                            context.startActivity(intent)
+                                        }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text(L.whatsapp) },
+                                        onClick = {
+                                            showLongPressMenu = false
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=${patient.phone}"))
+                                            context.startActivity(intent)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(L.new_appointment) },
+                                        onClick = {
+                                            showLongPressMenu = false
+                                            onNavigate(Routes.APPOINTMENT_HUB)
+                                        }
+                                    )
+                                    if (isOwner) {
+                                        DropdownMenuItem(
+                                            text = { Text(L.archive, color = colors.danger) },
+                                            onClick = {
+                                                showLongPressMenu = false
+                                                patientToArchive = patient
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -248,135 +351,27 @@ fun PatientsScreen(
                 }
             }
         }
-    }
-}
 
-@Composable
-fun RedesignedPatientCard(model: PatientDisplayModel, isDoctor: Boolean, onClick: () -> Unit) {
-    val patient = model.patient
-    val L = LocalStrings.current
-    val accentColor = when {
-        model.totalDebt > 0.1 -> AOColors.MoneyNegative
-        model.walletBalance > 0.1 -> AOColors.MoneyNeutral
-        else -> AOColors.Success
-    }
-
-    AOClinicCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        accentColor = accentColor,
-        containerColor = GlassDesign.SurfaceColorLight
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // Avatar
-            val initials = patient.name.split(" ").filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase()
-            val avatarColor = remember(patient.name) {
-                val colors = listOf(AOColors.AccentBlue, AOColors.AccentPurple, AOColors.AccentPink, AOColors.Primary, AOColors.MoneyNeutral)
-                colors[patient.name.length % colors.size]
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(ShapeAvatar)
-                    .background(avatarColor.copy(alpha = 0.15f))
-                    .border(0.5.dp, avatarColor.copy(alpha = 0.3f), ShapeAvatar),
-                contentAlignment = Alignment.Center
-            ) {
-                AOClinicText(
-                    text = initials,
-                    color = avatarColor,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14
-                )
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            // Info
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AOClinicText(
-                        text = patient.name,
-                        fontSize = 12,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                    if (patient.tags.contains("VIP", ignoreCase = true)) {
-                        Spacer(Modifier.width(6.dp))
-                        AOClinicText("✦", color = AOColors.Gold, fontSize = 10)
+        patientToArchive?.let { patient ->
+            AlertDialog(
+                onDismissRequest = { patientToArchive = null },
+                title = { Text(L.archive) },
+                text = { Text(L.archive_confirm) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        vm.archivePatient(patient.id) {
+                            patientToArchive = null
+                        }
+                    }) {
+                        Text(L.confirm, color = colors.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { patientToArchive = null }) {
+                        Text(L.cancel)
                     }
                 }
-                
-                val dateStr = if (model.lastVisitDate > 0) {
-                    SimpleDateFormat("dd/MM", Locale.getDefault()).format(Date(model.lastVisitDate))
-                } else "N/A"
-                
-                AOClinicText(
-                    text = "${patient.age}y · ${L.last_visit} $dateStr",
-                    fontSize = 10,
-                    color = TextSecondary
-                )
-
-                // Medical Alerts Row
-                if (isDoctor && (patient.hasHeartDisease || patient.hasAllergy || patient.isOnBloodThinners || 
-                    patient.hasDiabetes || patient.hasHepatitis || patient.hasPregnancy)) {
-                    Row(
-                        modifier = Modifier.padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (patient.hasHeartDisease) AlertIcon(Icons.Rounded.Favorite, Color(0xFFF87171))
-                        if (patient.hasAllergy) AlertIcon(Icons.Rounded.Warning, Color(0xFFFBBF24))
-                        if (patient.isOnBloodThinners) AlertIcon(Icons.Rounded.InvertColors, Color(0xFFEF4444))
-                        if (patient.hasDiabetes) AlertIcon(Icons.Rounded.CrisisAlert, Color(0xFF60A5FA))
-                        if (patient.hasHepatitis) AlertIcon(Icons.Rounded.Shield, Color(0xFF10B981))
-                        if (patient.hasPregnancy) AlertIcon(Icons.Rounded.ChildCare, Color(0xFFF472B6))
-                    }
-                }
-            }
-
-            // Financials
-            Column(horizontalAlignment = Alignment.End) {
-                val amount = when {
-                    model.totalDebt > 0.1 -> model.totalDebt
-                    model.walletBalance > 0.1 -> model.walletBalance
-                    else -> 0.0
-                }
-                
-                val label = when {
-                    model.totalDebt > 0.1 -> L.debt
-                    model.walletBalance > 0.1 -> L.balance
-                    else -> L.settled
-                }
-
-                Text(
-                    text = "${amount.toInt()}",
-                    style = MonoStyle.copy(
-                        fontSize = 16.sp,
-                        color = accentColor
-                    )
-                )
-                AOClinicText(
-                    text = label,
-                    fontSize = 9,
-                    color = accentColor.copy(alpha = 0.8f),
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            )
         }
     }
-}
-
-@Composable
-fun AlertIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = color,
-        modifier = Modifier.size(12.dp)
-    )
 }
