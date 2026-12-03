@@ -68,6 +68,18 @@ service cloud.firestore {
       return isClinicMember(clinicId) && (role == 'OWNER' || role == 'SPECIALIST');
     }
 
+    function ledgerAmountOk(d, id) {
+      return d.get('amount', null) is number && d.amount != 0
+        && d.amount >= -10000000 && d.amount <= 10000000
+        && (d.amount > 0 || id.matches('REV_.*'));
+    }
+    function ledgerTypeOk(clinicId, d) {
+      let r = getMemberRole(clinicId);
+      return d.get('type', '') in ['CHARGE','PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']
+        && (r in ['OWNER','SPECIALIST']
+            || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']));
+    }
+
     function isCanonicalOwner(clinicId) {
       return isClinicOwner(clinicId);
     }
@@ -83,7 +95,7 @@ service cloud.firestore {
     match /clinics/{clinicId}/patients/{documentId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow update: if isClinicMember(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId && (!(getMemberRole(clinicId) in ['ASSISTANT','RECEPTION']) || request.resource.data.get('deleted', null) == resource.data.get('deleted', null));
       allow delete: if isClinicOwner(clinicId);
     }
 
@@ -111,14 +123,18 @@ service cloud.firestore {
     match /clinics/{clinicId}/ledger_entries/{documentId} {
       allow read: if isClinicMember(clinicId);
       // F5d: anyone active can ADD a record
-      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow create: if isClinicMember(clinicId)
+        && request.resource.data.clinicId == clinicId
+        && request.resource.data.get('patientId', null) is string
+        && ledgerAmountOk(request.resource.data, documentId)
+        && ledgerTypeOk(clinicId, request.resource.data);
       // F5d: existing records change only by the owner; a doctor may change a CHARGE;
       // an identical re-send (retry) is always allowed
       allow update: if isClinicMember(clinicId)
         && request.resource.data.clinicId == resource.data.clinicId
         && request.resource.data.clinicId == clinicId
         && (
-          isClinicOwner(clinicId)
+          (isClinicOwner(clinicId) && request.resource.data.type == resource.data.type && request.resource.data.patientId == resource.data.patientId)
           || request.resource.data == resource.data
           || (
             isOwnerOrSpecialist(clinicId)
@@ -302,7 +318,7 @@ service cloud.firestore {
 
     match /clinics/{clinicId}/audit_logs/{documentId} {
       allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
       allow update, delete: if false;
     }
 
