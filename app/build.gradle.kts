@@ -209,6 +209,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     // Testing
+    testImplementation("org.json:json:20231013")
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
