@@ -333,24 +333,31 @@ class MainActivity : FragmentActivity() {
                                     val indicator = syncState.toIndicator()
 
                                     Scaffold(
-                                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                        modifier = Modifier.fillMaxSize(),
                                         containerColor = if (isConverted) appColors.background else Ink,
                                         contentWindowInsets = WindowInsets.systemBars,
                                         bottomBar = {
                                             if (showBottomBar) {
-                                                AoBottomBar(
-                                                    items = bottomBarItems,
-                                                    currentRoute = currentRoute ?: "",
-                                                    onItemSelected = { item ->
-                                                        if (currentRoute != item.route) {
-                                                            nav.navigate(item.route) {
-                                                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                                                launchSingleTop = true
-                                                                restoreState = true
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(appColors.surface)
+                                                ) {
+                                                    AoBottomBar(
+                                                        items = bottomBarItems,
+                                                        currentRoute = currentRoute ?: "",
+                                                        onItemSelected = { item ->
+                                                            if (currentRoute != item.route) {
+                                                                nav.navigate(item.route) {
+                                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                                    launchSingleTop = true
+                                                                    restoreState = true
+                                                                }
                                                             }
-                                                        }
-                                                    }
-                                                )
+                                                        },
+                                                        modifier = Modifier.navigationBarsPadding()
+                                                    )
+                                                }
                                             }
                                         }
                                     ) { innerPadding ->
