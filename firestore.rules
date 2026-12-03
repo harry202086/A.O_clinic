@@ -318,7 +318,7 @@ service cloud.firestore {
 
     match /clinics/{clinicId}/audit_logs/{documentId} {
       allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isClinicMember(clinicId) && request.resource.data.clinicId == clinicId;
+      allow create: if isClinicMember(clinicId);
       allow update, delete: if false;
     }
 
