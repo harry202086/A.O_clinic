@@ -47,7 +47,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.CompositionLocalProvider
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
+import android.app.Activity
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.LocalAppColors
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
 import com.aoclinic.ui.components.rememberLogoutHandler
 import com.aoclinic.system.NotificationHelper
 import com.aoclinic.system.UserRole
@@ -283,6 +287,19 @@ class MainActivity : FragmentActivity() {
                                     val currentRoute = navBackStackEntry?.destination?.route
 
                                     val role = userProfile?.role ?: UserRole.NONE
+                                    val tabRoutes = shellTabs(role).map { it.route }.toSet() + Routes.MORE
+                                    val showBottomBar = isLoggedIn && (currentRoute in tabRoutes)
+
+                                    val appColors = LocalAppColors.current
+                                    val view = LocalView.current
+                                    SideEffect {
+                                        val window = (view.context as? Activity)?.window
+                                        window?.let {
+                                            it.statusBarColor = appColors.background.toArgb()
+                                            it.navigationBarColor = if (showBottomBar) appColors.surface.toArgb() else appColors.background.toArgb()
+                                        }
+                                    }
+
                                     val strings = LocalStrings.current
                                     val moreStrings = strings.moreV2
                                     val bottomBarItems = shellTabs(role).map { tab ->
@@ -309,7 +326,7 @@ class MainActivity : FragmentActivity() {
                                             containerColor = Color.Transparent,
                                             contentWindowInsets = WindowInsets.systemBars,
                                             bottomBar = {
-                                                if (isLoggedIn) {
+                                                if (showBottomBar) {
                                                     AoBottomBar(
                                                         items = bottomBarItems,
                                                         currentRoute = currentRoute ?: "",

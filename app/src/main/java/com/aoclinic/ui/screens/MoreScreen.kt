@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.v2.AoCard
 import com.aoclinic.ui.components.v2.AoScreenContainer
@@ -42,7 +41,7 @@ fun MoreScreen(
             MoreItem(m.archived_patients, Icons.Rounded.Archive, Routes.ARCHIVED_PATIENTS),
             MoreItem(m.labs, Icons.Rounded.Science, Routes.LAB_ORDERS),
             MoreItem(m.price_list, Icons.Rounded.PriceChange, Routes.PRICE_LIST),
-            MoreItem(m.expenses, Icons.Rounded.ReceiptLong, Routes.EXPENSES),
+            MoreItem(m.expenses, Icons.Rounded.Receipt, Routes.EXPENSES),
             MoreItem(m.manage_doctors, Icons.Rounded.MedicalServices, Routes.MANAGE_DOCTORS),
             MoreItem(m.sync_status, Icons.Rounded.CloudSync, Routes.SYNC_REVIEW),
             MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS),
@@ -74,6 +73,7 @@ fun MoreScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items) { item ->

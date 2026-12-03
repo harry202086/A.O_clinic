@@ -69,7 +69,7 @@ fun DashboardV2Screen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // a) Header Section
@@ -80,8 +80,7 @@ fun DashboardV2Screen(
                         syncStatus = syncStatus,
                         isArabic = isArabic,
                         strings = strings,
-                        colors = colors,
-                        onMenuClick = { scope.launch { drawerState?.open() } }
+                        colors = colors
                     )
                 }
 
@@ -184,8 +183,7 @@ private fun HeaderSectionV2(
     syncStatus: SyncStatus,
     isArabic: Boolean,
     strings: com.aoclinic.ui.theme.AppStrings,
-    colors: AppColors,
-    onMenuClick: () -> Unit
+    colors: AppColors
 ) {
     val locale = if (isArabic) Locale("ar") else Locale("en")
     val dateFormat = SimpleDateFormat("EEEE, d MMMM", locale)
@@ -200,10 +198,6 @@ private fun HeaderSectionV2(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IconButton(onClick = onMenuClick) {
-                Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = colors.text)
-            }
-
             Column {
                 Text(
                     text = userName,

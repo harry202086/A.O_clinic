@@ -5,14 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,7 +23,7 @@ fun MainTopBar(
     date: String,
     title: String,
     isSynced: Boolean,
-    onMenuClick: () -> Unit,
+    onMenuClick: () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val L = LocalStrings.current
@@ -37,15 +35,6 @@ fun MainTopBar(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onMenuClick,
-                colors = IconButtonDefaults.iconButtonColors(containerColor = Layer2)
-            ) {
-                Icon(Icons.Rounded.Menu, null, tint = TextPrimary)
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = date,
@@ -110,16 +99,6 @@ fun DetailTopBar(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onMenu != null) {
-                IconButton(
-                    onClick = onMenu,
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = Layer2)
-                ) {
-                    Icon(Icons.Rounded.Menu, null, tint = TextPrimary)
-                }
-                Spacer(Modifier.width(4.dp))
-            }
-
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = TextPrimary)
             }
