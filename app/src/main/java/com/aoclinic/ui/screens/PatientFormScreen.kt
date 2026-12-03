@@ -25,6 +25,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.system.UserRole
+import com.aoclinic.domain.model.v2.PatientGender
+import com.aoclinic.domain.model.v2.genderFromStored
 
 @Composable
 fun PatientFormScreen(
@@ -45,7 +47,7 @@ fun PatientFormScreen(
     var age by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf(L.male) }
+    var gender by remember { mutableStateOf(PatientGender.MALE) }
     var medicalHistory by remember { mutableStateOf("") }
     var chronicMeds by remember { mutableStateOf("") }
     var forbiddenDrugs by remember { mutableStateOf("") }
@@ -75,7 +77,7 @@ fun PatientFormScreen(
             age = p.age.toString()
             phone = p.phone
             address = p.address
-            gender = p.gender
+            gender = genderFromStored(p.gender)
             medicalHistory = p.medicalHistory
             chronicMeds = p.chronicMeds
             forbiddenDrugs = p.forbiddenDrugs
@@ -186,7 +188,7 @@ fun PatientFormScreen(
                                     .background(Layer2)
                                     .padding(4.dp)
                             ) {
-                                listOf(L.male, L.female).forEach { g ->
+                                listOf(PatientGender.MALE to L.male, PatientGender.FEMALE to L.female).forEach { (g, label) ->
                                     val isSelected = gender == g
                                     Box(
                                         modifier = Modifier
@@ -198,7 +200,7 @@ fun PatientFormScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = g,
+                                            text = label,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (isSelected) Color.Black else TextSecondary,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
@@ -318,7 +320,7 @@ fun PatientFormScreen(
                                     MedicalToggle(L.allergy, hasAllergy, Icons.Rounded.Warning, AOColors.Gold) { hasAllergy = it }
                                     MedicalToggle(L.thinners, isOnBloodThinners, Icons.Rounded.Opacity, AOColors.Error) { isOnBloodThinners = it }
                                     MedicalToggle(L.hepatitis, hasHepatitis, Icons.Rounded.Coronavirus, AOColors.Error) { hasHepatitis = it }
-                                    if (gender == L.female) {
+                                    if (gender == PatientGender.FEMALE) {
                                         MedicalToggle(L.pregnancy, hasPregnancy, Icons.Rounded.ChildFriendly, AOColors.AccentPurple) { hasPregnancy = it }
                                     }
                                 }
@@ -366,7 +368,7 @@ fun PatientFormScreen(
                         loading = uiState.isSaving,
                         onClick = {
                             vm.savePatient(
-                                mode, name, age, phone, address, gender,
+                                mode, name, age, phone, address, gender.name,
                                 medicalHistory, chronicMeds, forbiddenDrugs,
                                 familyId.takeIf { it.isNotBlank() },
                                 hasHeartDisease, hasDiabetes, hasAllergy,
@@ -384,7 +386,7 @@ fun PatientFormScreen(
                             loading = uiState.isSaving,
                             onClick = {
                                 vm.savePatient(
-                                    mode, name, age, phone, address, gender,
+                                    mode, name, age, phone, address, gender.name,
                                     medicalHistory, chronicMeds, forbiddenDrugs,
                                     familyId.takeIf { it.isNotBlank() },
                                     hasHeartDisease, hasDiabetes, hasAllergy,

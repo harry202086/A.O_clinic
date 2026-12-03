@@ -21,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.domain.PatientFilter
 import com.aoclinic.domain.model.v2.PatientGender
+import com.aoclinic.domain.model.v2.genderFromStored
 import com.aoclinic.system.SyncStatus
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.v2.*
@@ -257,7 +258,7 @@ fun PatientsScreen(
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             PatientAvatar(
-                                                gender = if (patient.gender.equals("FEMALE", true)) PatientGender.FEMALE else PatientGender.MALE,
+                                                gender = genderFromStored(patient.gender),
                                                 ageYears = patient.age,
                                                 size = 48.dp
                                             )
