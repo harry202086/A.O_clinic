@@ -69,7 +69,7 @@ class SyncReviewViewModel(
 
     fun retry(id: String) {
         viewModelScope.launch {
-            pendingPushDao.updateStatus(id, PendingPushStatus.PENDING)
+            pendingPushDao.resetAttemptsAndStatus(id, PendingPushStatus.PENDING)
             enqueueSync()
         }
     }

@@ -34,6 +34,11 @@ class SyncReviewViewModelTest {
             items.value = items.value.map { if (it.id == id) it.copy(status = status) else it }
         }
 
+        override suspend fun resetAttemptsAndStatus(id: String, status: PendingPushStatus) {
+            updatedStatuses[id] = status
+            items.value = items.value.map { if (it.id == id) it.copy(attempts = 0, status = status) else it }
+        }
+
         override suspend fun updateAttemptsAndStatus(id: String, attempts: Int, status: PendingPushStatus) {
             updatedStatuses[id] = status
             items.value = items.value.map { if (it.id == id) it.copy(attempts = attempts, status = status) else it }
