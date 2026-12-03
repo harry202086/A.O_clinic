@@ -125,6 +125,15 @@ fun AppNavGraph(
             )
         }
 
+        composable(Routes.MORE) {
+            val userProfile by authManager.userProfile.collectAsState()
+            val role = userProfile?.role ?: UserRole.NONE
+            MoreScreen(
+                userRole = role,
+                onNavigate = { route -> navigateMain(route) }
+            )
+        }
+
         composable(Routes.ASSISTANT_DASHBOARD) {
             AssistantDashboardScreen(
                 onOpenPatientProfile = { id -> 

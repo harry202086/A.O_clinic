@@ -64,7 +64,9 @@ import com.aoclinic.system.SyncStatus
 import com.aoclinic.ui.components.SyncStatusBanner
 import com.aoclinic.ui.components.SyncStateIndicator
 import com.aoclinic.ui.components.toIndicator
-import com.aoclinic.ui.components.FloatingGlassNav
+import com.aoclinic.ui.components.v2.AoBottomBar
+import com.aoclinic.ui.components.v2.BottomBarItem
+import com.aoclinic.ui.nav.shellTabs
 import com.aoclinic.ui.components.AppDrawer
 import com.aoclinic.ui.components.GlobalLoadingState
 import com.aoclinic.ui.components.SessionErrorState
@@ -279,71 +281,71 @@ class MainActivity : FragmentActivity() {
 
                                     val navBackStackEntry by nav.currentBackStackEntryAsState()
                                     val currentRoute = navBackStackEntry?.destination?.route
-                                    
-                                    LaunchedEffect(currentRoute) {
-                                        val isPatientRoute = currentRoute?.startsWith("patient_") == true || 
-                                                           currentRoute == Routes.CHART
-                                        if (!isPatientRoute) {
-                                            customDrawerContent.value = null
-                                        }
-                                    }
 
-                                    val showBottomBar = isLoggedIn && (currentRoute in listOf(
-                                        Routes.DASHBOARD, Routes.PATIENTS, Routes.APPOINTMENT_HUB, Routes.SETTINGS, 
-                                        Routes.ASSISTANT_DASHBOARD, Routes.DAILY_SETTLEMENT,
-                                        Routes.FINANCIAL_CENTER
-                                    ) || currentRoute?.startsWith(Routes.DAILY_SETTLEMENT) == true)
+                                    val role = userProfile?.role ?: UserRole.NONE
+                                    val strings = LocalStrings.current
+                                    val moreStrings = strings.moreV2
+                                    val bottomBarItems = shellTabs(role).map { tab ->
+                                        val label = when (tab.labelKey) {
+                                            "home" -> moreStrings.tab_home
+                                            "appointments" -> moreStrings.tab_appointments
+                                            "schedule" -> moreStrings.tab_appointments
+                                            "patients" -> moreStrings.tab_patients
+                                            "my_patients" -> moreStrings.tab_patients
+                                            "accounts" -> moreStrings.tab_accounts
+                                            "collect" -> moreStrings.tab_accounts
+                                            "more" -> moreStrings.tab_more
+                                            else -> tab.labelKey
+                                        }
+                                        BottomBarItem(route = tab.route, icon = tab.icon, label = label)
+                                    }
 
                                     val syncState by syncManager.uiState.collectAsState(initial = SyncUiState(SyncStatus.SYNCED, 0))
                                     val indicator = syncState.toIndicator()
 
                                     GlassBackground {
-                                        ModalNavigationDrawer(
-                                            drawerState = drawerState,
-                                            gesturesEnabled = showBottomBar || (currentRoute?.startsWith("patient_") == true),
-                                            drawerContent = {
-                                                AppDrawer(
-                                                    userName = userProfile?.name ?: "User",
-                                                    userRole = userProfile?.role ?: UserRole.NONE,
-                                                    currentRoute = currentRoute,
-                                                    onNavigate = { route ->
-                                                        scope.launch { drawerState.close() }
-                                                        nav.navigate(route)
-                                                    },
-                                                    onLogout = {
-                                                        scope.launch { drawerState.close() }
-                                                        logoutHandler()
-                                                    },
-                                                    customContent = customDrawerContent.value
-                                                )
-                                            }
-                                        ) {
-                                            Scaffold(
-                                                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                                                containerColor = Color.Transparent,
-                                                contentWindowInsets = WindowInsets.systemBars
-                                            ) { innerPadding ->
-                                                Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                                                    if (indicator != null) {
-                                                        val reviewCount = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) syncState.reviewableCount else 0
-                                                        val bannerClick: (() -> Unit)? = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) {
-                                                            { nav.navigate(Routes.SYNC_REVIEW) }
-                                                        } else null
-                                                        SyncStatusBanner(
-                                                            state = indicator,
-                                                            pendingCount = syncState.pendingCount,
-                                                            reviewCount = reviewCount,
-                                                            onClick = bannerClick
-                                                        )
-                                                    }
-                                                    AppNavGraph(
-                                                        navController = nav,
-                                                        authManager = auth,
-                                                        drawerState = drawerState,
-                                                        setCustomDrawer = { content -> customDrawerContent.value = content },
-                                                        modifier = Modifier.weight(1f)
+                                        Scaffold(
+                                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                            containerColor = Color.Transparent,
+                                            contentWindowInsets = WindowInsets.systemBars,
+                                            bottomBar = {
+                                                if (isLoggedIn) {
+                                                    AoBottomBar(
+                                                        items = bottomBarItems,
+                                                        currentRoute = currentRoute ?: "",
+                                                        onItemSelected = { item ->
+                                                            if (currentRoute != item.route) {
+                                                                nav.navigate(item.route) {
+                                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                                    launchSingleTop = true
+                                                                    restoreState = true
+                                                                }
+                                                            }
+                                                        }
                                                     )
                                                 }
+                                            }
+                                        ) { innerPadding ->
+                                            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                                if (indicator != null) {
+                                                    val reviewCount = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) syncState.reviewableCount else 0
+                                                    val bannerClick: (() -> Unit)? = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) {
+                                                        { nav.navigate(Routes.SYNC_REVIEW) }
+                                                    } else null
+                                                    SyncStatusBanner(
+                                                        state = indicator,
+                                                        pendingCount = syncState.pendingCount,
+                                                        reviewCount = reviewCount,
+                                                        onClick = bannerClick
+                                                    )
+                                                }
+                                                AppNavGraph(
+                                                    navController = nav,
+                                                    authManager = auth,
+                                                    drawerState = drawerState,
+                                                    setCustomDrawer = { _ -> },
+                                                    modifier = Modifier.weight(1f)
+                                                )
                                             }
                                         }
                                     }

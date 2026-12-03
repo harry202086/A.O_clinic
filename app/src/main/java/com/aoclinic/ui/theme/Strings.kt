@@ -336,6 +336,24 @@ data class HomeV2Strings(
     val currency_short: String
 )
 
+data class MoreV2Strings(
+    val tab_home: String,
+    val tab_appointments: String,
+    val tab_patients: String,
+    val tab_accounts: String,
+    val tab_more: String,
+    val clinical_analytics: String,
+    val audit_logs: String,
+    val archived_patients: String,
+    val labs: String,
+    val price_list: String,
+    val expenses: String,
+    val manage_doctors: String,
+    val sync_status: String,
+    val settings: String,
+    val backup: String
+)
+
 class AppStrings(
     val general: GeneralStrings,
     val dashboard: DashboardStrings,
@@ -355,7 +373,8 @@ class AppStrings(
     val emptyGroup: EmptyStrings,
     val whatsappGroup: WhatsAppStrings,
     val additionalGroup: AdditionalStrings,
-    val homeV2: HomeV2Strings
+    val homeV2: HomeV2Strings,
+    val moreV2: MoreV2Strings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -812,6 +831,23 @@ val EnglishStrings = AppStrings(
         arrived = "Arrived",
         coming = "Coming",
         currency_short = "EGP"
+    ),
+    moreV2 = MoreV2Strings(
+        tab_home = "Home",
+        tab_appointments = "Appointments",
+        tab_patients = "Patients",
+        tab_accounts = "Accounts",
+        tab_more = "More",
+        clinical_analytics = "Clinical Analytics",
+        audit_logs = "Audit Logs",
+        archived_patients = "Archived Patients",
+        labs = "Lab Orders",
+        price_list = "Price List",
+        expenses = "Expenses",
+        manage_doctors = "Manage Doctors",
+        sync_status = "Sync Status",
+        settings = "Settings",
+        backup = "Backup"
     )
 )
 
@@ -970,5 +1006,22 @@ val ArabicStrings = AppStrings(
         arrived = "وصل",
         coming = "جاي",
         currency_short = "ج.م"
+    ),
+    moreV2 = MoreV2Strings(
+        tab_home = "الرئيسية",
+        tab_appointments = "المواعيد",
+        tab_patients = "المرضى",
+        tab_accounts = "الحسابات",
+        tab_more = "المزيد",
+        clinical_analytics = "التحليلات الإكلينيكية",
+        audit_logs = "سجل التدقيق",
+        archived_patients = "المرضى المؤرشفون",
+        labs = "المعامل",
+        price_list = "قائمة الأسعار",
+        expenses = "المصروفات",
+        manage_doctors = "إدارة الأطباء",
+        sync_status = "حالة المزامنة",
+        settings = "الإعدادات",
+        backup = "النسخ الاحتياطي"
     )
 )

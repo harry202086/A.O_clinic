@@ -7,9 +7,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import com.aoclinic.ui.components.v2.SystemBarIcons
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 private val DarkColorScheme = darkColorScheme(
     primary            = Cyan,
@@ -47,16 +49,20 @@ fun AOClinicTheme(
     val strings = if (isArabic) ArabicStrings else EnglishStrings
     GlobalStrings = strings
     val view = LocalView.current
+    val appColors = LocalAppColors.current
+    val isDark = appColors.background.luminance() < 0.5f
+
     if (!view.isInEditMode) {
         SideEffect {
             val window = view.context.findActivity()?.window
             window?.let {
-                it.statusBarColor = Ink.toArgb()
-                it.navigationBarColor = Ink.toArgb()
-                WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = false
+                it.statusBarColor = appColors.background.toArgb()
+                it.navigationBarColor = appColors.background.toArgb()
             }
         }
     }
+    SystemBarIcons(lightIcons = isDark)
+
     CompositionLocalProvider(LocalStrings provides strings) {
         MaterialTheme(
             colorScheme = DarkColorScheme,
