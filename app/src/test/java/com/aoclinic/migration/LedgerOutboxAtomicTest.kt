@@ -10,6 +10,7 @@ import com.aoclinic.system.*
 import dagger.Lazy
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -338,5 +339,46 @@ class LedgerOutboxAtomicTest {
         val outbox = db.pendingPushDao().getPendingPush("ledger_entries", "REV_PROC_A")
         assertNotNull(outbox)
         assertFalse(outbox!!.isDelete)
+    }
+
+    @Test
+    fun testSummaryIgnoresWalletRefund() = runBlocking {
+        val now = System.currentTimeMillis()
+        db.ledgerDao().upsert(LedgerEntry(id = "PAY_SUM_1", clinicId = "clinic-A", patientId = "PAT_S1", type = LedgerEntryType.PAYMENT, amount = 500.0, amountPiastres = 50000L, source = TransactionSource.CASH, date = now))
+        db.ledgerDao().upsert(LedgerEntry(id = "REF_SUM_W", clinicId = "clinic-A", patientId = "PAT_S1", type = LedgerEntryType.REFUND, amount = 200.0, amountPiastres = 20000L, source = TransactionSource.WALLET, date = now))
+        db.ledgerDao().upsert(LedgerEntry(id = "REF_SUM_C", clinicId = "clinic-A", patientId = "PAT_S1", type = LedgerEntryType.REFUND, amount = 100.0, amountPiastres = 10000L, source = TransactionSource.CASH, date = now))
+
+        val summary = ledgerEngine.getFinancialSummaryFlow(now - 10000L).first()
+        assertEquals(400.0, summary.totalIncome, 0.001)
+    }
+
+    @Test
+    fun testRecordRefundSameIdFullLimit() = runBlocking {
+        db.ledgerDao().upsert(
+            LedgerEntry(
+                id = "PAY_R3",
+                clinicId = "clinic-A",
+                patientId = "PAT_R3",
+                type = LedgerEntryType.PAYMENT,
+                amount = 300.0,
+                amountPiastres = 30000L,
+                source = TransactionSource.CASH
+            )
+        )
+        ledgerEngine.recordRefund("RF2", "PAT_R3", null, 300.0, source = TransactionSource.CASH)
+        val firstRef = db.ledgerDao().getById("REF_RF2")
+        assertNotNull(firstRef)
+        val firstUpdatedAt = firstRef!!.updatedAt
+
+        // Second call with same refundId should be idempotent and not throw
+        ledgerEngine.recordRefund("RF2", "PAT_R3", null, 300.0, source = TransactionSource.CASH)
+
+        val ledgerRows = db.ledgerDao().forPatientOnce("clinic-A", "PAT_R3").filter { it.id == "REF_RF2" }
+        assertEquals(1, ledgerRows.size)
+        assertEquals(300.0, ledgerRows[0].amount, 0.001)
+        assertEquals(firstUpdatedAt, ledgerRows[0].updatedAt)
+
+        val outboxRows = db.pendingPushDao().getAll().filter { it.documentId == "REF_RF2" }
+        assertEquals(1, outboxRows.size)
     }
 }

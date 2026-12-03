@@ -11,6 +11,7 @@ import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
+import com.aoclinic.system.isCashRefund
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,12 +135,12 @@ class DailySettlementVm @Inject constructor(
             // 2. Collections (PAYMENT excluding WALLET minus REFUND)
             val paymentsExWallet = activeEntries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }
             val rawCollections = paymentsExWallet.sumOf { it.amount }
-            val refundsTotal = activeEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
+            val refundsTotal = activeEntries.filter { it.isCashRefund() }.sumOf { it.amount }
             val collections = SettlementMath.netCollections(rawCollections, refundsTotal)
 
             // 3. Adjustments (Discounts, Refunds, Reversals)
             val discounts = activeEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
-            val refunds = activeEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
+            val refunds = activeEntries.filter { it.isCashRefund() }.sumOf { it.amount }
             val reversals = activeEntries.filter { it.id.startsWith("REV_") || it.amount < 0.0 }.sumOf { it.amount }
 
             // 4. Expenses (Laboratory vs Other)

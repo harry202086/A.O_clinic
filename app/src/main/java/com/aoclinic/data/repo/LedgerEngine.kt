@@ -908,14 +908,14 @@ class LedgerEngine @Inject constructor(
             val incomeList = filtered.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }
                 .map { IncomeEntry(it.date, "Patient", entryAmountP(it) / 100.0, it.type.name, it.id) }
             
-            val refundEntries = filtered.filter { it.type == LedgerEntryType.REFUND }
+            val refundEntries = filtered.filter { it.isCashRefund() }
                 .map { IncomeEntry(it.date, "Patient", -(entryAmountP(it) / 100.0), "REFUND", it.id) }
             
             val discList = filtered.filter { it.type == LedgerEntryType.DISCOUNT }
                 .map { DiscountEntry(it.date, "Patient", entryAmountP(it) / 100.0, it.note) }
             
             val totalPaymentsP = filtered.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { entryAmountP(it) }
-            val totalRefundsP = filtered.filter { it.type == LedgerEntryType.REFUND }.sumOf { entryAmountP(it) }
+            val totalRefundsP = filtered.filter { it.isCashRefund() }.sumOf { entryAmountP(it) }
             val netIncomeVal = SettlementMath.netCollections(totalPaymentsP.toDouble(), totalRefundsP.toDouble()) / 100.0
             val totalDiscountVal = discList.sumOf { it.amount }
             

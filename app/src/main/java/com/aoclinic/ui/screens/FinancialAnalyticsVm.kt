@@ -6,6 +6,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ReportExporter
+import com.aoclinic.system.isCashRefund
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,7 +87,7 @@ class FinancialAnalyticsVm @Inject constructor(
                 // 2. Collections (PAYMENT excluding WALLET minus REFUND)
                 val payments = entries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET && !it.isDeleted }
                 val rawCollections = payments.sumOf { it.amount }
-                val refunds = entries.filter { it.type == LedgerEntryType.REFUND && !it.isDeleted }.sumOf { it.amount }
+                val refunds = entries.filter { it.isCashRefund() && !it.isDeleted }.sumOf { it.amount }
                 val collections = (rawCollections - refunds).coerceAtLeast(0.0)
 
                 // 3. Discounts
