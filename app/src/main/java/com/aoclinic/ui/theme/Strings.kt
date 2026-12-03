@@ -337,7 +337,8 @@ data class HomeV2Strings(
     val backup_warning_title: String,
     val backup_warning_body: String,
     val backup_now: String,
-    val greeting: String
+    val greeting_morning: String,
+    val greeting_evening: String
 )
 
 data class MoreV2Strings(
@@ -821,7 +822,7 @@ val EnglishStrings = AppStrings(
     homeV2 = HomeV2Strings(
         collected_today = "Collected Today",
         still_owed = "Still owed by patients:",
-        appointments_today = "Appointments Today",
+        appointments_today = "Today",
         remaining = "Remaining",
         done = "Done",
         coming_next = "Coming Next",
@@ -838,7 +839,8 @@ val EnglishStrings = AppStrings(
         backup_warning_title = "Backup Password Missing",
         backup_warning_body = "Tap to set up automated local & cloud backups",
         backup_now = "Backup Now ➔",
-        greeting = "Good morning"
+        greeting_morning = "Good morning",
+        greeting_evening = "Good evening"
     ),
     moreV2 = MoreV2Strings(
         tab_home = "Home",
@@ -1000,9 +1002,9 @@ val ArabicStrings = AppStrings(
     homeV2 = HomeV2Strings(
         collected_today = "اتحصّل النهارده",
         still_owed = "لسه عند المرضى:",
-        appointments_today = "مواعيد النهارده",
-        remaining = "الفاضل",
-        done = "خلصوا",
+        appointments_today = "اليوم",
+        remaining = "المتبقي",
+        done = "تم",
         coming_next = "الجاي",
         see_all = "الكل",
         needs_followup = "محتاج متابعة",
@@ -1017,7 +1019,8 @@ val ArabicStrings = AppStrings(
         backup_warning_title = "تنبيه النسخ الاحتياطي",
         backup_warning_body = "اضغط لإعداد النسخ الاحتياطي التلقائي",
         backup_now = "نسخ الآن ➔",
-        greeting = "صباح الخير"
+        greeting_morning = "صباح الخير",
+        greeting_evening = "مساء الخير"
     ),
     moreV2 = MoreV2Strings(
         tab_home = "الرئيسية",

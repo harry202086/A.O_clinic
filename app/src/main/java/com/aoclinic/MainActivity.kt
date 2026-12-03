@@ -52,6 +52,8 @@ import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import com.aoclinic.ui.components.v2.SystemBarIcons
 import com.aoclinic.ui.components.rememberLogoutHandler
 import com.aoclinic.system.NotificationHelper
 import com.aoclinic.system.UserRole
@@ -239,21 +241,20 @@ class MainActivity : FragmentActivity() {
                             SessionState.SIGNED_OUT -> {
                                 val navBackStackEntry by nav.currentBackStackEntryAsState()
                                 val currentRoute = navBackStackEntry?.destination?.route
+                                val appColors = LocalAppColors.current
 
-                                GlassBackground {
-                                    Scaffold(
-                                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                                        containerColor = Color.Transparent,
-                                        contentWindowInsets = WindowInsets.systemBars
-                                    ) { innerPadding ->
-                                        AppNavGraph(
-                                            navController = nav,
-                                            authManager = auth,
-                                            drawerState = drawerState,
-                                            setCustomDrawer = { content -> customDrawerContent.value = content },
-                                            modifier = Modifier.fillMaxSize().padding(innerPadding)
-                                        )
-                                    }
+                                Scaffold(
+                                    modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                    containerColor = appColors.background,
+                                    contentWindowInsets = WindowInsets.systemBars
+                                ) { innerPadding ->
+                                    AppNavGraph(
+                                        navController = nav,
+                                        authManager = auth,
+                                        drawerState = drawerState,
+                                        setCustomDrawer = { content -> customDrawerContent.value = content },
+                                        modifier = Modifier.fillMaxSize().padding(innerPadding)
+                                    )
                                 }
                             }
                             SessionState.SESSION_READY -> {
@@ -291,15 +292,25 @@ class MainActivity : FragmentActivity() {
                                     val tabRoutes = shellTabs(role).map { it.route }
                                     val showBottomBar = isLoggedIn && isTabRoute(currentRoute, tabRoutes + Routes.MORE)
 
+                                    val convertedRoutes = listOf(Routes.DASHBOARD, Routes.MORE)
+                                    val cleanRoute = currentRoute?.substringBefore("?")
+                                    val isConverted = cleanRoute in convertedRoutes
+
                                     val appColors = LocalAppColors.current
                                     val view = LocalView.current
                                     SideEffect {
                                         val window = (view.context as? Activity)?.window
                                         window?.let {
-                                            it.statusBarColor = appColors.background.toArgb()
-                                            it.navigationBarColor = if (showBottomBar) appColors.surface.toArgb() else appColors.background.toArgb()
+                                            if (isConverted) {
+                                                it.statusBarColor = appColors.background.toArgb()
+                                                it.navigationBarColor = if (showBottomBar) appColors.surface.toArgb() else appColors.background.toArgb()
+                                            } else {
+                                                it.statusBarColor = Ink.toArgb()
+                                                it.navigationBarColor = Ink.toArgb()
+                                            }
                                         }
                                     }
+                                    SystemBarIcons(lightIcons = if (isConverted) (appColors.background.luminance() < 0.5f) else true)
 
                                     val strings = LocalStrings.current
                                     val moreStrings = strings.moreV2
@@ -321,50 +332,48 @@ class MainActivity : FragmentActivity() {
                                     val syncState by syncManager.uiState.collectAsState(initial = SyncUiState(SyncStatus.SYNCED, 0))
                                     val indicator = syncState.toIndicator()
 
-                                    GlassBackground {
-                                        Scaffold(
-                                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                                            containerColor = Color.Transparent,
-                                            contentWindowInsets = WindowInsets.systemBars,
-                                            bottomBar = {
-                                                if (showBottomBar) {
-                                                    AoBottomBar(
-                                                        items = bottomBarItems,
-                                                        currentRoute = currentRoute ?: "",
-                                                        onItemSelected = { item ->
-                                                            if (currentRoute != item.route) {
-                                                                nav.navigate(item.route) {
-                                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                                                    launchSingleTop = true
-                                                                    restoreState = true
-                                                                }
+                                    Scaffold(
+                                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                                        containerColor = if (isConverted) appColors.background else Ink,
+                                        contentWindowInsets = WindowInsets.systemBars,
+                                        bottomBar = {
+                                            if (showBottomBar) {
+                                                AoBottomBar(
+                                                    items = bottomBarItems,
+                                                    currentRoute = currentRoute ?: "",
+                                                    onItemSelected = { item ->
+                                                        if (currentRoute != item.route) {
+                                                            nav.navigate(item.route) {
+                                                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                                launchSingleTop = true
+                                                                restoreState = true
                                                             }
                                                         }
-                                                    )
-                                                }
-                                            }
-                                        ) { innerPadding ->
-                                            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                                                if (indicator != null) {
-                                                    val reviewCount = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) syncState.reviewableCount else 0
-                                                    val bannerClick: (() -> Unit)? = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) {
-                                                        { nav.navigate(Routes.SYNC_REVIEW) }
-                                                    } else null
-                                                    SyncStatusBanner(
-                                                        state = indicator,
-                                                        pendingCount = syncState.pendingCount,
-                                                        reviewCount = reviewCount,
-                                                        onClick = bannerClick
-                                                    )
-                                                }
-                                                AppNavGraph(
-                                                    navController = nav,
-                                                    authManager = auth,
-                                                    drawerState = drawerState,
-                                                    setCustomDrawer = { _ -> },
-                                                    modifier = Modifier.weight(1f)
+                                                    }
                                                 )
                                             }
+                                        }
+                                    ) { innerPadding ->
+                                        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                            if (indicator != null) {
+                                                val reviewCount = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) syncState.reviewableCount else 0
+                                                val bannerClick: (() -> Unit)? = if (indicator == SyncStateIndicator.NEEDS_ATTENTION) {
+                                                    { nav.navigate(Routes.SYNC_REVIEW) }
+                                                } else null
+                                                SyncStatusBanner(
+                                                    state = indicator,
+                                                    pendingCount = syncState.pendingCount,
+                                                    reviewCount = reviewCount,
+                                                    onClick = bannerClick
+                                                )
+                                            }
+                                            AppNavGraph(
+                                                navController = nav,
+                                                authManager = auth,
+                                                drawerState = drawerState,
+                                                setCustomDrawer = { _ -> },
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
                                     }
                                 }

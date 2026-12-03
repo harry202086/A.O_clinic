@@ -117,7 +117,7 @@ fun DashboardV2Screen(
                     onClick = { onNavigate(Routes.DAILY_SETTLEMENT) }
                 )
 
-                // 4. Three Counters in one row (never wrap)
+                // 4. Three Counters in one row (never wrap, equal heights)
                 val (total, remaining, done) = homeCounters(uiState.todayAppts)
                 AppointmentCountersRowV2(
                     total = total,
@@ -173,6 +173,9 @@ private fun HeaderSectionV2(
     val dateFormat = SimpleDateFormat("EEEE, d MMMM", locale)
     val formattedDate = dateFormat.format(Date())
 
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val greeting = if (hour < 12) h2.greeting_morning else h2.greeting_evening
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -181,13 +184,13 @@ private fun HeaderSectionV2(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = formattedDate,
-                style = MaterialTheme.typography.labelSmall,
+                style = AoCaptionStyle,
                 color = colors.textMuted
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${h2.greeting}, $userName",
-                style = MaterialTheme.typography.titleLarge,
+                text = "$greeting, $userName",
+                style = AoTitleStyle,
                 fontWeight = FontWeight.Bold,
                 color = colors.text
             )
@@ -231,19 +234,19 @@ private fun BackupWarningBannerV2(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = warningText,
+                    style = AoSectionStyle,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
                     color = colors.text
                 )
                 Text(
                     text = subText,
-                    fontSize = 12.sp,
+                    style = AoCaptionStyle,
                     color = colors.textMuted
                 )
             }
             Text(
                 text = actionText,
-                fontSize = 12.sp,
+                style = AoCaptionStyle,
                 fontWeight = FontWeight.Bold,
                 color = colors.warning
             )
@@ -276,19 +279,19 @@ private fun CollectedTodayCardV2(
             ) {
                 Text(
                     text = h2.collected_today,
-                    fontSize = 14.sp,
+                    style = AoLabelStyle,
                     color = colors.onPrimary.copy(alpha = 0.8f)
                 )
                 Text(
                     text = "${formatMoney(collectedAmount, isArabic)} ${h2.currency_short}",
-                    fontSize = 28.sp,
+                    style = AoDisplayStyle,
                     fontWeight = FontWeight.Bold,
                     color = colors.onPrimary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "${h2.still_owed} ${formatMoney(stillOwedAmount, isArabic)} ${h2.currency_short}",
-                    fontSize = 13.sp,
+                    style = AoBodyStyle,
                     color = colors.onPrimary.copy(alpha = 0.85f)
                 )
             }
@@ -306,23 +309,25 @@ private fun AppointmentCountersRowV2(
     colors: AppColors
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CounterCardV2(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             label = h2.appointments_today,
             count = formatCount(total, isArabic),
             colors = colors
         )
         CounterCardV2(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             label = h2.remaining,
             count = formatCount(remaining, isArabic),
             colors = colors
         )
         CounterCardV2(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             label = h2.done,
             count = formatCount(done, isArabic),
             colors = colors
@@ -339,20 +344,25 @@ private fun CounterCardV2(
 ) {
     AoCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Text(
                 text = label,
-                fontSize = 11.sp,
-                color = colors.textMuted
+                style = AoCaptionStyle,
+                color = colors.textMuted,
+                maxLines = 1
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = count,
-                fontSize = 20.sp,
+                style = AoTitleStyle,
                 fontWeight = FontWeight.Bold,
-                color = colors.text
+                color = colors.text,
+                maxLines = 1
             )
         }
     }
@@ -375,12 +385,12 @@ private fun ComingNextSectionV2(
         ) {
             Text(
                 text = h2.coming_next,
-                fontSize = 16.sp,
+                style = AoTitleStyle,
                 fontWeight = FontWeight.Bold,
                 color = colors.text
             )
             TextButton(onClick = onSeeAll) {
-                Text(text = h2.see_all, color = colors.primary, fontSize = 13.sp)
+                Text(text = h2.see_all, style = AoLabelStyle, color = colors.primary)
             }
         }
 
@@ -388,7 +398,7 @@ private fun ComingNextSectionV2(
             if (appts.isEmpty()) {
                 Text(
                     text = "No appointments today",
-                    fontSize = 13.sp,
+                    style = AoBodyStyle,
                     color = colors.textMuted,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -439,13 +449,13 @@ private fun ComingNextRowV2(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = appt.patientName.ifBlank { "Patient #${appt.patientId.take(4)}" },
+                style = AoSectionStyle,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
                 color = colors.text
             )
             Text(
                 text = "$timeStr ${if (appt.nextStep.isNotBlank()) "• ${appt.nextStep}" else ""}",
-                fontSize = 12.sp,
+                style = AoCaptionStyle,
                 color = colors.textMuted
             )
         }
@@ -469,7 +479,7 @@ private fun NeedsFollowUpSectionV2(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = h2.needs_followup,
-            fontSize = 16.sp,
+            style = AoTitleStyle,
             fontWeight = FontWeight.Bold,
             color = colors.danger
         )
@@ -478,7 +488,7 @@ private fun NeedsFollowUpSectionV2(
             if (debtors.isEmpty()) {
                 Text(
                     text = h2.nothing_followup,
-                    fontSize = 13.sp,
+                    style = AoBodyStyle,
                     color = colors.textMuted,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -502,14 +512,14 @@ private fun NeedsFollowUpSectionV2(
                         ) {
                             Text(
                                 text = debtor.patientName,
+                                style = AoSectionStyle,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
                                 color = colors.text
                             )
                             Text(
                                 text = "${formatMoney(debtor.debt.toLong(), isArabic)} ${h2.currency_short}",
+                                style = AoSectionStyle,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
                                 color = colors.danger
                             )
                         }
