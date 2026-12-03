@@ -283,4 +283,12 @@ class LedgerOutboxAtomicTest {
         coVerify(exactly = 1) { syncManager.pushToCloud("visits", "VIS_DEL_1", any(), "clinic-A", isDelete = true) }
         assertNull(db.pendingPushDao().getPendingPush("visits", "VIS_DEL_1"))
     }
+
+    @Test
+    fun testShouldRetryWorkOnlyForNonNetworkFailures() {
+        assertFalse(SyncWorker.shouldRetryWork(false, false))
+        assertFalse(SyncWorker.shouldRetryWork(false, true))
+        assertTrue(SyncWorker.shouldRetryWork(true, false))
+        assertTrue(SyncWorker.shouldRetryWork(true, true))
+    }
 }

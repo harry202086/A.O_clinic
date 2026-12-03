@@ -66,7 +66,8 @@ class SyncWorker @AssistedInject constructor(
         if (pending.isEmpty()) return Result.success()
 
         Log.d("SyncWorker", "Retrying ${pending.size} processable pending pushes in background")
-        var hasFailures = false
+        var hasNetworkFailure = false
+        var hasOtherFailure = false
 
         pending.forEach { push ->
             try {
@@ -78,7 +79,7 @@ class SyncWorker @AssistedInject constructor(
                     PushClass.BLOCK -> {
                         Log.w("SyncWorker", "Security violation or stale intent: push uid '${push.uid}' / clinic '${push.clinicId}' does not match current session. Marking AUTHORIZATION_BLOCKED.")
                         pendingPushDao.updateStatus(push.id, PendingPushStatus.AUTHORIZATION_BLOCKED)
-                        hasFailures = true
+                        hasOtherFailure = true
                         return@forEach
                     }
                     PushClass.PROCESS -> {
@@ -177,13 +178,15 @@ class SyncWorker @AssistedInject constructor(
                     }
                 }
             } catch (e: Exception) {
-                hasFailures = true
-                if (e is IllegalArgumentException && (e.message?.startsWith("Unknown collection:") == true || e.message?.contains("Unknown collection") == true)) {
+                if (isNetworkError(e)) {
+                    hasNetworkFailure = true
+                    Log.w("SyncWorker", "Network error encountered for ${push.collection}/${push.documentId}: ${e.message}")
+                } else if (e is IllegalArgumentException && (e.message?.startsWith("Unknown collection:") == true || e.message?.contains("Unknown collection") == true)) {
+                    hasOtherFailure = true
                     Log.w("SyncWorker", "Permanent failure: Unsupported collection for push ${push.collection}/${push.documentId}. Marking PERMANENT_FAILURE.")
                     pendingPushDao.updateStatus(push.id, PendingPushStatus.PERMANENT_FAILURE)
-                } else if (isNetworkError(e)) {
-                    Log.w("SyncWorker", "Network error encountered for ${push.collection}/${push.documentId}: ${e.message}")
                 } else {
+                    hasOtherFailure = true
                     val newAttempts = push.attempts + 1
                     if (newAttempts >= 8) {
                         Log.w("SyncWorker", "Push attempts reached $newAttempts for ${push.collection}/${push.documentId}. Marking AUTHORIZATION_BLOCKED.")
@@ -212,7 +215,7 @@ class SyncWorker @AssistedInject constructor(
             }
         }
 
-        return if (hasFailures) Result.retry() else Result.success()
+        return if (shouldRetryWork(hasOtherFailure, hasNetworkFailure)) Result.retry() else Result.success()
     }
 
     suspend fun processDeletePush(push: PendingPushEntity) {
@@ -238,6 +241,8 @@ class SyncWorker @AssistedInject constructor(
     }
 
     companion object {
+        fun shouldRetryWork(hasOtherFailure: Boolean, hasNetworkFailure: Boolean): Boolean = hasOtherFailure
+
         fun isNetworkError(e: Throwable): Boolean {
             if (e is java.io.IOException) return true
             if (e is FirebaseFirestoreException) {
