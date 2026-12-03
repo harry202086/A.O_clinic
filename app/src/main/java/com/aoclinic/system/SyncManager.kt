@@ -1087,7 +1087,7 @@ class SyncManager @Inject constructor(
     suspend fun pushExpense(entity: ExpenseEntity, targetClinicId: String? = null) = pushToCloud("expenses", entity.id, entity, targetClinicId)
     suspend fun pushMemo(entity: MemoEntity, targetClinicId: String? = null) = pushToCloud("memos", entity.id, entity, targetClinicId)
     suspend fun pushPrice(entity: PriceListEntity, targetClinicId: String? = null) = pushToCloud("price_list", entity.id, entity, targetClinicId)
-    suspend fun pushAuditLog(entity: AuditLogEntity, targetClinicId: String? = null) = pushToCloud("audit_logs", entity.id, entity, targetClinicId)
+    suspend fun pushAuditLog(entity: AuditLogEntity, targetClinicId: String? = null) = pushToCloud("audit_logs", entity.id, stampAuditClinicId(entity, targetClinicId ?: sessionManager.session.value.activeClinicId), targetClinicId)
     suspend fun pushLedgerEntry(entity: LedgerEntry, targetClinicId: String? = null) = pushToCloud("ledger_entries", entity.id, entity, targetClinicId)
     suspend fun pushMedicalReport(entity: MedicalReportEntity, targetClinicId: String? = null) = pushToCloud("medical_reports", entity.id, entity, targetClinicId)
     suspend fun pushMedia(entity: MediaEntity, targetClinicId: String? = null) {
@@ -1335,3 +1335,6 @@ class SyncManager @Inject constructor(
         pushToCloud(collection, id, Any(), targetClinicId, isDelete = true)
     }
 }
+
+internal fun stampAuditClinicId(entity: AuditLogEntity, clinicId: String): AuditLogEntity =
+    if (entity.clinicId.isBlank()) entity.copy(clinicId = clinicId) else entity
