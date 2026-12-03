@@ -71,6 +71,7 @@ import com.aoclinic.ui.components.toIndicator
 import com.aoclinic.ui.components.v2.AoBottomBar
 import com.aoclinic.ui.components.v2.BottomBarItem
 import com.aoclinic.ui.nav.shellTabs
+import com.aoclinic.ui.nav.isTabRoute
 import com.aoclinic.ui.components.AppDrawer
 import com.aoclinic.ui.components.GlobalLoadingState
 import com.aoclinic.ui.components.SessionErrorState
@@ -287,8 +288,8 @@ class MainActivity : FragmentActivity() {
                                     val currentRoute = navBackStackEntry?.destination?.route
 
                                     val role = userProfile?.role ?: UserRole.NONE
-                                    val tabRoutes = shellTabs(role).map { it.route }.toSet() + Routes.MORE
-                                    val showBottomBar = isLoggedIn && (currentRoute in tabRoutes)
+                                    val tabRoutes = shellTabs(role).map { it.route }
+                                    val showBottomBar = isLoggedIn && isTabRoute(currentRoute, tabRoutes + Routes.MORE)
 
                                     val appColors = LocalAppColors.current
                                     val view = LocalView.current

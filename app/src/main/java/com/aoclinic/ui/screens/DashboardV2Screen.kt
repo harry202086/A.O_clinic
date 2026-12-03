@@ -1,11 +1,10 @@
 package com.aoclinic.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -21,11 +20,12 @@ import com.aoclinic.system.SyncStatus
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.ErrorState
 import com.aoclinic.ui.components.LoadingScreen
+import com.aoclinic.ui.components.v2.*
 import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.HomeV2Strings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.*
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -46,9 +46,9 @@ fun DashboardV2Screen(
     val hasBackupPassword = viewModel.hasBackupPassword()
     val backupTreeUri = viewModel.getBackupTreeUri()
 
-    val scope = rememberCoroutineScope()
     val isArabic = LocalStrings.current === ArabicStrings
     val strings = LocalStrings.current
+    val h2 = strings.homeV2
 
     if (uiState.isLoading) {
         LoadingScreen()
@@ -63,28 +63,25 @@ fun DashboardV2Screen(
     ScreenTheme {
         val colors = LocalAppColors.current
 
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colors.background
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
+        AoScreenContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // a) Header Section
-                item {
-                    HeaderSectionV2(
-                        userName = userProfileState?.name ?: strings.dashboard.hello_doc,
-                        roleName = userProfileState?.role?.name ?: "",
-                        syncStatus = syncStatus,
-                        isArabic = isArabic,
-                        strings = strings,
-                        colors = colors
-                    )
-                }
+                // 1. Greeting Header
+                HeaderSectionV2(
+                    userName = userProfileState?.name ?: strings.dashboard.hello_doc,
+                    roleName = userProfileState?.role?.name ?: "",
+                    syncStatus = syncStatus,
+                    isArabic = isArabic,
+                    h2 = h2,
+                    colors = colors
+                )
 
-                // b) Backup Warning Banner (for Owner)
+                // 2. Backup Warning Banner (for Owner)
                 val isOwner = userProfileState?.role == UserRole.OWNER
                 val isBackupSetupComplete = hasBackupPassword && backupTreeUri != null
                 val nowMs = System.currentTimeMillis()
@@ -92,85 +89,72 @@ fun DashboardV2Screen(
                 val isBackupStale = lastBackupTime == 0L || (nowMs - lastBackupTime > threeDaysMs)
 
                 if (isOwner && isBackupSetupComplete && isBackupStale) {
-                    item {
-                        val daysAgo = if (lastBackupTime == 0L) -1 else ((nowMs - lastBackupTime) / (24 * 60 * 60 * 1000L)).toInt()
-                        val warningText = if (daysAgo < 0) {
-                            if (isArabic) "تنبيه: لم يتم عمل أي نسخة احتياطية بعد!"
-                            else "Warning: No backup has been created yet!"
-                        } else {
-                            if (isArabic) "تنبيه: آخر نسخة احتياطية كانت منذ $daysAgo يوم"
-                            else "Warning: Last backup was $daysAgo days ago"
-                        }
-
-                        BackupWarningBannerV2(
-                            warningText = warningText,
-                            isArabic = isArabic,
-                            colors = colors,
-                            onOpenBackup = { onNavigate(Routes.SETTINGS_BACKUP) }
-                        )
+                    val daysAgo = if (lastBackupTime == 0L) -1 else ((nowMs - lastBackupTime) / (24 * 60 * 60 * 1000L)).toInt()
+                    val warningText = if (daysAgo < 0) {
+                        h2.backup_warning_title
+                    } else {
+                        if (isArabic) "تنبيه: آخر نسخة احتياطية كانت منذ $daysAgo يوم"
+                        else "Warning: Last backup was $daysAgo days ago"
                     }
-                }
 
-                // c) Big Primary Card: Collected Today & Still Owed
-                item {
-                    val totalDebt = uiState.debtorsList.sumOf { it.debt }
-                    CollectedTodayCardV2(
-                        collectedAmount = uiState.financialSummary.totalIncome.toLong(),
-                        stillOwedAmount = totalDebt.toLong(),
-                        isArabic = isArabic,
-                        strings = strings,
+                    BackupWarningBannerV2(
+                        warningText = warningText,
+                        subText = h2.backup_warning_body,
+                        actionText = h2.backup_now,
                         colors = colors,
-                        onClick = { onNavigate(Routes.DAILY_SETTLEMENT) }
+                        onOpenBackup = { onNavigate(Routes.SETTINGS_BACKUP) }
                     )
                 }
 
-                // d) Three Small Cards: Appointments Today, Remaining, Done
-                item {
-                    val (total, remaining, done) = homeCounters(uiState.todayAppts)
-                    AppointmentCountersRowV2(
-                        total = total,
-                        remaining = remaining,
-                        done = done,
-                        isArabic = isArabic,
-                        strings = strings,
-                        colors = colors
-                    )
-                }
+                // 3. Collected Today Card (Primary Teal background)
+                val totalDebt = uiState.debtorsList.sumOf { it.debt }
+                CollectedTodayCardV2(
+                    collectedAmount = uiState.financialSummary.totalIncome.toLong(),
+                    stillOwedAmount = totalDebt.toLong(),
+                    isArabic = isArabic,
+                    h2 = h2,
+                    colors = colors,
+                    onClick = { onNavigate(Routes.DAILY_SETTLEMENT) }
+                )
 
-                // e) Coming Next Section
-                item {
-                    val nextAppts = comingNext(uiState.todayAppts).take(4)
-                    ComingNextSectionV2(
-                        appts = nextAppts,
-                        isArabic = isArabic,
-                        strings = strings,
-                        colors = colors,
-                        onSeeAll = onOpenTodaySchedule,
-                        onOpenPatient = onOpenPatientProfile
-                    )
-                }
+                // 4. Three Counters in one row (never wrap)
+                val (total, remaining, done) = homeCounters(uiState.todayAppts)
+                AppointmentCountersRowV2(
+                    total = total,
+                    remaining = remaining,
+                    done = done,
+                    isArabic = isArabic,
+                    h2 = h2,
+                    colors = colors
+                )
 
-                // f) Needs Follow-Up Section
-                item {
-                    val topDebtors = uiState.debtorsList.take(3)
-                    NeedsFollowUpSectionV2(
-                        debtors = topDebtors,
-                        isArabic = isArabic,
-                        strings = strings,
-                        colors = colors,
-                        onOpenPatient = onOpenPatientProfile
-                    )
-                }
+                // 5. Coming Next (ONE AoCard containing rows separated by dividers)
+                val nextAppts = comingNext(uiState.todayAppts).take(4)
+                ComingNextSectionV2(
+                    appts = nextAppts,
+                    isArabic = isArabic,
+                    h2 = h2,
+                    colors = colors,
+                    onSeeAll = onOpenTodaySchedule,
+                    onOpenPatient = onOpenPatientProfile
+                )
 
-                // g) Action Buttons: New Visit (primary) & Book Appointment (outline)
-                item {
-                    ActionButtonsV2(
-                        strings = strings,
-                        colors = colors,
-                        onNewVisit = { onNavigate(Routes.ADD_PATIENT) },
-                        onBookAppointment = { onNavigate(Routes.APPOINTMENT_HUB) }
-                    )
-                }
+                // 6. Needs Follow-Up (ONE AoCard with red accent, debtor rows separated by dividers)
+                val topDebtors = uiState.debtorsList.take(3)
+                NeedsFollowUpSectionV2(
+                    debtors = topDebtors,
+                    isArabic = isArabic,
+                    h2 = h2,
+                    colors = colors,
+                    onOpenPatient = onOpenPatientProfile
+                )
+
+                // 7. Actions Row: two AoButtons (New Visit, Book Appointment)
+                ActionButtonsV2(
+                    h2 = h2,
+                    onNewVisit = { onNavigate(Routes.ADD_PATIENT) },
+                    onBookAppointment = { onNavigate(Routes.APPOINTMENT_HUB) }
+                )
             }
         }
     }
@@ -182,7 +166,7 @@ private fun HeaderSectionV2(
     roleName: String,
     syncStatus: SyncStatus,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors
 ) {
     val locale = if (isArabic) Locale("ar") else Locale("en")
@@ -194,59 +178,32 @@ private fun HeaderSectionV2(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column {
-                Text(
-                    text = userName,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.text
-                )
-                Text(
-                    text = formattedDate,
-                    fontSize = 12.sp,
-                    color = colors.textMuted
-                )
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = formattedDate,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textMuted
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${h2.greeting}, $userName",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.text
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Online/Offline Chip
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val isOnline = syncStatus == SyncStatus.SYNCED
-            val syncText = if (isOnline) strings.homeV2.online else strings.homeV2.offline
-            val syncColor = if (isOnline) colors.success else colors.textMuted
-
-            Surface(
-                shape = CircleShape,
-                color = syncColor.copy(alpha = 0.15f),
-                border = BorderStroke(1.dp, syncColor.copy(alpha = 0.3f))
-            ) {
-                Text(
-                    text = syncText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = syncColor,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
+            AoPill(
+                text = if (isOnline) h2.online else h2.offline,
+                tone = if (isOnline) AoPillTone.Success else AoPillTone.Neutral
+            )
             if (roleName.isNotBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = colors.chipNeutral,
-                    border = BorderStroke(1.dp, colors.outline)
-                ) {
-                    Text(
-                        text = roleName,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                AoPill(
+                    text = roleName,
+                    tone = AoPillTone.Info
+                )
             }
         }
     }
@@ -255,17 +212,15 @@ private fun HeaderSectionV2(
 @Composable
 private fun BackupWarningBannerV2(
     warningText: String,
-    isArabic: Boolean,
+    subText: String,
+    actionText: String,
     colors: AppColors,
     onOpenBackup: () -> Unit
 ) {
-    Surface(
+    AoCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpenBackup() },
-        shape = RoundedCornerShape(20.dp),
-        color = colors.warning.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f))
+            .clickable { onOpenBackup() }
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -280,9 +235,14 @@ private fun BackupWarningBannerV2(
                     fontSize = 14.sp,
                     color = colors.text
                 )
+                Text(
+                    text = subText,
+                    fontSize = 12.sp,
+                    color = colors.textMuted
+                )
             }
             Text(
-                text = if (isArabic) "نسخ الآن ➔" else "Backup Now ➔",
+                text = actionText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.warning
@@ -296,39 +256,42 @@ private fun CollectedTodayCardV2(
     collectedAmount: Long,
     stillOwedAmount: Long,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors,
     onClick: () -> Unit
 ) {
-    Surface(
+    AoCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        color = colors.primary,
-        border = BorderStroke(1.dp, colors.outline)
+            .clickable { onClick() }
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.primary)
+                .padding(20.dp)
         ) {
-            Text(
-                text = strings.homeV2.collected_today,
-                fontSize = 14.sp,
-                color = colors.onPrimary.copy(alpha = 0.8f)
-            )
-            Text(
-                text = "${formatMoney(collectedAmount, isArabic)} ${strings.homeV2.currency_short}",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onPrimary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${strings.homeV2.still_owed} ${formatMoney(stillOwedAmount, isArabic)} ${strings.homeV2.currency_short}",
-                fontSize = 13.sp,
-                color = colors.onPrimary.copy(alpha = 0.85f)
-            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = h2.collected_today,
+                    fontSize = 14.sp,
+                    color = colors.onPrimary.copy(alpha = 0.8f)
+                )
+                Text(
+                    text = "${formatMoney(collectedAmount, isArabic)} ${h2.currency_short}",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${h2.still_owed} ${formatMoney(stillOwedAmount, isArabic)} ${h2.currency_short}",
+                    fontSize = 13.sp,
+                    color = colors.onPrimary.copy(alpha = 0.85f)
+                )
+            }
         }
     }
 }
@@ -339,7 +302,7 @@ private fun AppointmentCountersRowV2(
     remaining: Int,
     done: Int,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors
 ) {
     Row(
@@ -348,19 +311,19 @@ private fun AppointmentCountersRowV2(
     ) {
         CounterCardV2(
             modifier = Modifier.weight(1f),
-            label = strings.homeV2.appointments_today,
+            label = h2.appointments_today,
             count = formatCount(total, isArabic),
             colors = colors
         )
         CounterCardV2(
             modifier = Modifier.weight(1f),
-            label = strings.homeV2.remaining,
+            label = h2.remaining,
             count = formatCount(remaining, isArabic),
             colors = colors
         )
         CounterCardV2(
             modifier = Modifier.weight(1f),
-            label = strings.homeV2.done,
+            label = h2.done,
             count = formatCount(done, isArabic),
             colors = colors
         )
@@ -374,12 +337,7 @@ private fun CounterCardV2(
     count: String,
     colors: AppColors
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline)
-    ) {
+    AoCard(modifier = modifier) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -404,7 +362,7 @@ private fun CounterCardV2(
 private fun ComingNextSectionV2(
     appts: List<AppointmentEntity>,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors,
     onSeeAll: () -> Unit,
     onOpenPatient: (String) -> Unit
@@ -416,40 +374,42 @@ private fun ComingNextSectionV2(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = strings.homeV2.coming_next,
+                text = h2.coming_next,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.text
             )
             TextButton(onClick = onSeeAll) {
-                Text(text = strings.homeV2.see_all, color = colors.primary, fontSize = 13.sp)
+                Text(text = h2.see_all, color = colors.primary, fontSize = 13.sp)
             }
         }
 
-        if (appts.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.outline)
-            ) {
+        AoCard(modifier = Modifier.fillMaxWidth()) {
+            if (appts.isEmpty()) {
                 Text(
-                    text = strings.dashboard.no_apps_today,
+                    text = "No appointments today",
                     fontSize = 13.sp,
                     color = colors.textMuted,
                     modifier = Modifier.padding(16.dp)
                 )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                appts.forEach { appt ->
-                    ComingNextRowV2(
-                        appt = appt,
-                        isArabic = isArabic,
-                        strings = strings,
-                        colors = colors,
-                        onClick = { onOpenPatient(appt.patientId) }
-                    )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    appts.forEachIndexed { index, appt ->
+                        if (index > 0) {
+                            HorizontalDivider(color = colors.outline.copy(alpha = 0.5f))
+                        }
+                        ComingNextRowV2(
+                            appt = appt,
+                            isArabic = isArabic,
+                            h2 = h2,
+                            colors = colors,
+                            onClick = { onOpenPatient(appt.patientId) }
+                        )
+                    }
                 }
             }
         }
@@ -460,7 +420,7 @@ private fun ComingNextSectionV2(
 private fun ComingNextRowV2(
     appt: AppointmentEntity,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors,
     onClick: () -> Unit
 ) {
@@ -468,51 +428,33 @@ private fun ComingNextRowV2(
     val timeFormat = SimpleDateFormat("hh:mm a", locale)
     val timeStr = timeFormat.format(Date(appt.date))
 
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline)
+            .clickable { onClick() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = appt.patientName.ifBlank { "Patient #${appt.patientId.take(4)}" },
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = colors.text
-                )
-                Text(
-                    text = "$timeStr ${if (appt.nextStep.isNotBlank()) "• ${appt.nextStep}" else ""}",
-                    fontSize = 12.sp,
-                    color = colors.textMuted
-                )
-            }
-
-            val isArrived = appt.contactStatus == "ARRIVED"
-            val chipText = if (isArrived) strings.homeV2.arrived else strings.homeV2.coming
-            val chipColor = if (isArrived) colors.success else colors.textMuted
-
-            Surface(
-                shape = CircleShape,
-                color = chipColor.copy(alpha = 0.15f),
-                border = BorderStroke(1.dp, chipColor.copy(alpha = 0.3f))
-            ) {
-                Text(
-                    text = chipText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = chipColor,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = appt.patientName.ifBlank { "Patient #${appt.patientId.take(4)}" },
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = colors.text
+            )
+            Text(
+                text = "$timeStr ${if (appt.nextStep.isNotBlank()) "• ${appt.nextStep}" else ""}",
+                fontSize = 12.sp,
+                color = colors.textMuted
+            )
         }
+
+        val isArrived = appt.contactStatus == "ARRIVED"
+        AoPill(
+            text = if (isArrived) h2.arrived else h2.coming,
+            tone = if (isArrived) AoPillTone.Success else AoPillTone.Neutral
+        )
     }
 }
 
@@ -520,45 +462,41 @@ private fun ComingNextRowV2(
 private fun NeedsFollowUpSectionV2(
     debtors: List<DebtorInfo>,
     isArabic: Boolean,
-    strings: com.aoclinic.ui.theme.AppStrings,
+    h2: HomeV2Strings,
     colors: AppColors,
     onOpenPatient: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = strings.homeV2.needs_followup,
+            text = h2.needs_followup,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = colors.text
+            color = colors.danger
         )
 
-        if (debtors.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.outline)
-            ) {
+        AoCard(modifier = Modifier.fillMaxWidth()) {
+            if (debtors.isEmpty()) {
                 Text(
-                    text = strings.homeV2.nothing_followup,
+                    text = h2.nothing_followup,
                     fontSize = 13.sp,
                     color = colors.textMuted,
                     modifier = Modifier.padding(16.dp)
                 )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                debtors.forEach { debtor ->
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenPatient(debtor.patientId) },
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.outline)
-                    ) {
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    debtors.forEachIndexed { index, debtor ->
+                        if (index > 0) {
+                            HorizontalDivider(color = colors.outline.copy(alpha = 0.5f))
+                        }
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenPatient(debtor.patientId) }
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -569,7 +507,7 @@ private fun NeedsFollowUpSectionV2(
                                 color = colors.text
                             )
                             Text(
-                                text = "${formatMoney(debtor.debt.toLong(), isArabic)} ${strings.homeV2.currency_short}",
+                                text = "${formatMoney(debtor.debt.toLong(), isArabic)} ${h2.currency_short}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = colors.danger
@@ -584,8 +522,7 @@ private fun NeedsFollowUpSectionV2(
 
 @Composable
 private fun ActionButtonsV2(
-    strings: com.aoclinic.ui.theme.AppStrings,
-    colors: AppColors,
+    h2: HomeV2Strings,
     onNewVisit: () -> Unit,
     onBookAppointment: () -> Unit
 ) {
@@ -593,28 +530,18 @@ private fun ActionButtonsV2(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(
+        AoButton(
+            text = h2.new_visit,
             onClick = onNewVisit,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.primary,
-                contentColor = colors.onPrimary
-            )
-        ) {
-            Text(text = strings.homeV2.new_visit, fontWeight = FontWeight.Bold)
-        }
+            style = AoButtonStyle.Primary,
+            modifier = Modifier.weight(1f)
+        )
 
-        OutlinedButton(
+        AoButton(
+            text = h2.book_appointment,
             onClick = onBookAppointment,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, colors.outline),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = colors.primary
-            )
-        ) {
-            Text(text = strings.homeV2.book_appointment, fontWeight = FontWeight.Bold)
-        }
+            style = AoButtonStyle.Secondary,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

@@ -39,3 +39,8 @@ fun shellTabs(role: UserRole): List<ShellTab> {
         )
     }
 }
+
+fun isTabRoute(route: String?, tabRoutes: List<String>): Boolean {
+    val cleanRoute = route?.substringBefore("?")
+    return cleanRoute != null && cleanRoute in tabRoutes
+}

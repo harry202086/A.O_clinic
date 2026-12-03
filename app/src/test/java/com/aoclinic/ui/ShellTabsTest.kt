@@ -2,6 +2,7 @@ package com.aoclinic.ui
 
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.nav.Routes
+import com.aoclinic.ui.nav.isTabRoute
 import com.aoclinic.ui.nav.shellTabs
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,5 +30,23 @@ class ShellTabsTest {
         val tabs = shellTabs(UserRole.SPECIALIST)
         val routes = tabs.map { it.route }
         assertFalse(routes.contains(Routes.FINANCIAL_CENTER))
+    }
+
+    @Test
+    fun testIsTabRouteWithQueryMatchesCleanRoute() {
+        val tabRoutes = listOf("patients", "dashboard")
+        assertTrue(isTabRoute("patients?walletsOnly=true", tabRoutes))
+    }
+
+    @Test
+    fun testIsTabRouteNonMatchingDoesNotMatch() {
+        val tabRoutes = listOf("patients", "dashboard")
+        assertFalse(isTabRoute("add_patient", tabRoutes))
+    }
+
+    @Test
+    fun testIsTabRouteNullDoesNotMatch() {
+        val tabRoutes = listOf("patients", "dashboard")
+        assertFalse(isTabRoute(null, tabRoutes))
     }
 }

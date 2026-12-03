@@ -333,7 +333,11 @@ data class HomeV2Strings(
     val offline: String,
     val arrived: String,
     val coming: String,
-    val currency_short: String
+    val currency_short: String,
+    val backup_warning_title: String,
+    val backup_warning_body: String,
+    val backup_now: String,
+    val greeting: String
 )
 
 data class MoreV2Strings(
@@ -830,7 +834,11 @@ val EnglishStrings = AppStrings(
         offline = "Offline",
         arrived = "Arrived",
         coming = "Coming",
-        currency_short = "EGP"
+        currency_short = "EGP",
+        backup_warning_title = "Backup Password Missing",
+        backup_warning_body = "Tap to set up automated local & cloud backups",
+        backup_now = "Backup Now ➔",
+        greeting = "Good morning"
     ),
     moreV2 = MoreV2Strings(
         tab_home = "Home",
@@ -1005,7 +1013,11 @@ val ArabicStrings = AppStrings(
         offline = "أوفلاين",
         arrived = "وصل",
         coming = "جاي",
-        currency_short = "ج.م"
+        currency_short = "ج.م",
+        backup_warning_title = "تنبيه النسخ الاحتياطي",
+        backup_warning_body = "اضغط لإعداد النسخ الاحتياطي التلقائي",
+        backup_now = "نسخ الآن ➔",
+        greeting = "صباح الخير"
     ),
     moreV2 = MoreV2Strings(
         tab_home = "الرئيسية",
