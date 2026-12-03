@@ -611,8 +611,8 @@ class SyncManager @Inject constructor(
     private suspend fun applyRemoteClinicalFacts(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicalFactEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.clinicalFactDao().getFactByIdOnce(clinicId, docId)
-        if (local == null) {
-            dbInstance.clinicalFactDao().insertFact(remote)
+        if (PullPolicy.applyFact(local?.version, remote.version)) {
+            dbInstance.clinicalFactDao().upsertFact(remote)
         }
     }
 
@@ -627,7 +627,7 @@ class SyncManager @Inject constructor(
     private suspend fun applyRemoteCanonicalToothStates(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalToothStateEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.canonicalProcedureDao().getToothStateByIdOnce(clinicId, docId)
-        if (local == null) {
+        if (PullPolicy.applyToothState(local?.updatedAt, remote.updatedAt)) {
             dbInstance.canonicalProcedureDao().upsertToothState(remote)
         }
     }
@@ -677,23 +677,14 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteCanonicalPlannedTreatments(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalPlannedTreatmentEntity::class.java)!!.copy(id = docId)
-        if (remote.performedProcedureId != null || remote.status == PlannedTreatmentStatus.EXECUTED) {
-            Log.w("SyncManager", "Rejected remote planned treatment ${remote.id}: EXECUTED / performedProcedureId not allowed in current phase")
+        val local = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, docId)
+        if (PullPolicy.plannedTreatmentAction(local, remote) == PullAction.APPLY) {
+            dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
         } else {
-            val local = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, docId)
-            if (local == null) {
-                dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-            } else if (remote.version >= local.version) {
-                if (local.status == remote.status) {
-                    dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-                } else {
-                    val validation = PlannedTreatmentTransitionValidator.validate(local.status, remote.status)
-                    if (validation is TransitionValidationResult.Valid) {
-                        dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-                    } else {
-                        Log.w("SyncManager", "Rejected illegal remote transition for planned treatment ${remote.id}: ${local.status} -> ${remote.status}")
-                    }
-                }
+            if (local != null && local.status != remote.status) {
+                Log.w("SyncManager", "Rejected illegal remote transition for planned treatment ${remote.id}: ${local.status} -> ${remote.status}")
+            } else {
+                Log.w("SyncManager", "Rejected remote planned treatment ${remote.id}: EXECUTED / performedProcedureId not allowed or version/status check failed")
             }
         }
     }

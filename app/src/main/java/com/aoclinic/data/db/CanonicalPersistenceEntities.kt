@@ -207,6 +207,9 @@ interface ClinicalFactDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFact(fact: ClinicalFactEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFact(fact: ClinicalFactEntity)
+
     @Query("SELECT * FROM clinical_facts WHERE clinicId = :clinicId AND patientId = :patientId")
     suspend fun getFactsForPatientOnce(clinicId: String, patientId: String): List<ClinicalFactEntity>
 
