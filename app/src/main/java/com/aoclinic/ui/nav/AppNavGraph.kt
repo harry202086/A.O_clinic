@@ -174,6 +174,11 @@ fun AppNavGraph(
                     navController.navigate("${Routes.PATIENT_PROFILE}/$patientId") {
                         popUpTo(Routes.ADD_PATIENT) { inclusive = true }
                     }
+                },
+                onOpenPatient = { id ->
+                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                        popUpTo(Routes.ADD_PATIENT) { inclusive = true }
+                    }
                 }
             )
         }
@@ -186,7 +191,12 @@ fun AppNavGraph(
             PatientFormScreen(
                 mode = PatientFormMode.EDIT,
                 patientId = patientId,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenPatient = { id ->
+                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                        popUpTo("${Routes.EDIT_PATIENT}/$patientId") { inclusive = true }
+                    }
+                }
             )
         }
 

@@ -105,7 +105,29 @@ data class PatientStrings(
     val archive: String,
     val archive_confirm: String,
     val cancel: String,
-    val confirm: String
+    val confirm: String,
+    val basic_info: String,
+    val medical_history: String,
+    val medical_notes: String,
+    val current_meds: String,
+    val forbidden_drugs: String,
+    val save_and_visit: String,
+    val duplicate_phone_title: String,
+    val continue_as_another: String,
+    val open_existing_file: String,
+    val select_relation: String,
+    val relation_father: String,
+    val relation_brother: String,
+    val relation_son: String,
+    val relation_uncle: String,
+    val relation_grandfather: String,
+    val relation_mother: String,
+    val relation_sister: String,
+    val relation_daughter: String,
+    val relation_aunt: String,
+    val relation_grandmother: String,
+    val relation_other: String,
+    val required_field: String
 )
 
 data class PatientProfileStrings(

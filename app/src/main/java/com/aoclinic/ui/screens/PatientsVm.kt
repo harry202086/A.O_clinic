@@ -235,6 +235,13 @@ class PatientsVm @Inject constructor(
         }
     }
 
+    suspend fun findDuplicatePhone(phone: String, excludePatientId: String?): PatientEntity? {
+        val digits = phone.filter { it.isDigit() }
+        if (digits.isBlank()) return null
+        val all = patientRepo.getAllPatientsOnce()
+        return all.find { p -> !p.isDeleted && p.id != excludePatientId && p.phone.filter { it.isDigit() } == digits }
+    }
+
     fun savePatient(
         mode: PatientFormMode,
         name: String,
