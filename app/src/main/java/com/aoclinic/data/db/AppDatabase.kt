@@ -63,7 +63,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PatientSurgicalHistoryConflictEntity::class,
         SyncConflictEntity::class
     ],
-    version = 136,
+    version = 137,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -105,6 +105,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
+        val MIGRATION_136_137 = object : Migration(136, 137) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 136->137: Add phone2, phoneOwner, notes, ageMonths to patients table")
+                database.execSQL("ALTER TABLE `patients` ADD COLUMN `phoneOwner` TEXT NOT NULL DEFAULT 'PATIENT'")
+                database.execSQL("ALTER TABLE `patients` ADD COLUMN `phone2` TEXT DEFAULT NULL")
+                database.execSQL("ALTER TABLE `patients` ADD COLUMN `notes` TEXT DEFAULT NULL")
+                database.execSQL("ALTER TABLE `patients` ADD COLUMN `ageMonths` INTEGER DEFAULT NULL")
+            }
+        }
+
         val MIGRATION_135_136 = object : Migration(135, 136) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 Log.i("AppDatabase", "MIGRATION 135->136: Add sync_conflicts table and attempts column to pending_pushes")

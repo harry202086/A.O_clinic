@@ -1,6 +1,7 @@
 package com.aoclinic.domain.model.v2
 
-const val CHILD_CUTOFF_AGE_YEARS = 12
+const val CHILD_MAX_AGE_YEARS = 16
+const val CHILD_CUTOFF_AGE_YEARS = 16
 
 enum class PatientGender {
     MALE,

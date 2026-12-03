@@ -153,7 +153,7 @@ class PatientsVm @Inject constructor(
                         PatientTabChip.ALL -> true
                         PatientTabChip.BALANCE -> p.totalDebt > 0.1 || p.walletBalance > 0.1
                         PatientTabChip.NEW -> System.currentTimeMillis() - p.patient.createdAt < 30L * 24 * 60 * 60 * 1000
-                        PatientTabChip.CHILDREN -> p.patient.age < 12
+                        PatientTabChip.CHILDREN -> p.patient.age <= com.aoclinic.domain.model.v2.CHILD_MAX_AGE_YEARS
                     }
 
                     val matchesExtra = if (extra != null) {
@@ -253,12 +253,17 @@ class PatientsVm @Inject constructor(
         chronicMeds: String,
         forbiddenDrugs: String,
         familyId: String? = null,
+        familyRole: String? = null,
         hasHeartDisease: Boolean = false,
         hasDiabetes: Boolean = false,
         hasAllergy: Boolean = false,
         isOnBloodThinners: Boolean = false,
         hasHepatitis: Boolean = false,
         hasPregnancy: Boolean = false,
+        phone2: String? = null,
+        phoneOwner: String = "PATIENT",
+        notes: String? = null,
+        ageMonths: Int? = null,
         startVisit: Boolean = false
     ) {
         _navigateToVisitAfterSave.value = startVisit
@@ -301,12 +306,17 @@ class PatientsVm @Inject constructor(
                         name = name.trim(),
                         age = age.toIntOrNull() ?: 0,
                         phone = phone.trim(),
+                        phone2 = phone2?.trim()?.takeIf { it.isNotBlank() },
+                        phoneOwner = phoneOwner,
+                        notes = notes?.trim()?.takeIf { it.isNotBlank() },
+                        ageMonths = ageMonths,
                         address = address.trim(),
                         gender = gender,
                         medicalHistory = medicalHistory.trim(),
                         chronicMeds = chronicMeds.trim(),
                         forbiddenDrugs = forbiddenDrugs.trim(),
                         familyId = finalFamilyId,
+                        familyRole = familyRole,
                         hasHeartDisease = hasHeartDisease,
                         hasDiabetes = hasDiabetes,
                         hasAllergy = hasAllergy,
@@ -321,12 +331,17 @@ class PatientsVm @Inject constructor(
                         name = name.trim(),
                         age = age.toIntOrNull() ?: 0,
                         phone = phone.trim(),
+                        phone2 = phone2?.trim()?.takeIf { it.isNotBlank() },
+                        phoneOwner = phoneOwner,
+                        notes = notes?.trim()?.takeIf { it.isNotBlank() },
+                        ageMonths = ageMonths,
                         address = address.trim(),
                         gender = gender,
                         medicalHistory = medicalHistory.trim(),
                         chronicMeds = chronicMeds.trim(),
                         forbiddenDrugs = forbiddenDrugs.trim(),
                         familyId = finalFamilyId,
+                        familyRole = familyRole,
                         hasHeartDisease = hasHeartDisease,
                         hasDiabetes = hasDiabetes,
                         hasAllergy = hasAllergy,
@@ -351,6 +366,19 @@ class PatientsVm @Inject constructor(
 
     fun selectRelative(relative: PatientEntity?) {
         _formState.value = _formState.value.copy(selectedRelative = relative)
+    }
+
+    suspend fun getAddressSuggestions(query: String): List<String> {
+        if (query.trim().length < 2) return emptyList()
+        val all = patientRepo.getAllPatientsOnce()
+        return all.map { it.address.trim() }
+            .filter { it.isNotBlank() && it.contains(query, ignoreCase = true) }
+            .distinct()
+            .take(5)
+    }
+
+    suspend fun getActivePatients(): List<PatientEntity> {
+        return patientRepo.getAllPatientsOnce().filter { !it.isDeleted }
     }
 
     fun searchRelatives(query: String): Flow<List<PatientEntity>> {

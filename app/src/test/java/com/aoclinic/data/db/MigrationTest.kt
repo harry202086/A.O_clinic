@@ -62,6 +62,9 @@ class MigrationTest {
     fun migrate_101_103() = mig(101, 103, AppDatabase.MIGRATION_101_102, AppDatabase.MIGRATION_102_103)
 
     @Test
+    fun migrate_136_137() = mig(136, 137, AppDatabase.MIGRATION_136_137)
+
+    @Test
     @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  pending_pushes")
     fun migrate_103_104() = mig(103, 104, AppDatabase.MIGRATION_103_104)
 
