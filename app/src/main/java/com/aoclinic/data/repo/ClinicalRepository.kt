@@ -277,8 +277,8 @@ class ClinicalRepository @Inject constructor(
             return AppResult.Error(AppError.DatabaseError("Cannot save procedure with blank patientId"))
         }
 
-        Log.d("AO_FORENSIC_B1_SAVE", "ClinicalRepository.saveProcedureWithFinancialConsequence START patientId=$patientId explicitVisitId=$explicitVisitId toothNumber=$toothNumber procedureType=$procedureType status=$status cost=$cost startTimestamp=${System.currentTimeMillis()}")
-        Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_REPOSITORY_START | patientId=$patientId, type=$procedureType, existingId=$existingRecordId")
+        Log.d("AO_FORENSIC_B1_SAVE", "ClinicalRepository.saveProcedureWithFinancialConsequence START startTimestamp=${System.currentTimeMillis()}")
+        Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_REPOSITORY_START | type=$procedureType")
         val repoStartTime = SystemClock.elapsedRealtime()
         return try {
             var resolvedVisit: VisitEntity? = null
@@ -865,14 +865,7 @@ class ClinicalRepository @Inject constructor(
             val repoDuration = SystemClock.elapsedRealtime() - repoStartTime
             Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_REPOSITORY_RETURN | SUCCESS | durationMs=$repoDuration")
 
-            Log.d("AO_FORENSIC_B1_SAVE", "ClinicalRepository.saveProcedureWithFinancialConsequence COMMITTED toothRecord.id=${resolvedToothRecord?.id} visitId=${resolvedVisit?.id} procedureType=${resolvedToothRecord?.procedureType} status=${resolvedToothRecord?.status} commitTimestamp=${System.currentTimeMillis()}")
-            
-            val readVisit = visitDao.getByIdOnce(resolvedVisit?.id ?: "")
-            val readRecord = toothDao.getByIdOnce(resolvedToothRecord?.id ?: "")
-            val readLedger = db.ledgerDao().getById("CHG_${resolvedToothRecord?.id}")
-            Log.d("AO_FORENSIC_B1_SAVE", "DB READ-BACK Visit(id=${readVisit?.id}, patientId=${readVisit?.patientId}, clinicId=${readVisit?.clinicId}, isDeleted=${readVisit?.isDeleted})")
-            Log.d("AO_FORENSIC_B1_SAVE", "DB READ-BACK ToothRecord(id=${readRecord?.id}, visitId=${readRecord?.visitId}, toothNumber=${readRecord?.toothNumber}, procedureType=${readRecord?.procedureType}, status=${readRecord?.status}, isDeleted=${readRecord?.isDeleted})")
-            Log.d("AO_FORENSIC_B1_SAVE", "DB READ-BACK Ledger(id=${readLedger?.id}, patientId=${readLedger?.patientId}, visitId=${readLedger?.visitId}, amount=${readLedger?.amount}, type=${readLedger?.type})")
+            Log.d("AO_FORENSIC_B1_SAVE", "ClinicalRepository.saveProcedureWithFinancialConsequence COMMITTED commitTimestamp=${System.currentTimeMillis()}")
 
             // Post-commit local-first outbox sync dispatch:
             // Visits and tooth_records are durably persisted to PendingPush outbox and processed asynchronously by SyncWorker.

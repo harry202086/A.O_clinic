@@ -87,14 +87,25 @@ class SyncWorker @AssistedInject constructor(
                 }
 
                 if (push.isDelete) {
-                    syncManager.pushToCloud(
-                        collection = push.collection,
-                        id = push.documentId,
-                        data = Any(),
-                        targetClinicId = push.clinicId.ifBlank { null },
-                        isDelete = true
-                    )
-                    pendingPushDao.delete(push.id)
+                    if (push.collection == "ledger_entries") {
+                        val entity = dbInstance.ledgerDao().getAnyByIdOnce(push.clinicId, push.documentId)
+                        if (entity == null) {
+                            pendingPushDao.delete(push.id)
+                        } else {
+                            val targetClinic = push.clinicId.ifBlank { null }
+                            syncManager.pushLedgerEntry(entity, targetClinic)
+                            pendingPushDao.delete(push.id)
+                        }
+                    } else {
+                        syncManager.pushToCloud(
+                            collection = push.collection,
+                            id = push.documentId,
+                            data = Any(),
+                            targetClinicId = push.clinicId.ifBlank { null },
+                            isDelete = true
+                        )
+                        pendingPushDao.delete(push.id)
+                    }
                 } else {
                     var entity: Any? = null
                     when (push.collection) {

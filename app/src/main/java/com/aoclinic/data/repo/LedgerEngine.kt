@@ -151,7 +151,7 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId,
                             dataJson = "",
                             createdAt = now,
-                            isDelete = true
+                            isDelete = false
                         )
                     )
                     db.auditLogDao().insert(
@@ -295,7 +295,9 @@ class LedgerEngine @Inject constructor(
                         try { syncManager.pushLabOrder(lo) } catch (_: Exception) {}
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -340,7 +342,7 @@ class LedgerEngine @Inject constructor(
                             clinicId = targetClinicId,
                             dataJson = "",
                             createdAt = now,
-                            isDelete = true
+                            isDelete = false
                         )
                     )
                     expIdToDelete = retiredX.id
@@ -439,7 +441,9 @@ class LedgerEngine @Inject constructor(
                         try { syncManager.pushExpense(exp) } catch (_: Exception) {}
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -547,7 +551,9 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("WIN_$paymentId")?.let { push(it) }
                 db.ledgerDao().getById("WIN_${paymentId}_OVR")?.let { push(it) }
                 db.ledgerDao().getById("DSC_PAY_$paymentId")?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -652,7 +658,9 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("REF_$refundId")?.let { push(it) }
                 db.ledgerDao().getById("REF_${refundId}_W")?.let { push(it) }
                 db.ledgerDao().getById("REF_${refundId}_P")?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -701,7 +709,9 @@ class LedgerEngine @Inject constructor(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 db.ledgerDao().getById("REV_$procedureId")?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -734,7 +744,9 @@ class LedgerEngine @Inject constructor(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 db.ledgerDao().getById("WIN_$depositId")?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -769,7 +781,9 @@ class LedgerEngine @Inject constructor(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 db.ledgerDao().getById(entryId)?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -810,7 +824,9 @@ class LedgerEngine @Inject constructor(
             try {
                 val canonicalRevId = "REV_$entryId"
                 db.ledgerDao().getById(canonicalRevId)?.let { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -839,7 +855,7 @@ class LedgerEngine @Inject constructor(
                         clinicId = targetClinicId,
                         dataJson = "",
                         createdAt = now,
-                        isDelete = true
+                        isDelete = false
                     )
                 )
             }
@@ -847,7 +863,9 @@ class LedgerEngine @Inject constructor(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 db.ledgerDao().forPatientOnce(targetClinicId, patientId).forEach { push(it) }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
+            }
         }
     }
 

@@ -46,7 +46,7 @@ class BackendAuthorityRepository @Inject constructor(
     // NOTE: createClinic has been migrated to ClinicBootstrapRepository (direct Firestore write, no Cloud Functions).
 
     suspend fun createInvitation(clinicId: String, role: String, targetEmail: String): AppResult<Map<String, Any>> {
-        Log.d("AO_INVITE_TRACE", "BackendAuthorityRepository.createInvitation entry: clinicId='$clinicId', role='$role', targetEmail='$targetEmail'")
+        Log.d("AO_INVITE_TRACE", "BackendAuthorityRepository.createInvitation entry: clinicId='$clinicId', role='$role'")
         return try {
             val normalizedEmail = targetEmail.trim().lowercase()
             if (normalizedEmail.isBlank()) {

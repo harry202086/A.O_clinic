@@ -1284,7 +1284,7 @@ class SyncManager @Inject constructor(
                 throw IllegalStateException("SECURITY_VIOLATION: Attempted to push data to unauthorized clinicId '$clinicId'")
             }
 
-            Log.d("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud collection=$collection id=$id clinicId=$clinicId isDelete=$isDelete timestamp=${System.currentTimeMillis()}")
+            Log.d("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud collection=$collection isDelete=$isDelete timestamp=${System.currentTimeMillis()}")
 
             if (isDelete) {
                 withTimeout(20_000L) {
@@ -1299,11 +1299,11 @@ class SyncManager @Inject constructor(
             }
             if (isOnline) updateStatus(SyncStatus.SYNCED)
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud TIMEOUT collection=$collection id=$id", e)
+            Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud TIMEOUT collection=$collection", e)
             if (isOnline) updateStatus(SyncStatus.FIREBASE_ERROR)
             throw java.io.IOException("push timeout", e)
         } catch (e: Exception) {
-            Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud EXCEPTION collection=$collection id=$id: ${e.javaClass.simpleName} - ${e.message}", e)
+            Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud EXCEPTION collection=$collection: ${e.javaClass.simpleName} - ${e.message}", e)
             if (isOnline) updateStatus(SyncStatus.FIREBASE_ERROR)
             throw e
         } finally {
