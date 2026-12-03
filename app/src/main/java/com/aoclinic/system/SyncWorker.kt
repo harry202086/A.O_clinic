@@ -87,25 +87,7 @@ class SyncWorker @AssistedInject constructor(
                 }
 
                 if (push.isDelete) {
-                    if (push.collection == "ledger_entries") {
-                        val entity = dbInstance.ledgerDao().getAnyByIdOnce(push.clinicId, push.documentId)
-                        if (entity == null) {
-                            pendingPushDao.delete(push.id)
-                        } else {
-                            val targetClinic = push.clinicId.ifBlank { null }
-                            syncManager.pushLedgerEntry(entity, targetClinic)
-                            pendingPushDao.delete(push.id)
-                        }
-                    } else {
-                        syncManager.pushToCloud(
-                            collection = push.collection,
-                            id = push.documentId,
-                            data = Any(),
-                            targetClinicId = push.clinicId.ifBlank { null },
-                            isDelete = true
-                        )
-                        pendingPushDao.delete(push.id)
-                    }
+                    processDeletePush(push)
                 } else {
                     var entity: Any? = null
                     when (push.collection) {
@@ -231,6 +213,28 @@ class SyncWorker @AssistedInject constructor(
         }
 
         return if (hasFailures) Result.retry() else Result.success()
+    }
+
+    suspend fun processDeletePush(push: PendingPushEntity) {
+        if (push.collection == "ledger_entries") {
+            val entity = dbInstance.ledgerDao().getAnyByIdOnce(push.clinicId, push.documentId)
+            if (entity == null) {
+                pendingPushDao.delete(push.id)
+            } else {
+                val targetClinic = push.clinicId.ifBlank { null }
+                syncManager.pushLedgerEntry(entity, targetClinic)
+                pendingPushDao.delete(push.id)
+            }
+        } else {
+            syncManager.pushToCloud(
+                collection = push.collection,
+                id = push.documentId,
+                data = Any(),
+                targetClinicId = push.clinicId.ifBlank { null },
+                isDelete = true
+            )
+            pendingPushDao.delete(push.id)
+        }
     }
 
     companion object {
