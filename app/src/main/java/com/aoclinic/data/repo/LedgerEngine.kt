@@ -572,6 +572,9 @@ class LedgerEngine @Inject constructor(
         val now = System.currentTimeMillis()
 
         db.withTransaction {
+            val existingRef = db.ledgerDao().getAnyByIdOnce(targetClinicId, "REF_$refundId") ?: db.ledgerDao().getAnyByIdOnce(targetClinicId, "REF_${refundId}_W")
+            if (existingRef != null) return@withTransaction
+
             val allEntries = db.ledgerDao().forPatientOnce(targetClinicId, patientId)
             val finance = calculate(patientId, allEntries)
             val walletAvailable = (finance.walletBalance - finance.paidCredit).coerceAtLeast(0.0)

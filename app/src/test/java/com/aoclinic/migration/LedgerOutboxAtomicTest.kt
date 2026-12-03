@@ -291,4 +291,52 @@ class LedgerOutboxAtomicTest {
         assertTrue(SyncWorker.shouldRetryWork(true, false))
         assertTrue(SyncWorker.shouldRetryWork(true, true))
     }
+
+    @Test
+    fun testRecordRefundSameIdTwiceAddsOneRow() = runBlocking {
+        db.ledgerDao().upsert(
+            LedgerEntry(
+                id = "PAY_R1",
+                clinicId = "clinic-A",
+                patientId = "PAT_R1",
+                type = LedgerEntryType.PAYMENT,
+                amount = 300.0,
+                amountPiastres = 30000L,
+                source = TransactionSource.CASH
+            )
+        )
+        ledgerEngine.recordRefund("RF1", "PAT_R1", null, 100.0, source = TransactionSource.CASH)
+        ledgerEngine.recordRefund("RF1", "PAT_R1", null, 100.0, source = TransactionSource.CASH)
+
+        val ledgerRows = db.ledgerDao().forPatientOnce("clinic-A", "PAT_R1").filter { it.id == "REF_RF1" }
+        assertEquals(1, ledgerRows.size)
+
+        val outboxRows = db.pendingPushDao().getAll().filter { it.documentId == "REF_RF1" }
+        assertEquals(1, outboxRows.size)
+    }
+
+    @Test
+    fun testReverseProcedureChargeKeepsCallerPartialAmount() = runBlocking {
+        db.ledgerDao().upsert(
+            LedgerEntry(
+                id = "CHG_PROC_A",
+                clinicId = "clinic-A",
+                patientId = "PAT_R2",
+                type = LedgerEntryType.CHARGE,
+                amount = 500.0,
+                amountPiastres = 50000L
+            )
+        )
+        ledgerEngine.reverseProcedureCharge("PROC_A", "PAT_R2", "VIS_1", 350.0)
+
+        val rev = db.ledgerDao().getById("REV_PROC_A")
+        assertNotNull(rev)
+        assertEquals(-350.0, rev!!.amount, 0.001)
+        assertEquals(-35000L, rev.amountPiastres)
+        assertEquals(LedgerEntryType.CHARGE, rev.type)
+
+        val outbox = db.pendingPushDao().getPendingPush("ledger_entries", "REV_PROC_A")
+        assertNotNull(outbox)
+        assertFalse(outbox!!.isDelete)
+    }
 }
