@@ -32,7 +32,7 @@ import com.aoclinic.ui.theme.v2.AoTheme
 
 @Composable
 fun AoTextField(
-    label: String,
+    label: String? = null,
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -50,12 +50,14 @@ fun AoTextField(
     var passwordVisible by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = AoLabelStyle,
-            color = AoTheme.colors.muted,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
+        if (!label.isNullOrEmpty()) {
+            Text(
+                text = label,
+                style = AoLabelStyle,
+                color = AoTheme.colors.muted,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
 
         OutlinedTextField(
             value = value,

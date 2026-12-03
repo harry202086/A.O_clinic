@@ -58,7 +58,6 @@ fun PatientsScreen(
         val patients by vm.patients.collectAsState()
         val currentTab by vm.currentTabChip.collectAsState()
         val specScope by vm.specialistScope.collectAsState()
-        val stats by vm.stats.collectAsState()
 
         var showFiltersMenu by remember { mutableStateOf(false) }
         var patientToArchive by remember { mutableStateOf<PatientEntity?>(null) }
@@ -70,7 +69,6 @@ fun PatientsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 80.dp)
             ) {
                 // Header
                 Row(
@@ -82,7 +80,7 @@ fun PatientsScreen(
                 ) {
                     Column {
                         Text(text = L.patients, style = AoTitleStyle, fontWeight = FontWeight.Bold, color = colors.text)
-                        Text(text = "${stats.totalPatients} ${L.patient}", style = AoCaptionStyle, color = colors.textMuted)
+                        Text(text = "${patients.size} ${L.patients_count}", style = AoCaptionStyle, color = colors.textMuted)
                     }
                     AoButton(
                         text = "+ ${L.add}",
@@ -94,7 +92,7 @@ fun PatientsScreen(
 
                 // Search Field
                 AoTextField(
-                    label = L.search_patient,
+                    placeholder = L.search_patient,
                     value = query,
                     onValueChange = { vm.setQuery(it) },
                     modifier = Modifier
@@ -155,17 +153,21 @@ fun PatientsScreen(
                         }
                         DropdownMenu(
                             expanded = showFiltersMenu,
-                            onDismissRequest = { showFiltersMenu = false }
+                            onDismissRequest = { showFiltersMenu = false },
+                            containerColor = AoTheme.colors.surface,
+                            shape = AoTheme.shapes.card
                         ) {
-                            PatientFilter.entries.forEach { filter ->
-                                DropdownMenuItem(
-                                    text = { Text(if (isArabic) filter.labelAr else filter.label) },
-                                    onClick = {
-                                        vm.setExtraFilter(filter)
-                                        showFiltersMenu = false
-                                    }
-                                )
-                            }
+                            PatientFilter.entries
+                                .filter { it != PatientFilter.ALL && it != PatientFilter.WITH_DEBT }
+                                .forEach { filter ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (isArabic) filter.labelAr else filter.label) },
+                                        onClick = {
+                                            vm.setExtraFilter(filter)
+                                            showFiltersMenu = false
+                                        }
+                                    )
+                                }
                             HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(L.archived_patients) },
@@ -288,7 +290,7 @@ fun PatientsScreen(
                                             val badgeColor = when {
                                                 model.totalDebt > 0.1 -> colors.danger
                                                 model.walletBalance > 0.1 -> colors.primary
-                                                else -> colors.success
+                                                else -> colors.textMuted
                                             }
 
                                             Column(horizontalAlignment = Alignment.End) {

@@ -60,6 +60,7 @@ data class DashboardStrings(
 data class PatientStrings(
     val patients: String,
     val patient: String,
+    val patients_count: String,
     val search_patient: String,
     val all_patients: String,
     val with_debt: String,
@@ -718,7 +719,7 @@ val EnglishStrings = AppStrings(
         directory = "Directory"
     ),
     patientGroup = PatientStrings(
-        patients = "Patients", patient = "Patient", search_patient = "Search by name or phone...",
+        patients = "Patients", patient = "Patient", patients_count = "Patients", search_patient = "Search by name or phone...",
         all_patients = "All", with_debt = "With Debt", not_visited = "Not Visited", wallet = "Wallet",
         debt = "Debt", paid = "Paid", settled = "Settled", balance = "Balance",
         no_patients = "No Patients Yet", no_patients_action = "Add your first patient", last_visit = "Last visit",
@@ -914,7 +915,7 @@ val ArabicStrings = AppStrings(
         directory = "الدليل"
     ),
     patientGroup = PatientStrings(
-        patients = "المرضى", patient = "مريض", search_patient = "ابحث بالاسم أو الهاتف...",
+        patients = "المرضى", patient = "مريض", patients_count = "مريض", search_patient = "ابحث بالاسم أو الهاتف...",
         all_patients = "الكل", with_debt = "عليهم ديون", not_visited = "لم يزوروا", wallet = "محفظة",
         debt = "دين", paid = "مدفوع", settled = "مسدد", balance = "رصيد",
         no_patients = "لا يوجد مرضى بعد", no_patients_action = "أضف أول مريض", last_visit = "آخر زيارة",

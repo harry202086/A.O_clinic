@@ -45,8 +45,8 @@ fun AoBottomBar(
     Surface(
         color = AoTheme.colors.surface,
         shape = shape,
-        shadowElevation = if (AoTheme.colors.isDark) 0.dp else 8.dp,
-        border = if (AoTheme.colors.isDark) BorderStroke(1.dp, AoTheme.colors.outline) else null,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, AoTheme.colors.outline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
