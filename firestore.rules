@@ -77,7 +77,7 @@ service cloud.firestore {
       let r = getMemberRole(clinicId);
       return d.get('type', '') in ['CHARGE','PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']
         && (r in ['OWNER','SPECIALIST']
-            || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']));
+            || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','REFUND','WALLET_IN','WALLET_OUT']));
     }
 
     function isCanonicalOwner(clinicId) {

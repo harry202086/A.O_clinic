@@ -891,6 +891,8 @@ class PatientProfileVm @Inject constructor(
                     }
                 }
                 is PatientProfileUiEvent.AddDiscount -> {
+                    val role = sessionManager.session.value.role
+                    if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) return@launch
                     if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
                     try {
                         ledgerEngine.recordPayment(
@@ -995,6 +997,8 @@ class PatientProfileVm @Inject constructor(
                     upsertMediaUseCase(m.copy(annotationsJson = event.json, updatedAt = System.currentTimeMillis()))
                 }
                 is PatientProfileUiEvent.ApplyGlobalDiscount -> {
+                    val role = sessionManager.session.value.role
+                    if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) return@launch
                     if (!isRecordingPaymentAction.compareAndSet(false, true)) return@launch
                     try {
                         ledgerEngine.recordPayment(

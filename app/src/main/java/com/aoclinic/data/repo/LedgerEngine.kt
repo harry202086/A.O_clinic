@@ -104,6 +104,12 @@ class LedgerEngine @Inject constructor(
     // WRITE operations (Atomic Outbox)
     // ══════════════════════════════
 
+    private fun requireDiscountAllowed(discount: Double) {
+        if (p(discount) <= 0L) return
+        val role = try { sessionManager.session.value.role } catch (_: Exception) { UserRole.NONE }
+        if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) throw IllegalStateException("DISCOUNT_NOT_ALLOWED: reception cannot give discounts.")
+    }
+
     private fun validateIdentity(patientId: String, visitId: String?) {
         if (patientId.isBlank()) {
             throw IllegalStateException("SECURITY_VIOLATION: Cannot create Ledger entry with blank patientId.")
@@ -124,6 +130,7 @@ class LedgerEngine @Inject constructor(
         labOrderId: String? = null,
         date: Long
     ) {
+        requireDiscountAllowed(discount)
         validateIdentity(patientId, visitId)
         val targetClinicId = getAuthenticatedClinicId()
         if (p(labFee) > 0L && labOrderId.isNullOrBlank()) {
@@ -459,6 +466,7 @@ class LedgerEngine @Inject constructor(
         note: String = "Payment",
         source: TransactionSource = TransactionSource.CASH
     ) {
+        requireDiscountAllowed(discount)
         validateIdentity(patientId, visitId)
         val targetClinicId = getAuthenticatedClinicId()
         if (!visitId.isNullOrBlank()) {
