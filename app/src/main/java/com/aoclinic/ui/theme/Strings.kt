@@ -317,6 +317,25 @@ data class AdditionalStrings(
     val save_open: String
 )
 
+data class HomeV2Strings(
+    val collected_today: String,
+    val still_owed: String,
+    val appointments_today: String,
+    val remaining: String,
+    val done: String,
+    val coming_next: String,
+    val see_all: String,
+    val needs_followup: String,
+    val nothing_followup: String,
+    val new_visit: String,
+    val book_appointment: String,
+    val online: String,
+    val offline: String,
+    val arrived: String,
+    val coming: String,
+    val currency_short: String
+)
+
 class AppStrings(
     val general: GeneralStrings,
     val dashboard: DashboardStrings,
@@ -335,7 +354,8 @@ class AppStrings(
     val finalizeGroup: FinalizeStrings,
     val emptyGroup: EmptyStrings,
     val whatsappGroup: WhatsAppStrings,
-    val additionalGroup: AdditionalStrings
+    val additionalGroup: AdditionalStrings,
+    val homeV2: HomeV2Strings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -774,6 +794,24 @@ val EnglishStrings = AppStrings(
     additionalGroup = AdditionalStrings(
         timeline = "Timeline", time = "Time", reason = "Reason", next_patient = "NEXT PATIENT",
         plan_next_visit = "Plan for Next Visit", save_open = "Save (Open)"
+    ),
+    homeV2 = HomeV2Strings(
+        collected_today = "Collected Today",
+        still_owed = "Still owed by patients:",
+        appointments_today = "Appointments Today",
+        remaining = "Remaining",
+        done = "Done",
+        coming_next = "Coming Next",
+        see_all = "See All",
+        needs_followup = "Needs Follow-Up",
+        nothing_followup = "Nothing needs follow-up",
+        new_visit = "New Visit",
+        book_appointment = "Book Appointment",
+        online = "Online",
+        offline = "Offline",
+        arrived = "Arrived",
+        coming = "Coming",
+        currency_short = "EGP"
     )
 )
 
@@ -914,5 +952,23 @@ val ArabicStrings = AppStrings(
     additionalGroup = AdditionalStrings(
         timeline = "سجل الزيارات", time = "الوقت", reason = "السبب", next_patient = "المريض التالي",
         plan_next_visit = "خطة للزيارة القادمة", save_open = "حفظ (مفتوح)"
+    ),
+    homeV2 = HomeV2Strings(
+        collected_today = "اتحصّل النهارده",
+        still_owed = "لسه عند المرضى:",
+        appointments_today = "مواعيد النهارده",
+        remaining = "الفاضل",
+        done = "خلصوا",
+        coming_next = "الجاي",
+        see_all = "الكل",
+        needs_followup = "محتاج متابعة",
+        nothing_followup = "مفيش حد محتاج متابعة",
+        new_visit = "زيارة جديدة",
+        book_appointment = "حجز موعد",
+        online = "أونلاين",
+        offline = "أوفلاين",
+        arrived = "وصل",
+        coming = "جاي",
+        currency_short = "ج.م"
     )
 )

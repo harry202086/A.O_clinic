@@ -87,16 +87,30 @@ fun AppNavGraph(
 
         composable(Routes.DASHBOARD) {
             LaunchedEffect(Unit) { setCustomDrawer(null) } // إعادة تعيين للقائمة الافتراضية
-            DashboardScreen(
-                onOpenPatientProfile = { id -> 
-                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                        launchSingleTop = true
-                    }
-                },
-                onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
-                onNavigate = { route -> navigateMain(route) },
-                drawerState = drawerState
-            )
+            val isOwner = userProfile?.role == UserRole.OWNER
+            if (isOwner) {
+                DashboardV2Screen(
+                    onOpenPatientProfile = { id -> 
+                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
+                    onNavigate = { route -> navigateMain(route) },
+                    drawerState = drawerState
+                )
+            } else {
+                DashboardScreen(
+                    onOpenPatientProfile = { id -> 
+                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
+                    onNavigate = { route -> navigateMain(route) },
+                    drawerState = drawerState
+                )
+            }
         }
 
         composable(Routes.DAILY_SETTLEMENT) {
