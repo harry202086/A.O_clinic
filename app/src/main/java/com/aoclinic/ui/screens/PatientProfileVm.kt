@@ -1049,6 +1049,55 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
+    fun linkFamilyMember(targetPatientId: String, relation: String) {
+        val currentPatient = patient.value ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val targetPatient = patientRepo.getPatientByIdOnce(targetPatientId) ?: return@launch
+            val famId = currentPatient.familyId ?: targetPatient.familyId ?: "FAM_${IdGenerator.patient().takeLast(6)}"
+
+            val targetGender = targetPatient.gender
+            val currentGender = currentPatient.gender
+            val reverseRole = when (relation.lowercase()) {
+                "husband", "wife" -> if (currentGender.equals("FEMALE", true)) "Husband" else "Wife"
+                "brother", "sister" -> if (targetGender.equals("FEMALE", true)) "Sister" else "Brother"
+                else -> null
+            }
+
+            val updatedCurrent = currentPatient.copy(
+                familyId = famId,
+                familyRole = reverseRole ?: currentPatient.familyRole,
+                updatedAt = System.currentTimeMillis(),
+                version = currentPatient.version + 1
+            )
+            val updatedTarget = targetPatient.copy(
+                familyId = famId,
+                familyRole = relation,
+                updatedAt = System.currentTimeMillis(),
+                version = targetPatient.version + 1
+            )
+
+            upsertPatientUseCase(updatedCurrent)
+            upsertPatientUseCase(updatedTarget)
+        }
+    }
+
+    fun unlinkFamilyMember(targetPatientId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val targetPatient = patientRepo.getPatientByIdOnce(targetPatientId) ?: return@launch
+            val updated = targetPatient.copy(
+                familyId = null,
+                familyRole = null,
+                updatedAt = System.currentTimeMillis(),
+                version = targetPatient.version + 1
+            )
+            upsertPatientUseCase(updated)
+        }
+    }
+
+    suspend fun getAllClinicPatients(): List<PatientEntity> {
+        return patientRepo.getAllPatientsOnce()
+    }
+
     private fun calculateComplications(records: List<ToothRecordEntity>): List<String> {
         val comp = mutableListOf<String>()
         records.forEach { r ->

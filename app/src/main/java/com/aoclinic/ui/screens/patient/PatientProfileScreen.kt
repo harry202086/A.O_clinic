@@ -62,6 +62,7 @@ fun PatientProfileScreen(
     onOpenWalletStatement: (String) -> Unit,
     onOpenLabOrders: ((String) -> Unit)? = null,
     onOpenAppointment: (() -> Unit)? = null,
+    onAddFamilyMember: ((String, String) -> Unit)? = null,
     vm: PatientProfileVm = hiltViewModel(),
 ) {
     val uiState by vm.uiState.collectAsState()
@@ -93,7 +94,12 @@ fun PatientProfileScreen(
         
         var nextApptTime by remember { mutableLongStateOf(System.currentTimeMillis() + 86400000L) }
         var nextApptNote by remember { mutableStateOf("") }
+        var allClinicPatients by remember { mutableStateOf<List<PatientEntity>>(emptyList()) }
         var fabExpanded by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            allClinicPatients = vm.getAllClinicPatients()
+        }
         val scope = rememberCoroutineScope()
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -302,14 +308,9 @@ fun PatientProfileScreen(
                         patient?.let { p ->
                             PatientCommandCenterHeader(
                                 patient = p,
-                                uiState = uiState,
-                                finance = finance,
-                                isDoctor = isDoctor,
                                 onOpenChart = onOpenChart,
-                                onOpenProcedure = onOpenProcedure,
                                 onScheduleVisit = { showAppointmentDialog = true },
-                                onAddPayment = { showQuickPayment = true },
-                                onOpenFiles = { onOpenFiles(p.id) }
+                                onAddPayment = { showQuickPayment = true }
                             )
                         }
 
@@ -346,6 +347,20 @@ fun PatientProfileScreen(
                                     onAddPayment = { showQuickPayment = true },
                                     onOpenWalletStatement = { onOpenWalletStatement(patientId) }
                                 )
+                                3 -> {
+                                    if (patient != null) {
+                                        FileTab(
+                                            patient = patient!!,
+                                            familyMembers = uiState.familyMembers,
+                                            allClinicPatients = allClinicPatients,
+                                            onEditPatient = onEditPatient,
+                                            onOpenPatient = onOpenPatient,
+                                            onLinkPatient = { targetId, relation -> vm.linkFamilyMember(targetId, relation) },
+                                            onUnlinkPatient = { targetId -> vm.unlinkFamilyMember(targetId) },
+                                            onAddNewFamilyMember = { phone, address -> onAddFamilyMember?.invoke(phone, address) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -813,7 +828,6 @@ fun IconWithLabel(icon: ImageVector, label: String, color: Color) {
 
 @Composable
 fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
-    val L = LocalStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -823,11 +837,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val tabs = listOf(
-            "🦷 ${L.clinical_record}",
-            "📋 ${L.history}",
-            "💰 ${L.finance}"
-        )
+        val tabs = listOf("Today", "Plan", "Account", "File")
 
         tabs.forEachIndexed { index, label ->
             val isActive = selectedTab == index

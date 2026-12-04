@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
 fun PatientFormScreen(
     mode: PatientFormMode,
     patientId: String? = null,
+    initialPhone: String = "",
+    initialAddress: String = "",
     onBack: () -> Unit,
     onSaveAndVisit: ((String) -> Unit)? = null,
     onOpenPatient: ((String) -> Unit)? = null
@@ -52,10 +54,10 @@ fun PatientFormScreen(
     var name by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
     var ageMonthsStr by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf(initialPhone) }
     var phone2 by remember { mutableStateOf("") }
     var phoneOwner by remember { mutableStateOf("PATIENT") }
-    var address by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf(initialAddress) }
     var notes by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf(PatientGender.MALE) }
 

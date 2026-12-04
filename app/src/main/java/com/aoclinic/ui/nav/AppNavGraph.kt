@@ -214,9 +214,19 @@ fun AppNavGraph(
             )
         }
 
-        composable(Routes.ADD_PATIENT) {
+        composable(
+            route = "${Routes.ADD_PATIENT}?phone={phone}&address={address}",
+            arguments = listOf(
+                navArgument("phone") { type = NavType.StringType; nullable = true; defaultValue = "" },
+                navArgument("address") { type = NavType.StringType; nullable = true; defaultValue = "" }
+            )
+        ) { backStackEntry ->
+            val phone = backStackEntry.arguments?.getString("phone") ?: ""
+            val address = backStackEntry.arguments?.getString("address") ?: ""
             PatientFormScreen(
                 mode = PatientFormMode.ADD,
+                initialPhone = phone,
+                initialAddress = address,
                 onBack = { navController.popBackStack() },
                 onSaveAndVisit = { patientId ->
                     navController.navigate("${Routes.PATIENT_PROFILE}/$patientId") {
@@ -291,6 +301,9 @@ fun AppNavGraph(
                 },
                 onOpenAppointment = {
                     navController.navigate(Routes.APPOINTMENT_HUB)
+                },
+                onAddFamilyMember = { phone, address ->
+                    navController.navigate(Routes.addPatient(phone = phone, address = address))
                 }
             )
         }
