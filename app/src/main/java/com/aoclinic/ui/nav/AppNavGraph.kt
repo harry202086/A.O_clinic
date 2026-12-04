@@ -14,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.system.AuthManager
@@ -36,6 +37,10 @@ fun AppNavGraph(
 ) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val securityVm: SecurityVm = hiltViewModel()
+    val lockEnabled by securityVm.lockEnabledFlow.collectAsState()
+    val hasPasscode by securityVm.hasPasscodeFlow.collectAsState(initial = false)
+
     val handleProcedureNavigation: (String) -> Unit = { route ->
         if (route == "procedure_view_only") {
             android.widget.Toast.makeText(context, "Tooth finding (view only)", android.widget.Toast.LENGTH_SHORT).show()
@@ -43,17 +48,20 @@ fun AppNavGraph(
             navController.navigate(route)
         }
     }
-    // مراقبة حالة تسجيل الدخول: إذا خرج المستخدم، انتقل لشاشة الدخول فوراً
+
     val userProfile by authManager.userProfile.collectAsState()
-    LaunchedEffect(userProfile) {
-        if (userProfile == null && !authManager.isLoggedIn) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val preAuthRoutes = listOf(Routes.SPLASH, Routes.LOGIN, Routes.REGISTER, Routes.FORGOT_PASSWORD, Routes.LOCK, Routes.CREATE_PIN)
+
+    LaunchedEffect(userProfile, currentRoute) {
+        if (userProfile == null && !authManager.isLoggedIn && currentRoute !in preAuthRoutes) {
             navController.navigate(Routes.LOGIN) {
                 popUpTo(0) { inclusive = true }
             }
         }
     }
 
-    // دالة مساعدة للتنقل بين الأقسام الرئيسية دون تراكم الصفحات
     val navigateMain: (String) -> Unit = { route ->
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -68,8 +76,10 @@ fun AppNavGraph(
         composable(Routes.SPLASH) {
             SplashScreen(onNext = {
                 val user = authManager.userProfile.value
-                if (user == null) {
+                if (user == null || !authManager.isLoggedIn) {
                     navController.navigate(Routes.LOGIN) { popUpTo(Routes.SPLASH) { inclusive = true } }
+                } else if (lockEnabled && hasPasscode) {
+                    navController.navigate(Routes.LOCK) { popUpTo(Routes.SPLASH) { inclusive = true } }
                 } else {
                     val dest = if (user.role == UserRole.ASSISTANT || user.role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
                     navController.navigate(dest) { popUpTo(Routes.SPLASH) { inclusive = true } }
@@ -78,11 +88,64 @@ fun AppNavGraph(
         }
 
         composable(Routes.LOGIN) {
-            LoginScreen(onLoginSuccess = {
-                val role = authManager.userProfile.value?.role
-                val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
-                navController.navigate(dest) { popUpTo(Routes.LOGIN) { inclusive = true } }
-            })
+            LoginScreen(
+                onLoginSuccess = {
+                    val role = authManager.userProfile.value?.role
+                    val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
+                    if (!hasPasscode) {
+                        navController.navigate(Routes.CREATE_PIN) { popUpTo(Routes.LOGIN) { inclusive = true } }
+                    } else {
+                        navController.navigate(dest) { popUpTo(Routes.LOGIN) { inclusive = true } }
+                    }
+                },
+                onNavigateToSignUp = { navController.navigate(Routes.REGISTER) },
+                onNavigateToForgotPassword = { navController.navigate(Routes.FORGOT_PASSWORD) }
+            )
+        }
+
+        composable(Routes.REGISTER) {
+            RegisterScreen(
+                onNavigateToLogin = { navController.navigate(Routes.LOGIN) { popUpTo(Routes.REGISTER) { inclusive = true } } },
+                onSuccess = {
+                    val role = authManager.userProfile.value?.role
+                    val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
+                    if (!hasPasscode) {
+                        navController.navigate(Routes.CREATE_PIN) { popUpTo(Routes.REGISTER) { inclusive = true } }
+                    } else {
+                        navController.navigate(dest) { popUpTo(Routes.REGISTER) { inclusive = true } }
+                    }
+                }
+            )
+        }
+
+        composable(Routes.FORGOT_PASSWORD) {
+            ForgotPasswordScreen(
+                onNavigateToLogin = { navController.navigate(Routes.LOGIN) { popUpTo(Routes.FORGOT_PASSWORD) { inclusive = true } } }
+            )
+        }
+
+        composable(Routes.CREATE_PIN) {
+            CreatePinScreen(
+                onPinCreated = {
+                    val role = authManager.userProfile.value?.role
+                    val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
+                    navController.navigate(dest) { popUpTo(Routes.CREATE_PIN) { inclusive = true } }
+                }
+            )
+        }
+
+        composable(Routes.LOCK) {
+            LockScreen(
+                onUnlocked = {
+                    val role = authManager.userProfile.value?.role
+                    val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
+                    navController.navigate(dest) { popUpTo(Routes.LOCK) { inclusive = true } }
+                },
+                onSignOut = {
+                    scope.launch { authManager.logout() }
+                    navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
+                }
+            )
         }
 
         composable(Routes.DASHBOARD) {

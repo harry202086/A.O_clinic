@@ -15,7 +15,8 @@ data class AppColors(
     val warning: Color,
     val danger: Color,
     val outline: Color,
-    val chipNeutral: Color
+    val chipNeutral: Color,
+    val brandHeader: Color
 )
 
 val LightAppColors = AppColors(
@@ -30,7 +31,8 @@ val LightAppColors = AppColors(
     warning      = Color(0xFFB45309),
     danger       = Color(0xFFB42318),
     outline      = Color(0xFFD5E2DF),
-    chipNeutral  = Color(0xFFE6EEEC)
+    chipNeutral  = Color(0xFFE6EEEC),
+    brandHeader  = Color(0xFF0F766E)
 )
 
 val DarkAppColors = AppColors(
@@ -45,7 +47,8 @@ val DarkAppColors = AppColors(
     warning      = Color(0xFFFBBF24),
     danger       = Color(0xFFF87171),
     outline      = Color(0xFF2A4440),
-    chipNeutral  = Color(0xFF1F3835)
+    chipNeutral  = Color(0xFF1F3835),
+    brandHeader  = Color(0xFF0B5F5E)
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightAppColors }

@@ -3,6 +3,10 @@ package com.aoclinic.ui.nav
 object Routes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val FORGOT_PASSWORD = "forgot_password"
+    const val CREATE_PIN = "create_pin"
+    const val LOCK = "lock"
     const val DASHBOARD = "dashboard" 
     const val ASSISTANT_DASHBOARD = "assistant_dashboard"
     const val APPOINTMENT_HUB = "appointment_hub"

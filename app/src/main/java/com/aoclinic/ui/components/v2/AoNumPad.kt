@@ -25,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aoclinic.ui.theme.v2.AoTheme
 import com.aoclinic.ui.theme.v2.IbmPlexSansArabic
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun AoNumPad(
@@ -36,6 +36,7 @@ fun AoNumPad(
     onBiometric: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAppColors.current
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -66,7 +67,7 @@ fun AoNumPad(
                                 fontFamily = IbmPlexSansArabic,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 28.sp,
-                                color = AoTheme.colors.ink
+                                color = colors.text
                             )
                         }
                     }
@@ -89,7 +90,7 @@ fun AoNumPad(
                         Icon(
                             imageVector = Icons.Filled.Fingerprint,
                             contentDescription = null,
-                            tint = AoTheme.colors.primary,
+                            tint = colors.primary,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -109,7 +110,7 @@ fun AoNumPad(
                         fontFamily = IbmPlexSansArabic,
                         fontWeight = FontWeight.Medium,
                         fontSize = 28.sp,
-                        color = AoTheme.colors.ink
+                        color = colors.text
                     )
                 }
 
@@ -123,7 +124,7 @@ fun AoNumPad(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
                         contentDescription = null,
-                        tint = AoTheme.colors.muted,
+                        tint = colors.textMuted,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -137,11 +138,12 @@ private fun NumPadKey(
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val colors = LocalAppColors.current
     Box(
         modifier = Modifier
             .size(76.dp)
             .clip(CircleShape)
-            .background(AoTheme.colors.surface2)
+            .background(colors.surfaceAlt)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
