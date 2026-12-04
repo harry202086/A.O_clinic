@@ -531,7 +531,7 @@ service cloud.firestore {
           ||
           ( isV3Owner(clinicId)
             && request.resource.data.source == 'LEGACY_IMPORT'
-            && request.resource.data.role in ['DOCTOR','ASSISTANT']
+            && request.resource.data.role in ['ASSISTANT']
             && request.resource.data.status in ['ACTIVE','SUSPENDED']
             && exists(legacyMemberPath(clinicId, uid)) )
           ||
@@ -553,7 +553,7 @@ service cloud.firestore {
         ( isV3Owner(clinicId)
           && request.auth.uid != uid
           && resource.data.role != 'OWNER'
-          && request.resource.data.role in ['DOCTOR','ASSISTANT']
+          && request.resource.data.role in ['ASSISTANT']
           && request.resource.data.status in ['ACTIVE','SUSPENDED']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','status','canTreat','perms','specialty','color','workingHours','updatedAt']) )
         ||
@@ -577,7 +577,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['invitationId','clinicId','targetEmailNormalized','role','canTreat','perms','status','createdBy','createdAt','expiresAt','source'])
         && request.resource.data.invitationId == invitationId
         && request.resource.data.clinicId == clinicId
-        && request.resource.data.role in ['DOCTOR','ASSISTANT']
+        && request.resource.data.role in ['ASSISTANT']
         && request.resource.data.status == 'PENDING'
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.targetEmailNormalized is string
@@ -612,10 +612,15 @@ service cloud.firestore {
     match /clinics_v3/{clinicId}/team_events/{eventId} {
       allow read: if isV3Owner(clinicId);
       allow create: if isV3Active(clinicId)
-        && request.resource.data.actorUid == request.auth.uid;
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['actorUid','type','at','details'])
+        && request.resource.data.type is string
+        && request.resource.data.type.size() >= 1 && request.resource.data.type.size() <= 40
+        && request.resource.data.at is int
+        && request.resource.data.details is map;
       allow update, delete: if false;
     }
-        // ---------- v3 patients ----------
+
     function v3PatientShapeOk(d) {
       return d.keys().hasOnly(['id','clinicId','fullName','nameSearch','gender','ageYears','ageMonths','ageAsOf','phone','phoneOwner','phone2','address','source','assignedDoctorId','familyId','familyRole','notes','fileCode','status','balance','walletBalance','lastVisitAt','nextAppointmentAt','activeCasesCount','createdBy','createdAt','updatedAt','legacyId','legacyMedical','schemaVersion'])
         && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 120
@@ -629,48 +634,6 @@ service cloud.firestore {
         && (d.get('fileCode', null) == null || (d.fileCode is string && d.fileCode.size() == 5));
     }
 
-    match /clinics_v3/{clinicId}/patients/{patientId} {
-      allow read: if isV3Active(clinicId);
-      allow create: if isV3Active(clinicId)
-        && v3PatientShapeOk(request.resource.data)
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.status == 'ACTIVE';
-      allow update: if isV3Active(clinicId)
-        && v3PatientShapeOk(request.resource.data)
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.get('legacyId', null) == resource.data.get('legacyId', null)
-        && (resource.data.get('fileCode', null) == null || request.resource.data.fileCode == resource.data.fileCode)
-        && (request.resource.data.status == resource.data.status || isV3Owner(clinicId));
-      allow delete: if false;
-    }
-
-    match /clinics_v3/{clinicId}/counters/{counterId} {
-      allow read: if isV3Active(clinicId);
-      allow create: if isV3Active(clinicId) && counterId == 'patients'
-        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
-        && request.resource.data.lastSequence == 1;
-      allow update: if isV3Active(clinicId) && counterId == 'patients'
-        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
-        && (request.resource.data.lastSequence == resource.data.lastSequence + 1
-            || (isV3Owner(clinicId) && request.resource.data.lastSequence > resource.data.lastSequence));
-      allow delete: if false;
-    }
-    // ---------- end v3 patients ----------
-
-    match /user_index_v3/{uid} {
-      allow read: if isAuthenticated() && request.auth.uid == uid;
-      allow create, update: if isAuthenticated()
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['uid','clinicId','updatedAt'])
-        && request.resource.data.uid == uid
-        && request.resource.data.clinicId is string
-        && existsAfter(v3MemberPath(request.resource.data.clinicId, uid))
-        && getAfter(v3MemberPath(request.resource.data.clinicId, uid)).data.status == 'ACTIVE';
-      allow delete: if false;
-    }
-
-   // ---------- v3 patients: legacy import and code assignment ----------
     function v3LegacyPatientShapeOk(d) {
       return d.keys().hasOnly(['id','clinicId','fullName','nameSearch','gender','ageYears','ageMonths','ageAsOf','phone','phoneOwner','phone2','address','source','assignedDoctorId','familyId','familyRole','notes','fileCode','status','balance','walletBalance','lastVisitAt','nextAppointmentAt','activeCasesCount','createdBy','createdAt','updatedAt','legacyId','legacyMedical','schemaVersion'])
         && d.get('legacyId', null) is string
@@ -686,24 +649,67 @@ service cloud.firestore {
     }
 
     match /clinics_v3/{clinicId}/patients/{patientId} {
-      allow create: if isV3Owner(clinicId)
+      allow read: if isV3Active(clinicId);
+      allow create: if (isV3Active(clinicId)
+        && v3PatientShapeOk(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'ACTIVE')
+        ||
+        (isV3Owner(clinicId)
         && v3LegacyPatientShapeOk(request.resource.data)
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isV3Active(clinicId)
+        && request.resource.data.createdBy == request.auth.uid);
+      allow update: if (isV3Active(clinicId)
+        && v3PatientShapeOk(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.get('legacyId', null) == resource.data.get('legacyId', null)
+        && (resource.data.get('fileCode', null) == null || request.resource.data.fileCode == resource.data.fileCode)
+        && (request.resource.data.status == resource.data.status || isV3Owner(clinicId)))
+        ||
+        (isV3Active(clinicId)
         && resource.data.get('fileCode', null) == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fileCode','updatedAt'])
         && request.resource.data.fileCode is string
-        && request.resource.data.fileCode.size() == 5;
+        && request.resource.data.fileCode.size() == 5)
+        ||
+        (isV3Active(clinicId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyId','familyRole','updatedAt']))
+        ||
+        (isV3Active(clinicId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','updatedAt'])
+        && request.resource.data.balance <= resource.data.balance);
+      allow delete: if false;
     }
 
     match /clinics_v3/{clinicId}/counters/{counterId} {
-      allow create: if isV3Owner(clinicId) && counterId == 'patients'
+      allow read: if isV3Active(clinicId);
+      allow create: if (isV3Active(clinicId) && counterId == 'patients'
+        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
+        && request.resource.data.lastSequence == 1)
+        ||
+        (isV3Owner(clinicId) && counterId == 'patients'
         && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
         && request.resource.data.lastSequence is int
-        && request.resource.data.lastSequence >= 1;
+        && request.resource.data.lastSequence >= 1);
+      allow update: if isV3Active(clinicId) && counterId == 'patients'
+        && request.resource.data.keys().hasOnly(['lastSequence','updatedAt'])
+        && (request.resource.data.lastSequence == resource.data.lastSequence + 1
+            || (isV3Owner(clinicId) && request.resource.data.lastSequence > resource.data.lastSequence));
+      allow delete: if false;
     }
-    // ---------- end v3 patients: legacy import and code assignment ----------
-        // ---------- v3 price list ----------
+
+    match /user_index_v3/{uid} {
+      allow read: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','clinicId','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.clinicId is string
+        && existsAfter(v3MemberPath(request.resource.data.clinicId, uid))
+        && getAfter(v3MemberPath(request.resource.data.clinicId, uid)).data.status == 'ACTIVE';
+      allow delete: if false;
+    }
+
     match /clinics_v3/{clinicId}/price_rows/{rowId} {
       allow read: if isV3Active(clinicId);
       allow create, update: if isV3Owner(clinicId)
@@ -728,11 +734,10 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.uid;
       allow update, delete: if false;
     }
-    // ---------- end v3 price list ----------
-        // ---------- v3 findings (diagnosis layer) ----------
+
     function isV3Clinician(clinicId) {
       return isV3Active(clinicId)
-        && get(/databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(request.auth.uid)).data.role in ['OWNER','DOCTOR'];
+        && get(/databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(request.auth.uid)).data.role == 'OWNER';
     }
 
     function v3FindingShapeOk(d) {
@@ -764,8 +769,7 @@ service cloud.firestore {
         && request.resource.data.get('teeth', []) == resource.data.get('teeth', []);
       allow delete: if false;
     }
-    // ---------- end v3 findings ----------
-        // ---------- v3 treatment plans ----------
+
     function v3PlanShapeOk(d) {
       return d.keys().hasOnly(['id','patientId','title','status','discountType','discountValue','discountReason','note','createdAt','createdBy','updatedAt','updatedBy','schemaVersion'])
         && d.id is string && d.patientId is string
@@ -778,9 +782,8 @@ service cloud.firestore {
     }
 
     function v3PlanDiscountOk(clinicId, d) {
-      return d.get('discountType', 'NONE') == 'NONE'
-        || isV3Owner(clinicId)
-        || (d.discountType == 'PERCENT' && d.discountValue <= 10);
+      return isV3Owner(clinicId)
+        || (d.get('discountType', 'NONE') == 'NONE' && d.get('discountValue', 0) == 0);
     }
 
     function v3PlanItemShapeOk(d) {
@@ -815,13 +818,21 @@ service cloud.firestore {
 
     match /clinics_v3/{clinicId}/patients/{patientId}/plan_items/{itemId} {
       allow read: if isV3Active(clinicId);
-      allow create: if isV3Clinician(clinicId)
+      allow create: if (isV3Clinician(clinicId)
         && v3PlanItemShapeOk(request.resource.data)
         && request.resource.data.id == itemId
         && request.resource.data.patientId == patientId
         && request.resource.data.status == 'PROPOSED'
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isV3Clinician(clinicId)
+        && request.resource.data.createdBy == request.auth.uid)
+        ||
+        (isV3Clinician(clinicId)
+        && v3PlanItemShapeOk(request.resource.data)
+        && request.resource.data.id == itemId
+        && request.resource.data.patientId == patientId
+        && request.resource.data.status == 'IN_PROGRESS'
+        && request.resource.data.get('priceAmount', 0) > 0
+        && request.resource.data.createdBy == request.auth.uid);
+      allow update: if (isV3Clinician(clinicId)
         && v3PlanItemShapeOk(request.resource.data)
         && resource.data.status in ['PROPOSED','ACCEPTED','DECLINED','DEFERRED','IN_PROGRESS']
         && request.resource.data.createdBy == resource.data.createdBy
@@ -833,11 +844,16 @@ service cloud.firestore {
         && (resource.data.status in ['PROPOSED','DEFERRED','DECLINED']
             || (request.resource.data.get('priceAmount', null) == resource.data.get('priceAmount', null)
                 && request.resource.data.get('selections', {}) == resource.data.get('selections', {})
-                && request.resource.data.get('teeth', []) == resource.data.get('teeth', [])));
+                && request.resource.data.get('teeth', []) == resource.data.get('teeth', []))))
+        ||
+        (isV3Clinician(clinicId)
+        && resource.data.status == 'COMPLETED'
+        && request.resource.data.status == 'IN_PROGRESS'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','statusAt','statusBy','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid);
       allow delete: if false;
     }
-    // ---------- end v3 treatment plans ----------
-        // ---------- v3 execution (visits, procedures, sessions) ----------
+
     function v3VisitShapeOk(d) {
       return d.keys().hasOnly(['id','patientId','status','startedAt','startedBy','closedAt','closedBy','doctorId','chiefComplaint','nextStep','nextStepNote','source','appointmentId','updatedAt','updatedBy','schemaVersion'])
         && d.id is string && d.patientId is string && d.startedBy is string
@@ -856,11 +872,27 @@ service cloud.firestore {
         && request.resource.data.patientId == patientId
         && request.resource.data.status == 'OPEN'
         && request.resource.data.startedBy == request.auth.uid;
-      allow update: if isV3Clinician(clinicId)
+      allow update: if (isV3Clinician(clinicId)
         && v3VisitShapeOk(request.resource.data)
         && request.resource.data.patientId == resource.data.patientId
         && request.resource.data.startedBy == resource.data.startedBy
-        && request.resource.data.startedAt == resource.data.startedAt;
+        && request.resource.data.startedAt == resource.data.startedAt)
+        ||
+        (isV3Active(clinicId)
+        && resource.data.status == 'OPEN'
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.get('chiefComplaint', '') is string
+        && request.resource.data.get('chiefComplaint', '').size() <= 300)
+        ||
+        (isV3Active(clinicId)
+        && resource.data.status == 'CLOSED'
+        && request.resource.data.status == 'CLOSED'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.get('chiefComplaint', '') is string
+        && request.resource.data.get('chiefComplaint', '').size() <= 300);
       allow delete: if false;
     }
 
@@ -883,7 +915,7 @@ service cloud.firestore {
         && request.resource.data.patientId == patientId
         && request.resource.data.status == 'IN_PROGRESS'
         && request.resource.data.startedBy == request.auth.uid;
-      allow update: if isV3Clinician(clinicId)
+      allow update: if (isV3Clinician(clinicId)
         && v3ProcedureShapeOk(request.resource.data)
         && resource.data.status in ['IN_PROGRESS','ON_HOLD']
         && request.resource.data.patientId == resource.data.patientId
@@ -894,7 +926,13 @@ service cloud.firestore {
         && request.resource.data.get('teeth', []) == resource.data.get('teeth', [])
         && request.resource.data.get('selections', {}) == resource.data.get('selections', {})
         && request.resource.data.get('priceAmount', null) == resource.data.get('priceAmount', null)
-        && (request.resource.data.status != 'CANCELLED' || isV3Owner(clinicId));
+        && (request.resource.data.status != 'CANCELLED' || isV3Owner(clinicId)))
+        ||
+        (isV3Clinician(clinicId)
+        && resource.data.status == 'COMPLETED'
+        && request.resource.data.status == 'IN_PROGRESS'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt','completedBy','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid);
       allow delete: if false;
     }
 
@@ -917,7 +955,7 @@ service cloud.firestore {
         && request.resource.data.patientId == patientId
         && request.resource.data.status == 'DRAFT'
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isV3Clinician(clinicId)
+      allow update: if (isV3Clinician(clinicId)
         && v3SessionShapeOk(request.resource.data)
         && resource.data.status == 'DRAFT'
         && request.resource.data.patientId == resource.data.patientId
@@ -925,11 +963,20 @@ service cloud.firestore {
         && request.resource.data.visitId == resource.data.visitId
         && request.resource.data.sessionNo == resource.data.sessionNo
         && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.createdAt == resource.data.createdAt)
+        ||
+        (isV3Clinician(clinicId)
+        && resource.data.status == 'DONE'
+        && request.resource.data.status == 'DONE'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','note','complications','updatedAt','updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.get('data', {}) is map
+        && (request.resource.data.get('note', null) == null || (request.resource.data.note is string && request.resource.data.note.size() <= 2000))
+        && request.resource.data.get('complications', []) is list
+        && request.resource.data.get('complications', []).size() <= 20);
       allow delete: if false;
     }
-    // ---------- end v3 execution ----------
-        // ---------- v3 ledger (money) ----------
+
     function v3MemberRoleOf(clinicId) {
       return get(/databases/$(database)/documents/clinics_v3/$(clinicId)/members/$(request.auth.uid)).data.role;
     }
@@ -954,7 +1001,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && (
           (request.resource.data.type == 'CHARGE'
-            && v3MemberRoleOf(clinicId) in ['OWNER','DOCTOR']
+            && v3MemberRoleOf(clinicId) in ['OWNER']
             && request.resource.data.get('procedureId', null) is string
             && request.resource.data.get('listAmount', null) is number
             && request.resource.data.get('discountAmount', 0) is number
@@ -976,69 +1023,6 @@ service cloud.firestore {
         );
       allow update, delete: if false;
     }
-    // ---------- end v3 ledger ----------
-        // ---------- v3 visits: complaint by any member ----------
-    match /clinics_v3/{clinicId}/patients/{patientId}/visits/{visitId} {
-      allow update: if isV3Active(clinicId)
-        && resource.data.status == 'OPEN'
-        && request.resource.data.status == 'OPEN'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
-        && request.resource.data.updatedBy == request.auth.uid
-        && request.resource.data.get('chiefComplaint', '') is string
-        && request.resource.data.get('chiefComplaint', '').size() <= 300;
-    }
-    // ---------- end v3 visits: complaint by any member ----------
-    // ---------- v3 edit after close (R1) ----------
-match /clinics_v3/{clinicId}/patients/{patientId}/sessions/{sessionId} {
-  allow update: if isV3Clinician(clinicId)
-    && resource.data.status == 'DONE'
-    && request.resource.data.status == 'DONE'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','note','complications','updatedAt','updatedBy'])
-    && request.resource.data.updatedBy == request.auth.uid
-    && request.resource.data.get('data', {}) is map
-    && (request.resource.data.get('note', null) == null || (request.resource.data.note is string && request.resource.data.note.size() <= 2000))
-    && request.resource.data.get('complications', []) is list
-    && request.resource.data.get('complications', []).size() <= 20;
-}
-match /clinics_v3/{clinicId}/patients/{patientId}/procedures/{procedureId} {
-  allow update: if isV3Clinician(clinicId)
-    && resource.data.status == 'COMPLETED'
-    && request.resource.data.status == 'IN_PROGRESS'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt','completedBy','updatedAt','updatedBy'])
-    && request.resource.data.updatedBy == request.auth.uid;
-}
-match /clinics_v3/{clinicId}/patients/{patientId}/visits/{visitId} {
-  allow update: if isV3Active(clinicId)
-    && resource.data.status == 'CLOSED'
-    && request.resource.data.status == 'CLOSED'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiefComplaint','updatedAt','updatedBy'])
-    && request.resource.data.updatedBy == request.auth.uid
-    && request.resource.data.get('chiefComplaint', '') is string
-    && request.resource.data.get('chiefComplaint', '').size() <= 300;
-}
-// ---------- end v3 edit after close (R1) ----------
-// ---------- v3 start procedure + balance + reopen item (R3) ----------
-match /clinics_v3/{clinicId}/patients/{patientId}/plan_items/{itemId} {
-  allow create: if isV3Clinician(clinicId)
-    && v3PlanItemShapeOk(request.resource.data)
-    && request.resource.data.id == itemId
-    && request.resource.data.patientId == patientId
-    && request.resource.data.status == 'IN_PROGRESS'
-    && request.resource.data.get('priceAmount', 0) > 0
-    && request.resource.data.createdBy == request.auth.uid;
-  allow update: if isV3Clinician(clinicId)
-    && resource.data.status == 'COMPLETED'
-    && request.resource.data.status == 'IN_PROGRESS'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','statusAt','statusBy','updatedAt','updatedBy'])
-    && request.resource.data.updatedBy == request.auth.uid;
-}
-match /clinics_v3/{clinicId}/patients/{patientId} {
-  allow update: if isV3Active(clinicId)
-    && v3MemberRoleOf(clinicId) in ['OWNER','DOCTOR','ASSISTANT']
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','updatedAt'])
-    && request.resource.data.balance is number;
-}
-// ---------- end v3 start procedure + balance + reopen item (R3) ----------
     // ================= end AO Clinic v3 =================
     match /{path=**}/invitations/{invitationId} {
       allow read: if isAuthenticated()
