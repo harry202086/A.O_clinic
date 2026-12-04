@@ -134,6 +134,8 @@ class AuthManager(
                 profileListener?.remove()
                 profileListener = null
                 _userProfile.value = null
+            } else {
+                startProfileSync()
             }
         }
 

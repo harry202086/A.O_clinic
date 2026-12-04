@@ -204,7 +204,13 @@ class MainActivity : FragmentActivity() {
                     if (lockEnabled == null) {
                         Box(modifier = Modifier.fillMaxSize().background(Ink))
                     } else if (lockEnabled == true && !unlocked && isLoggedIn) {
-                        LockScreen(onUnlocked = { isUnlocked.value = true })
+                        LockScreen(
+                            onUnlocked = { isUnlocked.value = true },
+                            onSignOut = {
+                                isUnlocked.value = false
+                                scope.launch { auth.logout() }
+                            }
+                        )
                     } else {
                         // Canonical Session Integration: Root Fail-Closed and State Gating
                         when (session.sessionState) {

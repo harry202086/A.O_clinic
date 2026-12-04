@@ -54,6 +54,12 @@ fun LoginScreen(
         }
     }
 
+    LaunchedEffect(uiState.isProfileIncomplete) {
+        if (uiState.isProfileIncomplete) {
+            onNavigateToSignUp()
+        }
+    }
+
     fun handleGoogleSignIn() {
         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) {
             Log.e("Auth", "GOOGLE_WEB_CLIENT_ID is blank in local.properties")
@@ -199,40 +205,42 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(1.dp)
-                    .background(colors.outline)
-            )
-            Text(
-                text = authL.or_divider,
-                style = AoCaptionStyle.copy(fontSize = 14.sp),
-                color = colors.textMuted,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(1.dp)
-                    .background(colors.outline)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(1.dp)
+                        .background(colors.outline)
+                )
+                Text(
+                    text = authL.or_divider,
+                    style = AoCaptionStyle.copy(fontSize = 14.sp),
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(1.dp)
+                        .background(colors.outline)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            AoButton(
+                text = authL.continue_with_google,
+                onClick = { handleGoogleSignIn() },
+                style = AoButtonStyle.Secondary,
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth()
             )
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        AoButton(
-            text = authL.continue_with_google,
-            onClick = { handleGoogleSignIn() },
-            style = AoButtonStyle.Secondary,
-            enabled = !uiState.isLoading,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }

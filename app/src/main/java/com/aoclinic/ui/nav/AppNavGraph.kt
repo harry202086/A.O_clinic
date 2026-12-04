@@ -38,7 +38,6 @@ fun AppNavGraph(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val securityVm: SecurityVm = hiltViewModel()
-    val lockEnabled by securityVm.lockEnabledFlow.collectAsState()
     val hasPasscode by securityVm.hasPasscodeFlow.collectAsState(initial = false)
 
     val handleProcedureNavigation: (String) -> Unit = { route ->
@@ -52,7 +51,7 @@ fun AppNavGraph(
     val userProfile by authManager.userProfile.collectAsState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val preAuthRoutes = listOf(Routes.SPLASH, Routes.LOGIN, Routes.REGISTER, Routes.FORGOT_PASSWORD, Routes.LOCK, Routes.CREATE_PIN)
+    val preAuthRoutes = listOf(Routes.SPLASH, Routes.LOGIN, Routes.REGISTER, Routes.FORGOT_PASSWORD, Routes.CREATE_PIN)
 
     LaunchedEffect(userProfile, currentRoute) {
         if (userProfile == null && !authManager.isLoggedIn && currentRoute !in preAuthRoutes) {
@@ -78,8 +77,6 @@ fun AppNavGraph(
                 val user = authManager.userProfile.value
                 if (user == null || !authManager.isLoggedIn) {
                     navController.navigate(Routes.LOGIN) { popUpTo(Routes.SPLASH) { inclusive = true } }
-                } else if (lockEnabled && hasPasscode) {
-                    navController.navigate(Routes.LOCK) { popUpTo(Routes.SPLASH) { inclusive = true } }
                 } else {
                     val dest = if (user.role == UserRole.ASSISTANT || user.role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
                     navController.navigate(dest) { popUpTo(Routes.SPLASH) { inclusive = true } }
@@ -134,22 +131,10 @@ fun AppNavGraph(
             )
         }
 
-        composable(Routes.LOCK) {
-            LockScreen(
-                onUnlocked = {
-                    val role = authManager.userProfile.value?.role
-                    val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
-                    navController.navigate(dest) { popUpTo(Routes.LOCK) { inclusive = true } }
-                },
-                onSignOut = {
-                    scope.launch { authManager.logout() }
-                    navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
-                }
-            )
-        }
-
         composable(Routes.DASHBOARD) {
             LaunchedEffect(Unit) { setCustomDrawer(null) } // إعادة تعيين للقائمة الافتراضية
+            // TEMP-DIAGNOSTIC
+            Log.d("AppNavGraph", "TEMP-DIAGNOSTIC: userProfile is null? ${userProfile == null}, resolved role: ${userProfile?.role}")
             val isOwner = userProfile?.role == UserRole.OWNER
             if (isOwner) {
                 DashboardV2Screen(
