@@ -176,8 +176,7 @@ fun ManageDoctorsScreen(
                                         items(list) { inv ->
                                             PendingInvitationCard(
                                                 invitation = inv,
-                                                canManage = canManageStaff,
-                                                onRevoke = { vm.revokeInvitation(inv.invitationId) }
+                                                canManage = canManageStaff
                                             )
                                         }
                                     }
@@ -353,7 +352,7 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
 }
 
 @Composable
-fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean, onRevoke: () -> Unit) {
+fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
     AOClinicCard(containerColor = Layer1) {
         Row(
@@ -400,12 +399,6 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean, onRev
                         color = TextSecondary,
                         fontSize = 11.sp
                     )
-                }
-            }
-
-            if (canManage) {
-                TextButton(onClick = onRevoke) {
-                    Text("Revoke", color = Red, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
