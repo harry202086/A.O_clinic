@@ -224,3 +224,23 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.room.testing)
 }
+
+val releaseKeyConfigured: Boolean = run {
+    val f = localProperties.getProperty("RELEASE_STORE_FILE")
+    val p = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+    val a = localProperties.getProperty("RELEASE_KEY_ALIAS")
+    val k = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+    !f.isNullOrBlank() && !p.isNullOrBlank() && !a.isNullOrBlank() && !k.isNullOrBlank() && file(f).exists()
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" || it.name == "packageRelease" }.configureEach {
+    val isConfigured = releaseKeyConfigured
+    doFirst {
+        if (!isConfigured) {
+            throw GradleException(
+                "Release signing is not configured. Set RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, " +
+                    "RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD in local.properties."
+            )
+        }
+    }
+}
