@@ -1,21 +1,6 @@
-# A.O clinic (Offline + Encrypted Backup) - Kotlin/Compose
-
-## Features (v1)
-- Patients: add + search (name/phone)
-- Patient profile: visits timeline
-- New visit
-- Universal dental chart (1-32): tap tooth -> Filling / RCT / Extraction
-- Procedure detail forms
-- Attach visit photos (saved to INTERNAL storage)
-- Backup/Restore: single encrypted file (AES-GCM). Restore replaces all data.
-
-## Build APK
-1) Open this project in Android Studio (Giraffe+ recommended).
-2) Let Gradle sync.
-3) Build > Build Bundle(s) / APK(s) > Build APK(s)
-4) APK output: app/build/outputs/apk/debug/app-debug.apk
-
-## Backup file
-- In Settings, tap "Backup Now".
-- Choose where to save the .dcbk file.
-- Password is NOT stored. You must remember it to restore.
+# A.O Clinic
+Offline-first dental clinic app (Kotlin, Compose, Room + SQLCipher, optional Firestore sync): patients, visits, dental chart, procedures, appointments, expenses, lab orders, ledger payments in EGP, reports, encrypted backup. Arabic and English.
+## Build
+Open in Android Studio, let Gradle sync, then Build > Build APK(s). Output: app/build/outputs/apk/debug/app-debug.apk
+## Backup
+A manual backup writes one encrypted file; its password is not stored, so remember it to restore that file. If Auto Backup is on, the app keeps that password on the device encrypted with an Android Keystore key so scheduled backups can run unattended.
