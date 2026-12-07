@@ -625,10 +625,10 @@ class SyncManager @Inject constructor(
         }
     }
 
-    private suspend fun applyRemoteCanonicalClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
+    internal suspend fun applyRemoteCanonicalClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalClinicalProcedureEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.canonicalProcedureDao().getProcedureByIdOnce(clinicId, docId)
-        if (local == null || remote.updatedAt >= local.updatedAt) {
+        if (local == null || remote.updatedAt > local.updatedAt) {
             dbInstance.canonicalProcedureDao().upsertProcedure(remote)
         }
     }

@@ -33,29 +33,4 @@ class PiastreWritersTest {
 
         coVerify { pendingPushDao.insert(match { it.collection == "price_list" && !it.isDelete }) }
     }
-
-    @Test
-    fun testCanonicalClinicalProcedureOutbox() = runBlocking {
-        val pendingPushDao = mockk<PendingPushDao>(relaxed = true)
-        val slot = slot<com.aoclinic.data.db.PendingPushEntity>()
-        coEvery { pendingPushDao.insert(capture(slot)) } just Runs
-
-        pendingPushDao.insert(
-            com.aoclinic.data.db.PendingPushEntity(
-                id = "PROC_ABC",
-                collection = "canonical_clinical_procedures",
-                documentId = "PROC_ABC",
-                clinicId = "CLINIC_A",
-                dataJson = "",
-                createdAt = System.currentTimeMillis(),
-                isDelete = false
-            )
-        )
-
-        coVerify(exactly = 1) { pendingPushDao.insert(any()) }
-        assertEquals("canonical_clinical_procedures", slot.captured.collection)
-        assertEquals("PROC_ABC", slot.captured.documentId)
-        assertEquals("CLINIC_A", slot.captured.clinicId)
-        assertEquals(false, slot.captured.isDelete)
-    }
 }

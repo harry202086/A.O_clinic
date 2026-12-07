@@ -15,7 +15,6 @@ import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import com.aoclinic.usecase.auth.CreateInvitationUseCase
-import com.aoclinic.usecase.auth.RevokeInvitationUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -37,7 +36,6 @@ class ManageDoctorsVm @Inject constructor(
     private val sessionManager: SessionManager,
     private val backendAuthorityRepository: BackendAuthorityRepository,
     private val createInvitationUseCase: CreateInvitationUseCase,
-    private val revokeInvitationUseCase: RevokeInvitationUseCase,
     private val accessPolicy: AccessPolicy = DefaultAccessPolicy()
 ) : ViewModel() {
     
@@ -149,32 +147,6 @@ class ManageDoctorsVm @Inject constructor(
 
     fun clearCreatedCredential() {
         _uiState.value = _uiState.value.copy(createdCredentialPayload = null)
-    }
-
-    fun revokeInvitation(invitationId: String) {
-        val currentSession = sessionManager.session.value
-        if (!accessPolicy.can(Capability.STAFF_MANAGE, currentSession)) {
-            _uiState.value = _uiState.value.copy(statusMessage = "Permission denied: Cannot revoke invitation", isError = true)
-            return
-        }
-
-        val clinicId = currentSession.activeClinicId.takeIf { it.isNotBlank() } ?: run {
-            _uiState.value = StaffUiState(statusMessage = "Error: No active clinic context", isError = true)
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            val result = revokeInvitationUseCase(clinicId, invitationId)
-            when (result) {
-                is AppResult.Success -> {
-                    _uiState.value = StaffUiState(isLoading = false, statusMessage = "Invitation revoked successfully", isError = false)
-                }
-                is AppResult.Error -> {
-                    _uiState.value = StaffUiState(isLoading = false, statusMessage = result.error.message, isError = true)
-                }
-            }
-        }
     }
 
     fun linkStaff(email: String, role: UserRole) {

@@ -7,11 +7,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.LabOrderRepository
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.data.repo.PatientRepository
-import com.aoclinic.domain.AppError
-import com.aoclinic.domain.AppResult
-import com.aoclinic.domain.ConflictResolver
-import com.aoclinic.domain.ResolutionChoice
-import com.aoclinic.domain.RecordStatus
+import com.aoclinic.domain.*
 import com.aoclinic.system.ClockProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import io.mockk.*
@@ -933,5 +929,79 @@ class SyncConflictAndVersionTest {
         assertNotNull(reloadedChg)
         val reloadedRev = db.ledgerDao().getAnyByIdOnce("clinic-A", "REV_CHG_PROC_1")
         assertNotNull(reloadedRev)
+    }
+
+    @Test
+    fun testCanonicalClinicalProcedureEqualTimestampKeepsLocal() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val procId = "PROC_EQUAL_TIMESTAMP"
+        val localProc = CanonicalClinicalProcedureEntity(
+            id = procId,
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            procedureType = CanonicalProcedureType.FILLING,
+            specialty = SpecialtyType.RESTORATIVE,
+            lifecycle = CanonicalClinicalLifecycle.ACTIVE,
+            sitesJson = "[]",
+            createdAt = 1000L,
+            updatedAt = 2000L
+        )
+        db.canonicalProcedureDao().upsertProcedure(localProc)
+
+        val remoteDoc = mockk<DocumentSnapshot>(relaxed = true)
+        val remoteProc = localProc.copy(lifecycle = CanonicalClinicalLifecycle.DONE, updatedAt = 2000L)
+        every { remoteDoc.toObject(CanonicalClinicalProcedureEntity::class.java) } returns remoteProc
+        every { remoteDoc.id } returns procId
+
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+
+        val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
+        assertNotNull(fetched)
+        assertEquals(CanonicalClinicalLifecycle.ACTIVE, fetched!!.lifecycle)
+    }
+
+    @Test
+    fun testCanonicalClinicalProcedureNewerTimestampAppliesRemote() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val procId = "PROC_NEWER_TIMESTAMP"
+        val localProc = CanonicalClinicalProcedureEntity(
+            id = procId,
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            procedureType = CanonicalProcedureType.FILLING,
+            specialty = SpecialtyType.RESTORATIVE,
+            lifecycle = CanonicalClinicalLifecycle.ACTIVE,
+            sitesJson = "[]",
+            createdAt = 1000L,
+            updatedAt = 2000L
+        )
+        db.canonicalProcedureDao().upsertProcedure(localProc)
+
+        val remoteDoc = mockk<DocumentSnapshot>(relaxed = true)
+        val remoteProc = localProc.copy(lifecycle = CanonicalClinicalLifecycle.DONE, updatedAt = 2500L)
+        every { remoteDoc.toObject(CanonicalClinicalProcedureEntity::class.java) } returns remoteProc
+        every { remoteDoc.id } returns procId
+
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+
+        val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
+        assertNotNull(fetched)
+        assertEquals(CanonicalClinicalLifecycle.DONE, fetched!!.lifecycle)
     }
 }
