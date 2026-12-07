@@ -1,4 +1,7 @@
 import java.util.Properties
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -13,6 +16,12 @@ val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
+}
+
+val keystorePropsFile = file("C:/Users/denti/keystores/keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -39,10 +48,10 @@ android {
 
     signingConfigs {
         create("release") {
-            val storeFileProp = localProperties.getProperty("RELEASE_STORE_FILE")
-            val storePasswordProp = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-            val keyAliasProp = localProperties.getProperty("RELEASE_KEY_ALIAS")
-            val keyPasswordProp = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            val storeFileProp = keystoreProperties.getProperty("storeFile")
+            val storePasswordProp = keystoreProperties.getProperty("storePassword")
+            val keyAliasProp = keystoreProperties.getProperty("keyAlias")
+            val keyPasswordProp = keystoreProperties.getProperty("keyPassword")
 
             if (!storeFileProp.isNullOrBlank() && !storePasswordProp.isNullOrBlank() &&
                 !keyAliasProp.isNullOrBlank() && !keyPasswordProp.isNullOrBlank() &&
@@ -52,16 +61,6 @@ android {
                 storePassword = storePasswordProp
                 keyAlias = keyAliasProp
                 keyPassword = keyPasswordProp
-            } else {
-                logger.warn("RELEASE KEY NOT CONFIGURED, using debug key")
-                println("RELEASE KEY NOT CONFIGURED, using debug key")
-                val debugConfig = signingConfigs.findByName("debug")
-                if (debugConfig != null) {
-                    storeFile = debugConfig.storeFile
-                    storePassword = debugConfig.storePassword
-                    keyAlias = debugConfig.keyAlias
-                    keyPassword = debugConfig.keyPassword
-                }
             }
         }
     }
@@ -225,22 +224,81 @@ dependencies {
     androidTestImplementation(libs.room.testing)
 }
 
-val releaseKeyConfigured: Boolean = run {
-    val f = localProperties.getProperty("RELEASE_STORE_FILE")
-    val p = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-    val a = localProperties.getProperty("RELEASE_KEY_ALIAS")
-    val k = localProperties.getProperty("RELEASE_KEY_PASSWORD")
-    !f.isNullOrBlank() && !p.isNullOrBlank() && !a.isNullOrBlank() && !k.isNullOrBlank() && file(f).exists()
+fun getKeystoreSha256(ksFile: File, pass: String, alias: String): String? {
+    return try {
+        val ks = KeyStore.getInstance("JKS")
+        ksFile.inputStream().use { stream -> ks.load(stream, pass.toCharArray()) }
+        val cert = ks.getCertificate(alias) ?: return null
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.digest(cert.encoded).joinToString(":") { b -> "%02X".format(b) }
+    } catch (_: Exception) {
+        null
+    }
 }
 
-tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" || it.name == "packageRelease" }.configureEach {
-    val isConfigured = releaseKeyConfigured
+val releaseGuardErrorMessage: String? = run {
+    if (!keystorePropsFile.exists()) {
+        return@run "Release signing is not configured. keystore.properties does not exist at C:\\Users\\denti\\keystores\\keystore.properties."
+    }
+
+    val sFile = keystoreProperties.getProperty("storeFile")
+    val sPass = keystoreProperties.getProperty("storePassword")
+    val kAlias = keystoreProperties.getProperty("keyAlias")
+    val kPass = keystoreProperties.getProperty("keyPassword")
+
+    if (sFile.isNullOrBlank() || sPass.isNullOrBlank() || kAlias.isNullOrBlank() || kPass.isNullOrBlank()) {
+        return@run "Release signing is not configured. Set storeFile, storePassword, keyAlias and keyPassword in keystore.properties."
+    }
+
+    val storeFileObj = file(sFile)
+    if (!storeFileObj.exists()) {
+        return@run "Release signing is not configured. Keystore file does not exist: $sFile"
+    }
+
+    val storeFileCanonical = storeFileObj.canonicalFile
+    val userHome = System.getProperty("user.home") ?: ""
+    val debugKeystoreFile = file("$userHome/.android/debug.keystore")
+    val debugKeystoreCanonical = if (debugKeystoreFile.exists()) debugKeystoreFile.canonicalFile else null
+
+    // Check a: RELEASE_STORE_FILE resolves to debug keystore
+    if ((debugKeystoreCanonical != null && storeFileCanonical == debugKeystoreCanonical) || storeFileCanonical.name.equals("debug.keystore", ignoreCase = true)) {
+        return@run "Release signing is not configured. RELEASE_STORE_FILE resolves to the debug keystore."
+    }
+
+    // Check c: RELEASE_STORE_FILE sits inside the repo working tree
+    val repoRootCanonical = rootProject.rootDir.canonicalFile
+    if (storeFileCanonical.path.startsWith(repoRootCanonical.path + File.separator) ||
+        storeFileCanonical.path == repoRootCanonical.path
+    ) {
+        return@run "Release signing is not configured. RELEASE_STORE_FILE sits inside the repository working tree."
+    }
+
+    // Check b: SHA-256 of release keystore equals SHA-256 of debug keystore
+    if (debugKeystoreFile.exists()) {
+        val releaseSha256 = getKeystoreSha256(storeFileObj, sPass, kAlias)
+        val debugSha256 = getKeystoreSha256(debugKeystoreFile, "android", "androiddebugkey")
+        if (releaseSha256 != null && debugSha256 != null && releaseSha256.equals(debugSha256, ignoreCase = true)) {
+            return@run "Release signing is not configured. The SHA-256 of the release keystore ($releaseSha256) equals the SHA-256 of the debug keystore ($debugSha256)."
+        }
+    }
+
+    null
+}
+
+val releaseApkOutputDir = file("$projectDir/build/outputs/apk/release")
+
+tasks.matching {
+    it.name == "assembleRelease" || it.name == "bundleRelease" ||
+    it.name == "packageRelease" || it.name == "validateSigningRelease"
+}.configureEach {
+    val errMessage = releaseGuardErrorMessage
+    val outputDir = releaseApkOutputDir
     doFirst {
-        if (!isConfigured) {
-            throw GradleException(
-                "Release signing is not configured. Set RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, " +
-                    "RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD in local.properties."
-            )
+        if (errMessage != null) {
+            if (outputDir.exists()) {
+                outputDir.deleteRecursively()
+            }
+            throw GradleException(errMessage)
         }
     }
 }

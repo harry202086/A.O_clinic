@@ -1,5 +1,6 @@
 # Android and Gradle
 local.properties
+keystore.properties
 *.jks
 *.keystore
 google-services.json
