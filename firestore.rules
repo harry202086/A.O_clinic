@@ -356,6 +356,13 @@ service cloud.firestore {
       allow delete: if isClinicOwner(clinicId);
     }
 
+    match /clinics/{clinicId}/canonical_clinical_procedures/{documentId} {
+      allow read: if isOwnerOrSpecialist(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
     match /clinics/{clinicId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isAuthenticated()
