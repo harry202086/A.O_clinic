@@ -73,7 +73,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseGuardErrorMessage == null) signingConfigs.getByName("release") else null
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             buildConfigField("String", "LEGACY_MEDIA_DIR", "\"AO_Clinic_Data\"")
         }
@@ -257,11 +257,21 @@ val releaseGuardErrorMessage: String? = run {
 
     val storeFileCanonical = storeFileObj.canonicalFile
     val userHome = System.getProperty("user.home") ?: ""
-    val debugKeystoreFile = file("$userHome/.android/debug.keystore")
-    val debugKeystoreCanonical = if (debugKeystoreFile.exists()) debugKeystoreFile.canonicalFile else null
+    val userProfile = System.getenv("USERPROFILE") ?: userHome
+    val debugKeystoreFile1 = file("$userHome/.android/debug.keystore")
+    val debugKeystoreFile2 = file("$userProfile/.android/debug.keystore")
+    val debugKeystoreCanonical = when {
+        debugKeystoreFile1.exists() -> debugKeystoreFile1.canonicalFile
+        debugKeystoreFile2.exists() -> debugKeystoreFile2.canonicalFile
+        else -> null
+    }
 
-    // Check a: RELEASE_STORE_FILE resolves to debug keystore
-    if ((debugKeystoreCanonical != null && storeFileCanonical == debugKeystoreCanonical) || storeFileCanonical.name.equals("debug.keystore", ignoreCase = true)) {
+    // Check a: RELEASE_STORE_FILE resolves to the debug keystore
+    if ((debugKeystoreCanonical != null && storeFileCanonical == debugKeystoreCanonical) ||
+        storeFileCanonical.absolutePath.equals(debugKeystoreFile1.absolutePath, ignoreCase = true) ||
+        storeFileCanonical.absolutePath.equals(debugKeystoreFile2.absolutePath, ignoreCase = true) ||
+        storeFileCanonical.name.equals("debug.keystore", ignoreCase = true)
+    ) {
         return@run "Release signing is not configured. RELEASE_STORE_FILE resolves to the debug keystore."
     }
 
@@ -273,10 +283,11 @@ val releaseGuardErrorMessage: String? = run {
         return@run "Release signing is not configured. RELEASE_STORE_FILE sits inside the repository working tree."
     }
 
-    // Check b: SHA-256 of release keystore equals SHA-256 of debug keystore
-    if (debugKeystoreFile.exists()) {
+    // Check b: The SHA-256 of the release keystore equals the SHA-256 of the debug keystore
+    val debugKf = if (debugKeystoreFile1.exists()) debugKeystoreFile1 else if (debugKeystoreFile2.exists()) debugKeystoreFile2 else null
+    if (debugKf != null && debugKf.exists()) {
         val releaseSha256 = getKeystoreSha256(storeFileObj, sPass, kAlias)
-        val debugSha256 = getKeystoreSha256(debugKeystoreFile, "android", "androiddebugkey")
+        val debugSha256 = getKeystoreSha256(debugKf, "android", "androiddebugkey")
         if (releaseSha256 != null && debugSha256 != null && releaseSha256.equals(debugSha256, ignoreCase = true)) {
             return@run "Release signing is not configured. The SHA-256 of the release keystore ($releaseSha256) equals the SHA-256 of the debug keystore ($debugSha256)."
         }
