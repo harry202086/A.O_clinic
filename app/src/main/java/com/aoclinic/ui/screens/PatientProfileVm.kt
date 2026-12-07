@@ -545,10 +545,10 @@ class PatientProfileVm @Inject constructor(
         // Projection: Visits with Finance
         val visitsWithFinance = core.visits.map { visit ->
             val vEntries = extra.ledgerEntries.filter { it.visitId == visit.id }
-            val charged = vEntries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amount }
-            val settled = vEntries.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amount }
-            val discount = vEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
-            val refund = vEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
+            val charged = vEntries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amountP() } / 100.0
+            val settled = vEntries.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amountP() } / 100.0
+            val discount = vEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amountP() } / 100.0
+            val refund = vEntries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amountP() } / 100.0
             VisitWithCalculatedFinance(
                 visit = visit,
                 calculatedCost = charged,

@@ -470,7 +470,7 @@ class LedgerEngine @Inject constructor(
         validateIdentity(patientId, visitId)
         val targetClinicId = getAuthenticatedClinicId()
         if (!visitId.isNullOrBlank()) {
-            val visitProcs = try { db.clinicalProcedureDao().getAllOnce().filter { it.visitId == visitId } } catch (_: Exception) { emptyList() }
+            val visitProcs = try { db.clinicalProcedureDao().getByVisitIdOnce(visitId) } catch (_: Exception) { emptyList() }
             if (visitProcs.any { it.lifecycle == ProcedureLifecycle.CANCELLED }) {
                 throw IllegalStateException("PROCEDURE_CANCELLED: Cannot accept payment for a cancelled procedure. Reactivate first.")
             }

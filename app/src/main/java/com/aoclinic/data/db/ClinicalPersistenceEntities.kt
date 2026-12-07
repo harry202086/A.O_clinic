@@ -67,20 +67,7 @@ data class CanalEntity(
     val obturated: Boolean
 )
 
-@Dao
-interface ClinicalProcedureDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(procedure: ClinicalProcedureEntity)
 
-    @Query("SELECT * FROM clinical_procedures WHERE id = :id LIMIT 1")
-    suspend fun getByIdOnce(id: String): ClinicalProcedureEntity?
-
-    @Query("SELECT * FROM clinical_procedures")
-    suspend fun getAllOnce(): List<ClinicalProcedureEntity>
-
-    @Query("DELETE FROM clinical_procedures")
-    suspend fun deleteAll()
-}
 
 @Dao
 interface TreatmentSessionDao {

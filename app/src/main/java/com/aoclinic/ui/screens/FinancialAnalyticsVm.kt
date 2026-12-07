@@ -82,16 +82,16 @@ class FinancialAnalyticsVm @Inject constructor(
 
                 // 1. Production (CHARGE)
                 val charges = entries.filter { it.type == LedgerEntryType.CHARGE && !it.isDeleted }
-                val production = charges.sumOf { it.amount }
+                val production = charges.sumOf { it.amountP() } / 100.0
 
                 // 2. Collections (PAYMENT excluding WALLET minus REFUND)
                 val payments = entries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET && !it.isDeleted }
-                val rawCollections = payments.sumOf { it.amount }
-                val refunds = entries.filter { it.isCashRefund() && !it.isDeleted }.sumOf { it.amount }
+                val rawCollections = payments.sumOf { it.amountP() } / 100.0
+                val refunds = entries.filter { it.isCashRefund() && !it.isDeleted }.sumOf { it.amountP() } / 100.0
                 val collections = (rawCollections - refunds).coerceAtLeast(0.0)
 
                 // 3. Discounts
-                val discounts = entries.filter { it.type == LedgerEntryType.DISCOUNT && !it.isDeleted }.sumOf { it.amount }
+                val discounts = entries.filter { it.type == LedgerEntryType.DISCOUNT && !it.isDeleted }.sumOf { it.amountP() } / 100.0
 
                 // 4. Expenses
                 val activeExpenses = expenses.filter { !it.isDeleted }
@@ -109,7 +109,7 @@ class FinancialAnalyticsVm @Inject constructor(
 
                 // Source Breakdown
                 val sourceBreakdownMap = payments.groupBy { it.source }
-                    .mapValues { (_, list) -> list.sumOf { it.amount } }
+                    .mapValues { (_, list) -> list.sumOf { it.amountP() } / 100.0 }
 
                 // Expense Categories
                 val expenseCategoriesMap = activeExpenses.groupBy { it.category }
@@ -128,8 +128,8 @@ class FinancialAnalyticsVm @Inject constructor(
 
                 // Wallet Activity from entries
                 val walletEntries = entries.filter { it.source == TransactionSource.WALLET || it.type == LedgerEntryType.WALLET_IN || it.type == LedgerEntryType.WALLET_OUT }
-                val walletIn = walletEntries.filter { it.type == LedgerEntryType.PAYMENT || it.type == LedgerEntryType.WALLET_IN }.sumOf { it.amount }
-                val walletOut = walletEntries.filter { it.type == LedgerEntryType.REFUND || it.type == LedgerEntryType.WALLET_OUT }.sumOf { it.amount }
+                val walletIn = walletEntries.filter { it.type == LedgerEntryType.PAYMENT || it.type == LedgerEntryType.WALLET_IN }.sumOf { it.amountP() } / 100.0
+                val walletOut = walletEntries.filter { it.type == LedgerEntryType.REFUND || it.type == LedgerEntryType.WALLET_OUT }.sumOf { it.amountP() } / 100.0
                 val netWalletMovement = walletIn - walletOut
 
                 // Trend Buckets Generation
@@ -146,13 +146,13 @@ class FinancialAnalyticsVm @Inject constructor(
                             charges.groupBy { 
                                 calendar.timeInMillis = it.date
                                 dfBucket.format(calendar.time)
-                            }.map { (bucket, list) -> bucket to list.sumOf { it.amount } }
+                            }.map { (bucket, list) -> bucket to list.sumOf { it.amountP() } / 100.0 }
                         }
                         AnalyticsTrendMetric.COLLECTIONS -> {
                             payments.groupBy { 
                                 calendar.timeInMillis = it.date
                                 dfBucket.format(calendar.time)
-                            }.map { (bucket, list) -> bucket to list.sumOf { it.amount } }
+                            }.map { (bucket, list) -> bucket to list.sumOf { it.amountP() } / 100.0 }
                         }
                         AnalyticsTrendMetric.EXPENSES -> {
                             activeExpenses.groupBy { 
@@ -165,7 +165,7 @@ class FinancialAnalyticsVm @Inject constructor(
                             val eMap = activeExpenses.groupBy { calendar.timeInMillis = it.date; dfBucket.format(calendar.time) }
                             val allKeys = (pMap.keys + eMap.keys).distinct()
                             allKeys.map { key ->
-                                val coll = pMap[key]?.sumOf { it.amount } ?: 0.0
+                                val coll = pMap[key]?.sumOf { it.amountP() }?.div(100.0) ?: 0.0
                                 val exp = eMap[key]?.sumOf { it.amount } ?: 0.0
                                 key to (coll - exp)
                             }
@@ -179,7 +179,7 @@ class FinancialAnalyticsVm @Inject constructor(
                 val discountTrendBuckets = discountEntries.groupBy { 
                     val cal = Calendar.getInstance().apply { timeInMillis = it.date }
                     dfBucket.format(cal.time)
-                }.map { (bucket, list) -> bucket to list.sumOf { it.amount } }.sortedBy { it.first }
+                }.map { (bucket, list) -> bucket to list.sumOf { it.amountP() } / 100.0 }.sortedBy { it.first }
 
                 // 7 Fact-Based Financial Signals
                 val signals = mutableListOf<String>()

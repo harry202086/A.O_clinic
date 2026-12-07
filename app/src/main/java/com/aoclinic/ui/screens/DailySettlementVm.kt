@@ -130,18 +130,18 @@ class DailySettlementVm @Inject constructor(
 
             // 1. Production (CHARGE)
             val charges = activeEntries.filter { it.type == LedgerEntryType.CHARGE }
-            val production = charges.sumOf { it.amount }
+            val production = charges.sumOf { it.amountP() } / 100.0
 
             // 2. Collections (PAYMENT excluding WALLET minus REFUND)
             val paymentsExWallet = activeEntries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }
-            val rawCollections = paymentsExWallet.sumOf { it.amount }
-            val refundsTotal = activeEntries.filter { it.isCashRefund() }.sumOf { it.amount }
+            val rawCollections = paymentsExWallet.sumOf { it.amountP() } / 100.0
+            val refundsTotal = activeEntries.filter { it.isCashRefund() }.sumOf { it.amountP() } / 100.0
             val collections = SettlementMath.netCollections(rawCollections, refundsTotal)
 
             // 3. Adjustments (Discounts, Refunds, Reversals)
-            val discounts = activeEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
-            val refunds = activeEntries.filter { it.isCashRefund() }.sumOf { it.amount }
-            val reversals = activeEntries.filter { it.id.startsWith("REV_") || it.amount < 0.0 }.sumOf { it.amount }
+            val discounts = activeEntries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amountP() } / 100.0
+            val refunds = activeEntries.filter { it.isCashRefund() }.sumOf { it.amountP() } / 100.0
+            val reversals = activeEntries.filter { it.id.startsWith("REV_") || it.amountP() < 0L }.sumOf { it.amountP() } / 100.0
 
             // 4. Expenses (Laboratory vs Other)
             val labExps = activeExpenses.filter { it.category.equals("Laboratory", ignoreCase = true) }

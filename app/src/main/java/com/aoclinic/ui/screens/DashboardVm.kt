@@ -144,7 +144,7 @@ class DashboardVm @Inject constructor(
             FinancialSummary(
                 totalIncome = todayIncome,
                 dailyData = dailyRevenue,
-                totalPaid = all.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amount },
+                totalPaid = all.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amountP() } / 100.0,
                 totalRemaining = 0.0, // Calculated elsewhere if needed
                 revenueChangePct = changePct
             )

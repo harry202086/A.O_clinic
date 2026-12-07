@@ -8,6 +8,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.data.repo.SystemRepository
 import com.aoclinic.domain.FinancialAnalyticsSnapshot
+import com.aoclinic.domain.amountP
 import com.aoclinic.ui.screens.DailySettlementSnapshot
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -266,13 +267,13 @@ class ReportExportManager @Inject constructor(
         val expenses = db.expenseDao().getAllOnce(cid).filter { !it.isDeleted }
         val debtors = db.ledgerDao().getDebtorsList(cid).first()
 
-        val grossProduction = entries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amount }
-        val discounts = entries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
+        val grossProduction = entries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amountP() } / 100.0
+        val discounts = entries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amountP() } / 100.0
         val netProduction = grossProduction - discounts
-        val collectionsRaw = entries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amount }
-        val refunds = entries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amount }
+        val collectionsRaw = entries.filter { it.type == LedgerEntryType.PAYMENT && it.source != TransactionSource.WALLET }.sumOf { it.amountP() } / 100.0
+        val refunds = entries.filter { it.type == LedgerEntryType.REFUND }.sumOf { it.amountP() } / 100.0
         val collections = (collectionsRaw - refunds).coerceAtLeast(0.0)
-        val reversals = entries.filter { it.type.name.contains("REV", true) || it.note.startsWith("REV_", true) }.sumOf { it.amount }
+        val reversals = entries.filter { it.type.name.contains("REV", true) || it.note.startsWith("REV_", true) }.sumOf { it.amountP() } / 100.0
         val labExpenses = expenses.filter { it.category.equals("Lab", true) || it.category.equals("Laboratory", true) }.sumOf { it.amount }
         val generalExpenses = expenses.filter { !it.category.equals("Lab", true) && !it.category.equals("Laboratory", true) }.sumOf { it.amount }
         val totalExpenses = labExpenses + generalExpenses
@@ -280,8 +281,8 @@ class ReportExportManager @Inject constructor(
         val periodOutstanding = maxOf(0.0, netProduction - collections)
         val currentPatientDebt = debtors.sumOf { it.remainingAmount }
 
-        val walletIn = entries.filter { it.source == TransactionSource.WALLET || it.type == LedgerEntryType.WALLET_IN }.sumOf { it.amount }
-        val walletOut = entries.filter { it.type == LedgerEntryType.REFUND || it.type == LedgerEntryType.WALLET_OUT }.sumOf { it.amount }
+        val walletIn = entries.filter { it.source == TransactionSource.WALLET || it.type == LedgerEntryType.WALLET_IN }.sumOf { it.amountP() } / 100.0
+        val walletOut = entries.filter { it.type == LedgerEntryType.REFUND || it.type == LedgerEntryType.WALLET_OUT }.sumOf { it.amountP() } / 100.0
         val netWallet = walletIn - walletOut
 
         val renderer = PdfCanvasRenderer()
@@ -380,11 +381,11 @@ class ReportExportManager @Inject constructor(
         val entries = db.ledgerDao().forClinicOnce(cid).filter { !it.isDeleted && it.source != TransactionSource.WALLET }
         val expenses = db.expenseDao().getAllOnce(cid).filter { !it.isDeleted }
 
-        val grossIncome = entries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amount }
-        val totalDiscounts = entries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amount }
+        val grossIncome = entries.filter { it.type == LedgerEntryType.CHARGE }.sumOf { it.amountP() } / 100.0
+        val totalDiscounts = entries.filter { it.type == LedgerEntryType.DISCOUNT }.sumOf { it.amountP() } / 100.0
         val labExpenses = expenses.filter { it.category.equals("Lab", true) || it.category.equals("Laboratory", true) }.sumOf { it.amount }
         val generalExpenses = expenses.filter { !it.category.equals("Lab", true) && !it.category.equals("Laboratory", true) }.sumOf { it.amount }
-        val collections = entries.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amount }
+        val collections = entries.filter { it.type == LedgerEntryType.PAYMENT }.sumOf { it.amountP() } / 100.0
         val netIncome = collections - (labExpenses + generalExpenses)
 
         val df = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ENGLISH)

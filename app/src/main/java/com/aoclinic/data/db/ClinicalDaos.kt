@@ -397,3 +397,21 @@ interface TreatmentRecommendationDao {
     @Query("UPDATE treatment_recommendations SET isDeleted = 1 WHERE id = :id AND clinicId = :clinicId")
     suspend fun markDeleted(clinicId: String, id: String)
 }
+
+@Dao
+interface ClinicalProcedureDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(procedure: ClinicalProcedureEntity)
+
+    @Query("SELECT * FROM clinical_procedures WHERE id = :id LIMIT 1")
+    suspend fun getByIdOnce(id: String): ClinicalProcedureEntity?
+
+    @Query("SELECT * FROM clinical_procedures")
+    suspend fun getAllOnce(): List<ClinicalProcedureEntity>
+
+    @Query("SELECT * FROM clinical_procedures WHERE visitId = :visitId")
+    suspend fun getByVisitIdOnce(visitId: String): List<ClinicalProcedureEntity>
+
+    @Query("DELETE FROM clinical_procedures")
+    suspend fun deleteAll()
+}

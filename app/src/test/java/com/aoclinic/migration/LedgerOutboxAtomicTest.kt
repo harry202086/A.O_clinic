@@ -286,7 +286,7 @@ class LedgerOutboxAtomicTest {
     }
 
     @Test
-    fun testShouldRetryWorkOnlyForNonNetworkFailures() {
+    fun testShouldRetryWhenFailuresOccur() {
         assertFalse(SyncWorker.shouldRetryWork(false, false))
         assertTrue(SyncWorker.shouldRetryWork(false, true))
         assertTrue(SyncWorker.shouldRetryWork(true, false))
