@@ -805,6 +805,17 @@ class ClinicalRepository @Inject constructor(
                         legacyVisitId = visitObj.id
                     )
                     db.canonicalProcedureDao().upsertProcedure(canonicalProcedureEntity)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = recordId,
+                            collection = "canonical_clinical_procedures",
+                            documentId = recordId,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
 
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
                     existingSessions.forEach { sess ->

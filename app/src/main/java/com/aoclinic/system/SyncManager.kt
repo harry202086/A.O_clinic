@@ -288,6 +288,7 @@ class SyncManager @Inject constructor(
         "clinical_facts" to ::applyRemoteClinicalFacts,
         "canonical_clinical_findings" to ::applyRemoteCanonicalClinicalFindings,
         "canonical_tooth_states" to ::applyRemoteCanonicalToothStates,
+        "canonical_clinical_procedures" to ::applyRemoteCanonicalClinicalProcedures,
         "canonical_treatment_plans" to ::applyRemoteCanonicalTreatmentPlans,
         "canonical_plan_options" to ::applyRemoteCanonicalPlanOptions,
         "canonical_option_groups" to ::applyRemoteCanonicalOptionGroups,
@@ -621,6 +622,14 @@ class SyncManager @Inject constructor(
         val local = dbInstance.canonicalProcedureDao().getFindingByIdOnce(clinicId, docId)
         if (local == null) {
             dbInstance.canonicalProcedureDao().upsertFinding(remote)
+        }
+    }
+
+    private suspend fun applyRemoteCanonicalClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanonicalClinicalProcedureEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.canonicalProcedureDao().getProcedureByIdOnce(clinicId, docId)
+        if (local == null || remote.updatedAt >= local.updatedAt) {
+            dbInstance.canonicalProcedureDao().upsertProcedure(remote)
         }
     }
 
@@ -1114,6 +1123,7 @@ class SyncManager @Inject constructor(
     suspend fun pushClinicalFact(entity: ClinicalFactEntity, targetClinicId: String? = null) = pushToCloud("clinical_facts", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalFinding(entity: CanonicalClinicalFindingEntity, targetClinicId: String? = null) = pushToCloud("canonical_clinical_findings", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalToothState(entity: CanonicalToothStateEntity, targetClinicId: String? = null) = pushToCloud("canonical_tooth_states", entity.id, entity, targetClinicId)
+    suspend fun pushCanonicalClinicalProcedure(entity: CanonicalClinicalProcedureEntity, targetClinicId: String? = null) = pushToCloud("canonical_clinical_procedures", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalTreatmentPlan(entity: CanonicalTreatmentPlanEntity, targetClinicId: String? = null) = pushToCloud("canonical_treatment_plans", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalPlanOption(entity: CanonicalPlanOptionEntity, targetClinicId: String? = null) = pushToCloud("canonical_plan_options", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalOptionGroup(entity: CanonicalOptionGroupEntity, targetClinicId: String? = null) = pushToCloud("canonical_option_groups", entity.id, entity, targetClinicId)
