@@ -224,7 +224,7 @@ class SyncConflictAndVersionTest {
 
         repeat(20) {
             val result = syncWorker.doWork()
-            assertEquals("network-only failures end with success, rows stay pending", androidx.work.ListenableWorker.Result.success(), result)
+            assertEquals("network failures now retry", androidx.work.ListenableWorker.Result.retry(), result)
         }
 
         val updatedNetPush = db.pendingPushDao().getPendingPush("patients", "doc-net-1")

@@ -35,7 +35,7 @@ object SyncTables {
 
     fun isReadable(role: UserRole, collection: String): Boolean = collection in collectionsFor(role)
 
-    fun appliesRemoval(collection: String): Boolean = collection in setOf("appointments", "expenses", "memos", "lab_orders")
+    fun appliesRemoval(collection: String): Boolean = collection in setOf("appointments", "expenses", "memos", "lab_orders", "price_list")
 
     fun shouldApplyRemote(
         localVersion: Long?,

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 @Suppress("DEPRECATION_ERROR")
 @Dao
 interface PatientDao {
-    @Query("SELECT * FROM patients WHERE (name LIKE '%' || :q || '%' || phone LIKE '%' || :q || '%' || tags LIKE '%' || :q || '%') AND isDeleted = 0 AND clinicId = :clinicId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM patients WHERE (name LIKE '%' || :q || '%' OR phone LIKE '%' || :q || '%' OR tags LIKE '%' || :q || '%') AND isDeleted = 0 AND clinicId = :clinicId ORDER BY createdAt DESC")
     fun search(q: String, clinicId: String): Flow<List<PatientEntity>>
     
     @Query("SELECT * FROM patients WHERE isDeleted = 0 AND clinicId = :clinicId ORDER BY createdAt DESC")

@@ -241,7 +241,7 @@ class SyncWorker @AssistedInject constructor(
     }
 
     companion object {
-        fun shouldRetryWork(hasOtherFailure: Boolean, hasNetworkFailure: Boolean): Boolean = hasOtherFailure
+        fun shouldRetryWork(hasOtherFailure: Boolean, hasNetworkFailure: Boolean): Boolean = hasOtherFailure || hasNetworkFailure
 
         fun isNetworkError(e: Throwable): Boolean {
             if (e is java.io.IOException) return true
@@ -284,7 +284,7 @@ class SyncWorker @AssistedInject constructor(
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "sync_push_now",
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                ExistingWorkPolicy.KEEP,
                 request
             )
         }
