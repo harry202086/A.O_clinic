@@ -8,6 +8,8 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.aoclinic.domain.AppResult
+import com.aoclinic.domain.AppError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -33,7 +35,8 @@ data class UserProfile(
     val standardShare: Double = 40.0,
     val specialShare: Double = 50.0,
     val profileImage: String? = null,
-    val availableClinics: List<ClinicInfo> = emptyList() 
+    val availableClinics: List<ClinicInfo> = emptyList(),
+    val status: String = "ACTIVE"
 )
 
 fun resolveCurrentName(profileName: String?, authDisplayName: String?): String {
@@ -101,6 +104,9 @@ class AuthManager(
             .addSnapshotListener { snapshot, e ->
                 if (e != null) return@addSnapshotListener
                 val staff = snapshot?.documents?.mapNotNull { doc ->
+                    val status = doc.getString("status") ?: "ACTIVE"
+                    if (status != "ACTIVE") return@mapNotNull null
+
                     val uid = doc.id
                     val email = doc.getString("email") ?: ""
                     val rawName = doc.getString("name") ?: ""
@@ -120,7 +126,8 @@ class AuthManager(
                         name = name,
                         role = role,
                         clinicId = clinicId,
-                        profileImage = profileImage
+                        profileImage = profileImage,
+                        status = status
                     )
                 } ?: emptyList()
                 _clinicStaff.value = staff
@@ -284,7 +291,24 @@ class AuthManager(
         sessionManager?.switchClinic(targetClinicId)
     }
     suspend fun linkStaffByEmail(email: String, clinicId: String, role: UserRole) {}
-    suspend fun unlinkStaff(uid: String) {}
+    suspend fun unlinkStaff(uid: String): AppResult<Unit> {
+        val cid = sessionManager?.session?.value?.activeClinicId.orEmpty().ifBlank {
+            userProfile.value?.clinicId.orEmpty()
+        }
+        if (cid.isBlank()) {
+            return AppResult.Error(AppError.ValidationError("No active clinic to remove staff from"))
+        }
+        return try {
+            val now = System.currentTimeMillis()
+            db.collection("clinics").document(cid).collection("members").document(uid)
+                .update(mapOf("status" to "REVOKED", "updatedAt" to now))
+                .await()
+            AppResult.Success(Unit)
+        } catch (e: Exception) {
+            Log.e("AuthManager", "Failed to revoke staff member $uid in clinic $cid", e)
+            AppResult.Error(AppError.NetworkError(e.localizedMessage ?: "Failed to remove staff member", e))
+        }
+    }
 
     fun logout() {
         sessionManager?.logout() ?: auth.signOut()

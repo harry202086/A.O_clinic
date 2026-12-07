@@ -191,10 +191,16 @@ class ManageDoctorsVm @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                authManager.unlinkStaff(uid)
-                _uiState.value = _uiState.value.copy(isLoading = false, statusMessage = "Staff member removed")
+                when (val result = authManager.unlinkStaff(uid)) {
+                    is AppResult.Success -> {
+                        _uiState.value = _uiState.value.copy(isLoading = false, statusMessage = "Staff member removed", isError = false)
+                    }
+                    is AppResult.Error -> {
+                        _uiState.value = _uiState.value.copy(isLoading = false, statusMessage = result.error.message, isError = true)
+                    }
+                }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false, statusMessage = e.localizedMessage, isError = true)
+                _uiState.value = _uiState.value.copy(isLoading = false, statusMessage = e.localizedMessage ?: "Failed to remove staff member", isError = true)
             }
         }
     }
