@@ -1036,7 +1036,12 @@ class SyncConflictAndVersionTest {
         every { remoteDoc.id } returns procId
 
         syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+        val conflicts1 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
+        assertEquals(1, conflicts1.size)
+
         syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+        val conflicts2 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
+        assertEquals(1, conflicts2.size)
 
         val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
         assertNotNull(fetched)

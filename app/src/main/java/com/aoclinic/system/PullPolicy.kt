@@ -1,10 +1,5 @@
 package com.aoclinic.system
 
-enum class PullAction {
-    APPLY,
-    SKIP
-}
-
 enum class PullDecision {
     APPLY,
     SKIP,
