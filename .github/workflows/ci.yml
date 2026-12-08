@@ -38,6 +38,13 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Cache Robolectric artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml', 'gradle.properties') }}
+          restore-keys: robolectric-${{ runner.os }}-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
@@ -96,7 +103,21 @@ jobs:
           EOF
 
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set +e
+          OUTPUT_FILE=$(mktemp)
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee "$OUTPUT_FILE"
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ $EXIT_CODE -ne 0 ]; then
+            if grep -q "429" "$OUTPUT_FILE"; then
+              echo "Detected HTTP 429 error during unit tests. Retrying once..."
+              ./gradlew testDebugUnitTest --stacktrace
+              EXIT_CODE=$?
+            else
+              echo "Tests failed without 429 error. Exiting with $EXIT_CODE."
+            fi
+          fi
+          exit $EXIT_CODE
 
       - name: Upload Test Reports
         if: always()
