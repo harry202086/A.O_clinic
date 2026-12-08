@@ -623,8 +623,43 @@ class SyncManager @Inject constructor(
     internal suspend fun applyRemoteCanonicalClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalClinicalProcedureEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.canonicalProcedureDao().getProcedureByIdOnce(clinicId, docId)
-        if (local == null || remote.updatedAt > local.updatedAt) {
-            dbInstance.canonicalProcedureDao().upsertProcedure(remote)
+        val contentDiffers = local != null && json.encodeToString(local) != json.encodeToString(remote)
+        when (PullPolicy.canonicalProcedureDecision(local?.updatedAt, remote.updatedAt, contentDiffers)) {
+            PullDecision.APPLY -> dbInstance.canonicalProcedureDao().upsertProcedure(remote)
+            PullDecision.SKIP -> Unit
+            PullDecision.CONFLICT -> insertCanonicalProcedureConflict(local, remote, clinicId, docId)
+        }
+    }
+
+    private suspend fun insertCanonicalProcedureConflict(
+        local: CanonicalClinicalProcedureEntity?,
+        remote: CanonicalClinicalProcedureEntity,
+        clinicId: String,
+        docId: String
+    ) {
+        if (local != null) {
+            val existingConflict = dbInstance.syncConflictDao().getUnresolvedByDocAndVersions(
+                clinicId = clinicId,
+                docId = docId,
+                localVersion = 0L,
+                remoteVersion = 0L
+            )
+            if (existingConflict == null) {
+                val conflict = SyncConflictEntity(
+                    id = IdGenerator.generate("CONF_"),
+                    clinicId = clinicId,
+                    collection = "canonical_clinical_procedures",
+                    docId = docId,
+                    localJson = json.encodeToString(local),
+                    remoteJson = json.encodeToString(remote),
+                    localVersion = 0L,
+                    remoteVersion = 0L,
+                    localUpdatedAt = local.updatedAt,
+                    remoteUpdatedAt = remote.updatedAt,
+                    createdAt = System.currentTimeMillis()
+                )
+                dbInstance.syncConflictDao().insert(conflict)
+            }
         }
     }
 

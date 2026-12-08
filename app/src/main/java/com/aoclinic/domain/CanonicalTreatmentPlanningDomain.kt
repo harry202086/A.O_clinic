@@ -31,15 +31,4 @@ data class MigrationLineage(
     val mappingStatus: MigrationMappingStatus = MigrationMappingStatus.UNMAPPED
 )
 
-sealed class TransitionValidationResult {
-    object Valid : TransitionValidationResult()
-    data class Invalid(
-        val lifecycleType: String,
-        val fromStatus: String,
-        val toStatus: String,
-        val errorCode: String,
-        val reason: String
-    ) : TransitionValidationResult()
-}
-
 

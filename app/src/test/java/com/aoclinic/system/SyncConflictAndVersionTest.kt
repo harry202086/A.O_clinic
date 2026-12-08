@@ -1004,4 +1004,126 @@ class SyncConflictAndVersionTest {
         assertNotNull(fetched)
         assertEquals(CanonicalClinicalLifecycle.DONE, fetched!!.lifecycle)
     }
+
+    @Test
+    fun testCanonicalClinicalProcedureTieDifferentContentCreatesConflict() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val procId = "PROC_TIE_DIFF"
+        val localProc = CanonicalClinicalProcedureEntity(
+            id = procId,
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            procedureType = CanonicalProcedureType.FILLING,
+            specialty = SpecialtyType.RESTORATIVE,
+            lifecycle = CanonicalClinicalLifecycle.ACTIVE,
+            sitesJson = "[]",
+            createdAt = 1000L,
+            updatedAt = 2000L
+        )
+        db.canonicalProcedureDao().upsertProcedure(localProc)
+
+        val remoteDoc = mockk<DocumentSnapshot>(relaxed = true)
+        val remoteProc = localProc.copy(lifecycle = CanonicalClinicalLifecycle.DONE, updatedAt = 2000L)
+        every { remoteDoc.toObject(CanonicalClinicalProcedureEntity::class.java) } returns remoteProc
+        every { remoteDoc.id } returns procId
+
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+
+        val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
+        assertNotNull(fetched)
+        assertEquals(CanonicalClinicalLifecycle.ACTIVE, fetched!!.lifecycle)
+
+        val conflict = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", procId, 0L, 0L)
+        assertNotNull(conflict)
+        assertEquals("canonical_clinical_procedures", conflict!!.collection)
+    }
+
+    @Test
+    fun testCanonicalClinicalProcedureTieIdenticalContentNoConflict() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val procId = "PROC_TIE_IDENTICAL"
+        val localProc = CanonicalClinicalProcedureEntity(
+            id = procId,
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            procedureType = CanonicalProcedureType.FILLING,
+            specialty = SpecialtyType.RESTORATIVE,
+            lifecycle = CanonicalClinicalLifecycle.ACTIVE,
+            sitesJson = "[]",
+            createdAt = 1000L,
+            updatedAt = 2000L
+        )
+        db.canonicalProcedureDao().upsertProcedure(localProc)
+
+        val remoteDoc = mockk<DocumentSnapshot>(relaxed = true)
+        val remoteProc = localProc.copy(updatedAt = 2000L)
+        every { remoteDoc.toObject(CanonicalClinicalProcedureEntity::class.java) } returns remoteProc
+        every { remoteDoc.id } returns procId
+
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+
+        val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
+        assertNotNull(fetched)
+        assertEquals(CanonicalClinicalLifecycle.ACTIVE, fetched!!.lifecycle)
+
+        val conflict = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", procId, 0L, 0L)
+        assertNull(conflict)
+    }
+
+    @Test
+    fun testCanonicalClinicalProcedureNewerRemoteAppliesNoConflict() = runBlocking {
+        val syncManagerInst = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            patientRepo, clinicalRepo, { mediaRepo },
+            labOrderRepo, appointmentRepo, expenseRepo, memoRepo,
+            priceListRepo, mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        val procId = "PROC_NEWER_REMOTE"
+        val localProc = CanonicalClinicalProcedureEntity(
+            id = procId,
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            procedureType = CanonicalProcedureType.FILLING,
+            specialty = SpecialtyType.RESTORATIVE,
+            lifecycle = CanonicalClinicalLifecycle.ACTIVE,
+            sitesJson = "[]",
+            createdAt = 1000L,
+            updatedAt = 2000L
+        )
+        db.canonicalProcedureDao().upsertProcedure(localProc)
+
+        val remoteDoc = mockk<DocumentSnapshot>(relaxed = true)
+        val remoteProc = localProc.copy(lifecycle = CanonicalClinicalLifecycle.DONE, updatedAt = 2500L)
+        every { remoteDoc.toObject(CanonicalClinicalProcedureEntity::class.java) } returns remoteProc
+        every { remoteDoc.id } returns procId
+
+        syncManagerInst.applyRemoteCanonicalClinicalProcedures(remoteDoc, procId, "clinic-A")
+
+        val fetched = db.canonicalProcedureDao().getProcedureByIdOnce("clinic-A", procId)
+        assertNotNull(fetched)
+        assertEquals(CanonicalClinicalLifecycle.DONE, fetched!!.lifecycle)
+
+        val conflict = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", procId, 0L, 0L)
+        assertNull(conflict)
+    }
 }

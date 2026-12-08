@@ -2,6 +2,7 @@ package com.aoclinic.data.db
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 import com.aoclinic.domain.CanonicalProcedureType
 import com.aoclinic.domain.CanonicalClinicalLifecycle
 import com.aoclinic.domain.SpecialtyType
@@ -10,6 +11,7 @@ import com.aoclinic.domain.FindingType
 import com.aoclinic.domain.ToothStateStatus
 import com.aoclinic.domain.AdministrativeArtifactType
 
+@Serializable
 @Entity(
     tableName = "canonical_clinical_procedures",
     indices = [Index("clinicId"), Index("patientId"), Index("procedureType")]

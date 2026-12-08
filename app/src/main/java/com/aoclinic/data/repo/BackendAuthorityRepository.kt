@@ -235,8 +235,6 @@ class BackendAuthorityRepository @Inject constructor(
         }
     }
 
-
-
     fun observePendingInvitations(clinicId: String): Flow<InvitationsUiState> = callbackFlow {
         if (clinicId.isBlank()) {
             trySend(InvitationsUiState.Success(emptyList()))
