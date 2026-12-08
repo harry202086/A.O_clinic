@@ -398,6 +398,30 @@ class TransactionCoordinator @Inject constructor(
             )
         }
 
+        val toothRecord = db.toothRecordDao().getByIdOnce(procedureId)
+            ?: ToothRecordEntity(
+                id = procedureId,
+                visitId = visitId,
+                clinicId = activeClinicId,
+                procedureType = existingProc.procedureType,
+                toothNumber = existingProc.toothNumber,
+                status = RecordStatus.ACTIVE,
+                updatedAt = timestamp
+            )
+
+        val targetVisitId = toothRecord.visitId.ifBlank { null }
+        ledgerEngine.chargeForProcedure(
+            recordId = procedureId,
+            patientId = patientId,
+            visitId = targetVisitId,
+            cost = toothRecord.cost,
+            discount = toothRecord.discount,
+            doctorId = toothRecord.doctorId,
+            labFee = 0.0,
+            labOrderId = null,
+            date = if (toothRecord.creationTimestamp > 0L) toothRecord.creationTimestamp else timestamp
+        )
+
         db.auditLogDao().insert(
             AuditLogEntity(
                 id = operationId,
@@ -411,7 +435,6 @@ class TransactionCoordinator @Inject constructor(
                 timestamp = timestamp
             )
         )
-
 
         CoordinationResult.Success(operationId)
     } as CoordinationResult

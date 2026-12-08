@@ -151,9 +151,9 @@ class PiastreLedgerTest {
         ledgerEngine.reverseEntry(chg.id)
 
         val allEntries = db.ledgerDao().forPatientOnce("clinic-A", pat)
-        val rev = allEntries.find { it.id == "REV_${chg.id}" }
-        assertNotNull(rev)
-        assertEquals(-1000L, rev!!.amountPiastres)
+        val reversals = allEntries.filter { it.type == LedgerEntryType.CHARGE && it.amount < 0 }
+        assertEquals(1, reversals.size)
+        assertEquals(-1000L, reversals.single().amountPiastres)
     }
 
     @Test

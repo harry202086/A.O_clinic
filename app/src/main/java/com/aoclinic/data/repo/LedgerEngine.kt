@@ -177,6 +177,7 @@ class LedgerEngine @Inject constructor(
                     )
                 }
 
+                val existingChg = db.ledgerDao().getById("CHG_$recordId")
                 val entry = LedgerEntry(
                     id = "CHG_$recordId",
                     clinicId = targetClinicId, patientId = patientId,
@@ -187,6 +188,7 @@ class LedgerEngine @Inject constructor(
                     doctorId = doctorId, doctorShare = 0.0,
                     labFee = labFee, labFeePiastres = p(labFee),
                     updatedAt = System.currentTimeMillis(),
+                    version = (existingChg?.version ?: 0) + 1,
                     deviceId = deviceId
                 )
                 db.ledgerDao().upsert(entry)
@@ -201,8 +203,38 @@ class LedgerEngine @Inject constructor(
                         isDelete = false
                     )
                 )
+            } else {
+                val existingChg = db.ledgerDao().getById("CHG_$recordId")
+                val existingRev = db.ledgerDao().getById("REV_$recordId")
+                if (existingChg != null && !existingChg.isDeleted && (existingRev == null || existingRev.isDeleted)) {
+                    reverseProcedureCharge(recordId, patientId, visitId, existingChg.amount, doctorId, LedgerEntryType.CHARGE)
+                }
             }
             if (p(discount) > 0L) {
+                val existingRevDsc = db.ledgerDao().getById("REV_DSC_$recordId")
+                if (existingRevDsc != null && !existingRevDsc.isDeleted) {
+                    val now = System.currentTimeMillis()
+                    val softDeletedRev = existingRevDsc.copy(
+                        isDeleted = true,
+                        deletedAt = now,
+                        updatedAt = now,
+                        version = existingRevDsc.version + 1
+                    )
+                    db.ledgerDao().upsert(softDeletedRev)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = softDeletedRev.id,
+                            collection = "ledger_entries",
+                            documentId = softDeletedRev.id,
+                            clinicId = targetClinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                }
+
+                val existingDsc = db.ledgerDao().getById("DSC_$recordId")
                 val disc = LedgerEntry(
                     id = "DSC_$recordId",
                     clinicId = targetClinicId, patientId = patientId,
@@ -211,6 +243,7 @@ class LedgerEngine @Inject constructor(
                     amountPiastres = p(discount),
                     note = "Procedure discount", date = date,
                     doctorId = doctorId, updatedAt = System.currentTimeMillis(),
+                    version = (existingDsc?.version ?: 0) + 1,
                     deviceId = deviceId
                 )
                 db.ledgerDao().upsert(disc)
@@ -225,6 +258,12 @@ class LedgerEngine @Inject constructor(
                         isDelete = false
                     )
                 )
+            } else {
+                val existingDsc = db.ledgerDao().getById("DSC_$recordId")
+                val existingRevDsc = db.ledgerDao().getById("REV_DSC_$recordId")
+                if (existingDsc != null && !existingDsc.isDeleted && (existingRevDsc == null || existingRevDsc.isDeleted)) {
+                    reverseProcedureCharge(recordId, patientId, visitId, existingDsc.amount, doctorId, LedgerEntryType.DISCOUNT)
+                }
             }
             if (p(labFee) > 0L && !labOrderId.isNullOrBlank()) {
                 val labOrder = db.labOrderDao().getByIdOnce(labOrderId)
@@ -680,23 +719,25 @@ class LedgerEngine @Inject constructor(
         patientId: String,
         visitId: String?,
         amount: Double,
-        doctorId: String = ""
+        doctorId: String = "",
+        type: LedgerEntryType = LedgerEntryType.CHARGE
     ) {
         if (p(amount) <= 0L) return
         val targetClinicId = getAuthenticatedClinicId()
         val now = System.currentTimeMillis()
+        val revId = if (type == LedgerEntryType.DISCOUNT) "REV_DSC_$procedureId" else "REV_$procedureId"
         db.withTransaction {
-            val existingRev = db.ledgerDao().getById("REV_$procedureId")
+            val existingRev = db.ledgerDao().getById(revId)
             val entry = LedgerEntry(
-                id = "REV_$procedureId",
+                id = revId,
                 clinicId = targetClinicId,
                 patientId = patientId,
                 visitId = visitId,
                 recordId = procedureId,
-                type = LedgerEntryType.CHARGE,
+                type = type,
                 amount = -amount,
                 amountPiastres = -p(amount),
-                note = "Reversal for cancelled procedure",
+                note = if (type == LedgerEntryType.DISCOUNT) "Reversal for cancelled discount" else "Reversal for cancelled procedure",
                 date = now,
                 doctorId = doctorId,
                 isDeleted = false,
@@ -719,7 +760,7 @@ class LedgerEngine @Inject constructor(
         }
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                db.ledgerDao().getById("REV_$procedureId")?.let { push(it) }
+                db.ledgerDao().getById(revId)?.let { push(it) }
             } catch (e: Exception) {
                 Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
             }
@@ -800,13 +841,21 @@ class LedgerEngine @Inject constructor(
 
     suspend fun reverseEntry(entryId: String) {
         val targetClinicId = getAuthenticatedClinicId()
+        var revIdToPush: String? = null
         db.withTransaction {
             val existing = db.ledgerDao().getById(entryId) ?: return@withTransaction
-            val canonicalRevId = "REV_${existing.id}"
+            val canonicalRevId = when {
+                existing.recordId.isNullOrBlank() -> "REV_${existing.id}"
+                existing.id.startsWith("CHG_") -> "REV_${existing.recordId}"
+                existing.id.startsWith("DSC_") -> "REV_DSC_${existing.recordId}"
+                else -> "REV_${existing.id}"
+            }
+            revIdToPush = canonicalRevId
             val alreadyReversed = db.ledgerDao().getById(canonicalRevId)
-            if (alreadyReversed != null) {
+            if (alreadyReversed != null && !alreadyReversed.isDeleted) {
                 return@withTransaction
             }
+            val now = System.currentTimeMillis()
             val reversal = existing.copy(
                 id = canonicalRevId,
                 clinicId = targetClinicId,
@@ -814,9 +863,10 @@ class LedgerEngine @Inject constructor(
                 amountPiastres = if (existing.amountPiastres != 0L) -existing.amountPiastres else p(-existing.amount),
                 labFeePiastres = if (existing.labFeePiastres != 0L) -existing.labFeePiastres else p(-existing.labFee),
                 note = "Deterministic canonical reversal for ${existing.id}",
-                updatedAt = System.currentTimeMillis(),
-                version = 1,
-                isDeleted = false
+                updatedAt = now,
+                version = (alreadyReversed?.version ?: 0) + 1,
+                isDeleted = false,
+                deletedAt = null
             )
             db.ledgerDao().upsert(reversal)
             db.pendingPushDao().insert(
@@ -833,8 +883,9 @@ class LedgerEngine @Inject constructor(
         }
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val canonicalRevId = "REV_$entryId"
-                db.ledgerDao().getById(canonicalRevId)?.let { push(it) }
+                revIdToPush?.let { id ->
+                    db.ledgerDao().getById(id)?.let { push(it) }
+                }
             } catch (e: Exception) {
                 Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
             }
