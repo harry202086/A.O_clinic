@@ -2,6 +2,7 @@ package com.aoclinic.data.repo
 
 import android.util.Log
 import androidx.room.withTransaction
+import com.aoclinic.data.coordination.AuditActor
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.domain.SettlementMath
@@ -515,6 +516,7 @@ class LedgerEngine @Inject constructor(
             }
         }
         val now = System.currentTimeMillis()
+        var auditLogToPush: AuditLogEntity? = null
 
         db.withTransaction {
             if (db.ledgerDao().getById("PAY_$paymentId") != null) {
@@ -571,6 +573,22 @@ class LedgerEngine @Inject constructor(
                         )
                     )
                 }
+
+                val (actorId, actorName) = AuditActor.resolve(sessionManager, authManager, doctorId, "")
+                val auditEntity = AuditLogEntity(
+                    id = IdGenerator.audit(),
+                    clinicId = targetClinicId,
+                    doctorId = actorId,
+                    doctorName = actorName,
+                    patientId = patientId,
+                    action = "RECORD_PAYMENT",
+                    entityType = "LEDGER_ENTRY",
+                    entityId = "PAY_$paymentId",
+                    newValue = amount.toString(),
+                    timestamp = now
+                )
+                db.auditLogDao().insert(auditEntity)
+                auditLogToPush = auditEntity
             }
 
             if (p(discount) > 0L) {
@@ -598,6 +616,7 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("WIN_$paymentId")?.let { push(it) }
                 db.ledgerDao().getById("WIN_${paymentId}_OVR")?.let { push(it) }
                 db.ledgerDao().getById("DSC_PAY_$paymentId")?.let { push(it) }
+                auditLogToPush?.let { syncManager.pushAuditLog(it) }
             } catch (e: Exception) {
                 Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
             }
