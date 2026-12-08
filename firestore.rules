@@ -215,40 +215,7 @@ service cloud.firestore {
       allow delete: if isClinicOwner(clinicId);
     }
 
-    match /clinics/{clinicId}/canonical_treatment_plans/{documentId} {
-      allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
-      allow delete: if isClinicOwner(clinicId);
-    }
 
-    match /clinics/{clinicId}/canonical_plan_options/{documentId} {
-      allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
-      allow delete: if isClinicOwner(clinicId);
-    }
-
-    match /clinics/{clinicId}/canonical_option_groups/{documentId} {
-      allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
-      allow delete: if isClinicOwner(clinicId);
-    }
-
-    match /clinics/{clinicId}/canonical_plan_phases/{documentId} {
-      allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
-      allow delete: if isClinicOwner(clinicId);
-    }
-
-    match /clinics/{clinicId}/canonical_planned_treatments/{documentId} {
-      allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
-      allow delete: if isClinicOwner(clinicId);
-    }
 
     // Canonical Patient Longitudinal Clinical Domains
     match /clinics/{clinicId}/patient_allergies/{documentId} {

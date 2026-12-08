@@ -235,10 +235,7 @@ class BackendAuthorityRepository @Inject constructor(
         }
     }
 
-    suspend fun revokeInvitation(clinicId: String, invitationId: String): AppResult<Map<String, Any>> {
-        // NOTE: Cloud Function revokeInvitation disabled as Cloud Functions are removed.
-        return AppResult.Error(AppError.ValidationError("Cloud Functions removed. revokeInvitation is disabled."))
-    }
+
 
     fun observePendingInvitations(clinicId: String): Flow<InvitationsUiState> = callbackFlow {
         if (clinicId.isBlank()) {
