@@ -691,7 +691,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                     cancelCompleted = record.status == RecordStatus.COMPLETED,
                     reasonNote = reasonNote,
                     doctorId = currentUserUid ?: "",
-                    doctorIdActor = currentUserUid ?: "SYSTEM"
+                    doctorIdActor = currentUserUid ?: "SYSTEM",
+                    doctorNameActor = sessionManager.session.value.actorName
                 )
                 when (res) {
                     is CoordinationResult.Success, is CoordinationResult.IdempotentReplay -> {

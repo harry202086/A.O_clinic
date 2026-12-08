@@ -41,6 +41,23 @@ class TransactionCoordinator @Inject constructor(
         throw IllegalStateException("SECURITY_VIOLATION: No active authorized ClinicSession found in TransactionCoordinator. Failing closed.")
     }
 
+    private fun resolveActor(passedId: String, passedName: String): Pair<String, String> {
+        if (passedId.isNotBlank() && passedId != "SYSTEM") {
+            return Pair(passedId, passedName.ifBlank { "Doctor" })
+        }
+        val session = try { sessionManager.session.value } catch (_: Exception) { null }
+        if (session != null && session.uid.isNotBlank()) {
+            val name = session.actorName
+            return Pair(session.uid, if (name.isNotBlank()) name else "Doctor")
+        }
+        val profile = authManager.userProfile.value
+        if (profile != null && profile.uid.isNotBlank()) {
+            val name = profile.name.ifBlank { "Doctor" }
+            return Pair(profile.uid, name)
+        }
+        return Pair("SYSTEM", "System Actor")
+    }
+
     suspend fun activateProcedure(
         operationId: String,
         procedureId: String,
@@ -60,6 +77,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val activeClinicId = getActiveClinicIdOrThrow()
+        val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         val existingProc = db.clinicalProcedureDao().getByIdOnce(procedureId)
         if (existingProc != null) {
@@ -99,8 +117,9 @@ class TransactionCoordinator @Inject constructor(
         db.auditLogDao().insert(
             AuditLogEntity(
                 id = operationId,
-                doctorId = doctorIdActor,
-                doctorName = doctorNameActor,
+                clinicId = activeClinicId,
+                doctorId = auditActorId,
+                doctorName = auditActorName,
                 patientId = patientId,
                 action = "ACTIVATE_PROCEDURE",
                 entityType = "CLINICAL_PROCEDURE",
@@ -128,6 +147,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val activeClinicId = getActiveClinicIdOrThrow()
+        val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         val existingProc = db.clinicalProcedureDao().getByIdOnce(procedureId)
         if (existingProc != null) {
@@ -157,8 +177,9 @@ class TransactionCoordinator @Inject constructor(
         db.auditLogDao().insert(
             AuditLogEntity(
                 id = operationId,
-                doctorId = doctorIdActor,
-                doctorName = doctorNameActor,
+                clinicId = activeClinicId,
+                doctorId = auditActorId,
+                doctorName = auditActorName,
                 patientId = patientId,
                 action = "COMPLETE_PROCEDURE",
                 entityType = "CLINICAL_PROCEDURE",
@@ -194,6 +215,7 @@ class TransactionCoordinator @Inject constructor(
                 }
 
                 val activeClinicId = getActiveClinicIdOrThrow()
+                val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
                 val timestamp = System.currentTimeMillis()
 
                 if (reason == RefundReason.TREATMENT_CANCELLED && procedureIds.isEmpty()) {
@@ -293,8 +315,9 @@ class TransactionCoordinator @Inject constructor(
                     db.auditLogDao().insert(
                         AuditLogEntity(
                             id = "${operationId}_$procId",
-                            doctorId = doctorIdActor,
-                            doctorName = doctorNameActor,
+                            clinicId = activeClinicId,
+                            doctorId = auditActorId,
+                            doctorName = auditActorName,
                             patientId = patientId,
                             action = "CANCEL_PROCEDURE",
                             entityType = "CLINICAL_PROCEDURE",
@@ -361,6 +384,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val activeClinicId = getActiveClinicIdOrThrow()
+        val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
         val timestamp = System.currentTimeMillis()
 
         val existingProc = db.clinicalProcedureDao().getByIdOnce(procedureId)
@@ -425,8 +449,9 @@ class TransactionCoordinator @Inject constructor(
         db.auditLogDao().insert(
             AuditLogEntity(
                 id = operationId,
-                doctorId = doctorIdActor,
-                doctorName = doctorNameActor,
+                clinicId = activeClinicId,
+                doctorId = auditActorId,
+                doctorName = auditActorName,
                 patientId = patientId,
                 action = "REACTIVATE_PROCEDURE",
                 entityType = "CLINICAL_PROCEDURE",
@@ -456,6 +481,7 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val activeClinicId = getActiveClinicIdOrThrow()
+        val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         if (!visitId.isNullOrBlank()) {
             val visitProcs = try { db.clinicalProcedureDao().getAllOnce().filter { it.visitId == visitId } } catch (_: Exception) { emptyList() }
@@ -479,8 +505,9 @@ class TransactionCoordinator @Inject constructor(
         db.auditLogDao().insert(
             AuditLogEntity(
                 id = operationId,
-                doctorId = doctorIdActor,
-                doctorName = doctorNameActor,
+                clinicId = activeClinicId,
+                doctorId = auditActorId,
+                doctorName = auditActorName,
                 patientId = patientId,
                 action = "RECORD_PAYMENT",
                 entityType = "LEDGER",
