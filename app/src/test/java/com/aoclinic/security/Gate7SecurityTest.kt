@@ -158,7 +158,7 @@ class Gate7SecurityTest {
         val operationId = "OP_PAY_001"
         coEvery { auditLogDao.getByIdOnce(operationId) } returns AuditLogEntity(
             id = operationId, doctorId = "DR1", doctorName = "Dr Test",
-            patientId = "P1", action = "RECORD_PAYMENT", entityType = "LEDGER",
+            patientId = "P1", action = "RECORD_PAYMENT", entityType = "LEDGER_ENTRY",
             entityId = "PAY_001", newValue = "100.0", timestamp = System.currentTimeMillis()
         )
 

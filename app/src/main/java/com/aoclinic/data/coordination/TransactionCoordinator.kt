@@ -457,6 +457,7 @@ class TransactionCoordinator @Inject constructor(
         patientId: String,
         visitId: String?,
         amount: Double,
+        discount: Double = 0.0,
         source: TransactionSource = TransactionSource.CASH,
         note: String = "Payment",
         doctorIdActor: String = "SYSTEM",
@@ -468,7 +469,6 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val activeClinicId = getActiveClinicIdOrThrow()
-        val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         if (!visitId.isNullOrBlank()) {
             val visitProcs = try { db.clinicalProcedureDao().getAllOnce().filter { it.visitId == visitId } } catch (_: Exception) { emptyList() }
@@ -478,31 +478,19 @@ class TransactionCoordinator @Inject constructor(
         }
 
         val timestamp = System.currentTimeMillis()
-        if (Piastres.fromPounds(amount) > 0) {
+        if (Piastres.fromPounds(amount) > 0 || Piastres.fromPounds(discount) > 0) {
             ledgerEngine.recordPayment(
                 paymentId = paymentId,
                 patientId = patientId,
                 visitId = visitId,
                 amount = amount,
+                discount = discount,
+                doctorId = doctorIdActor,
                 source = source,
-                note = note
+                note = note,
+                operationId = operationId
             )
         }
-
-        db.auditLogDao().insert(
-            AuditLogEntity(
-                id = operationId,
-                clinicId = activeClinicId,
-                doctorId = auditActorId,
-                doctorName = auditActorName,
-                patientId = patientId,
-                action = "RECORD_PAYMENT",
-                entityType = "LEDGER",
-                entityId = paymentId,
-                newValue = amount.toString(),
-                timestamp = timestamp
-            )
-        )
 
         val payload = mapOf("paymentId" to paymentId, "amount" to amount.toString(), "operationId" to operationId)
         db.pendingPushDao().insert(
