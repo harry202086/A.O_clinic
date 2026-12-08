@@ -211,4 +211,4 @@ jobs:
         working-directory: firestore-tests
 
       - name: Run Firestore Security Rules Tests
-        run: firebase emulators:exec --only auth,firestore --project demo-ao-clinic "npm test --prefix firestore-tests"
+        run: firebase --non-interactive emulators:exec --only auth,firestore --project demo-ao-clinic "npm test --prefix firestore-tests"
