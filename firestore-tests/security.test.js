@@ -819,7 +819,7 @@ describe('AO Clinic Firestore Security Rules', () => {
       }
     });
 
-    it('should enforce negative amount rules on ledger_entries (cases a-f)', async () => {
+    it('should enforce negative amount rules on ledger_entries (cases a-i)', async () => {
       const dbOwner = testEnv.authenticatedContext(ownerAuth.sub, ownerAuth).firestore();
       const dbSpec = testEnv.authenticatedContext(specAuth.sub, specAuth).firestore();
       const dbAsst = testEnv.authenticatedContext(asstAuth.sub, asstAuth).firestore();
@@ -850,6 +850,19 @@ describe('AO Clinic Firestore Security Rules', () => {
       const refF = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_f');
       await assertSucceeds(refF.set({ clinicId, patientId: 'p1', type: 'CHARGE', amount: 100 }), 'f. OWNER create CHARGE');
       await assertFails(refF.update({ amount: -500 }), 'f. OWNER update CHARGE amount to negative');
+
+      // g. OWNER creates id REV_proc_1, type CHARGE, amount -500: succeeds.
+      const refG = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('REV_proc_1');
+      await assertSucceeds(refG.set({ clinicId, patientId: 'p1', type: 'CHARGE', amount: -500 }), 'g. OWNER create REV_ CHARGE');
+
+      // h. OWNER creates id REV_dsc_1, type DISCOUNT, amount -500: succeeds.
+      const refH = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('REV_dsc_1');
+      await assertSucceeds(refH.set({ clinicId, patientId: 'p1', type: 'DISCOUNT', amount: -500 }), 'h. OWNER create REV_ DISCOUNT');
+
+      // i. OWNER creates id REV_proc_2, type CHARGE, amount -500, then updates it to amount -600: succeeds.
+      const refI = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('REV_proc_2');
+      await assertSucceeds(refI.set({ clinicId, patientId: 'p1', type: 'CHARGE', amount: -500 }), 'i. OWNER create REV_ CHARGE for update');
+      await assertSucceeds(refI.update({ amount: -600 }), 'i. OWNER update REV_ CHARGE to negative amount');
     });
 
     it('should correctly enforce ASSISTANT & RECEPTION role permissions across collections', async () => {

@@ -72,13 +72,13 @@ service cloud.firestore {
       return d.get('amount', null) is number && d.amount != 0
         && d.amount >= -10000000 && d.amount <= 10000000;
     }
-    function ledgerTypeOk(clinicId, d) {
+    function ledgerTypeOk(clinicId, d, id) {
       let r = getMemberRole(clinicId);
       return d.get('type', '') in ['CHARGE','PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']
         && (r in ['OWNER','SPECIALIST']
             || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','REFUND','WALLET_IN','WALLET_OUT']))
-        && (d.type != 'CHARGE' || d.amount > 0)
-        && (d.amount > 0 || r in ['OWNER','SPECIALIST']);
+        && (d.amount > 0 || r in ['OWNER','SPECIALIST'])
+        && (d.type != 'CHARGE' || d.amount > 0 || id.matches('REV_.*'));
     }
 
     function isCanonicalOwner(clinicId) {
@@ -127,7 +127,7 @@ service cloud.firestore {
         && request.resource.data.clinicId == clinicId
         && request.resource.data.get('patientId', null) is string
         && ledgerAmountOk(request.resource.data)
-        && ledgerTypeOk(clinicId, request.resource.data);
+        && ledgerTypeOk(clinicId, request.resource.data, documentId);
       // F5d: existing records change only by the owner; a doctor may change a CHARGE;
       // an identical re-send (retry) is always allowed.
       // Any actual change must still satisfy the create-time amount and type rules.
@@ -136,7 +136,7 @@ service cloud.firestore {
         && request.resource.data.clinicId == clinicId
         && (
           request.resource.data == resource.data
-          || (ledgerAmountOk(request.resource.data) && ledgerTypeOk(clinicId, request.resource.data))
+          || (ledgerAmountOk(request.resource.data) && ledgerTypeOk(clinicId, request.resource.data, documentId))
         )
         && (
           (isClinicOwner(clinicId) && request.resource.data.type == resource.data.type && request.resource.data.patientId == resource.data.patientId)
