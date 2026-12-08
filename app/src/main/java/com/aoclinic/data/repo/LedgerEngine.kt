@@ -501,10 +501,12 @@ class LedgerEngine @Inject constructor(
         amount: Double,
         discount: Double = 0.0,
         doctorId: String = "",
+        doctorName: String = "",
         doctorShare: Double = 0.0,
         labFee: Double = 0.0,
         note: String = "Payment",
-        source: TransactionSource = TransactionSource.CASH
+        source: TransactionSource = TransactionSource.CASH,
+        operationId: String = ""
     ) {
         requireDiscountAllowed(discount)
         validateIdentity(patientId, visitId)
@@ -516,10 +518,11 @@ class LedgerEngine @Inject constructor(
             }
         }
         val now = System.currentTimeMillis()
-        var auditLogToPush: AuditLogEntity? = null
+        val auditLogsToPush = mutableListOf<AuditLogEntity>()
+        val auditIdBase = operationId.ifBlank { IdGenerator.audit() }
 
         db.withTransaction {
-            if (db.ledgerDao().getById("PAY_$paymentId") != null) {
+            if (db.ledgerDao().getById("PAY_$paymentId") != null || db.ledgerDao().getById("DSC_PAY_$paymentId") != null) {
                 return@withTransaction
             }
 
@@ -574,9 +577,9 @@ class LedgerEngine @Inject constructor(
                     )
                 }
 
-                val (actorId, actorName) = AuditActor.resolve(sessionManager, authManager, doctorId, "")
+                val (actorId, actorName) = AuditActor.resolve(sessionManager, authManager, doctorId, doctorName)
                 val auditEntity = AuditLogEntity(
-                    id = IdGenerator.audit(),
+                    id = auditIdBase,
                     clinicId = targetClinicId,
                     doctorId = actorId,
                     doctorName = actorName,
@@ -588,7 +591,7 @@ class LedgerEngine @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditEntity)
-                auditLogToPush = auditEntity
+                auditLogsToPush.add(auditEntity)
             }
 
             if (p(discount) > 0L) {
@@ -608,6 +611,22 @@ class LedgerEngine @Inject constructor(
                         clinicId = targetClinicId, dataJson = "", createdAt = now, isDelete = false
                     )
                 )
+
+                val (actorId, actorName) = AuditActor.resolve(sessionManager, authManager, doctorId, doctorName)
+                val auditEntity = AuditLogEntity(
+                    id = if (p(amount) > 0L) IdGenerator.audit() else auditIdBase,
+                    clinicId = targetClinicId,
+                    doctorId = actorId,
+                    doctorName = actorName,
+                    patientId = patientId,
+                    action = "RECORD_PAYMENT",
+                    entityType = "LEDGER_ENTRY",
+                    entityId = "DSC_PAY_$paymentId",
+                    newValue = discount.toString(),
+                    timestamp = now
+                )
+                db.auditLogDao().insert(auditEntity)
+                auditLogsToPush.add(auditEntity)
             }
         }
         CoroutineScope(Dispatchers.IO).launch {
@@ -616,7 +635,7 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("WIN_$paymentId")?.let { push(it) }
                 db.ledgerDao().getById("WIN_${paymentId}_OVR")?.let { push(it) }
                 db.ledgerDao().getById("DSC_PAY_$paymentId")?.let { push(it) }
-                auditLogToPush?.let { syncManager.pushAuditLog(it) }
+                auditLogsToPush.forEach { syncManager.pushAuditLog(it) }
             } catch (e: Exception) {
                 Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
             }

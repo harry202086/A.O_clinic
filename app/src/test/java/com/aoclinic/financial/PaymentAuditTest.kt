@@ -3,6 +3,8 @@ package com.aoclinic.financial
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.aoclinic.data.coordination.CoordinationResult
+import com.aoclinic.data.coordination.TransactionCoordinator
 import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.system.*
@@ -157,5 +159,37 @@ class PaymentAuditTest {
 
         val log = auditLogsSession.single()
         assertEquals("session-clinic-A", log.clinicId)
+    }
+
+    @Test
+    fun testIdempotentReplayWithOperationId() = runBlocking {
+        val operationId = "op_replay_1"
+        val paymentId = "pay_test_e"
+        val patientId = "patient_1"
+
+        val coordinator = TransactionCoordinator(db, authManager, sessionManager, ledgerEngine).apply {
+            transactionRunner = { it() }
+        }
+
+        val result1 = coordinator.recordPayment(
+            operationId = operationId,
+            paymentId = paymentId,
+            patientId = patientId,
+            visitId = null,
+            amount = 100.0
+        )
+        assertTrue(result1 is CoordinationResult.Success)
+
+        val result2 = coordinator.recordPayment(
+            operationId = operationId,
+            paymentId = paymentId,
+            patientId = patientId,
+            visitId = null,
+            amount = 100.0
+        )
+        assertTrue(result2 is CoordinationResult.IdempotentReplay)
+
+        val auditLogs = db.auditLogDao().getAllOnce("session-clinic-A")
+        assertEquals(1, auditLogs.size)
     }
 }

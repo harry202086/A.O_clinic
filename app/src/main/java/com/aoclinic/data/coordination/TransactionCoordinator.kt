@@ -481,14 +481,15 @@ class TransactionCoordinator @Inject constructor(
         if (Piastres.fromPounds(amount) > 0 || Piastres.fromPounds(discount) > 0) {
             ledgerEngine.recordPayment(
                 paymentId = paymentId,
+                operationId = operationId,
                 patientId = patientId,
                 visitId = visitId,
                 amount = amount,
                 discount = discount,
                 doctorId = doctorIdActor,
+                doctorName = doctorNameActor,
                 source = source,
-                note = note,
-                operationId = operationId
+                note = note
             )
         }
 

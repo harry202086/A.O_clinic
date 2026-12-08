@@ -16,7 +16,7 @@ object AuditActor {
         if (passedId.isNotBlank() && passedId != "SYSTEM") {
             val name = when {
                 session != null && session.uid.isNotBlank() && passedId == session.uid ->
-                    session.actorName
+                    session.actorName.ifBlank { "Doctor" }
                 passedName.isNotBlank() ->
                     passedName
                 else ->
@@ -25,7 +25,7 @@ object AuditActor {
             return Pair(passedId, name)
         }
         if (session != null && session.uid.isNotBlank()) {
-            return Pair(session.uid, session.actorName)
+            return Pair(session.uid, session.actorName.ifBlank { "Doctor" })
         }
         if (profile != null && profile.uid.isNotBlank()) {
             return Pair(profile.uid, profile.name.ifBlank { "Doctor" })
