@@ -624,7 +624,8 @@ class SyncManager @Inject constructor(
         val remote = doc.toObject(CanonicalClinicalProcedureEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.canonicalProcedureDao().getProcedureByIdOnce(clinicId, docId)
         val contentDiffers = local != null && json.encodeToString(local) != json.encodeToString(remote)
-        when (PullPolicy.canonicalProcedureDecision(local?.updatedAt, remote.updatedAt, contentDiffers)) {
+        val hasPendingLocalPush = dbInstance.pendingPushDao().getPendingPush("canonical_clinical_procedures", docId) != null
+        when (PullPolicy.canonicalProcedureDecision(local?.updatedAt, remote.updatedAt, contentDiffers, hasPendingLocalPush)) {
             PullDecision.APPLY -> dbInstance.canonicalProcedureDao().upsertProcedure(remote)
             PullDecision.SKIP -> Unit
             PullDecision.CONFLICT -> insertCanonicalProcedureConflict(local, remote, clinicId, docId)

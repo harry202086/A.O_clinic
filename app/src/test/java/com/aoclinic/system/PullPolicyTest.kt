@@ -20,4 +20,26 @@ class PullPolicyTest {
         assertFalse(PullPolicy.applyFact(2L, 2L))
         assertFalse(PullPolicy.applyFact(3L, 2L))
     }
+
+    @Test
+    fun testCanonicalProcedureDecision_pendingLocalPushTrue_remoteNewer_contentDiffersTrue_givesSkip() {
+        val decision = PullPolicy.canonicalProcedureDecision(
+            localUpdatedAt = 100L,
+            remoteUpdatedAt = 200L,
+            contentDiffers = true,
+            hasPendingLocalPush = true
+        )
+        assertEquals(PullDecision.SKIP, decision)
+    }
+
+    @Test
+    fun testCanonicalProcedureDecision_pendingLocalPushFalse_remoteNewer_contentDiffersTrue_givesApply() {
+        val decision = PullPolicy.canonicalProcedureDecision(
+            localUpdatedAt = 100L,
+            remoteUpdatedAt = 200L,
+            contentDiffers = true,
+            hasPendingLocalPush = false
+        )
+        assertEquals(PullDecision.APPLY, decision)
+    }
 }

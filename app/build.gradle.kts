@@ -24,6 +24,66 @@ if (keystorePropsFile.exists()) {
     keystorePropsFile.inputStream().use { keystoreProperties.load(it) }
 }
 
+val releaseGuardErrorMessage: String? = run {
+    if (!keystorePropsFile.exists()) {
+        return@run "Release signing is not configured. keystore.properties does not exist at C:\\Users\\denti\\keystores\\keystore.properties."
+    }
+
+    val sFile = keystoreProperties.getProperty("storeFile")
+    val sPass = keystoreProperties.getProperty("storePassword")
+    val kAlias = keystoreProperties.getProperty("keyAlias")
+    val kPass = keystoreProperties.getProperty("keyPassword")
+
+    if (sFile.isNullOrBlank() || sPass.isNullOrBlank() || kAlias.isNullOrBlank() || kPass.isNullOrBlank()) {
+        return@run "Release signing is not configured. Set storeFile, storePassword, keyAlias and keyPassword in keystore.properties."
+    }
+
+    val storeFileObj = file(sFile)
+    if (!storeFileObj.exists()) {
+        return@run "Release signing is not configured. Keystore file does not exist: $sFile"
+    }
+
+    val storeFileCanonical = storeFileObj.canonicalFile
+    val userHome = System.getProperty("user.home") ?: ""
+    val userProfile = System.getenv("USERPROFILE") ?: userHome
+    val debugKeystoreFile1 = file("$userHome/.android/debug.keystore")
+    val debugKeystoreFile2 = file("$userProfile/.android/debug.keystore")
+    val debugKeystoreCanonical = when {
+        debugKeystoreFile1.exists() -> debugKeystoreFile1.canonicalFile
+        debugKeystoreFile2.exists() -> debugKeystoreFile2.canonicalFile
+        else -> null
+    }
+
+    // Check a: RELEASE_STORE_FILE resolves to the debug keystore
+    if ((debugKeystoreCanonical != null && storeFileCanonical == debugKeystoreCanonical) ||
+        storeFileCanonical.absolutePath.equals(debugKeystoreFile1.absolutePath, ignoreCase = true) ||
+        storeFileCanonical.absolutePath.equals(debugKeystoreFile2.absolutePath, ignoreCase = true) ||
+        storeFileCanonical.name.equals("debug.keystore", ignoreCase = true)
+    ) {
+        return@run "Release signing is not configured. RELEASE_STORE_FILE resolves to the debug keystore."
+    }
+
+    // Check c: RELEASE_STORE_FILE sits inside the repo working tree
+    val repoRootCanonical = rootProject.rootDir.canonicalFile
+    if (storeFileCanonical.path.startsWith(repoRootCanonical.path + File.separator) ||
+        storeFileCanonical.path == repoRootCanonical.path
+    ) {
+        return@run "Release signing is not configured. RELEASE_STORE_FILE sits inside the repository working tree."
+    }
+
+    // Check b: The SHA-256 of the release keystore equals the SHA-256 of the debug keystore
+    val debugKf = if (debugKeystoreFile1.exists()) debugKeystoreFile1 else if (debugKeystoreFile2.exists()) debugKeystoreFile2 else null
+    if (debugKf != null && debugKf.exists()) {
+        val releaseSha256 = getKeystoreSha256(storeFileObj, sPass, kAlias)
+        val debugSha256 = getKeystoreSha256(debugKf, "android", "androiddebugkey")
+        if (releaseSha256 != null && debugSha256 != null && releaseSha256.equals(debugSha256, ignoreCase = true)) {
+            return@run "Release signing is not configured. The SHA-256 of the release keystore ($releaseSha256) equals the SHA-256 of the debug keystore ($debugSha256)."
+        }
+    }
+
+    null
+}
+
 android {
     namespace = "com.aoclinic"
     compileSdk = 36
@@ -236,65 +296,7 @@ fun getKeystoreSha256(ksFile: File, pass: String, alias: String): String? {
     }
 }
 
-val releaseGuardErrorMessage: String? = run {
-    if (!keystorePropsFile.exists()) {
-        return@run "Release signing is not configured. keystore.properties does not exist at C:\\Users\\denti\\keystores\\keystore.properties."
-    }
 
-    val sFile = keystoreProperties.getProperty("storeFile")
-    val sPass = keystoreProperties.getProperty("storePassword")
-    val kAlias = keystoreProperties.getProperty("keyAlias")
-    val kPass = keystoreProperties.getProperty("keyPassword")
-
-    if (sFile.isNullOrBlank() || sPass.isNullOrBlank() || kAlias.isNullOrBlank() || kPass.isNullOrBlank()) {
-        return@run "Release signing is not configured. Set storeFile, storePassword, keyAlias and keyPassword in keystore.properties."
-    }
-
-    val storeFileObj = file(sFile)
-    if (!storeFileObj.exists()) {
-        return@run "Release signing is not configured. Keystore file does not exist: $sFile"
-    }
-
-    val storeFileCanonical = storeFileObj.canonicalFile
-    val userHome = System.getProperty("user.home") ?: ""
-    val userProfile = System.getenv("USERPROFILE") ?: userHome
-    val debugKeystoreFile1 = file("$userHome/.android/debug.keystore")
-    val debugKeystoreFile2 = file("$userProfile/.android/debug.keystore")
-    val debugKeystoreCanonical = when {
-        debugKeystoreFile1.exists() -> debugKeystoreFile1.canonicalFile
-        debugKeystoreFile2.exists() -> debugKeystoreFile2.canonicalFile
-        else -> null
-    }
-
-    // Check a: RELEASE_STORE_FILE resolves to the debug keystore
-    if ((debugKeystoreCanonical != null && storeFileCanonical == debugKeystoreCanonical) ||
-        storeFileCanonical.absolutePath.equals(debugKeystoreFile1.absolutePath, ignoreCase = true) ||
-        storeFileCanonical.absolutePath.equals(debugKeystoreFile2.absolutePath, ignoreCase = true) ||
-        storeFileCanonical.name.equals("debug.keystore", ignoreCase = true)
-    ) {
-        return@run "Release signing is not configured. RELEASE_STORE_FILE resolves to the debug keystore."
-    }
-
-    // Check c: RELEASE_STORE_FILE sits inside the repo working tree
-    val repoRootCanonical = rootProject.rootDir.canonicalFile
-    if (storeFileCanonical.path.startsWith(repoRootCanonical.path + File.separator) ||
-        storeFileCanonical.path == repoRootCanonical.path
-    ) {
-        return@run "Release signing is not configured. RELEASE_STORE_FILE sits inside the repository working tree."
-    }
-
-    // Check b: The SHA-256 of the release keystore equals the SHA-256 of the debug keystore
-    val debugKf = if (debugKeystoreFile1.exists()) debugKeystoreFile1 else if (debugKeystoreFile2.exists()) debugKeystoreFile2 else null
-    if (debugKf != null && debugKf.exists()) {
-        val releaseSha256 = getKeystoreSha256(storeFileObj, sPass, kAlias)
-        val debugSha256 = getKeystoreSha256(debugKf, "android", "androiddebugkey")
-        if (releaseSha256 != null && debugSha256 != null && releaseSha256.equals(debugSha256, ignoreCase = true)) {
-            return@run "Release signing is not configured. The SHA-256 of the release keystore ($releaseSha256) equals the SHA-256 of the debug keystore ($debugSha256)."
-        }
-    }
-
-    null
-}
 
 val releaseApkOutputDir = file("$projectDir/build/outputs/apk/release")
 
