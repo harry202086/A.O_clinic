@@ -101,7 +101,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicSettingsDao(): ClinicSettingsDao
     abstract fun labOrderHistoryDao(): LabOrderHistoryDao
     abstract fun labOrderVisitDao(): LabOrderVisitDao
-    abstract fun treatmentPlanningDao(): CanonicalTreatmentPlanningDao
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {

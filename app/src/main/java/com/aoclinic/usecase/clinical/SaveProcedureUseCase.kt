@@ -29,8 +29,7 @@ class SaveProcedureUseCase @Inject constructor(
         labFee: Double = 0.0,
         labOrderId: String? = null,
         selectedCaseId: String? = null,
-        forceNewCase: Boolean = false,
-        plannedTreatmentId: String? = null
+        forceNewCase: Boolean = false
     ): AppResult<Pair<VisitEntity, ToothRecordEntity>> {
         return clinicalRepository.saveProcedureWithFinancialConsequence(
             patientId = patientId,
@@ -50,8 +49,7 @@ class SaveProcedureUseCase @Inject constructor(
             labFee = labFee,
             labOrderId = labOrderId,
             selectedCaseId = selectedCaseId,
-            forceNewCase = forceNewCase,
-            plannedTreatmentId = plannedTreatmentId
+            forceNewCase = forceNewCase
         )
     }
 }

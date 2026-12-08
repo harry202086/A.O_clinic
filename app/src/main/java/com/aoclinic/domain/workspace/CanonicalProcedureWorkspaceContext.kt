@@ -17,8 +17,7 @@ data class CanonicalProcedureWorkspaceContext(
     val groupId: String? = null,
     val units: List<Int> = emptyList(),
     val semanticContext: ClinicalSemanticContext? = null,
-    val isSessionValid: Boolean = true,
-    val plannedTreatmentId: String? = null
+    val isSessionValid: Boolean = true
 ) {
     init {
         require(clinicId.isNotBlank()) { "SECURITY_VIOLATION: clinicId cannot be blank or untrusted" }
@@ -40,8 +39,7 @@ data class CanonicalProcedureWorkspaceContext(
             treatmentCaseId: String? = null,
             groupId: String? = null,
             units: List<Int> = emptyList(),
-            semanticContext: ClinicalSemanticContext? = null,
-            plannedTreatmentId: String? = null
+            semanticContext: ClinicalSemanticContext? = null
         ): CanonicalProcedureWorkspaceContext {
             val resolvedClinicId = session?.activeClinicId ?: throw IllegalStateException("SECURITY_VIOLATION: Active ClinicSession required for workspace context resolution")
             if (resolvedClinicId.isBlank()) {
@@ -63,8 +61,7 @@ data class CanonicalProcedureWorkspaceContext(
                 groupId = groupId,
                 units = units,
                 semanticContext = semanticContext,
-                isSessionValid = session.isAuthorized,
-                plannedTreatmentId = plannedTreatmentId
+                isSessionValid = session.isAuthorized
             )
         }
     }

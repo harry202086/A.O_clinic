@@ -289,11 +289,6 @@ class SyncManager @Inject constructor(
         "canonical_clinical_findings" to ::applyRemoteCanonicalClinicalFindings,
         "canonical_tooth_states" to ::applyRemoteCanonicalToothStates,
         "canonical_clinical_procedures" to ::applyRemoteCanonicalClinicalProcedures,
-        "canonical_treatment_plans" to ::applyRemoteCanonicalTreatmentPlans,
-        "canonical_plan_options" to ::applyRemoteCanonicalPlanOptions,
-        "canonical_option_groups" to ::applyRemoteCanonicalOptionGroups,
-        "canonical_plan_phases" to ::applyRemoteCanonicalPlanPhases,
-        "canonical_planned_treatments" to ::applyRemoteCanonicalPlannedTreatments,
         "patient_allergies" to ::applyRemotePatientAllergies,
         "patient_allergy_history" to ::applyRemotePatientAllergyHistory,
         "patient_medications" to ::applyRemotePatientMedications,
@@ -641,62 +636,7 @@ class SyncManager @Inject constructor(
         }
     }
 
-    private suspend fun applyRemoteCanonicalTreatmentPlans(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(CanonicalTreatmentPlanEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.treatmentPlanningDao().getPlanByIdOnce(clinicId, docId)
-        if (local == null) {
-            dbInstance.treatmentPlanningDao().upsertPlan(remote)
-        } else if (remote.version >= local.version) {
-            if (local.status == remote.status) {
-                dbInstance.treatmentPlanningDao().upsertPlan(remote)
-            } else {
-                val validation = TreatmentPlanTransitionValidator.validate(local.status, remote.status)
-                if (validation is TransitionValidationResult.Valid) {
-                    dbInstance.treatmentPlanningDao().upsertPlan(remote)
-                } else {
-                    Log.w("SyncManager", "Rejected illegal remote transition for plan ${remote.id}: ${local.status} -> ${remote.status}")
-                }
-            }
-        }
-    }
 
-    private suspend fun applyRemoteCanonicalPlanOptions(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(CanonicalPlanOptionEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.treatmentPlanningDao().getOptionByIdOnce(clinicId, docId)
-        if (local == null || remote.version >= local.version) {
-            dbInstance.treatmentPlanningDao().upsertOption(remote)
-        }
-    }
-
-    private suspend fun applyRemoteCanonicalOptionGroups(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(CanonicalOptionGroupEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.treatmentPlanningDao().getGroupByIdOnce(clinicId, docId)
-        if (local == null || remote.version >= local.version) {
-            dbInstance.treatmentPlanningDao().upsertGroup(remote)
-        }
-    }
-
-    private suspend fun applyRemoteCanonicalPlanPhases(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(CanonicalPlanPhaseEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.treatmentPlanningDao().getPhaseByIdOnce(clinicId, docId)
-        if (local == null || remote.version >= local.version) {
-            dbInstance.treatmentPlanningDao().upsertPhase(remote)
-        }
-    }
-
-    private suspend fun applyRemoteCanonicalPlannedTreatments(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(CanonicalPlannedTreatmentEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, docId)
-        if (PullPolicy.plannedTreatmentAction(local, remote) == PullAction.APPLY) {
-            dbInstance.treatmentPlanningDao().upsertPlannedTreatment(remote)
-        } else {
-            if (local != null && local.status != remote.status) {
-                Log.w("SyncManager", "Rejected illegal remote transition for planned treatment ${remote.id}: ${local.status} -> ${remote.status}")
-            } else {
-                Log.w("SyncManager", "Rejected remote planned treatment ${remote.id}: EXECUTED / performedProcedureId not allowed or version/status check failed")
-            }
-        }
-    }
 
     private suspend fun applyRemotePatientAllergies(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(PatientAllergyEntity::class.java)!!.copy(id = docId)
@@ -1124,9 +1064,6 @@ class SyncManager @Inject constructor(
     suspend fun pushCanonicalFinding(entity: CanonicalClinicalFindingEntity, targetClinicId: String? = null) = pushToCloud("canonical_clinical_findings", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalToothState(entity: CanonicalToothStateEntity, targetClinicId: String? = null) = pushToCloud("canonical_tooth_states", entity.id, entity, targetClinicId)
     suspend fun pushCanonicalClinicalProcedure(entity: CanonicalClinicalProcedureEntity, targetClinicId: String? = null) = pushToCloud("canonical_clinical_procedures", entity.id, entity, targetClinicId)
-    suspend fun pushCanonicalTreatmentPlan(entity: CanonicalTreatmentPlanEntity, targetClinicId: String? = null) = pushToCloud("canonical_treatment_plans", entity.id, entity, targetClinicId)
-    suspend fun pushCanonicalPlanOption(entity: CanonicalPlanOptionEntity, targetClinicId: String? = null) = pushToCloud("canonical_plan_options", entity.id, entity, targetClinicId)
-    suspend fun pushCanonicalOptionGroup(entity: CanonicalOptionGroupEntity, targetClinicId: String? = null) = pushToCloud("canonical_option_groups", entity.id, entity, targetClinicId)
     suspend fun pushPatientMedication(entity: PatientMedicationEntity, targetClinicId: String? = null) = pushToCloud("patient_medications", entity.id, entity, targetClinicId)
     suspend fun pushPatientMedicationHistory(entity: PatientMedicationHistoryEntity, targetClinicId: String? = null) = pushToCloud("patient_medication_history", entity.id, entity, targetClinicId)
     suspend fun pushPatientCondition(entity: PatientConditionEntity, targetClinicId: String? = null) = pushToCloud("patient_conditions", entity.id, entity, targetClinicId)
@@ -1255,8 +1192,7 @@ class SyncManager @Inject constructor(
         }
         return null
     }
-    suspend fun pushCanonicalPlanPhase(entity: CanonicalPlanPhaseEntity, targetClinicId: String? = null) = pushToCloud("canonical_plan_phases", entity.id, entity, targetClinicId)
-    suspend fun pushCanonicalPlannedTreatment(entity: CanonicalPlannedTreatmentEntity, targetClinicId: String? = null) = pushToCloud("canonical_planned_treatments", entity.id, entity, targetClinicId)
+
     suspend fun pushPatientAllergy(entity: PatientAllergyEntity, targetClinicId: String? = null) = pushToCloud("patient_allergies", entity.id, entity, targetClinicId)
     suspend fun pushPatientAllergyHistory(entity: PatientAllergyHistoryEntity, targetClinicId: String? = null) = pushToCloud("patient_allergy_history", entity.id, entity, targetClinicId)
 

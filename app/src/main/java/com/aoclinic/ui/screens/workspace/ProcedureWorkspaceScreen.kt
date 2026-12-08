@@ -19,7 +19,6 @@ fun ProcedureWorkspaceScreen(
     existingRecordId: String? = null,
     appointmentId: String? = null,
     contextId: String? = null,
-    plannedTreatmentId: String? = null,
     vm: ProcedureWorkspaceVm = hiltViewModel(),
     onOpenLabOrder: (LabOrderEntity) -> Unit = {},
     onOpenPrescription: (String) -> Unit,
@@ -30,7 +29,7 @@ fun ProcedureWorkspaceScreen(
         try { ProcedureType.valueOf(procedureTypeName) } catch (_: Exception) { ProcedureType.FILLING }
     }
 
-    LaunchedEffect(patientId, visitId, toothNumber, procedureType, existingRecordId, appointmentId, contextId, plannedTreatmentId) {
+    LaunchedEffect(patientId, visitId, toothNumber, procedureType, existingRecordId, appointmentId, contextId) {
         vm.initWorkspace(
             patientId = patientId,
             explicitVisitId = visitId,
@@ -39,8 +38,7 @@ fun ProcedureWorkspaceScreen(
             procedureType = procedureType,
             existingRecordId = existingRecordId,
             unitsArg = units,
-            contextId = contextId,
-            plannedTreatmentId = plannedTreatmentId
+            contextId = contextId
         )
     }
 

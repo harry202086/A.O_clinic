@@ -137,8 +137,7 @@ class ProcedureWorkspaceVm @Inject constructor(
         procedureType: ProcedureType,
         existingRecordId: String? = null,
         unitsArg: String = "none",
-        contextId: String? = null,
-        plannedTreatmentId: String? = null
+        contextId: String? = null
     ) {
         val initCorr = "INIT_" + UUID.randomUUID().toString().substring(0, 8)
         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_START | patientId=$patientId, tooth=$toothNumber, type=$procedureType, existingId=$existingRecordId")
@@ -236,8 +235,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     objectiveId = resolvedVisit.objectiveId,
                     groupId = null,
                     units = parsedUnits,
-                    semanticContext = retrievedContext,
-                    plannedTreatmentId = plannedTreatmentId
+                    semanticContext = retrievedContext
                 )
 
                 // Load Existing Record if provided or search by visit/tooth/type
@@ -580,8 +578,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     existingRecordId = existingRecordId,
                     doctorId = currentUserUid ?: "",
                     labFee = totalLabFee,
-                    labOrderId = labOrderId,
-                    plannedTreatmentId = state.canonicalContext?.plannedTreatmentId
+                    labOrderId = labOrderId
                 )
                 val duration = System.currentTimeMillis() - startTime
 

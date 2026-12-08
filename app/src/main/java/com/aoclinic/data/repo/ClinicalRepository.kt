@@ -259,8 +259,7 @@ class ClinicalRepository @Inject constructor(
         labFee: Double = 0.0,
         labOrderId: String? = null,
         selectedCaseId: String? = null,
-        forceNewCase: Boolean = false,
-        plannedTreatmentId: String? = null
+        forceNewCase: Boolean = false
     ): AppResult<Pair<VisitEntity, ToothRecordEntity>> {
         val session = sessionManager.session.value
         if (!session.isAuthorized || session.activeClinicId.isBlank()) {
@@ -292,32 +291,6 @@ class ClinicalRepository @Inject constructor(
                 try {
                     db.withTransaction {
                         val now = clock.now()
-
-                        val plannedTreatmentEntity = if (!plannedTreatmentId.isNullOrBlank()) {
-                            if (!existingRecordId.isNullOrBlank()) {
-                                throw IllegalStateException("MUTUAL_EXCLUSIVITY_VIOLATION: Cannot combine legacy proposed edit (existingRecordId) with canonical PlannedTreatment execution (plannedTreatmentId)")
-                            }
-                            if (status != RecordStatus.COMPLETED) {
-                                throw IllegalStateException("CANONICAL_EXECUTION_ERROR: Canonical PlannedTreatment execution requires final procedure status to be COMPLETED (got $status)")
-                            }
-                            val pt = db.treatmentPlanningDao().getPlannedTreatmentByIdOnce(clinicId, plannedTreatmentId)
-                                ?: throw IllegalStateException("PLANNED_TREATMENT_NOT_FOUND: PlannedTreatment $plannedTreatmentId not found in clinic $clinicId")
-                            if (pt.clinicId != clinicId) {
-                                throw IllegalStateException("TENANT_VIOLATION: PlannedTreatment clinicId mismatch")
-                            }
-                            if (pt.patientId != patientId) {
-                                throw IllegalStateException("PATIENT_VIOLATION: PlannedTreatment patientId mismatch")
-                            }
-                            if (pt.status != PlannedTreatmentStatus.READY) {
-                                throw IllegalStateException("INVALID_PLANNED_TREATMENT_STATUS: PlannedTreatment must be READY (current: ${pt.status})")
-                            }
-                            if (pt.performedProcedureId != null) {
-                                throw IllegalStateException("LINEAGE_VIOLATION: PlannedTreatment already has performedProcedureId populated")
-                            }
-                            pt
-                        } else {
-                            null
-                        }
 
                         val existingRecord = if (!existingRecordId.isNullOrBlank()) {
                             val found = toothDao.getByIdOnce(existingRecordId)
@@ -691,53 +664,6 @@ class ClinicalRepository @Inject constructor(
                                 )
                             )
                         }
-                    }
-
-                    if (plannedTreatmentEntity != null) {
-                        val updatedPt = plannedTreatmentEntity.copy(
-                            performedProcedureId = toothRecord.id,
-                            status = PlannedTreatmentStatus.EXECUTED,
-                            updatedAt = now,
-                            version = plannedTreatmentEntity.version + 1,
-                            updatedBy = session.uid
-                        )
-                        db.treatmentPlanningDao().upsertPlannedTreatment(updatedPt)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = updatedPt.id,
-                                collection = "canonical_planned_treatments",
-                                documentId = updatedPt.id,
-                                clinicId = clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = false
-                            )
-                        )
-                        val ptAuditLog = AuditLogEntity(
-                            id = "AUD_${now}_${updatedPt.id}",
-                            clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
-                            doctorName = session.actorName,
-                            patientId = patientId,
-                            action = "TRANSITION_PLANNED_TREATMENT_STATUS_EXECUTED",
-                            entityType = "CanonicalPlannedTreatment",
-                            entityId = updatedPt.id,
-                            newValue = "EXECUTED",
-                            timestamp = now
-                        )
-                        db.auditLogDao().insert(ptAuditLog)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = ptAuditLog.id,
-                                collection = "audit_logs",
-                                documentId = ptAuditLog.id,
-                                clinicId = clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = false
-                            )
-                        )
-                        testFailureHook?.invoke()
                     }
 
                     // Canonical Crown Persistence Slice Integration (Additive & Atomic in same TX)
