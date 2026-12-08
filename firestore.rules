@@ -68,16 +68,17 @@ service cloud.firestore {
       return isClinicMember(clinicId) && (role == 'OWNER' || role == 'SPECIALIST');
     }
 
-    function ledgerAmountOk(d, id) {
+    function ledgerAmountOk(d) {
       return d.get('amount', null) is number && d.amount != 0
-        && d.amount >= -10000000 && d.amount <= 10000000
-        && (d.amount > 0 || id.matches('REV_.*'));
+        && d.amount >= -10000000 && d.amount <= 10000000;
     }
     function ledgerTypeOk(clinicId, d) {
       let r = getMemberRole(clinicId);
       return d.get('type', '') in ['CHARGE','PAYMENT','DISCOUNT','REFUND','WALLET_IN','WALLET_OUT']
         && (r in ['OWNER','SPECIALIST']
-            || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','REFUND','WALLET_IN','WALLET_OUT']));
+            || (r in ['ASSISTANT','RECEPTION'] && d.type in ['PAYMENT','REFUND','WALLET_IN','WALLET_OUT']))
+        && (d.type != 'CHARGE' || d.amount > 0)
+        && (d.amount > 0 || r in ['OWNER','SPECIALIST']);
     }
 
     function isCanonicalOwner(clinicId) {
@@ -122,17 +123,21 @@ service cloud.firestore {
 
     match /clinics/{clinicId}/ledger_entries/{documentId} {
       allow read: if isClinicMember(clinicId);
-      // F5d: anyone active can ADD a record
       allow create: if isClinicMember(clinicId)
         && request.resource.data.clinicId == clinicId
         && request.resource.data.get('patientId', null) is string
-        && ledgerAmountOk(request.resource.data, documentId)
+        && ledgerAmountOk(request.resource.data)
         && ledgerTypeOk(clinicId, request.resource.data);
       // F5d: existing records change only by the owner; a doctor may change a CHARGE;
-      // an identical re-send (retry) is always allowed
+      // an identical re-send (retry) is always allowed.
+      // Any actual change must still satisfy the create-time amount and type rules.
       allow update: if isClinicMember(clinicId)
         && request.resource.data.clinicId == resource.data.clinicId
         && request.resource.data.clinicId == clinicId
+        && (
+          request.resource.data == resource.data
+          || (ledgerAmountOk(request.resource.data) && ledgerTypeOk(clinicId, request.resource.data))
+        )
         && (
           (isClinicOwner(clinicId) && request.resource.data.type == resource.data.type && request.resource.data.patientId == resource.data.patientId)
           || request.resource.data == resource.data

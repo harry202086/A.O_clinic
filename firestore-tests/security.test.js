@@ -785,7 +785,11 @@ describe('AO Clinic Firestore Security Rules', () => {
       const db = testEnv.authenticatedContext(ownerAuth.sub, ownerAuth).firestore();
       for (const col of collections) {
         const docRef = db.collection('clinics').doc(clinicId).collection(col.name).doc('doc_1');
-        await assertSucceeds(docRef.set({ clinicId, sample: 'data' }), `OWNER write to ${col.name}`);
+        if (col.name === 'ledger_entries') {
+          await assertSucceeds(docRef.set({ clinicId, patientId: 'p1', type: 'PAYMENT', amount: 100 }), `OWNER write to ${col.name}`);
+        } else {
+          await assertSucceeds(docRef.set({ clinicId, sample: 'data' }), `OWNER write to ${col.name}`);
+        }
         await assertSucceeds(docRef.get(), `OWNER read from ${col.name}`);
         await assertSucceeds(docRef.delete(), `OWNER delete from ${col.name}`);
       }
@@ -802,10 +806,10 @@ describe('AO Clinic Firestore Security Rules', () => {
         await assertFails(docRef.delete(), `SPECIALIST delete ${colName}`); // Only OWNER deletes
       }
 
-      // ledger_entries: create/update allowed, read forbidden
+      // ledger_entries: create with valid data allowed, read allowed
       const ledgerRef = db.collection('clinics').doc(clinicId).collection('ledger_entries').doc('doc_spec_ledger');
-      await assertSucceeds(ledgerRef.set({ clinicId, amount: 100 }), 'SPECIALIST create ledger_entries');
-      await assertFails(ledgerRef.get(), 'SPECIALIST read ledger_entries');
+      await assertSucceeds(ledgerRef.set({ clinicId, patientId: 'p1', type: 'PAYMENT', amount: 100 }), 'SPECIALIST create ledger_entries');
+      await assertSucceeds(ledgerRef.get(), 'SPECIALIST read ledger_entries');
 
       // expenses & price_list: all forbidden
       for (const colName of ['expenses', 'price_list']) {
@@ -813,6 +817,39 @@ describe('AO Clinic Firestore Security Rules', () => {
         await assertFails(docRef.get(), `SPECIALIST read ${colName}`);
         await assertFails(docRef.set({ clinicId, val: 1 }), `SPECIALIST write ${colName}`);
       }
+    });
+
+    it('should enforce negative amount rules on ledger_entries (cases a-f)', async () => {
+      const dbOwner = testEnv.authenticatedContext(ownerAuth.sub, ownerAuth).firestore();
+      const dbSpec = testEnv.authenticatedContext(specAuth.sub, specAuth).firestore();
+      const dbAsst = testEnv.authenticatedContext(asstAuth.sub, asstAuth).firestore();
+
+      // a. OWNER, amount -500, plain id: succeeds.
+      const refA = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_a');
+      await assertSucceeds(refA.set({ clinicId, patientId: 'p1', type: 'REFUND', amount: -500 }), 'a. OWNER negative amount plain id');
+
+      // b. SPECIALIST, amount -500, plain id: succeeds.
+      const refB = dbSpec.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_b');
+      await assertSucceeds(refB.set({ clinicId, patientId: 'p1', type: 'REFUND', amount: -500 }), 'b. SPECIALIST negative amount plain id');
+
+      // c. ASSISTANT, amount -500, plain id: fails.
+      const refC = dbAsst.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_c');
+      await assertFails(refC.set({ clinicId, patientId: 'p1', type: 'PAYMENT', amount: -500 }), 'c. ASSISTANT negative amount plain id');
+
+      // d. ASSISTANT, amount -500, id starting REV_: fails.
+      const refD = dbAsst.collection('clinics').doc(clinicId).collection('ledger_entries').doc('REV_ledger_d');
+      await assertFails(refD.set({ clinicId, patientId: 'p1', type: 'PAYMENT', amount: -500 }), 'd. ASSISTANT negative amount REV_ id');
+
+      // e. OWNER writes a valid PAYMENT, then a byte-identical retry: succeeds.
+      const refE = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_e');
+      const payloadE = { clinicId, patientId: 'p1', type: 'PAYMENT', amount: 100 };
+      await assertSucceeds(refE.set(payloadE), 'e. OWNER create PAYMENT');
+      await assertSucceeds(refE.set(payloadE), 'e. OWNER byte-identical retry');
+
+      // f. OWNER creates a CHARGE then updates its amount to -500: fails.
+      const refF = dbOwner.collection('clinics').doc(clinicId).collection('ledger_entries').doc('ledger_f');
+      await assertSucceeds(refF.set({ clinicId, patientId: 'p1', type: 'CHARGE', amount: 100 }), 'f. OWNER create CHARGE');
+      await assertFails(refF.update({ amount: -500 }), 'f. OWNER update CHARGE amount to negative');
     });
 
     it('should correctly enforce ASSISTANT & RECEPTION role permissions across collections', async () => {
