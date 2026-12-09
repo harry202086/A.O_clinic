@@ -952,7 +952,7 @@ describe('AO Clinic Firestore Security Rules', () => {
         version: 0
       };
 
-      // 4 Allow cases:
+      // 4 Allow cases (original):
       // 1. Assistant writes a valid row
       await assertSucceeds(
         dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_1').set(baseLog),
@@ -978,6 +978,31 @@ describe('AO Clinic Firestore Security Rules', () => {
       await assertSucceeds(
         dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_system').set(systemLog),
         'audit_logs allow create for SYSTEM actor with allowed action'
+      );
+
+      // Additional Allow cases for interpolated action families & empty doctorId (historical re-push):
+      const interpActions = [
+        'PATIENT_CONDITION_RESOLVED',
+        'PATIENT_ALLERGY_VERIFIED',
+        'PATIENT_MEDICATION_STOPPED',
+        'PATIENT_RISK_SYSTEM_DERIVED_CLEARED',
+        'PATIENT_SURGICAL_HISTORY_ENTERED_IN_ERROR',
+        'LAB_ORDER_STATUS_RECEIVED',
+        'LAB_ORDER_STATUS_RETURNED_TO_LAB'
+      ];
+      for (let i = 0; i < interpActions.length; i++) {
+        const actLog = Object.assign({}, baseLog, { id: `aud_interp_${i}`, action: interpActions[i] });
+        await assertSucceeds(
+          dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc(`aud_interp_${i}`).set(actLog),
+          `audit_logs allow create for action ${interpActions[i]}`
+        );
+      }
+
+      // Allowed row with doctorId == "" (historical re-push)
+      const historicalLog = Object.assign({}, baseLog, { id: 'aud_historical', doctorId: '' });
+      await assertSucceeds(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_historical').set(historicalLog),
+        'audit_logs allow create with empty doctorId for historical re-push'
       );
 
       // 6 Deny cases:
