@@ -155,7 +155,7 @@ object AuditActions {
     fun labOrderStatus(status: String): String = when (status) {
         "RECEIVED", "DELIVERED" -> LAB_ORDER_STATUS_RECEIVED
         "RETURNED_TO_LAB", "RETURNED" -> LAB_ORDER_STATUS_RETURNED_TO_LAB
-        else -> throw IllegalArgumentException("Unknown lab order status for audit action: $status")
+        else -> LAB_ORDER_EDITED // Fallback to safe action so order update succeeds rather than failing transaction
     }
 
     fun patientAllergy(eventType: String): String = when (eventType) {

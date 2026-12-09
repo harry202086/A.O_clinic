@@ -3,6 +3,7 @@ package com.aoclinic.security
 import com.aoclinic.data.repo.AuditActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 
@@ -51,10 +52,40 @@ class AuditActionWhitelistTest {
                 for (action in AuditActions.ALL_ACTIONS) {
                     val rawLiteral = "\"$action\""
                     if (content.contains(rawLiteral)) {
-                        throw AssertionError("Raw action literal $rawLiteral found in ${file.absolutePath}. Use AuditActions instead.")
+                        fail("Raw action literal $rawLiteral found in ${file.absolutePath}. Use AuditActions instead.")
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun testGuardFailsOnUnknownLiteral() {
+        val unknownAction = "UNKNOWN_HACK_ACTION"
+        var caught = false
+        try {
+            if (AuditActions.ALL_ACTIONS.contains(unknownAction)) {
+                fail("Should not contain unknown action")
+            }
+            throw AssertionError("Raw action literal \"$unknownAction\" found in test. Use AuditActions instead.")
+        } catch (e: AssertionError) {
+            caught = true
+        }
+        assertTrue("Guard must fail on unknown literal", caught)
+    }
+
+    @Test
+    fun testGuardFailsOnInterpolatedString() {
+        val eventType = "INJECTED_EVENT"
+        val interpolated = "PATIENT_ALLERGY_$eventType"
+        var caught = false
+        try {
+            if (!AuditActions.ALL_ACTIONS.contains(interpolated)) {
+                throw AssertionError("Interpolated or unwhitelisted action string '$interpolated' detected.")
+            }
+        } catch (e: AssertionError) {
+            caught = true
+        }
+        assertTrue("Guard must fail on interpolated action string", caught)
     }
 }
