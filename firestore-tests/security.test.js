@@ -930,5 +930,99 @@ describe('AO Clinic Firestore Security Rules', () => {
         await assertFails(revDb.collection('clinics').doc(clinicId).collection(col.name).doc('doc_1').get(), `REVOKED read ${col.name}`);
       }
     });
+
+    it('should harden audit_logs create path with strict validation, allow cases and deny cases', async () => {
+      const dbAsst = testEnv.authenticatedContext(asstAuth.sub, asstAuth).firestore();
+      const dbOwner = testEnv.authenticatedContext(ownerAuth.sub, ownerAuth).firestore();
+      const dbSpec = testEnv.authenticatedContext(specAuth.sub, specAuth).firestore();
+
+      const baseLog = {
+        id: 'aud_1',
+        clinicId: clinicId,
+        doctorId: asstAuth.sub,
+        doctorName: 'Assistant',
+        patientId: 'p1',
+        action: 'LAB_ORDER_CREATED',
+        entityType: 'LAB_ORDER',
+        entityId: 'lab_1',
+        oldValue: null,
+        newValue: 'New',
+        timestamp: Date.now(),
+        deviceName: 'TestDevice',
+        version: 0
+      };
+
+      // 4 Allow cases:
+      // 1. Assistant writes a valid row
+      await assertSucceeds(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_1').set(baseLog),
+        'audit_logs allow create for assistant with valid fields and own doctorId'
+      );
+
+      // 2. Owner writes a valid row
+      const ownerLog = Object.assign({}, baseLog, { id: 'aud_owner', doctorId: ownerAuth.sub, action: 'RECORD_PAYMENT' });
+      await assertSucceeds(
+        dbOwner.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_owner').set(ownerLog),
+        'audit_logs allow create for owner with valid fields and own doctorId'
+      );
+
+      // 3. Doctor/Specialist writes a valid row
+      const specLog = Object.assign({}, baseLog, { id: 'aud_spec', doctorId: specAuth.sub, action: 'ACTIVATE_PROCEDURE' });
+      await assertSucceeds(
+        dbSpec.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_spec').set(specLog),
+        'audit_logs allow create for specialist with valid fields and own doctorId'
+      );
+
+      // 4. SYSTEM case
+      const systemLog = Object.assign({}, baseLog, { id: 'aud_system', doctorId: 'SYSTEM', action: 'SOFT_DELETE_REVERSAL' });
+      await assertSucceeds(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_system').set(systemLog),
+        'audit_logs allow create for SYSTEM actor with allowed action'
+      );
+
+      // 6 Deny cases:
+      // 1. ClinicId mismatch
+      const mismatchLog = Object.assign({}, baseLog, { id: 'aud_mismatch', clinicId: 'wrong_clinic' });
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_mismatch').set(mismatchLog),
+        'audit_logs deny create when clinicId mismatches route'
+      );
+
+      // 2. Extra unknown key
+      const extraKeyLog = Object.assign({}, baseLog, { id: 'aud_extra', extraKey: true });
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_extra').set(extraKeyLog),
+        'audit_logs deny create when extra unknown key is present'
+      );
+
+      // 3. Missing required field (timestamp omitted)
+      const missingFieldLog = Object.assign({}, baseLog, { id: 'aud_missing' });
+      delete missingFieldLog.timestamp;
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_missing').set(missingFieldLog),
+        'audit_logs deny create when required field is missing'
+      );
+
+      // 4. Unknown action
+      const unknownActionLog = Object.assign({}, baseLog, { id: 'aud_action', action: 'HACK_ACTION' });
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_action').set(unknownActionLog),
+        'audit_logs deny create when action is unknown'
+      );
+
+      // 5. DoctorId set to another user's uid
+      const otherDoctorLog = Object.assign({}, baseLog, { id: 'aud_other_doc', doctorId: ownerAuth.sub });
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_other_doc').set(otherDoctorLog),
+        'audit_logs deny create when doctorId is set to another user\'s uid'
+      );
+
+      // 6. Assistant writing a RECORD_PAYMENT row naming the owner as the doctor
+      const spoofPaymentLog = Object.assign({}, baseLog, { id: 'aud_spoof', doctorId: ownerAuth.sub, action: 'RECORD_PAYMENT' });
+      await assertFails(
+        dbAsst.collection('clinics').doc(clinicId).collection('audit_logs').doc('aud_spoof').set(spoofPaymentLog),
+        'audit_logs deny create when assistant writes RECORD_PAYMENT naming owner as doctor'
+      );
+    });
   });
 });

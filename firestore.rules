@@ -290,7 +290,53 @@ service cloud.firestore {
 
     match /clinics/{clinicId}/audit_logs/{documentId} {
       allow read: if isOwnerOrSpecialist(clinicId);
-      allow create: if isClinicMember(clinicId);
+      allow create: if isClinicMember(clinicId) &&
+        request.resource.data.clinicId == clinicId &&
+        request.resource.data.id == documentId &&
+        request.resource.data.keys().hasOnly([
+          'id', 'clinicId', 'doctorId', 'doctorName', 'patientId',
+          'action', 'entityType', 'entityId', 'oldValue', 'newValue',
+          'timestamp', 'deviceName', 'version'
+        ]) &&
+        request.resource.data.id is string &&
+        request.resource.data.clinicId is string &&
+        request.resource.data.doctorId is string &&
+        request.resource.data.doctorName is string &&
+        (request.resource.data.patientId is string || request.resource.data.patientId == null) &&
+        request.resource.data.action is string &&
+        request.resource.data.entityType is string &&
+        request.resource.data.entityId is string &&
+        (request.resource.data.oldValue is string || request.resource.data.oldValue == null) &&
+        (request.resource.data.newValue is string || request.resource.data.newValue == null) &&
+        request.resource.data.timestamp is int &&
+        request.resource.data.deviceName is string &&
+        request.resource.data.version is int &&
+        request.resource.data.action in [
+          'ACTIVATE_PROCEDURE', 'COMPLETE_PROCEDURE', 'CANCEL_PROCEDURE', 'REACTIVATE_PROCEDURE',
+          'SOFT_DELETE_VISIT', 'CHARTED_FINDING', 'CHARTED_CONDITION',
+          'LAB_ORDER_CREATED', 'LAB_ORDER_EDITED', 'LAB_REMAKE_CREATED',
+          'LAB_ORDER_SENT', 'LAB_ORDER_RETURNED', 'LAB_FEE_UPDATED',
+          'SOFT_DELETE_REVERSAL', 'RECORD_PAYMENT', 'MEDIA_INTEGRITY_FAIL',
+          'PATIENT_ALLERGY_CREATED', 'PATIENT_ALLERGY_MODIFIED', 'PATIENT_ALLERGY_CONFLICT_RESOLVED',
+          'PATIENT_CONDITION_CREATED', 'PATIENT_CONDITION_CONFLICT_RESOLVED',
+          'PATIENT_MEDICATION_CREATED', 'PATIENT_MEDICATION_CONFLICT_RESOLVED',
+          'SOFT_DELETE_PATIENT', 'RESTORE_PATIENT',
+          'PATIENT_RISK_CREATED', 'PATIENT_RISK_CLINICIAN_SUPPRESSED', 'PATIENT_RISK_VERIFIED', 'PATIENT_RISK_CONFLICT_RESOLVED',
+          'PATIENT_SURGICAL_HISTORY_CREATED', 'PATIENT_SURGICAL_HISTORY_CORRECTED', 'PATIENT_SURGICAL_HISTORY_CONFLICT_RESOLVED',
+          'DELETE_PROCEDURE', 'DELETE_VISIT', 'REOPEN_PROCEDURE', 'DELETE_MEDIA',
+          'TEST', 'DELETE_RECORD'
+        ] &&
+        (
+          request.resource.data.doctorId == request.auth.uid ||
+          (
+            request.resource.data.doctorId == 'SYSTEM' &&
+            request.resource.data.action in [
+              'SOFT_DELETE_REVERSAL', 'MEDIA_INTEGRITY_FAIL',
+              'ACTIVATE_PROCEDURE', 'COMPLETE_PROCEDURE', 'CANCEL_PROCEDURE', 'REACTIVATE_PROCEDURE',
+              'RECORD_PAYMENT'
+            ]
+          )
+        );
       allow update, delete: if false;
     }
 
