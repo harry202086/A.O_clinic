@@ -465,7 +465,7 @@ class PatientMedicationRepository @Inject constructor(
                         doctorId = session.uid,
                         doctorName = session.actorName,
                         patientId = existing.patientId,
-                        action = "PATIENT_MEDICATION_$eventType",
+                        action = AuditActions.patientMedication(eventType),
                         entityType = "PatientMedication",
                         entityId = medicationId,
                         oldValue = existing.status,

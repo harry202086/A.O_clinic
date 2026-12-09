@@ -593,7 +593,7 @@ class PatientConditionRepository @Inject constructor(
                         doctorId = session.uid,
                         doctorName = session.actorName,
                         patientId = existing.patientId,
-                        action = "PATIENT_CONDITION_$eventType",
+                        action = AuditActions.patientCondition(eventType),
                         entityType = "PatientCondition",
                         entityId = conditionId,
                         newValue = notes,

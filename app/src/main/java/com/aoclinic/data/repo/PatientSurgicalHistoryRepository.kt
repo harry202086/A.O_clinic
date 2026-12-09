@@ -410,7 +410,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     doctorId = session.uid,
                     doctorName = session.actorName,
                     patientId = existing.patientId,
-                    action = "PATIENT_SURGICAL_HISTORY_$eventType",
+                    action = AuditActions.patientSurgicalHistory(eventType),
                     entityType = "PatientSurgicalHistory",
                     entityId = id,
                     newValue = "Verification: $newVerification",

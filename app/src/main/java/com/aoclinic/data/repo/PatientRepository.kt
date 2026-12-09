@@ -7,6 +7,7 @@ import com.aoclinic.domain.AppError
 import com.aoclinic.system.SyncManager
 import androidx.room.withTransaction
 import com.aoclinic.system.ClockProvider
+import com.aoclinic.data.repo.AuditActions
 import dagger.Lazy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
@@ -302,7 +303,7 @@ class PatientRepository @Inject constructor(
                         doctorId = userId,
                         doctorName = "System Doctor",
                         patientId = id,
-                        action = "SOFT_DELETE_PATIENT",
+                        action = AuditActions.SOFT_DELETE_PATIENT,
                         entityType = "Patient",
                         entityId = id,
                         timestamp = now
@@ -550,7 +551,7 @@ class PatientRepository @Inject constructor(
                             doctorId = userId,
                             doctorName = "System Doctor",
                             patientId = id,
-                            action = "RESTORE_PATIENT",
+                            action = AuditActions.RESTORE_PATIENT,
                             entityType = "Patient",
                             entityId = id,
                             timestamp = now
@@ -568,7 +569,7 @@ class PatientRepository @Inject constructor(
                     AuditLogEntity(
                         doctorId = userId,
                         patientId = id,
-                        action = "RESTORE_PATIENT",
+                        action = AuditActions.RESTORE_PATIENT,
                         entityType = "Patient",
                         entityId = id,
                         timestamp = now

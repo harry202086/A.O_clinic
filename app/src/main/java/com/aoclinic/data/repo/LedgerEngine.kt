@@ -7,6 +7,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.domain.SettlementMath
 import com.aoclinic.system.*
+import com.aoclinic.data.repo.AuditActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -169,7 +170,7 @@ class LedgerEngine @Inject constructor(
                             doctorId = doctorId,
                             doctorName = "System Doctor",
                             patientId = patientId,
-                            action = "SOFT_DELETE_REVERSAL",
+                            action = AuditActions.SOFT_DELETE_REVERSAL,
                             entityType = "LedgerEntry",
                             entityId = "REV_$recordId",
                             newValue = "DELETED",
@@ -584,7 +585,7 @@ class LedgerEngine @Inject constructor(
                     doctorId = actorId,
                     doctorName = actorName,
                     patientId = patientId,
-                    action = "RECORD_PAYMENT",
+                    action = AuditActions.RECORD_PAYMENT,
                     entityType = "LEDGER_ENTRY",
                     entityId = "PAY_$paymentId",
                     newValue = amount.toString(),
@@ -619,7 +620,7 @@ class LedgerEngine @Inject constructor(
                     doctorId = actorId,
                     doctorName = actorName,
                     patientId = patientId,
-                    action = "RECORD_PAYMENT",
+                    action = AuditActions.RECORD_PAYMENT,
                     entityType = "LEDGER_ENTRY",
                     entityId = "DSC_PAY_$paymentId",
                     newValue = discount.toString(),

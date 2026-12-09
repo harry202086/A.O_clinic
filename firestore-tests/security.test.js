@@ -988,7 +988,8 @@ describe('AO Clinic Firestore Security Rules', () => {
         'PATIENT_RISK_SYSTEM_DERIVED_CLEARED',
         'PATIENT_SURGICAL_HISTORY_ENTERED_IN_ERROR',
         'LAB_ORDER_STATUS_RECEIVED',
-        'LAB_ORDER_STATUS_RETURNED_TO_LAB'
+        'LAB_ORDER_STATUS_RETURNED_TO_LAB',
+        'SAVE_PROCEDURE'
       ];
       for (let i = 0; i < interpActions.length; i++) {
         const actLog = Object.assign({}, baseLog, { id: `aud_interp_${i}`, action: interpActions[i] });

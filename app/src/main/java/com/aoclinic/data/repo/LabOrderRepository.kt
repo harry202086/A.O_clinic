@@ -615,7 +615,7 @@ class LabOrderRepository @Inject constructor(
                         doctorId = session.uid,
                         doctorName = session.actorName,
                         patientId = updated.patientId,
-                        action = "LAB_ORDER_STATUS_$mappedStatus",
+                        action = AuditActions.labOrderStatus(mappedStatus),
                         entityType = "LAB_ORDER",
                         entityId = updated.id,
                         oldValue = existing.status,

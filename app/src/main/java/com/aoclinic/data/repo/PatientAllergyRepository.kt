@@ -523,7 +523,7 @@ class PatientAllergyRepository @Inject constructor(
                         doctorId = session.uid,
                         doctorName = session.actorName,
                         patientId = existing.patientId,
-                        action = "PATIENT_ALLERGY_$eventType",
+                        action = AuditActions.patientAllergy(eventType),
                         entityType = "PatientAllergy",
                         entityId = allergyId,
                         oldValue = existing.verificationState,

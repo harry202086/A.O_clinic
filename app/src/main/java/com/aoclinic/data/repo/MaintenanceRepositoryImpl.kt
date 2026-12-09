@@ -4,6 +4,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.SyncManager
+import com.aoclinic.data.repo.AuditActions
 import androidx.room.withTransaction
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -55,7 +56,7 @@ class MaintenanceRepositoryImpl @Inject constructor(
             val localFile = mediaManager.fileForVisit(media.visitId, media.fileName)
             if (!localFile.exists()) {
                 auditRepo.logAction(
-                    action = "MEDIA_INTEGRITY_FAIL",
+                    action = AuditActions.MEDIA_INTEGRITY_FAIL,
                     entityType = "MEDIA",
                     entityId = media.id,
                     patientId = null,

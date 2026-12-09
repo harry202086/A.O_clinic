@@ -862,7 +862,7 @@ class PatientRiskRepository @Inject constructor(
             doctorId = session.uid,
             doctorName = session.actorName,
             patientId = existing.patientId,
-            action = "PATIENT_RISK_$eventType",
+            action = AuditActions.patientRisk(eventType),
             entityType = "PatientRisk",
             entityId = riskId,
             newValue = notes,

@@ -7,6 +7,7 @@ import com.aoclinic.domain.Piastres
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
+import com.aoclinic.data.repo.AuditActions
 import com.aoclinic.data.repo.LedgerEngine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -108,7 +109,7 @@ class TransactionCoordinator @Inject constructor(
                 doctorId = auditActorId,
                 doctorName = auditActorName,
                 patientId = patientId,
-                action = "ACTIVATE_PROCEDURE",
+                action = AuditActions.ACTIVATE_PROCEDURE,
                 entityType = "CLINICAL_PROCEDURE",
                 entityId = procedureId,
                 newValue = "ACTIVE",
@@ -168,7 +169,7 @@ class TransactionCoordinator @Inject constructor(
                 doctorId = auditActorId,
                 doctorName = auditActorName,
                 patientId = patientId,
-                action = "COMPLETE_PROCEDURE",
+                action = AuditActions.COMPLETE_PROCEDURE,
                 entityType = "CLINICAL_PROCEDURE",
                 entityId = procedureId,
                 newValue = "COMPLETED",
@@ -306,7 +307,7 @@ class TransactionCoordinator @Inject constructor(
                             doctorId = auditActorId,
                             doctorName = auditActorName,
                             patientId = patientId,
-                            action = "CANCEL_PROCEDURE",
+                            action = AuditActions.CANCEL_PROCEDURE,
                             entityType = "CLINICAL_PROCEDURE",
                             entityId = procId,
                             newValue = if (reasonNote.isBlank()) targetLifecycle.name else targetLifecycle.name + ": " + reasonNote,
@@ -440,7 +441,7 @@ class TransactionCoordinator @Inject constructor(
                 doctorId = auditActorId,
                 doctorName = auditActorName,
                 patientId = patientId,
-                action = "REACTIVATE_PROCEDURE",
+                action = AuditActions.REACTIVATE_PROCEDURE,
                 entityType = "CLINICAL_PROCEDURE",
                 entityId = procedureId,
                 newValue = "ACTIVE",

@@ -978,7 +978,7 @@ class PatientProfileVm @Inject constructor(
                 }
                 is PatientProfileUiEvent.DeleteProcedure -> {
                     deleteToothRecordUseCase(event.id)
-                    auditRepo.logAction("DELETE_PROCEDURE", "ToothRecord", event.id, patientId)
+                    auditRepo.logAction(AuditActions.DELETE_PROCEDURE, "ToothRecord", event.id, patientId)
                 }
                 is PatientProfileUiEvent.DeleteVisit -> {
                     val visitId = event.id
@@ -986,7 +986,7 @@ class PatientProfileVm @Inject constructor(
                         deleteToothRecordUseCase(it.id)
                     }
                     clinicalRepo.deleteVisit(visitId)
-                    auditRepo.logAction("DELETE_VISIT", "Visit", visitId, patientId)
+                    auditRepo.logAction(AuditActions.DELETE_VISIT, "Visit", visitId, patientId)
                 }
                 is PatientProfileUiEvent.FinalizeVisit -> {
                     val visit = clinicalRepo.getVisitById(event.id) ?: return@launch
@@ -1018,11 +1018,11 @@ class PatientProfileVm @Inject constructor(
                 is PatientProfileUiEvent.ReopenProcedure -> {
                     val record = toothRecordRepo.getAllToothRecordsOnce().find { it.id == event.id } ?: return@launch
                     upsertToothRecordUseCase(record.copy(status = RecordStatus.ACTIVE, updatedAt = System.currentTimeMillis()))
-                    auditRepo.logAction("REOPEN_PROCEDURE", "ToothRecord", event.id, patientId, "Status: COMPLETED", "Status: ACTIVE")
+                    auditRepo.logAction(AuditActions.REOPEN_PROCEDURE, "ToothRecord", event.id, patientId, "Status: COMPLETED", "Status: ACTIVE")
                 }
                 is PatientProfileUiEvent.DeleteMedia -> {
                     deleteMediaUseCase(event.id)
-                    auditRepo.logAction("DELETE_MEDIA", "Media", event.id, patientId)
+                    auditRepo.logAction(AuditActions.DELETE_MEDIA, "Media", event.id, patientId)
                 }
                 is PatientProfileUiEvent.ScheduleAppointment -> {
                     val cId = sessionManager.session.value.activeClinicId
