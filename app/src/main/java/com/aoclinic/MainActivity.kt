@@ -32,6 +32,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.aoclinic.ui.theme.v2.DarkAppColors
+import com.aoclinic.ui.theme.v2.LightAppColors
+import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.ui.theme.v2.ThemeMode
+import com.aoclinic.ui.theme.v2.UiPrefs
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -177,9 +184,20 @@ class MainActivity : FragmentActivity() {
             }
 
             AOClinicTheme(isArabic = isArabic) {
+                val context = LocalContext.current
+                val uiPrefs = remember { UiPrefs(context) }
+                val systemDark = isSystemInDarkTheme()
+                val isDark = when (uiPrefs.themeMode) {
+                    ThemeMode.DARK -> true
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.SYSTEM -> systemDark
+                }
+                val appColors = if (isDark) DarkAppColors else LightAppColors
+
                 CompositionLocalProvider(
                     LocalStrings provides appStrings,
-                    LocalLayoutDirection provides layoutDirection
+                    LocalLayoutDirection provides layoutDirection,
+                    LocalAppColors provides appColors
                 ) {
                     val logoutHandler = rememberLogoutHandler { scope.launch { auth.logout() } }
                     val lockEnabled by produceState<Boolean?>(initialValue = null) {
