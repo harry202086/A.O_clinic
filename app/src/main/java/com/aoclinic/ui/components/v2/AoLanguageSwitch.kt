@@ -1,6 +1,5 @@
 package com.aoclinic.ui.components.v2
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -12,18 +11,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import com.aoclinic.i18n.v2.LocaleManager
+import com.aoclinic.LocalAppLanguage
+import com.aoclinic.LocalLanguageSetter
 import com.aoclinic.ui.theme.v2.AoLabelStyle
 import com.aoclinic.ui.theme.v2.AoTheme
+import com.aoclinic.ui.theme.v2.AppLanguage
+import com.aoclinic.ui.theme.v2.resolveIsArabic
 
 @Composable
 fun AoLanguageSwitch(
     modifier: Modifier = Modifier,
     inHeader: Boolean = false
 ) {
-    val currentLocales = AppCompatDelegate.getApplicationLocales()
-    val isArabic = currentLocales.get(0)?.language == "ar"
+    val deviceLang = LocalConfiguration.current.locales[0].language
+    val isArabic = resolveIsArabic(LocalAppLanguage.current, deviceLang)
+    val langSetter = LocalLanguageSetter.current
 
     val trackBg = if (inHeader) Color.White.copy(alpha = 0.16f) else AoTheme.colors.surface2
     val activeBg = if (inHeader) Color.White else AoTheme.colors.surface
@@ -47,7 +51,7 @@ fun AoLanguageSwitch(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(arBg)
-                .clickable { LocaleManager.setLanguage("ar") }
+                .clickable { langSetter(AppLanguage.AR) }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         )
 
@@ -61,7 +65,7 @@ fun AoLanguageSwitch(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(enBg)
-                .clickable { LocaleManager.setLanguage("en") }
+                .clickable { langSetter(AppLanguage.EN) }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }

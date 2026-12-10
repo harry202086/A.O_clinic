@@ -27,6 +27,8 @@ val PurpleDim  = Color(0x149D7AFF)
 val Edge       = Color(0x0EFFFFFF)
 val Edge2      = Color(0x18FFFFFF)
 val Edge3      = Color(0x24FFFFFF)
+val EdgeOnLight  = Color(0x33000000)
+val Edge2OnLight = Color(0x1F000000)
 
 // ── Text ──
 val TextPrimary   = Color(0xFFEEF2F8)

@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
+import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.DarkAppColors
 import com.aoclinic.ui.theme.v2.LightAppColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -160,6 +161,13 @@ class MainActivity : FragmentActivity() {
             val session by sessionManager.session.collectAsState()
             val context = LocalContext.current
             val uiPrefs = remember { UiPrefs(context) }
+            var appLanguage by remember { mutableStateOf(uiPrefs.language) }
+            val setAppLanguage: (AppLanguage) -> Unit = remember {
+                { lang ->
+                    appLanguage = lang
+                    uiPrefs.language = lang
+                }
+            }
             val systemDark = isSystemInDarkTheme()
             val isDark = when (uiPrefs.themeMode) {
                 ThemeMode.DARK -> true
@@ -170,7 +178,7 @@ class MainActivity : FragmentActivity() {
             val aoColors = if (isDark) DarkAoColors else LightAoColors
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
             val deviceLanguage = configuration.locales[0].language
-            val isArabic = resolveIsArabic(uiPrefs.language, deviceLanguage)
+            val isArabic = resolveIsArabic(appLanguage, deviceLanguage)
             val appStrings = if (isArabic) ArabicStrings else EnglishStrings
             val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -204,7 +212,9 @@ class MainActivity : FragmentActivity() {
                     LocalStrings provides appStrings,
                     LocalLayoutDirection provides layoutDirection,
                     LocalAppColors provides appColors,
-                    LocalAoColors provides aoColors
+                    LocalAoColors provides aoColors,
+                    LocalAppLanguage provides appLanguage,
+                    LocalLanguageSetter provides setAppLanguage
                 ) {
                     val logoutHandler = rememberLogoutHandler { scope.launch { auth.logout() } }
                     val lockEnabled by produceState<Boolean?>(initialValue = null) {
@@ -466,3 +476,6 @@ class MainActivity : FragmentActivity() {
 }
 
 data class DrawerItem(val label: String, val icon: ImageVector, val route: String)
+
+val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.SYSTEM }
+val LocalLanguageSetter = staticCompositionLocalOf<(AppLanguage) -> Unit> { {} }
