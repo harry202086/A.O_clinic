@@ -168,12 +168,7 @@ class MainActivity : FragmentActivity() {
                     uiPrefs.language = lang
                 }
             }
-            val systemDark = isSystemInDarkTheme()
-            val isDark = when (uiPrefs.themeMode) {
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-                ThemeMode.SYSTEM -> systemDark
-            }
+            val isDark = true // TEMP: light off until screens stop hardcoding dark backgrounds
             val appColors = if (isDark) DarkAppColors else LightAppColors
             val aoColors = if (isDark) DarkAoColors else LightAoColors
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -351,7 +346,7 @@ class MainActivity : FragmentActivity() {
                                             }
                                         }
                                     }
-                                    SystemBarIcons(lightIcons = if (isConverted) (appColors.background.luminance() < 0.5f) else true)
+                                    SystemBarIcons(lightIcons = isDark)
 
                                     val strings = LocalStrings.current
                                     val moreStrings = strings.moreV2

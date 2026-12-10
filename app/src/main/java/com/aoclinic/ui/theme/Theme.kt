@@ -65,7 +65,6 @@ fun AOClinicTheme(
     isDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val activeIsDark = true // TEMP: light off until screens stop hardcoding dark backgrounds
     val strings = if (isArabic) ArabicStrings else EnglishStrings
     GlobalStrings = strings
     val view = LocalView.current
@@ -73,17 +72,17 @@ fun AOClinicTheme(
         SideEffect {
             val window = view.context.findActivity()?.window
             window?.let {
-                val barColor = if (activeIsDark) Ink.toArgb() else Color(0xFFF2F7F7).toArgb()
+                val barColor = if (isDark) Ink.toArgb() else Color(0xFFF2F7F7).toArgb()
                 it.statusBarColor = barColor
                 it.navigationBarColor = barColor
             }
         }
     }
-    SystemBarIcons(lightIcons = activeIsDark)
+    SystemBarIcons(lightIcons = isDark)
 
     CompositionLocalProvider(LocalStrings provides strings) {
         MaterialTheme(
-            colorScheme = if (activeIsDark) DarkColorScheme else LightColorScheme,
+            colorScheme = if (isDark) DarkColorScheme else LightColorScheme,
             typography  = getAppTypography(isArabic),
             shapes      = AppShapes,
             content     = content
