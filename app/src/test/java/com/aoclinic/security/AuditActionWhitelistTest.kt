@@ -3,20 +3,39 @@ package com.aoclinic.security
 import com.aoclinic.data.repo.AuditActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
+
+fun findRawActionViolations(root: File): List<String> {
+    val violations = mutableListOf<String>()
+    if (!root.exists()) return violations
+
+    val actionAssignmentRegex = Regex("""action\s*=\s*"([^"]+)"""")
+
+    val kotlinFiles = root.walkTopDown().filter { it.isFile && it.extension == "kt" && !it.name.equals("AuditActions.kt") }
+    for (file in kotlinFiles) {
+        val lines = file.readLines()
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue
+
+            val match = actionAssignmentRegex.find(line)
+            if (match != null) {
+                val assignedValue = match.groupValues[1]
+                violations.add(assignedValue)
+            }
+        }
+    }
+    return violations
+}
 
 class AuditActionWhitelistTest {
     @Test
     fun testAllAuditActionsAreWhitelistedInRulesAndNoRawStringsInMain() {
         var rulesFile = File("firestore.rules")
-        if (!rulesFile.exists()) {
-            rulesFile = File("../firestore.rules")
-        }
-        if (!rulesFile.exists()) {
-            rulesFile = File("../../firestore.rules")
-        }
+        if (!rulesFile.exists()) { rulesFile = File("../firestore.rules") }
+        if (!rulesFile.exists()) { rulesFile = File("../../firestore.rules") }
 
         assertTrue("firestore.rules must exist", rulesFile.exists())
         val rulesContent = rulesFile.readText()
@@ -38,54 +57,49 @@ class AuditActionWhitelistTest {
         assertEquals("firestore.rules actions must match AuditActions.ALL_ACTIONS exactly", AuditActions.ALL_ACTIONS, actionsInRules)
 
         var mainDir = File("app/src/main")
-        if (!mainDir.exists()) {
-            mainDir = File("../app/src/main")
-        }
-        if (!mainDir.exists()) {
-            mainDir = File("../../app/src/main")
-        }
+        if (!mainDir.exists()) { mainDir = File("../app/src/main") }
+        if (!mainDir.exists()) { mainDir = File("../../app/src/main") }
 
-        if (mainDir.exists()) {
-            val kotlinFiles = mainDir.walkTopDown().filter { it.isFile && it.extension == "kt" && !it.name.equals("AuditActions.kt") }
-            for (file in kotlinFiles) {
-                val content = file.readText()
-                for (action in AuditActions.ALL_ACTIONS) {
-                    val rawLiteral = "\"$action\""
-                    if (content.contains(rawLiteral)) {
-                        fail("Raw action literal $rawLiteral found in ${file.absolutePath}. Use AuditActions instead.")
-                    }
-                }
-            }
-        }
+        val violations = findRawActionViolations(mainDir)
+        assertTrue("No raw action string literals or interpolated strings should be assigned directly in app/src/main. Violations: $violations", violations.isEmpty())
     }
 
     @Test
     fun testGuardFailsOnUnknownLiteral() {
-        val unknownAction = "UNKNOWN_HACK_ACTION"
-        var caught = false
+        val tempDir = Files.createTempDirectory("audit_test_fixture").toFile()
         try {
-            if (AuditActions.ALL_ACTIONS.contains(unknownAction)) {
-                fail("Should not contain unknown action")
-            }
-            throw AssertionError("Raw action literal \"$unknownAction\" found in test. Use AuditActions instead.")
-        } catch (e: AssertionError) {
-            caught = true
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText("""
+                package com.aoclinic.test
+                class TestRepo {
+                    val action = "UNKNOWN_HACK_ACTION"
+                }
+            """.trimIndent())
+
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Guard must detect unknown literal violation", violations.contains("UNKNOWN_HACK_ACTION"))
+        } finally {
+            tempDir.deleteRecursively()
         }
-        assertTrue("Guard must fail on unknown literal", caught)
     }
 
     @Test
     fun testGuardFailsOnInterpolatedString() {
-        val eventType = "INJECTED_EVENT"
-        val interpolated = "PATIENT_ALLERGY_$eventType"
-        var caught = false
+        val tempDir = Files.createTempDirectory("audit_test_fixture").toFile()
         try {
-            if (!AuditActions.ALL_ACTIONS.contains(interpolated)) {
-                throw AssertionError("Interpolated or unwhitelisted action string '$interpolated' detected.")
-            }
-        } catch (e: AssertionError) {
-            caught = true
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText(
+                "package com.aoclinic.test\n" +
+                "class TestRepo {\n" +
+                "    val eventType = \"VERIFIED\"\n" +
+                "    val action = \"PATIENT_ALLERGY_\$eventType\"\n" +
+                "}\n"
+            )
+
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Guard must detect interpolated action string violation", violations.any { it.contains("\$eventType") })
+        } finally {
+            tempDir.deleteRecursively()
         }
-        assertTrue("Guard must fail on interpolated action string", caught)
     }
 }

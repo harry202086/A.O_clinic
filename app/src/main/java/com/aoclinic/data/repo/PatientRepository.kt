@@ -335,7 +335,7 @@ class PatientRepository @Inject constructor(
                 syncManager.pushAuditLog(AuditLogEntity(
                     doctorId = userId,
                     patientId = id,
-                    action = "SOFT_DELETE_PATIENT",
+                    action = AuditActions.SOFT_DELETE_PATIENT,
                     entityType = "Patient",
                     entityId = id,
                     timestamp = now
