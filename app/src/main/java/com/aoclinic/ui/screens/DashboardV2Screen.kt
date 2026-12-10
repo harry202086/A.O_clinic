@@ -60,10 +60,9 @@ fun DashboardV2Screen(
         return
     }
 
-    ScreenTheme {
-        val colors = LocalAppColors.current
+    val colors = LocalAppColors.current
 
-        AoScreenContainer {
+    AoScreenContainer {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -157,7 +156,6 @@ fun DashboardV2Screen(
                 )
             }
         }
-    }
 }
 
 @Composable

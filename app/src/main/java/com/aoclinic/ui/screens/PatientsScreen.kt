@@ -52,9 +52,8 @@ fun PatientsScreen(
         }
     }
 
-    ScreenTheme {
-        val colors = LocalAppColors.current
-        val context = LocalContext.current
+    val colors = LocalAppColors.current
+    val context = LocalContext.current
         val query by vm.query.collectAsState()
         val patients by vm.patients.collectAsState()
         val currentTab by vm.currentTabChip.collectAsState()
@@ -376,5 +375,4 @@ fun PatientsScreen(
                 }
             )
         }
-    }
 }
