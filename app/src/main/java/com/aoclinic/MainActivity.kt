@@ -37,8 +37,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.aoclinic.ui.theme.v2.DarkAppColors
 import com.aoclinic.ui.theme.v2.LightAppColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.ui.theme.v2.DarkAoColors
+import com.aoclinic.ui.theme.v2.LightAoColors
+import com.aoclinic.ui.theme.v2.LocalAoColors
 import com.aoclinic.ui.theme.v2.ThemeMode
 import com.aoclinic.ui.theme.v2.UiPrefs
+import com.aoclinic.ui.theme.v2.resolveIsArabic
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -154,7 +158,19 @@ class MainActivity : FragmentActivity() {
             val unlocked by isUnlocked
             val userProfile by auth.userProfile.collectAsState()
             val session by sessionManager.session.collectAsState()
-            val isArabic = session.isAuthorized && (session.role == UserRole.ASSISTANT || session.role == UserRole.RECEPTION)
+            val context = LocalContext.current
+            val uiPrefs = remember { UiPrefs(context) }
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (uiPrefs.themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
+            val appColors = if (isDark) DarkAppColors else LightAppColors
+            val aoColors = if (isDark) DarkAoColors else LightAoColors
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+            val deviceLanguage = configuration.locales[0].language
+            val isArabic = resolveIsArabic(uiPrefs.language, deviceLanguage)
             val appStrings = if (isArabic) ArabicStrings else EnglishStrings
             val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -183,21 +199,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            AOClinicTheme(isArabic = isArabic) {
-                val context = LocalContext.current
-                val uiPrefs = remember { UiPrefs(context) }
-                val systemDark = isSystemInDarkTheme()
-                val isDark = when (uiPrefs.themeMode) {
-                    ThemeMode.DARK -> true
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.SYSTEM -> systemDark
-                }
-                val appColors = if (isDark) DarkAppColors else LightAppColors
-
+            AOClinicTheme(isArabic = isArabic, isDark = isDark) {
                 CompositionLocalProvider(
                     LocalStrings provides appStrings,
                     LocalLayoutDirection provides layoutDirection,
-                    LocalAppColors provides appColors
+                    LocalAppColors provides appColors,
+                    LocalAoColors provides aoColors
                 ) {
                     val logoutHandler = rememberLogoutHandler { scope.launch { auth.logout() } }
                     val lockEnabled by produceState<Boolean?>(initialValue = null) {

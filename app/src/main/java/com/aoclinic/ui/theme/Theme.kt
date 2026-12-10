@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -30,6 +31,25 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant     = Edge2,
 )
 
+private val LightColorScheme = lightColorScheme(
+    primary            = Cyan,
+    onPrimary          = Color(0xFFFFFFFF),
+    primaryContainer   = CyanDim,
+    secondary          = Green,
+    onSecondary        = Color(0xFF000000),
+    secondaryContainer = GreenDim,
+    tertiary           = Purple,
+    background         = Color(0xFFF2F7F7),
+    surface            = Color(0xFFFFFFFF),
+    surfaceVariant     = Color(0xFFE9F1EF),
+    onBackground       = Color(0xFF10302C),
+    onSurface          = Color(0xFF10302C),
+    onSurfaceVariant   = Color(0xFF5F7774),
+    error              = Red,
+    outline            = Edge,
+    outlineVariant     = Edge2,
+)
+
 // Composition Local for strings
 val LocalStrings = compositionLocalOf { EnglishStrings }
 
@@ -42,6 +62,7 @@ var GlobalStrings: AppStrings = EnglishStrings
 @Composable
 fun AOClinicTheme(
     isArabic: Boolean = false,
+    isDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val strings = if (isArabic) ArabicStrings else EnglishStrings
@@ -51,16 +72,17 @@ fun AOClinicTheme(
         SideEffect {
             val window = view.context.findActivity()?.window
             window?.let {
-                it.statusBarColor = Ink.toArgb()
-                it.navigationBarColor = Ink.toArgb()
+                val barColor = if (isDark) Ink.toArgb() else Color(0xFFF2F7F7).toArgb()
+                it.statusBarColor = barColor
+                it.navigationBarColor = barColor
             }
         }
     }
-    SystemBarIcons(lightIcons = true)
+    SystemBarIcons(lightIcons = isDark)
 
     CompositionLocalProvider(LocalStrings provides strings) {
         MaterialTheme(
-            colorScheme = DarkColorScheme,
+            colorScheme = if (isDark) DarkColorScheme else LightColorScheme,
             typography  = getAppTypography(isArabic),
             shapes      = AppShapes,
             content     = content
