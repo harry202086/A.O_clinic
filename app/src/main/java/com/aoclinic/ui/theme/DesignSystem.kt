@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import androidx.compose.material.ripple.rememberRipple
 
 /**
@@ -65,7 +66,7 @@ fun GlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(GlassDesign.BackgroundColor)
+            .background(LocalAppColors.current.background)
     ) {
         // We use a single Box with a pre-computed gradient to avoid Canvas overhead
         Box(

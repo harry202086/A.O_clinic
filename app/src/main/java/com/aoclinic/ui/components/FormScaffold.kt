@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.GlassBackground
 import com.aoclinic.ui.theme.AOColors
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 /**
  * A standardized Scaffold for forms to eliminate redundant BackHandler and background boilerplate.
@@ -56,9 +57,9 @@ fun FormScaffold(
                     Text(L.keep_editing)
                 }
             },
-            containerColor = AOColors.DialogBackground,
-            titleContentColor = Color.White,
-            textContentColor = Color.White.copy(alpha = 0.7f)
+            containerColor = LocalAppColors.current.surface,
+            titleContentColor = LocalAppColors.current.text,
+            textContentColor = LocalAppColors.current.textMuted
         )
     }
 
