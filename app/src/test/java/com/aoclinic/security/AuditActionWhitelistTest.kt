@@ -7,114 +7,57 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-fun stripCommentsPreservingStringsAndNewlines(text: String): String {
-    val out = StringBuilder()
-    var i = 0
-    val len = text.length
-    var inLineComment = false
-    var inBlockComment = false
-    var inString = false
-    var tripleString = false
-
-    while (i < len) {
-        val c = text[i]
-        val next = if (i + 1 < len) text[i + 1] else '\u0000'
-        val next2 = if (i + 2 < len) text[i + 2] else '\u0000'
-
-        if (inLineComment) {
-            if (c == '\n') {
-                inLineComment = false
-                out.append(c)
-            } else {
-                out.append(' ')
-            }
-            i++
-        } else if (inBlockComment) {
-            if (c == '*' && next == '/') {
-                inBlockComment = false
-                out.append("  ")
-                i += 2
-            } else {
-                if (c == '\n') out.append('\n') else out.append(' ')
-                i++
-            }
-        } else if (tripleString) {
-            if (c == '"' && next == '"' && next2 == '"') {
-                tripleString = false
-                out.append("\"\"\"")
-                i += 3
-            } else {
-                out.append(c)
-                i++
-            }
-        } else if (inString) {
-            if (c == '"' && (i == 0 || text[i - 1] != '\\')) {
-                inString = false
-                out.append('"')
-                i++
-            } else {
-                out.append(c)
-                i++
-            }
-        } else {
-            if (c == '/' && next == '/') {
-                inLineComment = true
-                out.append("  ")
-                i += 2
-            } else if (c == '/' && next == '*') {
-                inBlockComment = true
-                out.append("  ")
-                i += 2
-            } else if (c == '"' && next == '"' && next2 == '"') {
-                tripleString = true
-                out.append("\"\"\"")
-                i += 3
-            } else if (c == '"') {
-                inString = true
-                out.append('"')
-                i++
-            } else {
-                out.append(c)
-                i++
-            }
-        }
+private fun stripComments(s: String): String {
+    val b = StringBuilder(); var i = 0; var q = false; var t = false
+    while (i < s.length) {
+        val c = s[i]
+        if (q) { b.append(c); if (c == '\\' && i + 1 < s.length) { b.append(s[i+1]); i += 2; continue }; if (c == '"') q = false; i++; continue }
+        if (t) { if (s.startsWith("\"\"\"", i)) { b.append("\"\"\""); i += 3; t = false; continue }; b.append(c); i++; continue }
+        if (s.startsWith("\"\"\"", i)) { b.append("\"\"\""); i += 3; t = true; continue }
+        if (c == '"') { q = true; b.append(c); i++; continue }
+        if (s.startsWith("//", i)) { while (i < s.length && s[i] != '\n') i++; continue }
+        if (s.startsWith("/*", i)) { i += 2; while (i + 1 < s.length && !s.startsWith("*/", i)) i++; i += 2; continue }
+        b.append(c); i++
     }
-    return out.toString()
+    return b.toString()
+}
+
+private fun inStr(line: String, end: Int): Boolean {
+    var n = 0; var i = 0
+    while (i < end) { if (line[i] == '\\') i++ else if (line[i] == '"') n++; i++ }
+    return n % 2 == 1
+}
+
+private val DECL = Regex("""(?<![A-Za-z0-9_])(?:val|var)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^\n]+)""")
+private val ASSIGN = Regex("""(?<![A-Za-z0-9_])(?<!val )(?<!var )action\s*=(?!=)\s*([^;\n]+)""")
+private val INDEX = Regex("""\[\s*"action"\s*\]\s*=(?!=)\s*([^;\n]+)""")
+private val PUTSET = Regex("""(?<![A-Za-z0-9_])(?:put|set)\s*\(\s*"action"\s*,\s*([^)]+)\)""")
+private val IDENT = Regex("""^[A-Za-z_][A-Za-z0-9_]*$""")
+
+private fun bad(rhs: String, locals: Map<String, String>): Boolean {
+    val r = rhs.trim().removeSuffix(",").trim()
+    if (r.isEmpty()) return false
+    if (r.contains('"')) return true
+    if (IDENT.matches(r)) return (locals[r] ?: return false).contains('"')
+    return false
 }
 
 fun findRawActionViolations(root: File): List<String> {
-    val violations = mutableListOf<String>()
-    if (!root.exists()) return violations
-
-    val kotlinFiles = root.walkTopDown().filter { it.isFile && it.extension == "kt" && !it.name.equals("AuditActionWhitelistTest.kt") }
-    for (file in kotlinFiles) {
-        val rawText = file.readText()
-        val text = stripCommentsPreservingStringsAndNewlines(rawText)
-
-        val validLocalVars = mutableSetOf<String>()
-        val valAssignRegex = Regex("val\\s+([a-zA-Z0-9_]+)\\s*=\\s*(AuditActions\\.[a-zA-Z0-9_\\(\\)]+)")
-        for (match in valAssignRegex.findAll(text)) {
-            validLocalVars.add(match.groupValues[1])
-        }
-
-        val patterns = listOf(
-            Regex("(?<![A-Za-z0-9_])action\\s*=\\s*([^;\\n]+)"),
-            Regex("put\\(\\s*\"action\"\\s*,\\s*([^;\\n\\)]+)"),
-            Regex("\\.set\\(\\s*\"action\"\\s*,\\s*([^;\\n\\)]+)"),
-            Regex("map\\s*\\[\\s*\"action\"\\s*\\]\\s*=\\s*([^;\\n]+)")
-        )
-
-        for (pattern in patterns) {
-            for (match in pattern.findAll(text)) {
-                val rhs = match.groupValues[1].trim()
-                val isAuditActionRef = rhs.startsWith("AuditActions.") || validLocalVars.contains(rhs)
-                if (!isAuditActionRef) {
-                    violations.add(rhs)
-                }
-            }
+    val out = mutableListOf<String>()
+    root.walkTopDown().filter { it.isFile && it.extension == "kt" && !it.name.equals("AuditActionWhitelistTest.kt") }.forEach { f ->
+        val text = stripComments(f.readText())
+        val rel = f.relativeTo(root).path
+        val locals = mutableMapOf<String, String>()
+        DECL.findAll(text).forEach { locals[it.groupValues[1]] = it.groupValues[2] }
+        text.lines().forEachIndexed { idx, line ->
+            val hits = mutableListOf<String>()
+            ASSIGN.findAll(line).forEach { if (!inStr(line, it.range.first)) hits.add(it.groupValues[1]) }
+            INDEX.findAll(line).forEach { if (!inStr(line, it.range.first)) hits.add(it.groupValues[1]) }
+            PUTSET.findAll(line).forEach { if (!inStr(line, it.range.first)) hits.add(it.groupValues[1]) }
+            hits.forEach { if (bad(it, locals)) out.add("$rel:${idx + 1} -> ${it.trim()}") }
         }
     }
-    return violations
+    return out
 }
 
 class AuditActionWhitelistTest {
@@ -159,7 +102,8 @@ class AuditActionWhitelistTest {
             testFile.writeText(
                 "package com.aoclinic.test\n" +
                 "class TestRepo {\n" +
-                "    val action = \"UNKNOWN_NEW_THING\"\n" +
+                "    val actionField = \"\"\n" +
+                "    fun foo() { action = \"UNKNOWN_NEW_THING\" }\n" +
                 "}\n"
             )
             val violations = findRawActionViolations(tempDir)
@@ -178,7 +122,7 @@ class AuditActionWhitelistTest {
                 "package com.aoclinic.test\n" +
                 "class TestRepo {\n" +
                 "    val eventType = \"VERIFIED\"\n" +
-                "    val action = \"PATIENT_RISK_\$eventType\"\n" +
+                "    fun foo() { action = \"PATIENT_RISK_\$eventType\" }\n" +
                 "}\n"
             )
             val violations = findRawActionViolations(tempDir)
@@ -196,8 +140,10 @@ class AuditActionWhitelistTest {
             testFile.writeText(
                 "package com.aoclinic.test\n" +
                 "class TestRepo {\n" +
-                "    val a = \"X\"\n" +
-                "    val action = a\n" +
+                "    fun foo() {\n" +
+                "        val a = \"X\"\n" +
+                "        action = a\n" +
+                "    }\n" +
                 "}\n"
             )
             val violations = findRawActionViolations(tempDir)
@@ -252,13 +198,88 @@ class AuditActionWhitelistTest {
                 "package com.aoclinic.test\n" +
                 "class TestRepo {\n" +
                 "    fun foo() {\n" +
-                "        val url = \"https://x\"\n" +
-                "        val action = \"NEW_THING\"\n" +
+                "        log(\"https://x\"); action = \"NEW_THING\"\n" +
                 "    }\n" +
                 "}\n"
             )
             val violations = findRawActionViolations(tempDir)
             assertTrue("Must detect action violation despite URL comment", violations.isNotEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testNegativeFixtureConstantReference() {
+        val tempDir = Files.createTempDirectory("audit_neg_1").toFile()
+        try {
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText("""
+                package com.aoclinic.test
+                class TestRepo {
+                    fun foo() { action = AuditActions.SAVE_PROCEDURE }
+                }
+            """.trimIndent())
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Must produce zero violations for constant reference", violations.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testNegativeFixtureIfElseExpression() {
+        val tempDir = Files.createTempDirectory("audit_neg_2").toFile()
+        try {
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText("""
+                package com.aoclinic.test
+                class TestRepo {
+                    fun foo(flag: Boolean) { action = if (flag) AuditActions.A else AuditActions.B }
+                }
+            """.trimIndent())
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Must produce zero violations for if/else expression", violations.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testNegativeFixtureLocalDeclaration() {
+        val tempDir = Files.createTempDirectory("audit_neg_3").toFile()
+        try {
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText("""
+                package com.aoclinic.test
+                class TestRepo {
+                    fun foo() {
+                        val action = decideOnMemberSnapshot(a, b, c)
+                    }
+                }
+            """.trimIndent())
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Must produce zero violations for local declaration", violations.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testNegativeFixtureComparison() {
+        val tempDir = Files.createTempDirectory("audit_neg_4").toFile()
+        try {
+            val testFile = File(tempDir, "TestRepo.kt")
+            testFile.writeText("""
+                package com.aoclinic.test
+                class TestRepo {
+                    fun foo(intent: android.content.Intent) {
+                        if (intent.action == Intent.ACTION_BOOT_COMPLETED) { }
+                    }
+                }
+            """.trimIndent())
+            val violations = findRawActionViolations(tempDir)
+            assertTrue("Must produce zero violations for comparison", violations.isEmpty())
         } finally {
             tempDir.deleteRecursively()
         }
