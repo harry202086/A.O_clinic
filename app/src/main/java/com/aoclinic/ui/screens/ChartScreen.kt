@@ -135,15 +135,15 @@ fun ChartScreen(
                             onDismissRequest = { showTypeMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text(L.permanent, color = Color.White) },
+                                text = { Text(L.permanent, color = LocalAppColors.current.text) },
                                 onClick = { manualChartType = ChartType.PERMANENT; showTypeMenu = false }
                             )
                             DropdownMenuItem(
-                                text = { Text("Mixed", color = Color.White) },
+                                text = { Text("Mixed", color = LocalAppColors.current.text) },
                                 onClick = { manualChartType = ChartType.MIXED; showTypeMenu = false }
                             )
                             DropdownMenuItem(
-                                text = { Text(L.deciduous, color = Color.White) },
+                                text = { Text(L.deciduous, color = LocalAppColors.current.text) },
                                 onClick = { manualChartType = ChartType.PRIMARY; showTypeMenu = false }
                             )
                             DropdownMenuItem(
@@ -229,18 +229,18 @@ fun ChartScreen(
                 onDismissRequest = { showTypeSheet = false },
                 sheetState = typeSheetState,
                 containerColor = LocalAppColors.current.surface,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
+                dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
             ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
                     Text(
                         "Select Procedure Type",
-                        color = Color.White,
+                        color = LocalAppColors.current.text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
                     Text(
                         "${pendingTeeth.size} teeth selected: ${pendingTeeth.joinToString(", ")}",
-                        color = TextSecondary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 12.sp
                     )
                     Spacer(Modifier.height(16.dp))
@@ -259,12 +259,12 @@ fun ChartScreen(
                         ) {
                             Text(
                                 text = if (L.app_name == "AO Clinic") label else getLocalizedProcedureName(type, L),
-                                color = Color.White,
+                                color = LocalAppColors.current.text,
                                 fontSize = 14.sp
                             )
                         }
                         if (type != multiUnitProcedureTypes.last().first) {
-                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Edge))
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
                         }
                     }
                 }
@@ -276,7 +276,7 @@ fun ChartScreen(
                 onDismissRequest = { showProcedurePicker = false },
                 sheetState = pickerSheetState,
                 containerColor = LocalAppColors.current.surface,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
+                dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
             ) {
                 Column(
                     modifier = Modifier
@@ -287,14 +287,14 @@ fun ChartScreen(
                     Text(
                         text = if (L.app_name == "AO Clinic") "Select Procedure" else "اختر الإجراء",
                         modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp),
-                        color = Color.White,
+                        color = LocalAppColors.current.text,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 20.sp
                     )
                     Text(
                         text = "Tooth #${selectedTooth}",
                         modifier = Modifier.padding(20.dp, 0.dp, 20.dp, 16.dp),
-                        color = TextSecondary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 12.sp
                     )
 
@@ -321,8 +321,8 @@ fun ChartScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White.copy(.02f),
-                                border = BorderStroke(0.5.dp, Color.White.copy(.06f))
+                                color = LocalAppColors.current.surfaceAlt,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Row(
                                     Modifier.padding(16.dp, 14.dp),
@@ -333,7 +333,7 @@ fun ChartScreen(
                                     Box(Modifier.size(10.dp).background(col, RoundedCornerShape(3.dp)))
                                     Text(
                                         text = getLocalizedProcedureName(type, L),
-                                        color = Color.White,
+                                        color = LocalAppColors.current.text,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         modifier = Modifier.weight(1f)

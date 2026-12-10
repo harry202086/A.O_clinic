@@ -344,8 +344,8 @@ fun ClinicalTab(
         AlertDialog(
             onDismissRequest = { showVisitDialog = false },
             containerColor = LocalAppColors.current.surface,
-            title = { Text(if (LocalStrings.current == ArabicStrings) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = Color.White) },
-            text = { Text(if (LocalStrings.current == ArabicStrings) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = TextSecondary) },
+            title = { Text(if (LocalStrings.current == ArabicStrings) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = LocalAppColors.current.text) },
+            text = { Text(if (LocalStrings.current == ArabicStrings) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = LocalAppColors.current.textMuted) },
             confirmButton = {
                 TextButton(onClick = {
                     showVisitDialog = false
@@ -433,7 +433,7 @@ fun ClinicalTab(
             ) {
                 Text(
                     if (strings == ArabicStrings) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
-                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 18.sp
+                    fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
                 )
 
                 // Pain Level Slider
@@ -492,7 +492,7 @@ fun ClinicalTab(
                 Text(
                     if (strings == ArabicStrings) "اختر الإجراء للسن #$toothNum" else "Select Procedure for Tooth #$toothNum",
                     Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 16.sp
+                    fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 16.sp
                 )
 
                 SmartTextField(
@@ -523,8 +523,8 @@ fun ClinicalTab(
                                 onOpenProcedureInternal(toothNum, type)
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(0.04f),
-                            border = BorderStroke(1.dp, Color.White.copy(0.08f))
+                            color = LocalAppColors.current.surfaceAlt,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Row(
                                 Modifier
@@ -570,7 +570,7 @@ fun ClinicalTab(
             ) {
                 Text(
                     if (strings == ArabicStrings) "الشكوى الرئيسية لليوم" else "Chief Complaint for Today",
-                    fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 18.sp
+                    fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
                 )
                 Text(
                     if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
@@ -1172,7 +1172,7 @@ fun EncounterDetailsBottomSheet(
         containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         tonalElevation = 0.dp,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
     ) {
         Column(
             modifier = Modifier
@@ -1209,12 +1209,12 @@ fun EncounterDetailsBottomSheet(
                         Text(
                             text = if (isArabic) "تفاصيل المقابلة السريرية" else "Encounter Details",
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
+                            color = LocalAppColors.current.text,
                             fontSize = 18.sp
                         )
                         Text(
                             text = sdf.format(Date(visit.visitDate)),
-                            color = TextSecondary,
+                            color = LocalAppColors.current.textMuted,
                             fontSize = 12.sp
                         )
                     }
@@ -1226,7 +1226,7 @@ fun EncounterDetailsBottomSheet(
                 )
             }
 
-            HorizontalDivider(color = Color.White.copy(0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             if (matchedAppointment != null) {
                 Row(
@@ -1288,8 +1288,8 @@ fun EncounterDetailsBottomSheet(
             // Financial Summary Section (Factual & Distinct Boundaries)
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White.copy(0.03f),
-                border = BorderStroke(0.5.dp, Color.White.copy(0.08f)),
+                color = LocalAppColors.current.surfaceAlt,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1309,7 +1309,7 @@ fun EncounterDetailsBottomSheet(
                         )
                         Text(
                             text = "${encounterWithFinance.calculatedCost.toInt()} EGP",
-                            style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                         )
                     }
 
@@ -1338,7 +1338,7 @@ fun EncounterDetailsBottomSheet(
                         }
                     }
 
-                    HorizontalDivider(color = Color.White.copy(0.05f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
                     // 3. Patient Overall Account Balance
                     Row(
@@ -1440,14 +1440,14 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                     text = "Legacy Intake Information — Unverified",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
             }
-            HorizontalDivider(color = Color.White.copy(0.05f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Text(
                 text = "The following information comes from historical intake records and has not been clinically verified or reconciled into canonical domain records.",
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
+                color = LocalAppColors.current.textMuted
             )
             Spacer(Modifier.height(4.dp))
             legacyItems.forEach { item ->

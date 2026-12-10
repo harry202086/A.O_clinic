@@ -42,7 +42,7 @@ fun FindingDetailSheet(
         onDismissRequest = onDismiss,
         containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
     ) {
         Column(
             modifier = Modifier
@@ -75,18 +75,18 @@ fun FindingDetailSheet(
                             text = "Clinical Finding — Tooth #${representation.anchorTooth}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = LocalAppColors.current.text
                         )
                         Text(
                             text = ToothInspectorIndex.getToothDisplayName(representation.anchorTooth),
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // Finding Type & Metadata
             Surface(
@@ -196,7 +196,7 @@ fun ConditionDetailSheet(
         onDismissRequest = onDismiss,
         containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
     ) {
         Column(
             modifier = Modifier
@@ -229,18 +229,18 @@ fun ConditionDetailSheet(
                             text = "Tooth Condition — Tooth #${representation.anchorTooth}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = LocalAppColors.current.text
                         )
                         Text(
                             text = ToothInspectorIndex.getToothDisplayName(representation.anchorTooth),
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // Condition Info
             Surface(
@@ -281,21 +281,21 @@ fun ConditionDetailSheet(
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            focusedBorderColor = Cyan,
-                            unfocusedBorderColor = Layer3
+                            focusedTextColor = LocalAppColors.current.text,
+                            unfocusedTextColor = LocalAppColors.current.text,
+                            focusedBorderColor = LocalAppColors.current.primary,
+                            unfocusedBorderColor = LocalAppColors.current.outline
                         )
                     )
 
                     ExposedDropdownMenu(
                         expanded = materialExpanded,
                         onDismissRequest = { materialExpanded = false },
-                        modifier = Modifier.background(Layer1)
+                        modifier = Modifier.background(LocalAppColors.current.surfaceAlt)
                     ) {
                         FillingMaterial.entries.forEach { mat ->
                             DropdownMenuItem(
-                                text = { Text(mat.label, color = TextPrimary) },
+                                text = { Text(mat.label, color = LocalAppColors.current.text) },
                                 onClick = {
                                     selectedMaterial = mat
                                     materialExpanded = false

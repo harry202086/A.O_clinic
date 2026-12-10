@@ -128,7 +128,7 @@ fun ToothInspectorSheet(
         onDismissRequest = onDismiss,
         containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
     ) {
         Column(
             modifier = Modifier
@@ -167,12 +167,12 @@ fun ToothInspectorSheet(
                             text = "TOOTH #$toothNumber",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = LocalAppColors.current.text
                         )
                         Text(
                             text = ToothInspectorIndex.getToothDisplayName(toothNumber),
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                 }
@@ -193,7 +193,7 @@ fun ToothInspectorSheet(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // MULTI-UNIT MEMBERSHIP BANNER (BRIDGE / RPD / DENTURE)
             if (primaryRep != null) {
@@ -220,10 +220,10 @@ fun ToothInspectorSheet(
                             Text(
                                 text = "Role: $roleLabel • Span: teeth $spanStr",
                                 fontSize = 11.sp,
-                                color = Color.White
+                                color = LocalAppColors.current.text
                             )
                             primaryRep.material?.let { mat ->
-                                Text("Material: $mat ${if (!primaryRep.shade.isNullOrBlank()) "• Shade: ${primaryRep.shade}" else ""}", fontSize = 11.sp, color = TextSecondary)
+                                Text("Material: $mat ${if (!primaryRep.shade.isNullOrBlank()) "• Shade: ${primaryRep.shade}" else ""}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }
@@ -234,7 +234,7 @@ fun ToothInspectorSheet(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = GlassDesign.SurfaceColor,
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.1f))
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline)
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("🦷 Removable Partial Denture (RPD)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gold)
@@ -242,7 +242,7 @@ fun ToothInspectorSheet(
                             if (isMissing) roleDetails.add("Missing Tooth Site")
                             if (isClasp) roleDetails.add("Clasp Retainer Tooth")
                             if (isRest) roleDetails.add("Rest Seat Tooth")
-                            Text("Relation: ${roleDetails.joinToString(" • ").ifBlank { "Associated Tooth" }}", fontSize = 11.sp, color = Color.White)
+                            Text("Relation: ${roleDetails.joinToString(" • ").ifBlank { "Associated Tooth" }}", fontSize = 11.sp, color = LocalAppColors.current.text)
                         }
                     }
                 }
@@ -253,7 +253,7 @@ fun ToothInspectorSheet(
                 text = "Clinical Charting (Findings & Conditions)",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextSecondary
+                color = LocalAppColors.current.textMuted
             )
 
             Row(
@@ -288,21 +288,21 @@ fun ToothInspectorSheet(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // CLINICAL PROCEDURES LIST
             Text(
                 text = "Clinical History & Active Procedures (${toothReps.size})",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextSecondary
+                color = LocalAppColors.current.textMuted
             )
 
             if (toothReps.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(0.02f),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.06f)),
+                    color = LocalAppColors.current.surfaceAlt,
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -353,7 +353,7 @@ fun ToothInspectorSheet(
                                             text = getLocalizedProcedureName(rep.procedureType, L),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = LocalAppColors.current.text
                                         )
                                     }
 
@@ -513,7 +513,7 @@ fun CariesChartingSheet(
                 "Chart Caries Finding — Tooth #$toothNumber",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = LocalAppColors.current.text
             )
 
             Text("Select Affected Surface(s):", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
@@ -589,7 +589,7 @@ fun ExistingRestoChartingSheet(
                 "Chart Existing Restoration — Tooth #$toothNumber",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = LocalAppColors.current.text
             )
 
             ExposedDropdownMenuBox(
@@ -606,17 +606,17 @@ fun ExistingRestoChartingSheet(
                         .menuAnchor()
                         .fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = Cyan,
-                        unfocusedBorderColor = Layer3
+                        focusedTextColor = LocalAppColors.current.text,
+                        unfocusedTextColor = LocalAppColors.current.text,
+                        focusedBorderColor = LocalAppColors.current.primary,
+                        unfocusedBorderColor = LocalAppColors.current.outline
                     )
                 )
 
                 ExposedDropdownMenu(
                     expanded = materialExpanded,
                     onDismissRequest = { materialExpanded = false },
-                    modifier = Modifier.background(Layer1)
+                    modifier = Modifier.background(LocalAppColors.current.surfaceAlt)
                 ) {
                     FillingMaterial.entries.forEach { mat ->
                         DropdownMenuItem(
@@ -682,8 +682,8 @@ fun MarkMissingDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Mark Tooth #$toothNumber as Missing?", fontWeight = FontWeight.Bold, color = Color.White) },
-        text = { Text("This will record Tooth #$toothNumber as a missing condition in the clinical chart.", color = TextSecondary) },
+        title = { Text("Mark Tooth #$toothNumber as Missing?", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text) },
+        text = { Text("This will record Tooth #$toothNumber as a missing condition in the clinical chart.", color = LocalAppColors.current.textMuted) },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()
@@ -694,9 +694,9 @@ fun MarkMissingDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = LocalAppColors.current.textMuted)
             }
         },
-        containerColor = Layer1
+        containerColor = LocalAppColors.current.surface
     )
 }

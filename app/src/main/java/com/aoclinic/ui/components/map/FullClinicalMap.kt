@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -143,20 +144,20 @@ fun FullClinicalMap(
 
         // Center Separator & Bridge/Arch Active Indicators
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Edge2.copy(0.4f), Color.Transparent))))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.outline.copy(0.4f), Color.Transparent))))
             
             if (overlays.bridgeSpans.isNotEmpty() || overlays.rpdArchs.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.9f),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Cyan.copy(0.3f))
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.primary.copy(0.3f))
                 ) {
                     val count = overlays.bridgeSpans.size + overlays.rpdArchs.size
                     Text(
                         text = "🔗 $count Multi-Unit / Arch Spans Active",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         fontSize = 9.sp,
-                        color = Cyan
+                        color = LocalAppColors.current.primary
                     )
                 }
             }

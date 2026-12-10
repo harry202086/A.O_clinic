@@ -384,8 +384,8 @@ fun WalkinArrivalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Layer1,
-        title = { Text("تسجيل وصول مفاجئ (Walk-in)", color = Color.White, fontWeight = FontWeight.Bold) },
+        containerColor = LocalAppColors.current.surface,
+        title = { Text("تسجيل وصول مفاجئ (Walk-in)", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.fillMaxWidth().height(350.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SmartTextField(
