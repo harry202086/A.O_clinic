@@ -33,6 +33,7 @@ import com.aoclinic.domain.RecordStatus
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.ui.screens.PatientProfileUiEvent
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.screens.procedure.ScheduleNextAppointmentDialog
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -659,7 +660,7 @@ fun PatientHeroCard(
                         .background(Brush.linearGradient(listOf(AOColors.AccentBlue, AOColors.AccentPurple)))
                         .padding(2.dp)
                         .clip(ShapeAvatar)
-                        .background(GlassDesign.BackgroundColor),
+                        .background(LocalAppColors.current.surfaceAlt),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

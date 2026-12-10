@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientEntity
@@ -192,7 +193,7 @@ fun DashboardScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .background(GlassDesign.BackgroundColor.copy(alpha = 0.95f))
+                        .background(LocalAppColors.current.background.copy(alpha = 0.95f))
                         .padding(vertical = 8.dp)
                 ) {
                     SmartTextField(

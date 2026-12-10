@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
 import com.aoclinic.ui.components.*
@@ -227,7 +228,7 @@ fun ChartScreen(
             ModalBottomSheet(
                 onDismissRequest = { showTypeSheet = false },
                 sheetState = typeSheetState,
-                containerColor = GlassDesign.BackgroundColor,
+                containerColor = LocalAppColors.current.surface,
                 dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
             ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
@@ -274,7 +275,7 @@ fun ChartScreen(
             ModalBottomSheet(
                 onDismissRequest = { showProcedurePicker = false },
                 sheetState = pickerSheetState,
-                containerColor = GlassDesign.BackgroundColor,
+                containerColor = LocalAppColors.current.surface,
                 dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }
             ) {
                 Column(

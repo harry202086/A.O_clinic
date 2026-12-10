@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.VisitEntity
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
@@ -342,7 +343,7 @@ fun ClinicalTab(
     if (showVisitDialog) {
         AlertDialog(
             onDismissRequest = { showVisitDialog = false },
-            containerColor = GlassDesign.BackgroundColor,
+            containerColor = LocalAppColors.current.surface,
             title = { Text(if (LocalStrings.current == ArabicStrings) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = Color.White) },
             text = { Text(if (LocalStrings.current == ArabicStrings) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = TextSecondary) },
             confirmButton = {
@@ -420,7 +421,7 @@ fun ClinicalTab(
 
         ModalBottomSheet(
             onDismissRequest = { chartSymptomsSheetOpen = false },
-            containerColor = GlassDesign.BackgroundColor,
+            containerColor = LocalAppColors.current.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             tonalElevation = 0.dp
         ) {
@@ -479,7 +480,7 @@ fun ClinicalTab(
 
         ModalBottomSheet(
             onDismissRequest = { chartProcPickerOpen = false },
-            containerColor = GlassDesign.BackgroundColor,
+            containerColor = LocalAppColors.current.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             tonalElevation = 0.dp
         ) {
@@ -558,7 +559,7 @@ fun ClinicalTab(
 
         ModalBottomSheet(
             onDismissRequest = { chartComplaintSheetOpen = false },
-            containerColor = GlassDesign.BackgroundColor,
+            containerColor = LocalAppColors.current.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
