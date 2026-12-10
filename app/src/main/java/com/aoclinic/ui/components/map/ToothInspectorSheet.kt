@@ -318,7 +318,7 @@ fun ToothInspectorSheet(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = GlassDesign.SurfaceColor,
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.08f)),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -358,13 +358,13 @@ fun ToothInspectorSheet(
                                     }
 
                                     if (rep.surfaces.isNotEmpty()) {
-                                        Text("Surfaces: ${rep.surfaces.joinToString(", ")}", fontSize = 11.sp, color = Cyan)
+                                        Text("Surfaces: ${rep.surfaces.joinToString(", ")}", fontSize = 11.sp, color = LocalAppColors.current.primary)
                                     }
                                     if (rep.rootCanals.isNotEmpty()) {
                                         val totalCanals = rep.rootCanals.sumOf { it.canals.size }
-                                        Text("Root Canals: ${rep.rootCanals.size} Roots • $totalCanals Canals", fontSize = 11.sp, color = TextSecondary)
+                                        Text("Root Canals: ${rep.rootCanals.size} Roots • $totalCanals Canals", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                     }
-                                    rep.material?.let { Text("Material: $it", fontSize = 11.sp, color = TextSecondary) }
+                                    rep.material?.let { Text("Material: $it", fontSize = 11.sp, color = LocalAppColors.current.textMuted) }
 
                                     Text(
                                         text = df.format(Date(rep.creationTimestamp)),
@@ -516,7 +516,7 @@ fun CariesChartingSheet(
                 color = LocalAppColors.current.text
             )
 
-            Text("Select Affected Surface(s):", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text("Select Affected Surface(s):", fontSize = 12.sp, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -630,7 +630,7 @@ fun ExistingRestoChartingSheet(
                 }
             }
 
-            Text("Select Restored Surface(s):", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text("Select Restored Surface(s):", fontSize = 12.sp, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

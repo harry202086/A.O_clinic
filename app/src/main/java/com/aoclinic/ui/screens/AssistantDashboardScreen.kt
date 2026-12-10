@@ -436,8 +436,8 @@ fun WalkinArrivalDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text(patient.name, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text(patient.phone, fontSize = 12.sp, color = TextSecondary)
+                                        Text(patient.name, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                        Text(patient.phone, fontSize = 12.sp, color = LocalAppColors.current.textMuted)
                                     }
                                     Button(
                                         onClick = {
@@ -460,7 +460,7 @@ fun WalkinArrivalDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = TextSecondary)
+                Text("إلغاء", color = LocalAppColors.current.textMuted)
             }
         }
     )

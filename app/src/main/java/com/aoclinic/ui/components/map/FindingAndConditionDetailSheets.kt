@@ -92,7 +92,7 @@ fun FindingDetailSheet(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = GlassDesign.SurfaceColor,
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.1f))
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -104,13 +104,13 @@ fun FindingDetailSheet(
                     Text(
                         text = "Recorded: ${df.format(Date(representation.creationTimestamp))}",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
 
             // Surfaces Selection
-            Text("Affected Surfaces:", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text("Affected Surfaces:", fontSize = 12.sp, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,7 +128,7 @@ fun FindingDetailSheet(
                             selectedContainerColor = Gold,
                             selectedLabelColor = Color.Black,
                             containerColor = GlassDesign.SurfaceColor,
-                            labelColor = Color.White
+                            labelColor = LocalAppColors.current.text
                         )
                     )
                 }
@@ -152,11 +152,11 @@ fun FindingDetailSheet(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary)
                 ) {
-                    Icon(Icons.Rounded.Add, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Procedure", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Add Procedure", color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 Button(
@@ -246,7 +246,7 @@ fun ConditionDetailSheet(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = GlassDesign.SurfaceColor,
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(0.1f))
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -256,12 +256,12 @@ fun ConditionDetailSheet(
                         color = ToothFilling
                     )
                     representation.material?.let {
-                        Text("Material: $it", fontSize = 11.sp, color = TextSecondary)
+                        Text("Material: $it", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                     }
                     Text(
                         text = "Recorded: ${df.format(Date(representation.creationTimestamp))}",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -305,7 +305,7 @@ fun ConditionDetailSheet(
                     }
                 }
 
-                Text("Restored Surface(s):", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                Text("Restored Surface(s):", fontSize = 12.sp, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,7 +323,7 @@ fun ConditionDetailSheet(
                                 selectedContainerColor = ToothFilling,
                                 selectedLabelColor = Color.Black,
                                 containerColor = GlassDesign.SurfaceColor,
-                                labelColor = Color.White
+                                labelColor = LocalAppColors.current.text
                             )
                         )
                     }
@@ -348,11 +348,11 @@ fun ConditionDetailSheet(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary)
                 ) {
-                    Icon(Icons.Rounded.Add, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Procedure", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Add Procedure", color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 Button(
