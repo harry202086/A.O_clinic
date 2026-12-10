@@ -334,7 +334,7 @@ class MainActivity : FragmentActivity() {
 
                                     val appColors = LocalAppColors.current
                                     val barColor = if (isConverted) appColors.background else Ink
-                                    val navBarColor = if (isConverted) (if (showBottomBar) appColors.surface else appColors.background) else Ink
+                                    val navBarColor = if (showBottomBar) appColors.surface else barColor
 
                                     val view = LocalView.current
                                     SideEffect {

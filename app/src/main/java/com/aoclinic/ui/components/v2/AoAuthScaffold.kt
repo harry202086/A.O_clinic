@@ -43,7 +43,7 @@ fun AoAuthScaffold(
     val colors = LocalAppColors.current
     val strings = LocalStrings.current
     val overlap = 56.dp
-    SystemBarIcons(lightIcons = true)
+    SystemBarIcons(barColor = colors.background, navBarColor = colors.background)
 
     Box(modifier = modifier.fillMaxSize().background(colors.background)) {
         Column(
