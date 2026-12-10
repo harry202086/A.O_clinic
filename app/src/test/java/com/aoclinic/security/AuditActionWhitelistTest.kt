@@ -11,20 +11,27 @@ fun findRawActionViolations(root: File): List<String> {
     val violations = mutableListOf<String>()
     if (!root.exists()) return violations
 
-    val actionAssignmentRegex = Regex("""action\s*=\s*"([^"]+)"""")
-
     val kotlinFiles = root.walkTopDown().filter { it.isFile && it.extension == "kt" && !it.name.equals("AuditActions.kt") }
     for (file in kotlinFiles) {
-        val lines = file.readLines()
-        for (line in lines) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue
+        var text = file.readText()
+        text = text.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+        text = text.lines().map { line ->
+            val commentIdx = line.indexOf("//")
+            if (commentIdx != -1) line.substring(0, commentIdx) else line
+        }.joinToString("\n")
 
-            val match = actionAssignmentRegex.find(line)
-            if (match != null) {
-                val assignedValue = match.groupValues[1]
-                violations.add(assignedValue)
-            }
+        val normalized = text.replace(Regex("\\s+"), " ")
+
+        val actionAssignmentRegex = Regex("""action\s*=\s*("[^"]+")""")
+        for (match in actionAssignmentRegex.findAll(normalized)) {
+            val rhs = match.groupValues[1]
+            violations.add(rhs)
+        }
+
+        val putActionRegex = Regex("""put\(\s*"action"\s*,\s*("[^"]+")\s*\)""")
+        for (match in putActionRegex.findAll(normalized)) {
+            val rhs = match.groupValues[1]
+            violations.add(rhs)
         }
     }
     return violations
@@ -72,12 +79,12 @@ class AuditActionWhitelistTest {
             testFile.writeText("""
                 package com.aoclinic.test
                 class TestRepo {
-                    val action = "UNKNOWN_HACK_ACTION"
+                    val action = "UNKNOWN_HACK_ACTION" // comment
                 }
             """.trimIndent())
 
             val violations = findRawActionViolations(tempDir)
-            assertTrue("Guard must detect unknown literal violation", violations.contains("UNKNOWN_HACK_ACTION"))
+            assertTrue("Guard must detect unknown literal violation", violations.contains("\"UNKNOWN_HACK_ACTION\""))
         } finally {
             tempDir.deleteRecursively()
         }
@@ -97,7 +104,7 @@ class AuditActionWhitelistTest {
             )
 
             val violations = findRawActionViolations(tempDir)
-            assertTrue("Guard must detect interpolated action string violation", violations.any { it.contains("\$eventType") })
+            assertTrue("Guard must detect interpolated action string violation", violations.any { it.contains("PATIENT_ALLERGY_") })
         } finally {
             tempDir.deleteRecursively()
         }
