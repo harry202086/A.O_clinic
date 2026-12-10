@@ -1169,7 +1169,7 @@ fun EncounterDetailsBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         tonalElevation = 0.dp,
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.1f)) }

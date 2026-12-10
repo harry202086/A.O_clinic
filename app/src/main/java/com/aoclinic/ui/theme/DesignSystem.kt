@@ -36,7 +36,6 @@ import androidx.compose.material.ripple.rememberRipple
  */
 
 object GlassDesign {
-    val BackgroundColor = Color(0xFF0F172A)
     val SurfaceColor = Color(0x12FFFFFF)
     val SurfaceColorLight = Color(0x0DFFFFFF)
     val PrimaryGlow = PrimaryBlue.copy(alpha = 0.08f)
