@@ -312,6 +312,7 @@ service cloud.firestore {
         request.resource.data.deviceName is string &&
         request.resource.data.version is int &&
         request.resource.data.action in [
+          'PATIENT_VIEWED',
           'ACTIVATE_PROCEDURE', 'COMPLETE_PROCEDURE', 'CANCEL_PROCEDURE', 'REACTIVATE_PROCEDURE',
           'SAVE_PROCEDURE',
           'SOFT_DELETE_VISIT', 'CHARTED_FINDING', 'CHARTED_CONDITION',

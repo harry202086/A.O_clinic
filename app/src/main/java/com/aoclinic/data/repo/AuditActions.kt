@@ -9,6 +9,7 @@ object AuditActions {
     const val SOFT_DELETE_VISIT = "SOFT_DELETE_VISIT"
     const val CHARTED_FINDING = "CHARTED_FINDING"
     const val CHARTED_CONDITION = "CHARTED_CONDITION"
+    const val PATIENT_VIEWED = "PATIENT_VIEWED"
 
     const val LAB_ORDER_CREATED = "LAB_ORDER_CREATED"
     const val LAB_ORDER_EDITED = "LAB_ORDER_EDITED"
@@ -87,6 +88,7 @@ object AuditActions {
     const val DELETE_MEDIA = "DELETE_MEDIA"
 
     val ALL_ACTIONS = setOf(
+        PATIENT_VIEWED,
         ACTIVATE_PROCEDURE,
         COMPLETE_PROCEDURE,
         CANCEL_PROCEDURE,

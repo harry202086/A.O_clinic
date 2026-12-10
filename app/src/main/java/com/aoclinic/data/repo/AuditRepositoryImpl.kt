@@ -42,6 +42,7 @@ class AuditRepositoryImpl @Inject constructor(
         oldValue: String?,
         newValue: String?
     ) {
+        require(action in AuditActions.ALL_ACTIONS) { "Unknown audit action: $action" }
         val session = sessionManager.session.value
         val user = authManager.userProfile.value
         val clinicId = getActiveClinicId()
