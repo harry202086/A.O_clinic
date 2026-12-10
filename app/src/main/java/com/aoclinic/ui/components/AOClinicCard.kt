@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +30,7 @@ fun AOClinicCard(
             .background(containerColor)
             .then(
                 if (borderBrush != null) Modifier.border(1.dp, borderBrush, ShapeCard)
-                else Modifier.border(1.dp, Edge, ShapeCard)
+                else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, ShapeCard)
             )
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier

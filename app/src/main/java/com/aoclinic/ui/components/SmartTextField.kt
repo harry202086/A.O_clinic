@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.VisualTransformation
 import com.aoclinic.ui.theme.GlassDesign
 import com.aoclinic.ui.theme.PrimaryBlue
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,14 +36,14 @@ fun SmartTextField(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = Color(0x0AFFFFFF),
-        border = BorderStroke(0.5.dp, Color.White.copy(0.1f))
+        color = LocalAppColors.current.surfaceAlt,
+        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
     ) {
         TextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(label, color = Color.White.copy(0.6f)) },
+            label = { Text(label, color = LocalAppColors.current.textMuted) },
             minLines = minLines,
             enabled = enabled,
             readOnly = readOnly,
@@ -54,9 +55,9 @@ fun SmartTextField(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
                 disabledContainerColor = Color.Transparent,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                disabledTextColor = Color.White.copy(0.7f),
+                focusedTextColor = LocalAppColors.current.text,
+                unfocusedTextColor = LocalAppColors.current.text,
+                disabledTextColor = LocalAppColors.current.textMuted,
                 cursorColor = PrimaryBlue,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,

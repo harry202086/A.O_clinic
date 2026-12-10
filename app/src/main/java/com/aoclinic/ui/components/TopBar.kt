@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun MainTopBar(
@@ -39,13 +40,13 @@ fun MainTopBar(
                 Text(
                     text = date,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontSize = 10.sp
                 )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary,
+                    color = LocalAppColors.current.text,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -100,13 +101,13 @@ fun DetailTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = TextPrimary)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = LocalAppColors.current.text)
             }
             
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
+                color = LocalAppColors.current.text,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
             )
 

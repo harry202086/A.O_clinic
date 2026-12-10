@@ -101,7 +101,7 @@ fun AOClinicRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     containerColor: Color = GlassDesign.SurfaceColorLight,
-    border: BorderStroke? = BorderStroke(0.5.dp, Color.White.copy(0.05f)),
+    border: BorderStroke? = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
     content: @Composable RowScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(GlassDesign.RowCornerRadius)
@@ -148,7 +148,7 @@ fun AOClinicText(
     style: TextStyle = LocalTextStyle.current,
     maxLines: Int = Int.MAX_VALUE
 ) {
-    val finalColor = color ?: if (isTitle) Color.White else (if (style.color != Color.Unspecified) style.color else Color(0xFFA5C9FF))
+    val finalColor = color ?: if (isTitle) LocalAppColors.current.text else (if (style.color != Color.Unspecified) style.color else Color(0xFFA5C9FF))
     val finalFontWeight = fontWeight ?: if (isTitle) FontWeight.Bold else style.fontWeight ?: FontWeight.Normal
     val finalSize = fontSize?.sp ?: if (isTitle) 18.sp else if (style.fontSize != TextUnit.Unspecified) style.fontSize else 14.sp
     
