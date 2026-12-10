@@ -41,7 +41,6 @@ object Routes {
     const val EXPENSES = "expenses"
     const val WALLET_STATEMENT = "wallet_statement"
     const val PATIENT_FINANCE_FULL = "patient_finance_full"
-    const val PATIENT_HISTORY = "patient_history"
     const val AUDIT_LOGS = "audit_logs"
     const val PRICE_LIST = "price_list"
     const val DEBT_DETAILS = "debt_details"

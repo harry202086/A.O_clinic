@@ -309,25 +309,6 @@ fun AppNavGraph(
         }
 
         composable(
-            route = "${Routes.PATIENT_HISTORY}/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
-            PatientHistoryScreen(
-                patientId = patientId, 
-                onBack = { navController.popBackStack() },
-                onOpenProcedure = { visitId, tooth, type ->
-                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId))
-                },
-                onOpenLab = { pid -> navController.navigate("${Routes.LAB_ORDERS}?patientId=$pid") },
-                onOpenFinance = { pid -> navController.navigate("${Routes.WALLET_STATEMENT}/$pid") },
-                onOpenAppointment = { navController.navigate(Routes.APPOINTMENT_HUB) },
-                drawerState = drawerState,
-                onMenu = { /* No-op in this context */ }
-            )
-        }
-
-        composable(
             route = "${Routes.PATIENT_FINANCE_FULL}/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.StringType })
         ) { backStackEntry ->
