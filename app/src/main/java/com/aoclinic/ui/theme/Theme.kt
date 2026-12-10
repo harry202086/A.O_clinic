@@ -68,17 +68,17 @@ fun AOClinicTheme(
     val strings = if (isArabic) ArabicStrings else EnglishStrings
     GlobalStrings = strings
     val view = LocalView.current
+    val barColor = if (isDark) Ink else Color(0xFFF2F7F7)
     if (!view.isInEditMode) {
         SideEffect {
             val window = view.context.findActivity()?.window
             window?.let {
-                val barColor = if (isDark) Ink.toArgb() else Color(0xFFF2F7F7).toArgb()
-                it.statusBarColor = barColor
-                it.navigationBarColor = barColor
+                it.statusBarColor = barColor.toArgb()
+                it.navigationBarColor = barColor.toArgb()
             }
         }
     }
-    SystemBarIcons(lightIcons = isDark)
+    SystemBarIcons(barColor = barColor, navBarColor = barColor)
 
     CompositionLocalProvider(LocalStrings provides strings) {
         MaterialTheme(

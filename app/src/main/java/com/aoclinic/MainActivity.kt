@@ -333,20 +333,18 @@ class MainActivity : FragmentActivity() {
                                     val isConverted = cleanRoute in convertedRoutes
 
                                     val appColors = LocalAppColors.current
+                                    val barColor = if (isConverted) appColors.background else Ink
+                                    val navBarColor = if (isConverted) (if (showBottomBar) appColors.surface else appColors.background) else Ink
+
                                     val view = LocalView.current
                                     SideEffect {
                                         val window = (view.context as? Activity)?.window
                                         window?.let {
-                                            if (isConverted) {
-                                                it.statusBarColor = appColors.background.toArgb()
-                                                it.navigationBarColor = if (showBottomBar) appColors.surface.toArgb() else appColors.background.toArgb()
-                                            } else {
-                                                it.statusBarColor = Ink.toArgb()
-                                                it.navigationBarColor = Ink.toArgb()
-                                            }
+                                            it.statusBarColor = barColor.toArgb()
+                                            it.navigationBarColor = navBarColor.toArgb()
                                         }
                                     }
-                                    SystemBarIcons(lightIcons = isDark)
+                                    SystemBarIcons(barColor = barColor, navBarColor = navBarColor)
 
                                     val strings = LocalStrings.current
                                     val moreStrings = strings.moreV2

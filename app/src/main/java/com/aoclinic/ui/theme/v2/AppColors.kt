@@ -36,9 +36,9 @@ val LightAppColors = AppColors(
 )
 
 val DarkAppColors = AppColors(
-    background   = Color(0xFF0B1514),
-    surface      = Color(0xFF132321),
-    surfaceAlt   = Color(0xFF1B312E),
+    background   = Color(0xFF05090F),
+    surface      = Color(0xFF0F1828),
+    surfaceAlt   = Color(0xFF141F34),
     primary      = Color(0xFF2DD4BF),
     onPrimary    = Color(0xFF042F2A),
     text         = Color(0xFFE6F2F0),
