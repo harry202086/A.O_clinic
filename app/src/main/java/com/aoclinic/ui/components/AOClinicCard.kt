@@ -12,13 +12,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun AOClinicCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     accentColor: Color = Color.Transparent,
-    containerColor: Color = GlassDesign.SurfaceColor,
+    containerColor: Color = LocalAppColors.current.surfaceAlt,
     borderBrush: androidx.compose.ui.graphics.Brush? = null,
     padding: androidx.compose.ui.unit.Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit

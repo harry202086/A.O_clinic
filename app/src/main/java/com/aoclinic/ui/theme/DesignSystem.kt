@@ -148,7 +148,7 @@ fun AOClinicText(
     style: TextStyle = LocalTextStyle.current,
     maxLines: Int = Int.MAX_VALUE
 ) {
-    val finalColor = color ?: if (isTitle) LocalAppColors.current.text else (if (style.color != Color.Unspecified) style.color else Color(0xFFA5C9FF))
+    val finalColor = color ?: if (isTitle) LocalAppColors.current.text else (if (style.color != Color.Unspecified) style.color else LocalAppColors.current.text)
     val finalFontWeight = fontWeight ?: if (isTitle) FontWeight.Bold else style.fontWeight ?: FontWeight.Normal
     val finalSize = fontSize?.sp ?: if (isTitle) 18.sp else if (style.fontSize != TextUnit.Unspecified) style.fontSize else 14.sp
     
@@ -223,8 +223,8 @@ fun AOClinicTextField(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = Color(0x0AFFFFFF),
-        border = BorderStroke(0.5.dp, Color.White.copy(0.1f))
+        color = LocalAppColors.current.surfaceAlt,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         TextField(
             value = value,
