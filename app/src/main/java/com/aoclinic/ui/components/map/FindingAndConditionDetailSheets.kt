@@ -21,6 +21,7 @@ import com.aoclinic.ui.components.AOClinicButton
 import com.aoclinic.ui.components.ButtonVariant
 import com.aoclinic.ui.components.SmartTextField
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -39,7 +40,7 @@ fun FindingDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
     ) {
@@ -193,7 +194,7 @@ fun ConditionDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
     ) {

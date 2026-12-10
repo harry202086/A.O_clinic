@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun FullClinicalMap(
@@ -147,7 +148,7 @@ fun FullClinicalMap(
             if (overlays.bridgeSpans.isNotEmpty() || overlays.rpdArchs.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = GlassDesign.BackgroundColor.copy(alpha = 0.9f),
+                    color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.9f),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Cyan.copy(0.3f))
                 ) {
                     val count = overlays.bridgeSpans.size + overlays.rpdArchs.size

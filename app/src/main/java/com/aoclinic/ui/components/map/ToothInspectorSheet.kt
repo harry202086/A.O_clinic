@@ -29,6 +29,7 @@ import com.aoclinic.ui.components.SmartTextField
 import com.aoclinic.ui.components.StatusBadge
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -125,7 +126,7 @@ fun ToothInspectorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.15f)) }
     ) {
@@ -499,7 +500,7 @@ fun CariesChartingSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
@@ -575,7 +576,7 @@ fun ExistingRestoChartingSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = GlassDesign.BackgroundColor,
+        containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
