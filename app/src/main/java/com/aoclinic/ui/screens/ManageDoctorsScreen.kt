@@ -33,6 +33,7 @@ import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,7 +57,7 @@ fun ManageDoctorsScreen(
     val pendingCount = (invitationsState as? InvitationsUiState.Success)?.invitations?.size ?: 0
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
                 title = "Manage Staff & Invitations",
@@ -64,7 +65,7 @@ fun ManageDoctorsScreen(
                 actions = {
                     if (canManageStaff) {
                         IconButton(onClick = { showAddDialog = true }) {
-                            Icon(Icons.Rounded.PersonAdd, null, tint = Cyan)
+                            Icon(Icons.Rounded.PersonAdd, null, tint = LocalAppColors.current.primary)
                         }
                     }
                 }
@@ -75,12 +76,12 @@ fun ManageDoctorsScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
-                contentColor = Cyan,
-                divider = { HorizontalDivider(color = Edge) },
+                contentColor = LocalAppColors.current.primary,
+                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outline) },
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = Cyan
+                        color = LocalAppColors.current.primary
                     )
                 }
             ) {
@@ -103,7 +104,7 @@ fun ManageDoctorsScreen(
 
             if (isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Cyan)
+                    CircularProgressIndicator(color = LocalAppColors.current.primary)
                 }
             } else {
                 when (selectedTab) {
@@ -153,12 +154,12 @@ fun ManageDoctorsScreen(
                         when (val state = invitationsState) {
                             is InvitationsUiState.Loading -> {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = Cyan)
+                                    CircularProgressIndicator(color = LocalAppColors.current.primary)
                                 }
                             }
                             is InvitationsUiState.Error -> {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Error: ${state.message}", color = Red)
+                                    Text("Error: ${state.message}", color = LocalAppColors.current.danger)
                                 }
                             }
                             is InvitationsUiState.Success -> {
@@ -212,32 +213,32 @@ fun ManageDoctorsScreen(
 
         AlertDialog(
             onDismissRequest = { vm.clearCreatedCredential() },
-            containerColor = Layer1,
+            containerColor = LocalAppColors.current.surface,
             title = {
                 Text(
                     text = "Invitation Credential Created",
                     fontWeight = FontWeight.Bold,
-                    color = Cyan
+                    color = LocalAppColors.current.primary
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Share this invitation credential with the invited staff member. They will need it to join the clinic.",
-                        color = TextSecondary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 13.sp
                     )
 
                     Surface(
-                        color = Layer2,
+                        color = LocalAppColors.current.surfaceAlt,
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Edge),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = payload,
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = Gold,
+                            color = LocalAppColors.current.warning,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
@@ -245,7 +246,7 @@ fun ManageDoctorsScreen(
                     if (copied) {
                         Text(
                             text = "Copied to clipboard!",
-                            color = Green,
+                            color = LocalAppColors.current.success,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -260,11 +261,11 @@ fun ManageDoctorsScreen(
                             copied = true
                         },
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Cyan)
+                        border = BorderStroke(1.dp, LocalAppColors.current.primary)
                     ) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Copy", color = Cyan)
+                        Text("Copy", color = LocalAppColors.current.primary)
                     }
 
                     Button(
@@ -275,18 +276,18 @@ fun ManageDoctorsScreen(
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Share Invitation Credential"))
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = LocalAppColors.current.background),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Share, contentDescription = null, tint = LocalAppColors.current.background, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Share", color = Ink, fontWeight = FontWeight.Bold)
+                        Text("Share", color = LocalAppColors.current.background, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.clearCreatedCredential() }) {
-                    Text("Done", color = TextSecondary)
+                    Text("Done", color = LocalAppColors.current.textMuted)
                 }
             }
         )
@@ -295,7 +296,7 @@ fun ManageDoctorsScreen(
 
 @Composable
 fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -309,7 +310,7 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
             ) {
                 Text(
                     text = staff.name.ifBlank { staff.email }.take(1).uppercase(),
-                    color = Color.White,
+                    color = LocalAppColors.current.text,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp
                 )
@@ -322,7 +323,7 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
                     text = staff.name.ifBlank { staff.email },
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -344,7 +345,7 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
 
             if (canManage) {
                 IconButton(onClick = onUnlink) {
-                    Icon(Icons.Rounded.PersonRemove, null, tint = Red.copy(0.6f), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.PersonRemove, null, tint = LocalAppColors.current.danger.copy(0.6f), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -354,7 +355,7 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
 @Composable
 fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -363,10 +364,10 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
                 modifier = Modifier
                     .size(52.dp)
                     .clip(ShapeAvatar)
-                    .background(Gold.copy(0.15f)),
+                    .background(LocalAppColors.current.warning.copy(0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Mail, null, tint = Gold, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Mail, null, tint = LocalAppColors.current.warning, modifier = Modifier.size(24.dp))
             }
 
             Spacer(Modifier.width(16.dp))
@@ -376,7 +377,7 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
                     text = invitation.targetEmailNormalized,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,7 +389,7 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
                             text = invitation.role,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Gold,
+                            color = LocalAppColors.current.warning,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp
                         )
@@ -396,7 +397,7 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
                     Text(
                         text = "Expires: ${df.format(Date(invitation.expiresAt))}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 11.sp
                     )
                 }
@@ -416,8 +417,8 @@ fun AddStaffDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Layer1,
-        title = { Text("Invite Staff Member", color = TextPrimary) },
+        containerColor = LocalAppColors.current.surface,
+        title = { Text("Invite Staff Member", color = LocalAppColors.current.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 AOClinicTextField(
@@ -426,7 +427,7 @@ fun AddStaffDialog(
                     label = "Staff Email"
                 )
 
-                Text("Select Role", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Text("Select Role", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(UserRole.SPECIALIST, UserRole.ASSISTANT).forEach { role ->
                         FilterChip(
@@ -435,7 +436,7 @@ fun AddStaffDialog(
                             label = { Text(role.name) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Cyan,
-                                selectedLabelColor = Ink
+                                selectedLabelColor = LocalAppColors.current.background
                             )
                         )
                     }
@@ -444,7 +445,7 @@ fun AddStaffDialog(
                 if (uiState.statusMessage != null) {
                     Text(
                         uiState.statusMessage,
-                        color = if (uiState.isError) Red else Green,
+                        color = if (uiState.isError) LocalAppColors.current.danger else LocalAppColors.current.success,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -457,15 +458,15 @@ fun AddStaffDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan)
             ) {
                 if (uiState.isLoading) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = LocalAppColors.current.background, strokeWidth = 2.dp)
                 } else {
-                    Text("Send Invite", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("Send Invite", color = LocalAppColors.current.background, fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = LocalAppColors.current.textMuted)
             }
         }
     )

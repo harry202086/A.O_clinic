@@ -24,6 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.ExpenseEntity
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -46,7 +47,7 @@ fun ExpensesScreen(
     var showAddSheet by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             val context = LocalContext.current
             val reportExportManager = remember {
@@ -84,7 +85,7 @@ fun ExpensesScreen(
                             }
                         }
                     ) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Expense Report PDF", tint = Color.White)
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Expense Report PDF", tint = LocalAppColors.current.text)
                     }
                 }
             )
@@ -169,14 +170,14 @@ fun MonthSelector(
             newDate.add(Calendar.MONTH, -1)
             onMonthChange(newDate)
         }) {
-            Icon(Icons.Rounded.ChevronLeft, null, tint = Cyan)
+            Icon(Icons.Rounded.ChevronLeft, null, tint = LocalAppColors.current.primary)
         }
         
         Text(
             text = df.format(selectedMonth.time),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary,
+            color = LocalAppColors.current.text,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -185,7 +186,7 @@ fun MonthSelector(
             newDate.add(Calendar.MONTH, 1)
             onMonthChange(newDate)
         }) {
-            Icon(Icons.Rounded.ChevronRight, null, tint = Cyan)
+            Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.primary)
         }
     }
 }
@@ -194,7 +195,7 @@ fun MonthSelector(
 fun TotalExpensesCard(expenses: List<ExpenseEntity>) {
     val total = expenses.sumOf { it.amount }
     
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -204,13 +205,13 @@ fun TotalExpensesCard(expenses: List<ExpenseEntity>) {
                 style = MonoStyle.copy(
                     fontSize = 34.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Red
+                    color = LocalAppColors.current.danger
                 )
             )
             Text(
                 text = "TOTAL EXPENSES · EGP",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 modifier = Modifier.padding(top = 4.dp)
             )
             
@@ -218,7 +219,7 @@ fun TotalExpensesCard(expenses: List<ExpenseEntity>) {
             Text(
                 text = "vs last month: -5%", // Simplified
                 style = MaterialTheme.typography.labelSmall,
-                color = Green,
+                color = LocalAppColors.current.success,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -248,7 +249,7 @@ fun ExpenseCategoryHeader(category: String, total: Double) {
         
         Text(
             text = "${total.toInt()} EGP",
-            style = MonoStyle.copy(fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            style = MonoStyle.copy(fontSize = 12.sp, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
         )
     }
 }
@@ -258,7 +259,7 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
     val df = remember { SimpleDateFormat("dd MMM", Locale.ENGLISH) }
     var showConfirmDelete by remember { mutableStateOf(false) }
 
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -267,7 +268,7 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Layer2),
+                    .background(LocalAppColors.current.surfaceAlt),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -278,7 +279,7 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
                         else -> Icons.AutoMirrored.Rounded.ReceiptLong
                     },
                     contentDescription = null,
-                    tint = TextSecondary,
+                    tint = LocalAppColors.current.textMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -290,11 +291,11 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
                     text = expense.description.ifBlank { expense.category },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 Text(
                     text = df.format(Date(expense.date)),
-                    style = MonoStyle.copy(fontSize = 10.sp, color = TextSecondary)
+                    style = MonoStyle.copy(fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                 )
             }
 
@@ -302,11 +303,11 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
                 MoneyText(
                     amount = expense.amount,
                     colorBySign = false,
-                    style = MonoStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Red)
+                    style = MonoStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger)
                 )
                 
                 IconButton(onClick = { showConfirmDelete = true }) {
-                    Icon(Icons.Rounded.DeleteOutline, null, tint = Red.copy(0.5f), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.DeleteOutline, null, tint = LocalAppColors.current.danger.copy(0.5f), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -322,7 +323,7 @@ fun ExpenseRow(expense: ExpenseEntity, onDelete: () -> Unit) {
                     onDelete()
                     showConfirmDelete = false
                 }) {
-                    Text("Delete", color = Red)
+                    Text("Delete", color = LocalAppColors.current.danger)
                 }
             },
             dismissButton = {
@@ -349,7 +350,7 @@ fun AddExpenseSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Layer1
+        containerColor = LocalAppColors.current.surface
     ) {
         Column(
             modifier = Modifier
@@ -361,7 +362,7 @@ fun AddExpenseSheet(
             Text(
                 "Add Expense",
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
+                color = LocalAppColors.current.text,
                 fontWeight = FontWeight.Black
             )
 
@@ -373,21 +374,21 @@ fun AddExpenseSheet(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Category", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Text("Category", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(categories) { cat ->
                         val isSelected = category == cat
                         Surface(
                             onClick = { category = cat },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) PurpleDim else Layer2,
+                            color = if (isSelected) PurpleDim else LocalAppColors.current.surfaceAlt,
                             border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, Purple) else null
                         ) {
                             Text(
                                 text = cat,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) Purple else TextPrimary
+                                color = if (isSelected) Purple else LocalAppColors.current.text
                             )
                         }
                     }
