@@ -34,6 +34,7 @@ import com.aoclinic.ui.components.StatusBadge
 import com.aoclinic.ui.theme.*
 import com.aoclinic.domain.LabPrescriptionSerializer
 import com.aoclinic.domain.LabPrescriptionSnapshot
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.text.SimpleDateFormat
@@ -90,8 +91,8 @@ fun LabOrderCreateSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Ink,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Edge) }
+        containerColor = LocalAppColors.current.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
     ) {
         Column(
             modifier = Modifier
@@ -109,10 +110,10 @@ fun LabOrderCreateSheet(
                     text = "🧪 طلب معمل جديد (New Lab Order)",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = LocalAppColors.current.text
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, null, tint = TextSecondary)
+                    Icon(Icons.Rounded.Close, null, tint = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -122,7 +123,7 @@ fun LabOrderCreateSheet(
             ) {
                 // STEP 1: PATIENT SELECTION
                 item {
-                    Text("1. اختر المريض (Patient)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Text("1. اختر المريض (Patient)", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = selectedPatient?.name ?: patientSearchQuery,
@@ -134,7 +135,7 @@ fun LabOrderCreateSheet(
                         modifier = Modifier.fillMaxWidth(),
                         trailingIcon = {
                             IconButton(onClick = { showPatientDropdown = !showPatientDropdown }) {
-                                Icon(Icons.Rounded.ArrowDropDown, null, tint = Cyan)
+                                Icon(Icons.Rounded.ArrowDropDown, null, tint = LocalAppColors.current.primary)
                             }
                         },
                         shape = RoundedCornerShape(12.dp)
@@ -145,9 +146,9 @@ fun LabOrderCreateSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 160.dp),
-                            color = Layer1,
+                            color = LocalAppColors.current.surfaceAlt,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Edge)
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             LazyColumn {
                                 items(filteredPatients) { p ->
@@ -162,7 +163,7 @@ fun LabOrderCreateSheet(
                                             }
                                             .padding(12.dp)
                                     ) {
-                                        Text(p.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(p.name, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -172,20 +173,20 @@ fun LabOrderCreateSheet(
 
                 // STEP 2: PROCEDURE SELECTION
                 item {
-                    Text("2. اختر الإجراء الطبي المرتبط (Linked Procedure)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Text("2. اختر الإجراء الطبي المرتبط (Linked Procedure)", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
 
                     if (selectedPatientId.isBlank()) {
-                        Text("يرجى اختيار مريض أولاً لرؤية الإجراءات المتاحة.", color = TextTertiary, fontSize = 12.sp)
+                        Text("يرجى اختيار مريض أولاً لرؤية الإجراءات المتاحة.", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     } else if (proceduresState.isEmpty()) {
                         Surface(
-                            color = Red.copy(0.1f),
+                            color = LocalAppColors.current.danger.copy(0.1f),
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Red.copy(0.3f))
+                            border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(0.3f))
                         ) {
                             Text(
                                 "⚠️ لا توجد إجراءات طبية مسجلة لهذا المريض. يلزم إنشاء إجراء طبي من شاشة الإجراءات قبل إنشاء طلب معمل.",
-                                color = Red,
+                                color = LocalAppColors.current.danger,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(12.dp)
                             )
@@ -196,9 +197,9 @@ fun LabOrderCreateSheet(
                                 val isSelected = proc.id == selectedProcedureId
                                 Surface(
                                     onClick = { selectedProcedureId = proc.id },
-                                    color = if (isSelected) Cyan.copy(0.15f) else Layer1,
+                                    color = if (isSelected) LocalAppColors.current.primary.copy(0.15f) else LocalAppColors.current.surfaceAlt,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, if (isSelected) Cyan else Edge)
+                                    border = BorderStroke(1.dp, if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.outline)
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -211,17 +212,17 @@ fun LabOrderCreateSheet(
                                             Text(
                                                 proc.procedureType.name.replace("_", " "),
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSelected) Cyan else Color.White,
+                                                color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.text,
                                                 fontSize = 13.sp
                                             )
                                             Text(
                                                 "السن: #${proc.toothNumber} • ${df.format(Date(proc.updatedAt))}",
-                                                color = TextSecondary,
+                                                color = LocalAppColors.current.textMuted,
                                                 fontSize = 11.sp
                                             )
                                         }
                                         if (isSelected) {
-                                            Icon(Icons.Rounded.CheckCircle, null, tint = Cyan, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Rounded.CheckCircle, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -232,7 +233,7 @@ fun LabOrderCreateSheet(
 
                 // STEP 3: ORDER DETAILS
                 item {
-                    Text("3. بيانات طلب المعمل (Lab Details)", style = MaterialTheme.typography.labelMedium, color = Cyan, fontWeight = FontWeight.Bold)
+                    Text("3. بيانات طلب المعمل (Lab Details)", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,9 +305,9 @@ fun LabOrderCreateSheet(
                                     cal.get(Calendar.DAY_OF_MONTH)
                                 ).show()
                             },
-                            color = Layer1,
+                            color = LocalAppColors.current.surfaceAlt,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Edge)
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -315,8 +316,8 @@ fun LabOrderCreateSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("تاريخ الاستلام المتوقع:", color = TextSecondary, fontSize = 13.sp)
-                                Text(df.format(Date(expectedDateMs)), color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("تاريخ الاستلام المتوقع:", color = LocalAppColors.current.textMuted, fontSize = 13.sp)
+                                Text(df.format(Date(expectedDateMs)), color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                     }
@@ -341,7 +342,7 @@ fun LabOrderCreateSheet(
                 enabled = selectedPatientId.isNotBlank() && selectedProcedureId.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = Color.Black)
             ) {
                 Icon(Icons.Rounded.Save, null)
                 Spacer(Modifier.width(8.dp))
