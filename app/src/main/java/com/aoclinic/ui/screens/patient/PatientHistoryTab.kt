@@ -23,6 +23,7 @@ import com.aoclinic.domain.TimelineEntry
 import com.aoclinic.system.AOFormatter
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun PatientHistoryTabShared(
@@ -33,14 +34,15 @@ fun PatientHistoryTabShared(
     onOpenAppointment: () -> Unit = {}
 ) {
     val L = LocalStrings.current
+    val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (timelineList.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.History, null, modifier = Modifier.size(64.dp), tint = Color.Gray.copy(alpha = 0.3f))
+                    Icon(Icons.Rounded.History, null, modifier = Modifier.size(64.dp), tint = textMuted.copy(alpha = 0.3f))
                     Spacer(Modifier.height(16.dp))
-                    Text(text = L.no_visits, color = Color.Gray)
+                    Text(text = L.no_visits, color = textMuted)
                 }
             }
         } else {
@@ -71,6 +73,8 @@ fun HistoryTabTimelineRow(
     onOpenFinance: (patientId: String) -> Unit = {},
     onOpenAppointment: () -> Unit = {}
 ) {
+    val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
+
     val (color, title, subtitle, clickAction) = when (entry) {
         is TimelineEntry.ProcedureEntry -> {
             val rec = entry.record
@@ -84,7 +88,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.FindingEntry -> {
             val rec = entry.record
             Tuple4(
-                Gold,
+                warning,
                 "FINDING: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Clinical Observation",
                 {}
@@ -93,7 +97,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.ConditionEntry -> {
             val rec = entry.record
             Tuple4(
-                ToothFilling,
+                success,
                 "CONDITION: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Clinical State",
                 {}
@@ -102,7 +106,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.FactEntry -> {
             val fact = entry.fact
             val isFinding = fact.factType == "CLINICAL_FINDING"
-            val color = if (isFinding) Gold else ToothFilling
+            val color = if (isFinding) warning else success
             val typeName = try {
                 if (isFinding) {
                     val match = Regex(""""findingType"\s*:\s*"([^"]+)"""").find(fact.payloadJson)
@@ -121,7 +125,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.ExaminationEntry -> {
             val rec = entry.record
             Tuple4(
-                Purple,
+                primary,
                 "EXAM: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Assessment",
                 {}
@@ -130,7 +134,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.DiagnosticEntry -> {
             val rec = entry.record
             Tuple4(
-                AOColors.AccentBlue,
+                primary,
                 "DIAGNOSTIC: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Diagnostic Procedure",
                 {}
@@ -139,7 +143,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.ArtifactEntry -> {
             val rec = entry.record
             Tuple4(
-                Green,
+                success,
                 "ARTIFACT: ${rec.procedureType.name.replace("_", " ")}",
                 "Clinical Record",
                 {}
@@ -148,7 +152,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.AppointmentEntry -> {
             val appt = entry.appointment
             Tuple4(
-                Gold,
+                warning,
                 "APPOINTMENT: ${appt.contactStatus}",
                 appt.nextStep.ifBlank { "Scheduled Appointment (${AOFormatter.formatDate(appt.date)})" },
                 { onOpenAppointment() }
@@ -157,7 +161,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.LabEntry -> {
             val order = entry.order
             Tuple4(
-                Purple,
+                primary,
                 "LAB ORDER: ${order.workType}",
                 "Lab: ${order.labName} • Status: ${order.status}",
                 { onOpenLab(order.patientId) }
@@ -166,12 +170,12 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.LedgerEntry -> {
             val leg = entry.entry
             val c = when (leg.type) {
-                LedgerEntryType.PAYMENT -> Green
-                LedgerEntryType.CHARGE -> Cyan
-                LedgerEntryType.DISCOUNT -> Gold
-                LedgerEntryType.REFUND -> Red
-                LedgerEntryType.WALLET_IN -> Purple
-                LedgerEntryType.WALLET_OUT -> Red
+                LedgerEntryType.PAYMENT -> success
+                LedgerEntryType.CHARGE -> textMuted
+                LedgerEntryType.DISCOUNT -> warning
+                LedgerEntryType.REFUND -> danger
+                LedgerEntryType.WALLET_IN -> primary
+                LedgerEntryType.WALLET_OUT -> danger
             }
             Tuple4(
                 c,
@@ -183,18 +187,18 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.VisitEntry -> {
             val vis = entry.visit.visit
             Tuple4(
-                Cyan,
+                primary,
                 "VISIT: Encounter #${vis.id.take(4)}",
                 "Date: ${AOFormatter.formatDate(vis.visitDate)}",
                 { onOpenProcedure(vis.id, 0, "GENERAL") }
             )
         }
-        else -> Tuple4(Color.Gray, "EVENT", "", {})
+        else -> Tuple4(textMuted, "EVENT", "", {})
     }
 
     AOClinicRow(
         onClick = clickAction,
-        containerColor = GlassDesign.SurfaceColorLight
+        containerColor = surface
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(20.dp)) {
@@ -204,14 +208,14 @@ fun HistoryTabTimelineRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = title, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
+                    Text(text = title, fontWeight = FontWeight.Bold, color = text, fontSize = 13.sp)
                     Text(
                         text = AOFormatter.formatDate(entry.timestamp),
-                        style = MonoStyle.copy(fontSize = 9.sp, color = TextSecondary)
+                        style = MonoStyle.copy(fontSize = 9.sp, color = textMuted)
                     )
                 }
                 if (subtitle.isNotBlank()) {
-                    Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = textMuted)
                 }
             }
         }
