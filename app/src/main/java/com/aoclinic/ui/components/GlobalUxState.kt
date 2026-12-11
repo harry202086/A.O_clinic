@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.sync.SyncUiState
 import com.aoclinic.system.SyncStatus
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 enum class SyncStateIndicator {
     SAVED_LOCALLY,
@@ -40,10 +41,10 @@ fun SyncStatusBanner(
     val syncingText = if (pendingCount > 0) "Syncing changes... ($pendingCount pending)" else "Syncing changes..."
     val needsAttentionText = if (reviewCount > 0) "Sync needs attention ($reviewCount)" else "Sync needs attention"
     val (bgColor, textColor, text, icon) = when (state) {
-        SyncStateIndicator.SAVED_LOCALLY -> Quad(Layer2, TextSecondary, "Saved locally", Icons.Rounded.CloudOff)
-        SyncStateIndicator.SYNCING -> Quad(CyanDim, Cyan, syncingText, Icons.Rounded.Sync)
-        SyncStateIndicator.SYNCED -> Quad(GreenDim, Green, "All changes synced", Icons.Rounded.CloudDone)
-        SyncStateIndicator.NEEDS_ATTENTION -> Quad(RedDim, Red, needsAttentionText, Icons.Rounded.Error)
+        SyncStateIndicator.SAVED_LOCALLY -> Quad(LocalAppColors.current.surfaceAlt, LocalAppColors.current.textMuted, "Saved locally", Icons.Rounded.CloudOff)
+        SyncStateIndicator.SYNCING -> Quad(LocalAppColors.current.primary.copy(alpha = 0.08f), LocalAppColors.current.primary, syncingText, Icons.Rounded.Sync)
+        SyncStateIndicator.SYNCED -> Quad(LocalAppColors.current.success.copy(alpha = 0.12f), LocalAppColors.current.success, "All changes synced", Icons.Rounded.CloudDone)
+        SyncStateIndicator.NEEDS_ATTENTION -> Quad(LocalAppColors.current.danger.copy(alpha = 0.08f), LocalAppColors.current.danger, needsAttentionText, Icons.Rounded.Error)
     }
 
     val surfaceModifier = if (onClick != null) {
@@ -76,18 +77,18 @@ fun SyncStatusBanner(
 fun OfflineBanner(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = RedDim
+        color = LocalAppColors.current.danger.copy(alpha = 0.08f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Rounded.WifiOff, null, tint = Red, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.WifiOff, null, tint = LocalAppColors.current.danger, modifier = Modifier.size(16.dp))
             Text(
                 text = "Offline Mode — Local changes saved",
                 style = MaterialTheme.typography.labelSmall,
-                color = Red,
+                color = LocalAppColors.current.danger,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -96,21 +97,21 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
 
 @Composable
 fun GlobalLoadingState(message: String = "Loading...", modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CircularProgressIndicator(color = Cyan)
-            Text(message, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+            CircularProgressIndicator(color = LocalAppColors.current.primary)
+            Text(message, color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
 @Composable
 fun GlobalEmptyState(title: String, subtitle: String = "", modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(32.dp)) {
-            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(title, color = LocalAppColors.current.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (subtitle.isNotBlank()) {
-                Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -118,10 +119,10 @@ fun GlobalEmptyState(title: String, subtitle: String = "", modifier: Modifier = 
 
 @Composable
 fun SessionErrorState(message: String = "Session resolution failed. Please re-authenticate.", onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(32.dp)) {
-            Icon(Icons.Rounded.Warning, null, tint = Red, modifier = Modifier.size(48.dp))
-            Text(message, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            Icon(Icons.Rounded.Warning, null, tint = LocalAppColors.current.danger, modifier = Modifier.size(48.dp))
+            Text(message, color = LocalAppColors.current.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
             Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Cyan)) {
                 Text("Retry / Re-login", color = Ink)
             }
@@ -130,3 +131,4 @@ fun SessionErrorState(message: String = "Session resolution failed. Please re-au
 }
 
 data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+

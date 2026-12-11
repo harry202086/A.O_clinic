@@ -25,6 +25,7 @@ import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun PatientFinancialTab(
@@ -48,13 +49,13 @@ fun PatientFinancialTab(
                         FinanceGridCell(
                             label = L.debt_remaining,
                             amount = finance.debt,
-                            color = AOColors.MoneyNegative,
+                            color = LocalAppColors.current.danger,
                             modifier = Modifier.weight(1f)
                         )
                         FinanceGridCell(
                             label = L.total_paid,
                             amount = finance.totalPaid,
-                            color = AOColors.MoneyPositive,
+                            color = LocalAppColors.current.success,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -62,14 +63,14 @@ fun PatientFinancialTab(
                         FinanceGridCell(
                             label = L.wallet_balance,
                             amount = finance.walletBalance,
-                            color = AOColors.MoneyNeutral,
+                            color = LocalAppColors.current.primary,
                             modifier = Modifier.weight(1f),
                             onClick = onOpenWalletStatement
                         )
                         FinanceGridCell(
                             label = L.total_charged,
                             amount = finance.totalCharged,
-                            color = AOColors.AccentPurple,
+                            color = LocalAppColors.current.textMuted,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -82,7 +83,7 @@ fun PatientFinancialTab(
                     text = L.transactions,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = LocalAppColors.current.text,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
@@ -111,8 +112,8 @@ fun FinanceGridCell(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(16.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .height(90.dp)
     ) {
@@ -147,7 +148,7 @@ fun FinanceGridCell(
             Text(
                 text = label,
                 fontSize = 10.sp,
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -157,12 +158,12 @@ fun FinanceGridCell(
 @Composable
 fun TransactionRowGlass(entry: com.aoclinic.data.db.LedgerEntry) {
     val color = when (entry.type) {
-        com.aoclinic.data.db.LedgerEntryType.PAYMENT -> AOColors.MoneyPositive
-        com.aoclinic.data.db.LedgerEntryType.CHARGE -> AOColors.AccentBlue
-        com.aoclinic.data.db.LedgerEntryType.DISCOUNT -> AOColors.Gold
-        com.aoclinic.data.db.LedgerEntryType.REFUND -> AOColors.Error
-        com.aoclinic.data.db.LedgerEntryType.WALLET_IN -> AOColors.MoneyPositive
-        com.aoclinic.data.db.LedgerEntryType.WALLET_OUT -> AOColors.MoneyNegative
+        com.aoclinic.data.db.LedgerEntryType.PAYMENT -> LocalAppColors.current.success
+        com.aoclinic.data.db.LedgerEntryType.CHARGE -> LocalAppColors.current.primary
+        com.aoclinic.data.db.LedgerEntryType.DISCOUNT -> LocalAppColors.current.warning
+        com.aoclinic.data.db.LedgerEntryType.REFUND -> LocalAppColors.current.danger
+        com.aoclinic.data.db.LedgerEntryType.WALLET_IN -> LocalAppColors.current.success
+        com.aoclinic.data.db.LedgerEntryType.WALLET_OUT -> LocalAppColors.current.danger
     }
 
     val icon = when (entry.type) {
@@ -175,7 +176,7 @@ fun TransactionRowGlass(entry: com.aoclinic.data.db.LedgerEntry) {
     }
 
     AOClinicRow(
-        containerColor = GlassDesign.SurfaceColorLight
+        containerColor = LocalAppColors.current.surface
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -195,13 +196,13 @@ fun TransactionRowGlass(entry: com.aoclinic.data.db.LedgerEntry) {
                     text = entry.note.ifBlank { entry.type.name },
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White,
+                    color = LocalAppColors.current.text,
                     maxLines = 1
                 )
                 Text(
                     text = java.text.SimpleDateFormat("dd MMM, yyyy • HH:mm", java.util.Locale.getDefault()).format(java.util.Date(entry.date)),
                     fontSize = 10.sp,
-                    color = TextSecondary
+                    color = LocalAppColors.current.textMuted
                 )
             }
             
@@ -212,3 +213,4 @@ fun TransactionRowGlass(entry: com.aoclinic.data.db.LedgerEntry) {
         }
     }
 }
+
