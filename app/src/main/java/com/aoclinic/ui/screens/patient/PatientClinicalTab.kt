@@ -1195,13 +1195,13 @@ fun EncounterDetailsBottomSheet(
                         Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AOColors.AccentBlue.copy(0.15f)),
+                            .background(LocalAppColors.current.primary.copy(0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.MedicalServices,
                             contentDescription = null,
-                            tint = AOColors.AccentBlue,
+                            tint = LocalAppColors.current.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1236,13 +1236,13 @@ fun EncounterDetailsBottomSheet(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.EventNote,
                         contentDescription = null,
-                        tint = AOColors.Warning,
+                        tint = LocalAppColors.current.warning,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = if (isArabic) "موعد مرتبط: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}"
                         else "Appointment: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}",
-                        color = AOColors.Warning,
+                        color = LocalAppColors.current.warning,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1305,7 +1305,7 @@ fun EncounterDetailsBottomSheet(
                         Text(
                             text = if (isArabic) "🦷 خدمات المقابلة" else "Encounter Services",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                         Text(
                             text = "${encounterWithFinance.calculatedCost.toInt()} EGP",
@@ -1322,18 +1322,18 @@ fun EncounterDetailsBottomSheet(
                         Text(
                             text = if (isArabic) "💰 مدفوعات مرتبطة بالمقابلة" else "Explicit Visit Payments",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                         if (encounterWithFinance.calculatedPaid > 0) {
                             Text(
                                 text = "${encounterWithFinance.calculatedPaid.toInt()} EGP",
-                                style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AOColors.Success)
+                                style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.success)
                             )
                         } else {
                             Text(
                                 text = if (isArabic) "لا توجد دفعة منسوبة للمقابلة مباشرة" else "None explicitly attributed",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextTertiary
+                                color = LocalAppColors.current.textMuted
                             )
                         }
                     }
@@ -1350,21 +1350,21 @@ fun EncounterDetailsBottomSheet(
                             text = if (isArabic) "💳 حساب المريض الإجمالي" else "Patient Account Status",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = LocalAppColors.current.text
                         )
                         if (patientFinance.debt <= 0.01) {
                             Text(
                                 text = if (isArabic) "مسدد بالكامل ✓" else "Fully Settled ✓",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = AOColors.Success
+                                color = LocalAppColors.current.success
                             )
                         } else {
                             Text(
                                 text = if (isArabic) "المتبقي على حساب المريض: ${patientFinance.debt.toInt()} ج.م" else "Remaining Patient Debt: ${patientFinance.debt.toInt()} EGP",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = AOColors.Warning
+                                color = LocalAppColors.current.warning
                             )
                         }
                     }
@@ -1393,7 +1393,7 @@ fun EncounterDetailsBottomSheet(
                 Text(
                     text = if (isArabic) "هذه المقابلة مغلقة (قراءة فقط)." else "This encounter is closed (Read-Only).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary,
+                    color = LocalAppColors.current.textMuted,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -1426,7 +1426,7 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
 
     if (legacyItems.isEmpty()) return
 
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1435,7 +1435,7 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.History, null, tint = Gold, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.History, null, tint = LocalAppColors.current.warning, modifier = Modifier.size(20.dp))
                 Text(
                     text = "Legacy Intake Information — Unverified",
                     style = MaterialTheme.typography.titleMedium,
@@ -1455,7 +1455,7 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Layer2)
+                        .background(LocalAppColors.current.surfaceAlt)
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1464,12 +1464,12 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(Gold)
+                            .background(LocalAppColors.current.warning)
                     )
                     Text(
                         text = item,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
+                        color = LocalAppColors.current.text,
                         fontSize = 13.sp
                     )
                 }
