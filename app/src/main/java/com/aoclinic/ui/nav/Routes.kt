@@ -15,7 +15,7 @@ object Routes {
     const val CALENDAR = APPOINTMENT_HUB
     const val DAILY_SETTLEMENT = "daily_settlement" 
     const val PATIENTS = "patients"
-    const val ADD_PATIENT = "add_patient?phone={phone}&address={address}"
+    const val ADD_PATIENT = "add_patient"
     fun addPatient(phone: String = "", address: String = ""): String {
         return "add_patient?phone=$phone&address=$address"
     }
