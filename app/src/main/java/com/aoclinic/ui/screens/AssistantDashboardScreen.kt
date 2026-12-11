@@ -486,3 +486,23 @@ fun AssistantQuickActionCard(modifier: Modifier, title: String, emoji: String, o
         }
     }
 }
+
+@Composable
+fun MetricDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(24.dp)
+            .background(LocalAppColors.current.outline)
+    )
+}
+
+@Composable
+fun PatientSearchResultRow(patient: PatientEntity, onClick: () -> Unit) {
+    AOClinicRow(onClick = onClick) {
+        Column {
+            Text(patient.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+            Text(patient.phone, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+        }
+    }
+}
