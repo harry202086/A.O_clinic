@@ -151,15 +151,15 @@ fun ToothInspectorSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(AOColors.AccentBlue.copy(alpha = 0.15f))
-                            .border(1.dp, AOColors.AccentBlue.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                            .background(LocalAppColors.current.primary.copy(alpha = 0.15f))
+                            .border(1.dp, LocalAppColors.current.primary.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "$toothNumber",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Black,
-                            color = Cyan
+                            color = LocalAppColors.current.primary
                         )
                     }
                     Column {
@@ -201,15 +201,15 @@ fun ToothInspectorSheet(
                 if (spanUnit != null && primaryRep.spanUnits.size > 1) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = CyanDim,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, CyanBorder)
+                        color = LocalAppColors.current.primary.copy(alpha = 0.08f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.18f))
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "🔗 Multi-Unit Bridge Member",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Cyan
+                                color = LocalAppColors.current.primary
                             )
                             val roleLabel = when (spanUnit.role) {
                                 UnitRole.ABUTMENT -> "Abutment (ركيزة)"
@@ -233,11 +233,11 @@ fun ToothInspectorSheet(
                     val isRest = primaryRep.restTeeth.contains(toothNumber)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = GlassDesign.SurfaceColor,
+                        color = LocalAppColors.current.surface,
                         border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline)
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("🦷 Removable Partial Denture (RPD)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gold)
+                            Text("🦷 Removable Partial Denture (RPD)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.warning)
                             val roleDetails = mutableListOf<String>()
                             if (isMissing) roleDetails.add("Missing Tooth Site")
                             if (isClasp) roleDetails.add("Clasp Retainer Tooth")
@@ -264,9 +264,9 @@ fun ToothInspectorSheet(
                     onClick = { showCariesSheet = true },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.warning)
                 ) {
-                    Text("Caries", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Caries", color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
 
                 OutlinedButton(
@@ -282,9 +282,9 @@ fun ToothInspectorSheet(
                     onClick = { showMissingDialog = true },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AOColors.Error)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.danger)
                 ) {
-                    Text("Missing", color = AOColors.Error, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Missing", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
             }
 
@@ -309,7 +309,7 @@ fun ToothInspectorSheet(
                         text = "No clinical procedures recorded for Tooth #$toothNumber.",
                         modifier = Modifier.padding(16.dp),
                         fontSize = 12.sp,
-                        color = TextTertiary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             } else {
@@ -317,7 +317,7 @@ fun ToothInspectorSheet(
                     toothReps.forEach { rep ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = GlassDesign.SurfaceColor,
+                            color = LocalAppColors.current.surface,
                             border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -345,8 +345,8 @@ fun ToothInspectorSheet(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         val (statusIcon, statusColor) = when (rep.status) {
                                             RecordStatus.COMPLETED -> Pair(Icons.Rounded.CheckCircle, ToothFilling)
-                                            RecordStatus.ACTIVE -> Pair(Icons.Rounded.PlayCircle, Cyan)
-                                            else -> Pair(Icons.Rounded.Schedule, Color.Yellow)
+                                            RecordStatus.ACTIVE -> Pair(Icons.Rounded.PlayCircle, LocalAppColors.current.primary)
+                                            else -> Pair(Icons.Rounded.Schedule, LocalAppColors.current.warning)
                                         }
                                         Icon(statusIcon, null, tint = statusColor, modifier = Modifier.size(16.dp))
                                         Text(
@@ -369,11 +369,11 @@ fun ToothInspectorSheet(
                                     Text(
                                         text = df.format(Date(rep.creationTimestamp)),
                                         fontSize = 10.sp,
-                                        color = TextTertiary
+                                        color = LocalAppColors.current.textMuted
                                     )
                                 }
 
-                                Icon(Icons.Rounded.ChevronRight, null, tint = TextTertiary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -392,11 +392,11 @@ fun ToothInspectorSheet(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary)
                 ) {
-                    Icon(Icons.Rounded.Add, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Procedure", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Add Procedure", color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 if (primaryRep != null) {
@@ -533,8 +533,8 @@ fun CariesChartingSheet(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Cyan,
                             selectedLabelColor = Color.Black,
-                            containerColor = GlassDesign.SurfaceColor,
-                            labelColor = Color.White
+                            containerColor = LocalAppColors.current.surface,
+                            labelColor = LocalAppColors.current.text
                         )
                     )
                 }
@@ -620,7 +620,7 @@ fun ExistingRestoChartingSheet(
                 ) {
                     FillingMaterial.entries.forEach { mat ->
                         DropdownMenuItem(
-                            text = { Text(mat.label, color = TextPrimary) },
+                            text = { Text(mat.label, color = LocalAppColors.current.text) },
                             onClick = {
                                 selectedMaterial = mat
                                 materialExpanded = false
@@ -647,8 +647,8 @@ fun ExistingRestoChartingSheet(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Cyan,
                             selectedLabelColor = Color.Black,
-                            containerColor = GlassDesign.SurfaceColor,
-                            labelColor = Color.White
+                            containerColor = LocalAppColors.current.surface,
+                            labelColor = LocalAppColors.current.text
                         )
                     )
                 }
@@ -689,7 +689,7 @@ fun MarkMissingDialog(
                 onConfirm()
                 onDismiss()
             }) {
-                Text("Confirm Missing", color = AOColors.Error, fontWeight = FontWeight.Bold)
+                Text("Confirm Missing", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
