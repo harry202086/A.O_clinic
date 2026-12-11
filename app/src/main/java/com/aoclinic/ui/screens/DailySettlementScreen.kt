@@ -26,6 +26,7 @@ import com.aoclinic.domain.MoneyFormat
 import com.aoclinic.domain.displayLabel
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.components.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -42,7 +43,7 @@ fun DailySettlementScreen(
     val scope = rememberCoroutineScope()
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             MainTopBar(
                 date = SimpleDateFormat("EEEE, dd MMMM", Locale.ENGLISH).format(Date()),
@@ -100,41 +101,41 @@ fun DailySettlementContent(
                 Text(
                     text = if (isEnglish) "FINANCIAL RECONCILIATION SNAPSHOT" else "الملخص المالي للتسوية",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SnapshotCard(label = if (isEnglish) "Production" else "الإنتاج", amount = snapshot.totalProduction, color = Cyan, modifier = Modifier.weight(1f))
-                        SnapshotCard(label = if (isEnglish) "Discounts" else "الخصومات", amount = snapshot.totalDiscounts, color = Gold, modifier = Modifier.weight(1f))
-                        SnapshotCard(label = if (isEnglish) "Collections" else "التحصيلات", amount = snapshot.totalCollections, color = Green, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Production" else "الإنتاج", amount = snapshot.totalProduction, color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Discounts" else "الخصومات", amount = snapshot.totalDiscounts, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Collections" else "التحصيلات", amount = snapshot.totalCollections, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SnapshotCard(label = if (isEnglish) "Expenses" else "المصروفات", amount = snapshot.totalExpenses, color = Red, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Expenses" else "المصروفات", amount = snapshot.totalExpenses, color = LocalAppColors.current.danger, modifier = Modifier.weight(1f))
                         SnapshotCard(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = snapshot.netIncome, color = Success, modifier = Modifier.weight(1f))
-                        SnapshotCard(label = if (isEnglish) "Period Outstanding" else "مستحقات الفترة", amount = snapshot.periodOutstanding, color = Gold, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Period Outstanding" else "مستحقات الفترة", amount = snapshot.periodOutstanding, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
                     }
                 }
             }
 
             // 3. EXPENSE BREAKDOWN (Laboratory vs Other)
             item {
-                AOClinicCard(containerColor = Layer1) {
+                AOClinicCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (isEnglish) "Expense Breakdown" else "تفصيل المصروفات", fontWeight = FontWeight.Bold, color = Red, fontSize = 14.sp)
+                        Text(if (isEnglish) "Expense Breakdown" else "تفصيل المصروفات", fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger, fontSize = 14.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isEnglish) "Laboratory Expenses" else "مصروفات المعامل", color = TextSecondary, fontSize = 12.sp)
-                            MoneyText(snapshot.laboratoryExpenses, style = MaterialTheme.typography.bodyMedium.copy(color = Gold))
+                            Text(if (isEnglish) "Laboratory Expenses" else "مصروفات المعامل", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                            MoneyText(snapshot.laboratoryExpenses, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.warning))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isEnglish) "Other Expenses" else "مصروفات أخرى", color = TextSecondary, fontSize = 12.sp)
-                            MoneyText(snapshot.otherExpenses, style = MaterialTheme.typography.bodyMedium.copy(color = Red))
+                            Text(if (isEnglish) "Other Expenses" else "مصروفات أخرى", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                            MoneyText(snapshot.otherExpenses, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.danger))
                         }
-                        HorizontalDivider(color = Edge, thickness = 0.5.dp)
+                        HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isEnglish) "Total Expenses" else "إجمالي المصروفات", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            MoneyText(snapshot.totalExpenses, style = MaterialTheme.typography.bodyLarge.copy(color = Red, fontWeight = FontWeight.Bold))
+                            Text(if (isEnglish) "Total Expenses" else "إجمالي المصروفات", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            MoneyText(snapshot.totalExpenses, style = MaterialTheme.typography.bodyLarge.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
                         }
                     }
                 }
@@ -145,7 +146,7 @@ fun DailySettlementContent(
                 Text(
                     text = if (isEnglish) "COLLECTION TRANSACTIONS (${snapshot.collectionItems.size})" else "معاملات التحصيل (${snapshot.collectionItems.size})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -153,7 +154,7 @@ fun DailySettlementContent(
             if (snapshot.collectionItems.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(if (isEnglish) "No collection transactions for this period" else "لا توجد معاملات تحصيل لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No collection transactions for this period" else "لا توجد معاملات تحصيل لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     }
                 }
             } else {
@@ -168,7 +169,7 @@ fun DailySettlementContent(
                 Text(
                     text = if (isEnglish) "EXPENSE TRANSACTIONS (${snapshot.expenseItems.size})" else "معاملات المصروفات (${snapshot.expenseItems.size})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -176,7 +177,7 @@ fun DailySettlementContent(
             if (snapshot.expenseItems.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(if (isEnglish) "No expenses recorded for this period" else "لا توجد مصروفات مسجلة لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No expenses recorded for this period" else "لا توجد مصروفات مسجلة لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     }
                 }
             } else {
@@ -192,7 +193,7 @@ fun DailySettlementContent(
                     Text(
                         text = if (isEnglish) "ADJUSTMENTS & RECONCILIATION" else "التسويات والخصومات",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Gold,
+                        color = LocalAppColors.current.warning,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -208,7 +209,7 @@ fun DailySettlementContent(
                     Text(
                         text = if (isEnglish) "WALLET ACTIVITY (EXCLUDED FROM COLLECTIONS)" else "حركة المحفظة (مستبعدة من التحصيلات)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -286,14 +287,14 @@ fun DateSelectorWithToggle(
                 if (isMonthly) newDate.add(Calendar.MONTH, -1) else newDate.add(Calendar.DAY_OF_YEAR, -1)
                 onDateChange(newDate)
             }) {
-                Icon(Icons.Rounded.ChevronLeft, null, tint = Cyan)
+                Icon(Icons.Rounded.ChevronLeft, null, tint = LocalAppColors.current.primary)
             }
             
             Text(
                 text = df.format(selectedDate.time),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary,
+                color = LocalAppColors.current.text,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
 
@@ -302,21 +303,21 @@ fun DateSelectorWithToggle(
                 if (isMonthly) newDate.add(Calendar.MONTH, 1) else newDate.add(Calendar.DAY_OF_YEAR, 1)
                 onDateChange(newDate)
             }) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = Cyan)
+                Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.primary)
             }
         }
 
         Surface(
             onClick = onToggleMonthly,
             shape = RoundedCornerShape(12.dp),
-            color = Layer1,
-            border = BorderStroke(1.dp, Edge)
+            color = LocalAppColors.current.surface,
+            border = BorderStroke(1.dp, LocalAppColors.current.outline)
         ) {
             Text(
                 text = if (isMonthly) (if (isEnglish) "Monthly" else "شهري") else (if (isEnglish) "Daily" else "يومي"),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelSmall,
-                color = Cyan,
+                color = LocalAppColors.current.primary,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -325,15 +326,15 @@ fun DateSelectorWithToggle(
 
 @Composable
 fun SettlementCollectionCard(item: SettlementCollectionItem, onClick: () -> Unit) {
-    AOClinicCard(containerColor = Layer1, onClick = onClick) {
+    AOClinicCard(onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text = item.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text(text = "${item.procedureName} • Source: ${item.source.displayLabel()}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = item.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                Text(text = "${item.procedureName} • Source: ${item.source.displayLabel()}", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = "${MoneyFormat.formatPounds(item.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Green, fontWeight = FontWeight.Bold))
-                Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(item.date)), style = MonoStyle.copy(fontSize = 9.sp), color = TextSecondary)
+                Text(text = "${MoneyFormat.formatPounds(item.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
+                Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(item.date)), style = MonoStyle.copy(fontSize = 9.sp), color = LocalAppColors.current.textMuted)
             }
         }
     }
@@ -341,22 +342,22 @@ fun SettlementCollectionCard(item: SettlementCollectionItem, onClick: () -> Unit
 
 @Composable
 fun SettlementExpenseCard(exp: SettlementExpenseItem) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = exp.category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (exp.isLaboratory) Gold else Color.White)
+                    Text(text = exp.category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (exp.isLaboratory) LocalAppColors.current.warning else LocalAppColors.current.text)
                     if (exp.isLaboratory) {
-                        Surface(color = Gold.copy(0.2f), shape = RoundedCornerShape(4.dp)) {
-                            Text("Lab", fontSize = 9.sp, color = Gold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                        Surface(color = LocalAppColors.current.warning.copy(alpha = 0.2f), shape = RoundedCornerShape(4.dp)) {
+                            Text("Lab", fontSize = 9.sp, color = LocalAppColors.current.warning, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                         }
                     }
                 }
-                Text(text = exp.description, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = exp.description, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = "${MoneyFormat.formatPounds(exp.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = Red, fontWeight = FontWeight.Bold))
-                Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(exp.date)), style = MonoStyle.copy(fontSize = 9.sp), color = TextSecondary)
+                Text(text = "${MoneyFormat.formatPounds(exp.amount)} EGP", style = MonoStyle.copy(fontSize = 15.sp, color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
+                Text(text = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(exp.date)), style = MonoStyle.copy(fontSize = 9.sp), color = LocalAppColors.current.textMuted)
             }
         }
     }
@@ -365,16 +366,16 @@ fun SettlementExpenseCard(exp: SettlementExpenseItem) {
 @Composable
 fun SettlementAdjustmentCard(adj: SettlementAdjustmentItem) {
     val (label, amountText, color) = when (adj.type) {
-        "REFUND" -> Triple("Cash refund", "-${MoneyFormat.formatPounds(adj.amount)} EGP", Red)
-        "REVERSAL" -> Triple("Cancelled charge (no cash)", "${MoneyFormat.formatPounds(adj.amount)} EGP", TextSecondary)
-        else -> Triple(adj.type, "${MoneyFormat.formatPounds(adj.amount)} EGP", Gold)
+        "REFUND" -> Triple("Cash refund", "-${MoneyFormat.formatPounds(adj.amount)} EGP", LocalAppColors.current.danger)
+        "REVERSAL" -> Triple("Cancelled charge (no cash)", "${MoneyFormat.formatPounds(adj.amount)} EGP", LocalAppColors.current.textMuted)
+        else -> Triple(adj.type, "${MoneyFormat.formatPounds(adj.amount)} EGP", LocalAppColors.current.warning)
     }
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(text = "$label: ${adj.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color)
                 if (adj.note.isNotBlank()) {
-                    Text(text = adj.note, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text(text = adj.note, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                 }
             }
             Text(text = amountText, style = MonoStyle.copy(fontSize = 14.sp, color = color, fontWeight = FontWeight.Bold))
@@ -384,12 +385,12 @@ fun SettlementAdjustmentCard(adj: SettlementAdjustmentItem) {
 
 @Composable
 fun SettlementWalletCard(w: SettlementWalletItem) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text = "Wallet ${w.type}: ${w.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Cyan)
+                Text(text = "Wallet ${w.type}: ${w.patientName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
             }
-            Text(text = "${MoneyFormat.formatPounds(w.amount)} EGP", style = MonoStyle.copy(fontSize = 14.sp, color = Cyan, fontWeight = FontWeight.Bold))
+            Text(text = "${MoneyFormat.formatPounds(w.amount)} EGP", style = MonoStyle.copy(fontSize = 14.sp, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
         }
     }
 }

@@ -367,7 +367,7 @@ fun ClinicalPeriodSelector(
                 Surface(
                     onClick = { onRangeChange(range) },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.surface,
+                    color = if (isSelected) Cyan else LocalAppColors.current.surfaceAlt,
                     border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
