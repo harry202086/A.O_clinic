@@ -32,6 +32,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.ui.components.TopBar
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -53,7 +54,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = Color(0xFF070B14),
+        containerColor = LocalAppColors.current.background,
         topBar = {
             TopBar(
                 title = doctorProfile?.name ?: "Clinician Activity",
@@ -65,7 +66,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                 actions = {
                     if (selectedDateMillis == null) {
                         IconButton(onClick = { showMonthPicker = true }) {
-                            Icon(Icons.Rounded.CalendarMonth, null, tint = Color(0xFF3B82F6))
+                            Icon(Icons.Rounded.CalendarMonth, null, tint = LocalAppColors.current.primary)
                         }
                     }
                 }
@@ -78,7 +79,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(Color(0xFF3B82F6).copy(alpha = 0.04f), Color.Transparent),
+                            colors = listOf(LocalAppColors.current.primary.copy(alpha = 0.04f), Color.Transparent),
                             center = Offset(1000f, 200f),
                             radius = 1200f
                         )
@@ -89,7 +90,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.04f), Color.Transparent),
+                            colors = listOf(LocalAppColors.current.primary.copy(alpha = 0.04f), Color.Transparent),
                             center = Offset(0f, 1200f),
                             radius = 1200f
                         )
@@ -104,9 +105,9 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                 ) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.BarChart, null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.BarChart, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text("Daily Activity Summary".uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
+                            Text("Daily Activity Summary".uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = LocalAppColors.current.textMuted, letterSpacing = 1.sp)
                         }
                     }
 
@@ -117,22 +118,22 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF3B82F6).copy(.08f), RoundedCornerShape(16.dp))
-                                .border(1.dp, Color(0xFF3B82F6).copy(.2f), RoundedCornerShape(16.dp))
+                                .background(LocalAppColors.current.primary.copy(.08f), RoundedCornerShape(16.dp))
+                                .border(1.dp, LocalAppColors.current.primary.copy(.2f), RoundedCornerShape(16.dp))
                                 .padding(16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Total cases this month", color = Color.Gray, fontSize = 11.sp)
+                                Text("Total cases this month", color = LocalAppColors.current.textMuted, fontSize = 11.sp)
                                 Text("$totalCases",
                                     fontWeight = FontWeight.Black, fontSize = 22.sp,
-                                    color = Color(0xFF3B82F6))
+                                    color = LocalAppColors.current.primary)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Active days", color = Color.Gray, fontSize = 11.sp)
+                                Text("Active days", color = LocalAppColors.current.textMuted, fontSize = 11.sp)
                                 Text("$activeDays", fontWeight = FontWeight.Black,
-                                    fontSize = 22.sp, color = Color.White)
+                                    fontSize = 22.sp, color = LocalAppColors.current.text)
                             }
                         }
                     }
@@ -140,9 +141,9 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                     if (dailyRevenues.isEmpty()) {
                         item { Box(Modifier.fillMaxWidth().padding(top = 80.dp), contentAlignment = Alignment.Center) { 
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Rounded.SentimentDissatisfied, null, modifier = Modifier.size(64.dp), tint = Color.White.copy(0.1f))
+                                Icon(Icons.Rounded.SentimentDissatisfied, null, modifier = Modifier.size(64.dp), tint = LocalAppColors.current.text.copy(0.1f))
                                 Spacer(Modifier.height(16.dp))
-                                Text("No activity data found for this period.", color = Color.Gray) 
+                                Text("No activity data found for this period.", color = LocalAppColors.current.textMuted)
                             }
                         } }
                     }
@@ -151,19 +152,19 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                             onClick = { vm.selectDate(day.dateMillis) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(28.dp),
-                            color = Color(0xFF1E293B).copy(alpha = 0.4f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+                            color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.4f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(day.date, fontWeight = FontWeight.Black, fontSize = 17.sp, color = Color.White)
-                                    Text("${day.casesCount} Cases Completed", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                    Text(day.date, fontWeight = FontWeight.Black, fontSize = 17.sp, color = LocalAppColors.current.text)
+                                    Text("${day.casesCount} Cases Completed", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 }
-                                Surface(color = Color(0xFF3B82F6).copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp)) {
+                                Surface(color = LocalAppColors.current.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp)) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${day.casesCount} Cases", fontWeight = FontWeight.Black, color = Color(0xFF3B82F6))
+                                        Text("${day.casesCount} Cases", fontWeight = FontWeight.Black, color = LocalAppColors.current.primary)
                                         Spacer(Modifier.width(8.dp))
-                                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color(0xFF3B82F6), modifier = Modifier.size(16.dp))
+                                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -173,24 +174,24 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
             } else {
                 val dateStr = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.ENGLISH).format(Date(selectedDateMillis!!))
                 Column(Modifier.fillMaxSize().padding(pad).padding(20.dp)) {
-                    Text(dateStr, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
-                    Text("Detailed case breakdown", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text(dateStr, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = LocalAppColors.current.text)
+                    Text("Detailed case breakdown", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                     Spacer(Modifier.height(24.dp))
                     
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp)
-                            .background(Color(0xFF10B981).copy(.08f), RoundedCornerShape(14.dp))
-                            .border(1.dp, Color(0xFF10B981).copy(.2f), RoundedCornerShape(14.dp))
+                            .background(LocalAppColors.current.success.copy(.08f), RoundedCornerShape(14.dp))
+                            .border(1.dp, LocalAppColors.current.success.copy(.2f), RoundedCornerShape(14.dp))
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Day Total Cases", color = Color.Gray, fontSize = 11.sp)
+                        Text("Day Total Cases", color = LocalAppColors.current.textMuted, fontSize = 11.sp)
                         Text("${caseDetails.size}",
                             fontWeight = FontWeight.Black, fontSize = 20.sp,
-                            color = Color(0xFF10B981))
+                            color = LocalAppColors.current.success)
                     }
 
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 100.dp)) {
@@ -198,16 +199,16 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = Color(0xFF1E293B).copy(alpha = 0.4f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+                                color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.4f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(case.patientName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color.White)
-                                        Text("${case.procedureName} (Tooth #${case.toothNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF3B82F6))
+                                        Text(case.patientName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = LocalAppColors.current.text)
+                                        Text("${case.procedureName} (Tooth #${case.toothNumber})", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary)
                                     }
-                                    Surface(color = Color(0xFF10B981).copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                                        Text(case.status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                    Surface(color = LocalAppColors.current.success.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                                        Text(case.status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.success)
                                     }
                                 }
                             }
@@ -225,12 +226,12 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
 
             ModalBottomSheet(
                 onDismissRequest = { showMonthPicker = false },
-                containerColor = Color(0xFF0C1828),
+                containerColor = LocalAppColors.current.surface,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 Column(Modifier.padding(24.dp).padding(bottom = 32.dp)) {
                     Text("Select Month", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black, color = Color.White)
+                        fontWeight = FontWeight.Black, color = LocalAppColors.current.text)
                     Spacer(Modifier.height(20.dp))
 
                     Row(
@@ -239,12 +240,12 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         IconButton(onClick = { tempYear-- }) {
-                            Icon(Icons.Rounded.ChevronLeft, null, tint = Color.Gray)
+                            Icon(Icons.Rounded.ChevronLeft, null, tint = LocalAppColors.current.textMuted)
                         }
                         Text("$tempYear", fontWeight = FontWeight.Black,
-                            fontSize = 20.sp, color = Color.White)
+                            fontSize = 20.sp, color = LocalAppColors.current.text)
                         IconButton(onClick = { tempYear++ }) {
-                            Icon(Icons.Rounded.ChevronRight, null, tint = Color.Gray)
+                            Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted)
                         }
                     }
 
@@ -261,18 +262,18 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                                     Modifier
                                         .weight(1f)
                                         .background(
-                                            if (sel) Color(0xFF3B82F6).copy(.2f) else Color.White.copy(.04f),
+                                            if (sel) LocalAppColors.current.primary.copy(.2f) else LocalAppColors.current.surfaceAlt,
                                             RoundedCornerShape(12.dp)
                                         )
                                         .border(1.dp,
-                                            if (sel) Color(0xFF3B82F6).copy(.5f) else Color.White.copy(.07f),
+                                            if (sel) LocalAppColors.current.primary.copy(.5f) else MaterialTheme.colorScheme.outline,
                                             RoundedCornerShape(12.dp))
                                         .clickable { tempMonth = idx }
                                         .padding(vertical = 12.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(month.take(3),
-                                        color = if (sel) Color(0xFF3B82F6) else Color.White,
+                                        color = if (sel) LocalAppColors.current.primary else LocalAppColors.current.text,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                         fontSize = 13.sp)
                                 }
@@ -284,7 +285,8 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                     Button(
                         onClick = { vm.setMonth(tempMonth, tempYear); showMonthPicker = false },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary)
                     ) { Text("Select", fontWeight = FontWeight.Bold) }
                 }
             }

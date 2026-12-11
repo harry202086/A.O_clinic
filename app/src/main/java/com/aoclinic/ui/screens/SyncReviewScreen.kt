@@ -273,7 +273,8 @@ fun SyncReviewScreen(
                         ) {
                             AOClinicText("Cancel", color = LocalAppColors.current.text)
                         }
-                    }
+                    },
+                    containerColor = LocalAppColors.current.surface
                 )
             }
 

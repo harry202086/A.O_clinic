@@ -32,6 +32,7 @@ import coil.compose.AsyncImage
 import com.aoclinic.system.UserRole
 import com.aoclinic.system.UserProfile
 import com.aoclinic.ui.components.TopBar
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +56,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
     }
 
     Scaffold(
-        containerColor = Color(0xFF070B14),
+        containerColor = LocalAppColors.current.background,
         topBar = {
             TopBar(
                 title = "Edit Profile",
@@ -72,7 +73,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.radialGradient(
-                            colors = listOf(Color(0xFF3B82F6).copy(alpha = 0.04f), Color.Transparent),
+                            colors = listOf(LocalAppColors.current.primary.copy(alpha = 0.04f), Color.Transparent),
                             center = Offset(1000f, 200f),
                             radius = 1200f
                         )
@@ -83,7 +84,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.radialGradient(
-                            colors = listOf(Color(0xFFEC4899).copy(alpha = 0.04f), Color.Transparent),
+                            colors = listOf(LocalAppColors.current.primary.copy(alpha = 0.04f), Color.Transparent),
                             center = Offset(0f, 1600f),
                             radius = 1200f
                         )
@@ -100,8 +101,8 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     modifier = Modifier
                         .size(120.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF1E293B))
-                        .border(2.dp, Color(0xFF3B82F6).copy(0.3f), CircleShape),
+                        .background(LocalAppColors.current.surface)
+                        .border(2.dp, LocalAppColors.current.primary.copy(0.3f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -126,25 +127,25 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                         )
                     } else {
                         IconButton(onClick = { launcher.launch("image/*") }) {
-                            Icon(Icons.Rounded.AddAPhoto, null, tint = Color.White.copy(0.6f), modifier = Modifier.size(40.dp))
+                            Icon(Icons.Rounded.AddAPhoto, null, tint = LocalAppColors.current.text.copy(0.6f), modifier = Modifier.size(40.dp))
                         }
                     }
                 }
 
-                Text("Tap to change profile picture", color = Color.Gray, fontSize = 12.sp)
+                Text("Tap to change profile picture", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
 
                 // Basic Info Section
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFF1E293B).copy(0.4f),
-                    border = BorderStroke(1.dp, Color.White.copy(0.05f))
+                    color = LocalAppColors.current.surfaceAlt.copy(0.4f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Person, null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Person, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("General Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("General Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                         }
 
                         OutlinedTextField(
@@ -154,12 +155,12 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFF3B82F6),
-                                unfocusedBorderColor = Color.White.copy(0.1f),
-                                focusedLabelColor = Color(0xFF3B82F6),
-                                unfocusedLabelColor = Color.Gray
+                                focusedTextColor = LocalAppColors.current.text,
+                                unfocusedTextColor = LocalAppColors.current.text,
+                                focusedBorderColor = LocalAppColors.current.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedLabelColor = LocalAppColors.current.primary,
+                                unfocusedLabelColor = LocalAppColors.current.textMuted
                             )
                         )
 
@@ -171,12 +172,12 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = Color(0xFF3B82F6),
-                                    unfocusedBorderColor = Color.White.copy(0.1f),
-                                    focusedLabelColor = Color(0xFF3B82F6),
-                                    unfocusedLabelColor = Color.Gray
+                                    focusedTextColor = LocalAppColors.current.text,
+                                    unfocusedTextColor = LocalAppColors.current.text,
+                                    focusedBorderColor = LocalAppColors.current.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                    focusedLabelColor = LocalAppColors.current.primary,
+                                    unfocusedLabelColor = LocalAppColors.current.textMuted
                                 )
                             )
                         }
@@ -198,9 +199,9 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
                             enabled = !isSaving && name.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary)
                         ) {
-                            if (isSaving) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                            if (isSaving) CircularProgressIndicator(color = LocalAppColors.current.onPrimary, modifier = Modifier.size(24.dp))
                             else Text("Update Basic Info", fontWeight = FontWeight.Bold)
                         }
                     }
@@ -210,14 +211,14 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFF1E293B).copy(0.4f),
-                    border = BorderStroke(1.dp, Color.White.copy(0.05f))
+                    color = LocalAppColors.current.surfaceAlt.copy(0.4f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Lock, null, tint = Color(0xFFEC4899), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Lock, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("Security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                         }
 
                         OutlinedTextField(
@@ -228,12 +229,12 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                             shape = RoundedCornerShape(16.dp),
                             visualTransformation = PasswordVisualTransformation(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFFEC4899),
-                                unfocusedBorderColor = Color.White.copy(0.1f),
-                                focusedLabelColor = Color(0xFFEC4899),
-                                unfocusedLabelColor = Color.Gray
+                                focusedTextColor = LocalAppColors.current.text,
+                                unfocusedTextColor = LocalAppColors.current.text,
+                                focusedBorderColor = LocalAppColors.current.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedLabelColor = LocalAppColors.current.primary,
+                                unfocusedLabelColor = LocalAppColors.current.textMuted
                             )
                         )
 
@@ -245,12 +246,12 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                             shape = RoundedCornerShape(16.dp),
                             visualTransformation = PasswordVisualTransformation(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFFEC4899),
-                                unfocusedBorderColor = Color.White.copy(0.1f),
-                                focusedLabelColor = Color(0xFFEC4899),
-                                unfocusedLabelColor = Color.Gray
+                                focusedTextColor = LocalAppColors.current.text,
+                                unfocusedTextColor = LocalAppColors.current.text,
+                                focusedBorderColor = LocalAppColors.current.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedLabelColor = LocalAppColors.current.primary,
+                                unfocusedLabelColor = LocalAppColors.current.textMuted
                             )
                         )
 
@@ -276,7 +277,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
                             enabled = !isSaving && newPassword.length >= 6,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899))
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary)
                         ) {
                             Text("Change Password", fontWeight = FontWeight.Bold)
                         }
