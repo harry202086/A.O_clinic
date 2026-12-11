@@ -28,9 +28,7 @@ import com.aoclinic.system.SyncWorker
 import com.aoclinic.ui.components.AOClinicCard
 import com.aoclinic.ui.components.DetailTopBar
 import com.aoclinic.ui.theme.AOClinicText
-import com.aoclinic.ui.theme.PrimaryBlue
-import com.aoclinic.ui.theme.Red
-import com.aoclinic.ui.theme.TextSecondary
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -100,7 +98,7 @@ fun SyncReviewScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = Color.Transparent
+        containerColor = LocalAppColors.current.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -125,7 +123,7 @@ fun SyncReviewScreen(
                                 text = deniedMsg ?: "",
                                 isTitle = true,
                                 fontSize = 16,
-                                color = Color.White
+                                color = LocalAppColors.current.text
                             )
                         }
                     }
@@ -138,7 +136,7 @@ fun SyncReviewScreen(
                     ) {
                         AOClinicText(
                             text = "No items need review",
-                            color = TextSecondary,
+                            color = LocalAppColors.current.textMuted,
                             fontSize = 16
                         )
                     }
@@ -153,7 +151,7 @@ fun SyncReviewScreen(
                                     text = "Pending Review Items",
                                     isTitle = true,
                                     fontSize = 16,
-                                    color = Color.White
+                                    color = LocalAppColors.current.text
                                 )
                             }
                             items(items, key = { "item_" + it.id }) { push ->
@@ -168,22 +166,22 @@ fun SyncReviewScreen(
                                             text = "Collection: ${push.collection}",
                                             isTitle = true,
                                             fontSize = 16,
-                                            color = Color.White
+                                            color = LocalAppColors.current.text
                                         )
                                         AOClinicText(
                                             text = "Document ID: ${push.documentId}",
-                                            color = TextSecondary,
+                                            color = LocalAppColors.current.textMuted,
                                             fontSize = 14
                                         )
                                         AOClinicText(
                                             text = "Status: ${push.status}",
-                                            color = Red,
+                                            color = LocalAppColors.current.danger,
                                             fontSize = 13,
                                             fontWeight = FontWeight.Bold
                                         )
                                         AOClinicText(
                                             text = "Created: ${dateFormat.format(Date(push.createdAt))}",
-                                            color = TextSecondary,
+                                            color = LocalAppColors.current.textMuted,
                                             fontSize = 12
                                         )
 
@@ -195,17 +193,17 @@ fun SyncReviewScreen(
                                         ) {
                                             Button(
                                                 onClick = { viewModel.retry(push.id) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary),
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                AOClinicText("Retry", color = Color.White, fontWeight = FontWeight.Bold)
+                                                AOClinicText("Retry", color = LocalAppColors.current.onPrimary, fontWeight = FontWeight.Bold)
                                             }
                                             OutlinedButton(
                                                 onClick = { itemToDiscard = push.id },
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Red),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger),
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                AOClinicText("Discard", color = Red, fontWeight = FontWeight.Bold)
+                                                AOClinicText("Discard", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -225,15 +223,15 @@ fun SyncReviewScreen(
                                         text = "Conflicts",
                                         isTitle = true,
                                         fontSize = 18,
-                                        color = Color.White
+                                        color = LocalAppColors.current.text
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = Red
+                                        color = LocalAppColors.current.danger
                                     ) {
                                         AOClinicText(
                                             text = "${conflicts.size}",
-                                            color = Color.White,
+                                            color = LocalAppColors.current.background,
                                             fontSize = 12,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -266,14 +264,14 @@ fun SyncReviewScreen(
                                 itemToDiscard = null
                             }
                         ) {
-                            AOClinicText("Discard", color = Red, fontWeight = FontWeight.Bold)
+                            AOClinicText("Discard", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
                         TextButton(
                             onClick = { itemToDiscard = null }
                         ) {
-                            AOClinicText("Cancel", color = Color.White)
+                            AOClinicText("Cancel", color = LocalAppColors.current.text)
                         }
                     }
                 )
@@ -320,19 +318,19 @@ private fun ConflictRowCard(
                     text = "Collection: $friendlyCol",
                     isTitle = true,
                     fontSize = 16,
-                    color = Color.White
+                    color = LocalAppColors.current.text
                 )
                 AOClinicText(
                     text = "Doc ID: ${conflict.docId}",
                     fontSize = 13,
-                    color = TextSecondary
+                    color = LocalAppColors.current.textMuted
                 )
             }
 
             AOClinicText(
                 text = "Tap to view field-by-field comparison",
                 fontSize = 12,
-                color = PrimaryBlue
+                color = LocalAppColors.current.primary
             )
 
             Row(
@@ -342,19 +340,19 @@ private fun ConflictRowCard(
                 Button(
                     onClick = { onResolve(ResolutionChoice.LOCAL) },
                     enabled = !isResolving,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary),
                     modifier = Modifier.weight(1f)
                 ) {
-                    AOClinicText("Keep mine", color = Color.White, fontSize = 13, fontWeight = FontWeight.Bold)
+                    AOClinicText("Keep mine", color = LocalAppColors.current.onPrimary, fontSize = 13, fontWeight = FontWeight.Bold)
                 }
 
                 Button(
                     onClick = { onResolve(ResolutionChoice.REMOTE) },
                     enabled = !isResolving,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background),
                     modifier = Modifier.weight(1f)
                 ) {
-                    AOClinicText("Keep cloud version", color = Color.White, fontSize = 13, fontWeight = FontWeight.Bold)
+                    AOClinicText("Keep cloud version", color = LocalAppColors.current.background, fontSize = 13, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -408,7 +406,7 @@ private fun ConflictDetailDialog(
                     text = "Conflict Details: $patientName",
                     isTitle = true,
                     fontSize = 18,
-                    color = Color.White
+                    color = LocalAppColors.current.text
                 )
 
                 Row(
@@ -452,19 +450,19 @@ private fun ConflictDetailDialog(
                     Button(
                         onClick = { onResolve(ResolutionChoice.LOCAL) },
                         enabled = !isResolving,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
-                        AOClinicText("Keep mine", color = Color.White, fontSize = 13, fontWeight = FontWeight.Bold)
+                        AOClinicText("Keep mine", color = LocalAppColors.current.onPrimary, fontSize = 13, fontWeight = FontWeight.Bold)
                     }
 
                     Button(
                         onClick = { onResolve(ResolutionChoice.REMOTE) },
                         enabled = !isResolving,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background),
                         modifier = Modifier.weight(1f)
                     ) {
-                        AOClinicText("Keep cloud version", color = Color.White, fontSize = 13, fontWeight = FontWeight.Bold)
+                        AOClinicText("Keep cloud version", color = LocalAppColors.current.background, fontSize = 13, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -472,7 +470,7 @@ private fun ConflictDetailDialog(
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    AOClinicText("Close", color = Color.White)
+                    AOClinicText("Close", color = LocalAppColors.current.text)
                 }
             }
         }
@@ -495,7 +493,7 @@ private fun ConflictCopyBlock(
 ) {
     Column(
         modifier = modifier
-            .background(Color(0xFF1E293B))
+            .background(LocalAppColors.current.surfaceAlt)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -503,7 +501,7 @@ private fun ConflictCopyBlock(
             text = title,
             isTitle = true,
             fontSize = 14,
-            color = PrimaryBlue,
+            color = LocalAppColors.current.primary,
             fontWeight = FontWeight.Bold
         )
 
@@ -511,28 +509,28 @@ private fun ConflictCopyBlock(
         AOClinicText(
             text = "Date: $dateStr",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (dateDiff) FontWeight.Bold else FontWeight.Normal
         )
 
         AOClinicText(
             text = "Status: ${appt?.contactStatus ?: "-"}",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (statusDiff) FontWeight.Bold else FontWeight.Normal
         )
 
         AOClinicText(
             text = "Next step: ${appt?.nextStep?.ifBlank { "-" } ?: "-"}",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (nextStepDiff) FontWeight.Bold else FontWeight.Normal
         )
 
         AOClinicText(
             text = "Notes: ${appt?.notes?.ifBlank { "-" } ?: "-"}",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (notesDiff) FontWeight.Bold else FontWeight.Normal
         )
 
@@ -540,7 +538,7 @@ private fun ConflictCopyBlock(
         AOClinicText(
             text = "Completed: $completedStr",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (completedDiff) FontWeight.Bold else FontWeight.Normal
         )
 
@@ -548,7 +546,7 @@ private fun ConflictCopyBlock(
         AOClinicText(
             text = "Deleted: $deletedStr",
             fontSize = 12,
-            color = Color.White,
+            color = LocalAppColors.current.text,
             fontWeight = if (deletedDiff) FontWeight.Bold else FontWeight.Normal
         )
 
@@ -556,7 +554,7 @@ private fun ConflictCopyBlock(
         AOClinicText(
             text = "Updated: $updatedStr",
             fontSize = 11,
-            color = TextSecondary,
+            color = LocalAppColors.current.textMuted,
             fontWeight = if (updatedAtDiff) FontWeight.Bold else FontWeight.Normal
         )
     }
