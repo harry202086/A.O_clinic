@@ -276,12 +276,12 @@ fun ManageDoctorsScreen(
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Share Invitation Credential"))
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = LocalAppColors.current.background),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, tint = LocalAppColors.current.background, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Share, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Share", color = LocalAppColors.current.background, fontWeight = FontWeight.Bold)
+                        Text("Share", color = Ink, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -382,7 +382,7 @@ fun PendingInvitationCard(invitation: InvitationModel, canManage: Boolean) {
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
-                        color = GoldDim,
+                        color = LocalAppColors.current.warning.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
@@ -436,7 +436,7 @@ fun AddStaffDialog(
                             label = { Text(role.name) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Cyan,
-                                selectedLabelColor = LocalAppColors.current.background
+                                selectedLabelColor = Ink
                             )
                         )
                     }
@@ -458,9 +458,9 @@ fun AddStaffDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan)
             ) {
                 if (uiState.isLoading) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = LocalAppColors.current.background, strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
                 } else {
-                    Text("Send Invite", color = LocalAppColors.current.background, fontWeight = FontWeight.Bold)
+                    Text("Send Invite", color = Ink, fontWeight = FontWeight.Bold)
                 }
             }
         },
