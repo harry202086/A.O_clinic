@@ -64,11 +64,11 @@ fun FindingDetailSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .background(Gold.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                            .border(1.dp, Gold.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                            .background(LocalAppColors.current.warning.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .border(1.dp, LocalAppColors.current.warning.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Search, contentDescription = null, tint = Gold)
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = LocalAppColors.current.warning)
                     }
                     Column {
                         Text(
@@ -86,20 +86,20 @@ fun FindingDetailSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
 
             // Finding Type & Metadata
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = GlassDesign.SurfaceColor,
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+                color = LocalAppColors.current.surfaceAlt,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Type: ${representation.procedureType.name.replace("_", " ")}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Gold
+                        color = LocalAppColors.current.warning
                     )
                     Text(
                         text = "Recorded: ${df.format(Date(representation.creationTimestamp))}",
@@ -125,9 +125,9 @@ fun FindingDetailSheet(
                         },
                         label = { Text(surf, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Gold,
-                            selectedLabelColor = Color.Black,
-                            containerColor = GlassDesign.SurfaceColor,
+                            selectedContainerColor = LocalAppColors.current.warning,
+                            selectedLabelColor = LocalAppColors.current.onPrimary,
+                            containerColor = LocalAppColors.current.surfaceAlt,
                             labelColor = LocalAppColors.current.text
                         )
                     )
@@ -166,7 +166,7 @@ fun FindingDetailSheet(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.warning, contentColor = LocalAppColors.current.onPrimary)
                 ) {
                     Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -218,11 +218,11 @@ fun ConditionDetailSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .background(ToothFilling.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                            .border(1.dp, ToothFilling.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                            .background(LocalAppColors.current.success.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .border(1.dp, LocalAppColors.current.success.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = ToothFilling)
+                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = LocalAppColors.current.success)
                     }
                     Column {
                         Text(
@@ -240,20 +240,20 @@ fun ConditionDetailSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
 
             // Condition Info
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = GlassDesign.SurfaceColor,
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+                color = LocalAppColors.current.surfaceAlt,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Condition: ${representation.procedureType.name.replace("_", " ")}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ToothFilling
+                        color = LocalAppColors.current.success
                     )
                     representation.material?.let {
                         Text("Material: $it", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
@@ -320,9 +320,9 @@ fun ConditionDetailSheet(
                             },
                             label = { Text(surf, fontWeight = FontWeight.Bold) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ToothFilling,
-                                selectedLabelColor = Color.Black,
-                                containerColor = GlassDesign.SurfaceColor,
+                                selectedContainerColor = LocalAppColors.current.success,
+                                selectedLabelColor = LocalAppColors.current.onPrimary,
+                                containerColor = LocalAppColors.current.surfaceAlt,
                                 labelColor = LocalAppColors.current.text
                             )
                         )
@@ -362,7 +362,7 @@ fun ConditionDetailSheet(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToothFilling, contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success, contentColor = LocalAppColors.current.onPrimary)
                 ) {
                     Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
