@@ -766,8 +766,8 @@ fun ActiveEncounterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(GlassDesign.SurfaceColor)
-                    .border(0.5.dp, Color.White.copy(0.08f), RoundedCornerShape(20.dp)),
+                    .background(LocalAppColors.current.surface)
+                    .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp)),
                 color = Color.Transparent
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -786,13 +786,13 @@ fun ActiveEncounterCard(
                                 Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(AOColors.AccentBlue.copy(0.15f)),
+                                    .background(LocalAppColors.current.primary.copy(0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.MedicalServices,
                                     contentDescription = null,
-                                    tint = AOColors.AccentBlue,
+                                    tint = LocalAppColors.current.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -801,12 +801,12 @@ fun ActiveEncounterCard(
                                     text = if (isArabic) "المقابلة السريرية لليوم" else "Today's Active Encounter",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
+                                    color = LocalAppColors.current.text
                                 )
                                 Text(
                                     text = if (isArabic) "مقابلة نشطة لليوم" else "Clinical Encounter",
                                     fontSize = 11.sp,
-                                    color = TextSecondary
+                                    color = LocalAppColors.current.textMuted
                                 )
                             }
                         }
@@ -823,7 +823,7 @@ fun ActiveEncounterCard(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Notes,
                                     contentDescription = null,
-                                    tint = AOColors.AccentBlue,
+                                    tint = LocalAppColors.current.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(2.dp))
@@ -831,15 +831,15 @@ fun ActiveEncounterCard(
                                     text = if (isArabic) "التفاصيل" else "Details",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AOColors.AccentBlue
+                                    color = LocalAppColors.current.primary
                                 )
                             }
 
                             // Compact Indicator Badge
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = AOColors.Success.copy(0.12f),
-                                border = BorderStroke(0.5.dp, AOColors.Success.copy(0.3f))
+                                color = LocalAppColors.current.success.copy(0.12f),
+                                border = BorderStroke(0.5.dp, LocalAppColors.current.success.copy(0.3f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -850,13 +850,13 @@ fun ActiveEncounterCard(
                                         Modifier
                                             .size(6.dp)
                                             .clip(CircleShape)
-                                            .background(AOColors.Success)
+                                            .background(LocalAppColors.current.success)
                                     )
                                     Text(
                                         text = if (isArabic) "نشطة" else "ACTIVE",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AOColors.Success,
+                                        color = LocalAppColors.current.success,
                                         maxLines = 1
                                     )
                                 }
@@ -880,14 +880,14 @@ fun ActiveEncounterCard(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.EventNote,
                                     contentDescription = null,
-                                    tint = AOColors.Warning,
+                                    tint = LocalAppColors.current.warning,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = if (isArabic) "موعد اليوم: ${sdf.format(Date(activeEncounter.matchedAppointment.date))}" else "Today @ ${sdf.format(Date(activeEncounter.matchedAppointment.date))}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AOColors.Warning
+                                    color = LocalAppColors.current.warning
                                 )
                             }
                         }
@@ -899,13 +899,13 @@ fun ActiveEncounterCard(
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
                                 contentDescription = null,
-                                tint = TextSecondary,
+                                tint = LocalAppColors.current.textMuted,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = if (isArabic) "بدأت ${sdf.format(Date(visit.visitDate))}" else "Started @ ${sdf.format(Date(visit.visitDate))}",
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = LocalAppColors.current.textMuted
                             )
                         }
                     }
@@ -917,7 +917,7 @@ fun ActiveEncounterCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(0.03f))
+                            .background(LocalAppColors.current.surfaceAlt)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -925,13 +925,13 @@ fun ActiveEncounterCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Notes,
                             contentDescription = null,
-                            tint = TextTertiary,
+                            tint = LocalAppColors.current.textMuted,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = if (visit.complaint.isNotBlank()) visit.complaint else (if (isArabic) "لم تُسجل شكوى رئيسية بعد" else "No chief complaint recorded yet"),
                             fontSize = 12.sp,
-                            color = if (visit.complaint.isNotBlank()) TextPrimary else TextTertiary,
+                            color = if (visit.complaint.isNotBlank()) LocalAppColors.current.text else LocalAppColors.current.textMuted,
                             fontWeight = if (visit.complaint.isNotBlank()) FontWeight.Medium else FontWeight.Normal
                         )
                     }
@@ -956,14 +956,14 @@ fun ActiveEncounterCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Healing,
                                     contentDescription = null,
-                                    tint = AOColors.AccentBlue,
+                                    tint = LocalAppColors.current.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = if (isArabic) "${activeEncounter.totalProceduresCount} إجراءات" else "${activeEncounter.totalProceduresCount} procedures",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = LocalAppColors.current.text
                                 )
                             }
 
@@ -974,7 +974,7 @@ fun ActiveEncounterCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Payments,
                                     contentDescription = null,
-                                    tint = if (patientFinance.debt <= 0.01) AOColors.Success else AOColors.Warning,
+                                    tint = if (patientFinance.debt <= 0.01) LocalAppColors.current.success else LocalAppColors.current.warning,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 val financeText = if (patientFinance.debt <= 0.01) {
@@ -986,7 +986,7 @@ fun ActiveEncounterCard(
                                     text = financeText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = LocalAppColors.current.text
                                 )
                             }
                         }
@@ -995,8 +995,8 @@ fun ActiveEncounterCard(
                             Surface(
                                 onClick = { onFinalizeEncounter(visit.id) },
                                 shape = RoundedCornerShape(12.dp),
-                                color = AOColors.Error.copy(0.15f),
-                                border = BorderStroke(1.dp, AOColors.Error.copy(0.35f))
+                                color = LocalAppColors.current.danger.copy(0.15f),
+                                border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(0.35f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -1006,14 +1006,14 @@ fun ActiveEncounterCard(
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = AOColors.Error,
+                                        tint = LocalAppColors.current.danger,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = if (isArabic) "إغلاق المقابلة" else "Close Encounter",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AOColors.Error,
+                                        color = LocalAppColors.current.danger,
                                         maxLines = 1
                                     )
                                 }
@@ -1029,8 +1029,8 @@ fun ActiveEncounterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(AOColors.Warning.copy(0.06f))
-                    .border(0.5.dp, AOColors.Warning.copy(0.25f), RoundedCornerShape(20.dp)),
+                    .background(LocalAppColors.current.warning.copy(0.06f))
+                    .border(0.5.dp, LocalAppColors.current.warning.copy(0.25f), RoundedCornerShape(20.dp)),
                 color = Color.Transparent
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -1041,21 +1041,21 @@ fun ActiveEncounterCard(
                         Icon(
                             imageVector = Icons.Rounded.Warning,
                             contentDescription = null,
-                            tint = AOColors.Warning,
+                            tint = LocalAppColors.current.warning,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم" else "Multiple Open Encounters Exist",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AOColors.Warning
+                            color = LocalAppColors.current.warning
                         )
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم. اختر المقابلة المطلوبة قبل المتابعة." else "Multiple open encounters exist for today. Please select or close an encounter before proceeding.",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                     Spacer(Modifier.height(12.dp))
                     activeEncounter.ambiguousVisits.forEach { encounter ->
@@ -1063,7 +1063,7 @@ fun ActiveEncounterCard(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(0.02f))
+                                .background(LocalAppColors.current.surfaceAlt)
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -1071,13 +1071,13 @@ fun ActiveEncounterCard(
                             Text(
                                 text = "Encounter #${encounter.visit.id.take(4)} · ${encounter.visit.complaint.ifBlank { "عام" }}",
                                 fontSize = 12.sp,
-                                color = Color.White
+                                color = LocalAppColors.current.text
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { onOpenDetails(encounter) }) {
                                     Text(
                                         text = if (isArabic) "التفاصيل" else "Details",
-                                        color = AOColors.AccentBlue,
+                                        color = LocalAppColors.current.primary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1086,7 +1086,7 @@ fun ActiveEncounterCard(
                                     TextButton(onClick = { onFinalizeEncounter(encounter.visit.id) }) {
                                         Text(
                                             text = if (isArabic) "إغلاق" else "Close",
-                                            color = AOColors.Error,
+                                            color = LocalAppColors.current.danger,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -1104,8 +1104,8 @@ fun ActiveEncounterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(0.02f))
-                    .border(0.5.dp, Color.White.copy(0.06f), RoundedCornerShape(16.dp)),
+                    .background(LocalAppColors.current.surfaceAlt)
+                    .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp)),
                 color = Color.Transparent
             ) {
                 Row(
@@ -1117,13 +1117,13 @@ fun ActiveEncounterCard(
                         Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(0.05f)),
+                            .background(LocalAppColors.current.surfaceAlt),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
                             contentDescription = null,
-                            tint = TextTertiary,
+                            tint = LocalAppColors.current.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1132,12 +1132,12 @@ fun ActiveEncounterCard(
                             text = if (isArabic) "لا توجد مقابلة نشطة" else "No Active Encounter",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = LocalAppColors.current.text
                         )
                         Text(
                             text = if (isArabic) "سيتم إنشاء مقابلة تلقائيًا عند بدء أول إجراء سريري." else "An encounter will be created automatically upon starting the first clinical procedure.",
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                 }
