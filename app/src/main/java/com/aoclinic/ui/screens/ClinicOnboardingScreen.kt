@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,7 +36,7 @@ fun ClinicOnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ink)
+            .background(LocalAppColors.current.background)
     ) {
         Column(
             modifier = Modifier
@@ -49,13 +50,13 @@ fun ClinicOnboardingScreen(
                 text = if (isArabic) "إعداد عيادتك الأولى" else "Setup Your First Clinic",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = if (isArabic) "أنشئ عيادتك الجديدة أو انضم لعيادة قائمة" else "Create your new clinic or join an existing clinic",
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 14.sp
             )
 
@@ -65,29 +66,29 @@ fun ClinicOnboardingScreen(
                 OnboardingStep.CREATE_CLINIC -> {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Layer1),
+                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Edge)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(
                                 text = if (isArabic) "إنشاء عيادة جديدة" else "Create New Clinic",
                                 fontWeight = FontWeight.Bold,
-                                color = Cyan,
+                                color = LocalAppColors.current.primary,
                                 fontSize = 16.sp
                             )
                             SmartTextField(
                                 value = uiState.clinicName,
                                 onValueChange = { vm.updateClinicName(it) },
                                 label = if (isArabic) "اسم العيادة" else "Clinic Name",
-                                leadingIcon = { Icon(Icons.Rounded.Business, null, tint = Cyan) },
+                                leadingIcon = { Icon(Icons.Rounded.Business, null, tint = LocalAppColors.current.primary) },
                                 modifier = Modifier.fillMaxWidth()
                             )
 
                             if (uiState.error != null) {
                                 Text(
                                     text = uiState.error!!,
-                                    color = Red,
+                                    color = LocalAppColors.current.danger,
                                     fontSize = 12.sp
                                 )
                             }
@@ -108,29 +109,29 @@ fun ClinicOnboardingScreen(
                         onClick = { vm.setStep(OnboardingStep.JOIN_INPUT) },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Edge)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Text(if (isArabic) "الانضمام إلى عيادة موجودة" else "Join Existing Clinic", color = Color.White)
+                        Text(if (isArabic) "الانضمام إلى عيادة موجودة" else "Join Existing Clinic", color = LocalAppColors.current.text)
                     }
                 }
 
                 OnboardingStep.JOIN_INPUT -> {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Layer1),
+                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Edge)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(
                                 text = if (isArabic) "الانضمام إلى عيادة موجودة" else "Join Existing Clinic",
                                 fontWeight = FontWeight.Bold,
-                                color = Gold,
+                                color = LocalAppColors.current.warning,
                                 fontSize = 16.sp
                             )
                             Text(
                                 text = if (isArabic) "أدخل رمز الدعوة الخاص بك للانضمام للعيادة" else "Enter your invitation credential code (clinicId:invitationId)",
-                                color = TextSecondary,
+                                color = LocalAppColors.current.textMuted,
                                 fontSize = 13.sp
                             )
 
@@ -138,14 +139,14 @@ fun ClinicOnboardingScreen(
                                 value = uiState.credentialInput,
                                 onValueChange = { vm.updateCredentialInput(it) },
                                 label = if (isArabic) "رمز الدعوة" else "Invitation Credential Code",
-                                leadingIcon = { Icon(Icons.Rounded.VpnKey, null, tint = Gold) },
+                                leadingIcon = { Icon(Icons.Rounded.VpnKey, null, tint = LocalAppColors.current.warning) },
                                 modifier = Modifier.fillMaxWidth()
                             )
 
                             if (uiState.error != null) {
                                 Text(
                                     text = uiState.error!!,
-                                    color = Red,
+                                    color = LocalAppColors.current.danger,
                                     fontSize = 12.sp
                                 )
                             }
@@ -163,7 +164,7 @@ fun ClinicOnboardingScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text(if (isArabic) "الرجوع" else "Back", color = Color.White)
+                                Text(if (isArabic) "الرجوع" else "Back", color = LocalAppColors.current.text)
                             }
                         }
                     }
@@ -173,41 +174,41 @@ fun ClinicOnboardingScreen(
                     val preview = uiState.previewData
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Layer1),
+                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Edge)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.MarkEmailRead, null, tint = Green)
+                                Icon(Icons.Rounded.MarkEmailRead, null, tint = LocalAppColors.current.success)
                                 Text(
                                     text = if (isArabic) "تفاصيل الدعوة" else "Invitation Preview",
                                     fontWeight = FontWeight.Bold,
-                                    color = Green,
+                                    color = LocalAppColors.current.success,
                                     fontSize = 18.sp
                                 )
                             }
 
                             Surface(
-                                color = Layer2,
+                                color = LocalAppColors.current.surfaceAlt,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Edge),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column {
-                                        Text(if (isArabic) "العيادة" else "Clinic Name", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                        Text(preview?.clinicName ?: "-", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                        Text(if (isArabic) "العيادة" else "Clinic Name", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
+                                        Text(preview?.clinicName ?: "-", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                                     }
 
                                     Column {
-                                        Text(if (isArabic) "البريد المستهدف" else "Invited Email", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                        Text(preview?.targetEmailNormalized ?: "-", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                        Text(if (isArabic) "البريد المستهدف" else "Invited Email", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
+                                        Text(preview?.targetEmailNormalized ?: "-", style = MaterialTheme.typography.bodyMedium, color = LocalAppColors.current.text)
                                     }
 
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Column {
-                                            Text(if (isArabic) "الدور المخصص" else "Assigned Role", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                            Text(if (isArabic) "الدور المخصص" else "Assigned Role", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                             Surface(color = PurpleDim, shape = RoundedCornerShape(4.dp)) {
                                                 Text(
                                                     text = preview?.role?.name ?: "-",
@@ -220,8 +221,8 @@ fun ClinicOnboardingScreen(
                                         }
 
                                         Column {
-                                            Text(if (isArabic) "الحالة" else "Status", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                            Text(preview?.status ?: "PENDING", color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text(if (isArabic) "الحالة" else "Status", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
+                                            Text(preview?.status ?: "PENDING", color = LocalAppColors.current.success, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
                                     }
 
@@ -230,7 +231,7 @@ fun ClinicOnboardingScreen(
                                         Text(
                                             text = "${if (isArabic) "تاريخ الانتهاء:" else "Expires:"} ${sdf.format(Date(preview!!.expiresAt))}",
                                             fontSize = 11.sp,
-                                            color = TextSecondary
+                                            color = LocalAppColors.current.textMuted
                                         )
                                     }
                                 }
@@ -239,7 +240,7 @@ fun ClinicOnboardingScreen(
                             if (uiState.acceptError != null) {
                                 Text(
                                     text = uiState.acceptError!!,
-                                    color = Red,
+                                    color = LocalAppColors.current.danger,
                                     fontSize = 12.sp
                                 )
                             }
@@ -259,7 +260,7 @@ fun ClinicOnboardingScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text(if (isArabic) "تعديل الرمز" else "Change Code / Back", color = Color.White)
+                                Text(if (isArabic) "تعديل الرمز" else "Change Code / Back", color = LocalAppColors.current.text)
                             }
                         }
                     }
@@ -269,7 +270,7 @@ fun ClinicOnboardingScreen(
             Spacer(Modifier.height(32.dp))
 
             TextButton(onClick = onLogout) {
-                Text(if (isArabic) "تسجيل الخروج" else "Sign Out", color = Red)
+                Text(if (isArabic) "تسجيل الخروج" else "Sign Out", color = LocalAppColors.current.danger)
             }
         }
     }

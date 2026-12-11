@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -90,16 +91,16 @@ fun EmailVerificationScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ink),
+            .background(LocalAppColors.current.background),
         contentAlignment = Alignment.Center
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Layer1),
+            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, Edge)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -109,7 +110,7 @@ fun EmailVerificationScreen(
                 Icon(
                     imageVector = Icons.Rounded.MarkEmailUnread,
                     contentDescription = null,
-                    tint = Gold,
+                    tint = LocalAppColors.current.warning,
                     modifier = Modifier.size(64.dp)
                 )
 
@@ -117,7 +118,7 @@ fun EmailVerificationScreen(
                     text = if (isArabic) "تحقق من بريدك الإلكتروني" else "Verify Your Email",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
 
                 Text(
@@ -125,7 +126,7 @@ fun EmailVerificationScreen(
                         "تم إرسال رسالة تفعيل إلى البريد الإلكتروني:\n$email\nيرجى التحقق من صندوق الوارد والضغط على رابط التفعيل."
                     else
                         "A verification email has been sent to:\n$email\nPlease check your inbox and click the verification link.",
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center
                 )
@@ -133,7 +134,7 @@ fun EmailVerificationScreen(
                 if (message != null) {
                     Text(
                         text = message!!,
-                        color = if (isError) Red else Green,
+                        color = if (isError) LocalAppColors.current.danger else LocalAppColors.current.success,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
@@ -187,7 +188,7 @@ fun EmailVerificationScreen(
 
                 // 3. Sign out
                 TextButton(onClick = onLogout) {
-                    Text(if (isArabic) "تسجيل الخروج" else "Sign Out", color = Red)
+                    Text(if (isArabic) "تسجيل الخروج" else "Sign Out", color = LocalAppColors.current.danger)
                 }
             }
         }
