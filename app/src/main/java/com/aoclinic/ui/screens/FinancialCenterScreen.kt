@@ -738,7 +738,7 @@ fun AnalyticsTab(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = Color.Black)
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
                     ) {
                         Icon(Icons.Rounded.PictureAsPdf, null)
                         Spacer(Modifier.width(8.dp))

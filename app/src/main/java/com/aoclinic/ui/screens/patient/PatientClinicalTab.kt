@@ -194,8 +194,8 @@ fun ClinicalTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(GlassDesign.SurfaceColor)
-                            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(20.dp))
+                            .background(LocalAppColors.current.surface)
+                            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp))
                             .padding(16.dp)
                     ) {
                         Row(
@@ -203,10 +203,10 @@ fun ClinicalTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = strings.dental_chart, fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 14.sp)
+                            Text(text = strings.dental_chart, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 14.sp)
                             Text(
                                 text = strings.open_chart,
-                                color = AOColors.AccentBlue,
+                                color = LocalAppColors.current.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { onOpenChart() }
@@ -247,9 +247,9 @@ fun ClinicalTab(
                     item {
                         val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                            Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                             Spacer(Modifier.width(8.dp))
-                            Text(text = "Visit #${visitId.take(4)}", fontSize = 10.sp, color = TextSecondary)
+                            Text(text = "Visit #${visitId.take(4)}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                         }
                     }
                     items(records) { record ->
@@ -260,8 +260,8 @@ fun ClinicalTab(
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = GlassDesign.SurfaceColor,
-                            border = BorderStroke(0.5.dp, Color.White.copy(0.05f)),
+                            color = LocalAppColors.current.surface,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         ) {
                             Row(
@@ -285,14 +285,14 @@ fun ClinicalTab(
                                             text = "Tooth #${record.toothNumber} · ${record.procedureType.name.replace("_", " ")}",
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = LocalAppColors.current.text
                                         )
                                         val summaryText = formatRecordDetailsSummary(record, isArabic)
                                         if (summaryText.isNotBlank()) {
                                             Text(
                                                 text = summaryText,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = TextSecondary,
+                                                color = LocalAppColors.current.textMuted,
                                                 maxLines = 1
                                             )
                                         }
@@ -314,7 +314,7 @@ fun ClinicalTab(
                                             onClick = { vm.onEvent(PatientProfileUiEvent.ReactivateProcedure(record.id)) },
                                             contentPadding = PaddingValues(0.dp)
                                         ) {
-                                            Text("Reactivate", color = Cyan, fontSize = 12.sp)
+                                            Text("Reactivate", color = LocalAppColors.current.primary, fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -351,7 +351,7 @@ fun ClinicalTab(
                     showVisitDialog = false
                     onOpenChart()
                 }) {
-                    Text(if (LocalStrings.current == ArabicStrings) "متابعة" else "Continue", color = AOColors.AccentBlue)
+                    Text(if (LocalStrings.current == ArabicStrings) "متابعة" else "Continue", color = LocalAppColors.current.primary)
                 }
             },
             dismissButton = {
@@ -372,7 +372,7 @@ fun ClinicalTab(
                         onOpenChart()
                     }
                 }) {
-                    Text(if (LocalStrings.current == ArabicStrings) "جديدة" else "Start New", color = AOColors.Error)
+                    Text(if (LocalStrings.current == ArabicStrings) "جديدة" else "Start New", color = LocalAppColors.current.danger)
                 }
             }
         )
@@ -439,7 +439,7 @@ fun ClinicalTab(
                 // Pain Level Slider
                 Text(
                     if (strings == ArabicStrings) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
-                    color = if (painLevel > 6) AOColors.Error else TextSecondary,
+                    color = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp
                 )
                 Slider(
@@ -448,8 +448,8 @@ fun ClinicalTab(
                     valueRange = 0f..10f,
                     steps = 9,
                     colors = SliderDefaults.colors(
-                        thumbColor = if (painLevel > 6) AOColors.Error else AOColors.AccentBlue,
-                        activeTrackColor = if (painLevel > 6) AOColors.Error else AOColors.AccentBlue
+                        thumbColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary,
+                        activeTrackColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary
                     )
                 )
 
@@ -540,7 +540,7 @@ fun ClinicalTab(
                                 )
                                 Text(
                                     type.name.replace("_", " "),
-                                    color = Color.White,
+                                    color = LocalAppColors.current.text,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp
                                 )
@@ -574,7 +574,7 @@ fun ClinicalTab(
                 )
                 Text(
                     if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
-                    color = AOColors.AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    color = LocalAppColors.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold
                 )
 
                 SmartTextField(
@@ -719,8 +719,8 @@ fun ToothActionRow(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = Color.White.copy(0.04f),
-        border = BorderStroke(1.dp, Color.White.copy(0.08f))
+        color = LocalAppColors.current.surfaceAlt,
+        border = BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Row(
             Modifier
@@ -739,10 +739,10 @@ fun ToothActionRow(
                 Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
-                Text(subtitle, color = TextSecondary, fontSize = 11.sp)
+                Text(title, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 14.sp)
+                Text(subtitle, color = LocalAppColors.current.textMuted, fontSize = 11.sp)
             }
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = TextTertiary, modifier = Modifier.size(16.dp))
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(16.dp))
         }
     }
 }
