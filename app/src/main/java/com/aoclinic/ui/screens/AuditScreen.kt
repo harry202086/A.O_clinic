@@ -25,6 +25,7 @@ import com.aoclinic.system.SessionState
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.GlobalLoadingState
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,13 +42,14 @@ fun AuditScreen(vm: AuditVm, onBack: () -> Unit) {
     }
 
     if (!canViewAudit) {
-        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
             Text("Access Denied", color = Red, fontWeight = FontWeight.Bold)
         }
         return
     }
 
     Scaffold(
+        containerColor = LocalAppColors.current.background,
         topBar = {
             TopAppBar(
                 title = { Text(L.clinical_notes) }, // Reusing or adding L.audit_logs
@@ -103,7 +105,7 @@ fun AuditLogItem(log: AuditLogEntity) {
                 Text(
                     text = AOFormatter.formatDateTime(log.timestamp),
                     fontSize = 12.sp,
-                    color = Color.Gray
+                    color = LocalAppColors.current.textMuted
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -116,15 +118,15 @@ fun AuditLogItem(log: AuditLogEntity) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.LightGray.copy(alpha = 0.2f))
+                        .background(LocalAppColors.current.surfaceAlt)
                         .padding(8.dp)
                 ) {
                     Column {
                         if (!log.oldValue.isNullOrBlank()) {
-                            Text("Old: ${log.oldValue}", fontSize = 11.sp, color = Color.DarkGray)
+                            Text("Old: ${log.oldValue}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                         }
                         if (!log.newValue.isNullOrBlank()) {
-                            Text("New: ${log.newValue}", fontSize = 11.sp, color = Color.Blue)
+                            Text("New: ${log.newValue}", fontSize = 11.sp, color = LocalAppColors.current.primary)
                         }
                     }
                 }
@@ -133,7 +135,7 @@ fun AuditLogItem(log: AuditLogEntity) {
             Text(
                 text = "Device: ${log.deviceName}",
                 fontSize = 10.sp,
-                color = Color.Gray
+                color = LocalAppColors.current.textMuted
             )
         }
     }

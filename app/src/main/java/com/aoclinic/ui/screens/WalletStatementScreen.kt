@@ -21,6 +21,7 @@ import com.aoclinic.data.db.LedgerEntryType
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -48,7 +49,7 @@ fun WalletStatementScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(title = L.wallet, onBack = onBack)
         }
@@ -77,13 +78,13 @@ fun WalletStatementScreen(
                             style = MonoStyle.copy(
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Green
+                                color = LocalAppColors.current.success
                             )
                         )
                         Text(
                             text = "WALLET BALANCE · EGP",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = Green.copy(alpha = 0.7f),
+                            color = LocalAppColors.current.success.copy(alpha = 0.7f),
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
@@ -136,7 +137,7 @@ fun WalletTxRow(tx: LedgerEntry) {
     val df = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.ENGLISH) }
     val isDeposit = tx.type == LedgerEntryType.WALLET_IN || (tx.type == LedgerEntryType.PAYMENT && tx.source != TransactionSource.WALLET)
 
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -144,13 +145,13 @@ fun WalletTxRow(tx: LedgerEntry) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = df.format(Date(tx.date)),
-                    style = MonoStyle.copy(fontSize = 10.sp, color = TextSecondary)
+                    style = MonoStyle.copy(fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                 )
                 Text(
                     text = tx.note.ifBlank { if (isDeposit) "Wallet Deposit" else "Payment from Wallet" },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
             }
 

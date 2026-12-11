@@ -32,6 +32,7 @@ import coil.compose.AsyncImage
 import com.aoclinic.data.db.MediaEntity
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -61,7 +62,7 @@ fun PatientGalleryScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
                 title = "Files & Images",

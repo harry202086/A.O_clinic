@@ -128,7 +128,7 @@ fun ClinicBranchCard(clinic: ClinicInfo, isActive: Boolean, onSwitch: () -> Unit
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
-                color = if(isActive) PrimaryBlue else LocalAppColors.current.surfaceAlt,
+                color = if(isActive) LocalAppColors.current.primary else LocalAppColors.current.surfaceAlt,
                 shape = CircleShape,
                 modifier = Modifier.size(52.dp),
                 border = if(!isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null

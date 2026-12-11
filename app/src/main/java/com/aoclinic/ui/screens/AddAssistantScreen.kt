@@ -98,7 +98,7 @@ fun AddAssistantScreen(
                         tint = if (uiState.isError) Color(0xFFF43F5E) else Color(0xFF10B981),
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(uiState.statusMessage!!, color = Color.White, fontSize = 12.sp)
+                    Text(uiState.statusMessage!!, color = LocalAppColors.current.text, fontSize = 12.sp)
                 }
             }
 
