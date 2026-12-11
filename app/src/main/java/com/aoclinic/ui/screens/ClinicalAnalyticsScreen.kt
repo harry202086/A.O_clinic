@@ -25,6 +25,7 @@ import com.aoclinic.domain.StatisticsTimeRange
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -42,8 +43,8 @@ fun ClinicalAnalyticsScreen(
     val scope = rememberCoroutineScope()
 
     if (!canViewAnalytics) {
-        Box(modifier = Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
-            Text("Access Denied: Clinical Analytics capability required.", color = Red, fontWeight = FontWeight.Bold)
+        Box(modifier = Modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
+            Text("Access Denied: Clinical Analytics capability required.", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
         }
         return
     }
@@ -54,7 +55,7 @@ fun ClinicalAnalyticsScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             MainTopBar(
                 date = SimpleDateFormat("EEEE, dd MMMM", Locale.ENGLISH).format(Date()),
@@ -86,22 +87,22 @@ fun ClinicalAnalyticsScreen(
             ) {
                 // 1. PATIENT ACTIVITY & PATIENT ACTIVITY TREND
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("PATIENT ACTIVITY", style = MaterialTheme.typography.labelSmall, color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("PATIENT ACTIVITY", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MiniMetricCard("Total Patients", snapshot.totalPatients.toString(), Cyan, Modifier.weight(1f))
-                                MiniMetricCard("New Patients", snapshot.newPatients.toString(), Green, Modifier.weight(1f))
-                                MiniMetricCard("Returning", snapshot.returningPatients.toString(), Gold, Modifier.weight(1f))
-                                MiniMetricCard("Active", snapshot.activePatients.toString(), Success, Modifier.weight(1f))
+                                MiniMetricCard("Total Patients", snapshot.totalPatients.toString(), LocalAppColors.current.primary, Modifier.weight(1f))
+                                MiniMetricCard("New Patients", snapshot.newPatients.toString(), LocalAppColors.current.success, Modifier.weight(1f))
+                                MiniMetricCard("Returning", snapshot.returningPatients.toString(), LocalAppColors.current.warning, Modifier.weight(1f))
+                                MiniMetricCard("Active", snapshot.activePatients.toString(), LocalAppColors.current.success, Modifier.weight(1f))
                             }
 
                             if (snapshot.patientActivityTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Patient Activity Trend (Active Patients / Bucket)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Patient Activity Trend (Active Patients / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxP = snapshot.patientActivityTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.patientActivityTrendBuckets.forEach { (bucket, count) ->
-                                    TrendBarRow(label = bucket, amount = count, max = maxP, color = Success)
+                                    TrendBarRow(label = bucket, amount = count, max = maxP, color = LocalAppColors.current.success)
                                 }
                             }
                         }
@@ -110,34 +111,34 @@ fun ClinicalAnalyticsScreen(
 
                 // 2. CLINICAL ACTIVITY & CLINICAL ACTIVITY TREND
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("CLINICAL ACTIVITY", style = MaterialTheme.typography.labelSmall, color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("CLINICAL ACTIVITY", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Encounters (Visits):", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.encounters.toString(), style = MonoStyle.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                                Text("Encounters (Visits):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.encounters.toString(), style = MonoStyle.copy(color = LocalAppColors.current.text, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Procedures Performed:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.proceduresPerformed.toString(), style = MonoStyle.copy(color = Cyan, fontWeight = FontWeight.Bold))
+                                Text("Procedures Performed:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.proceduresPerformed.toString(), style = MonoStyle.copy(color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Procedures / Encounter:", color = TextSecondary, fontSize = 12.sp)
+                                Text("Procedures / Encounter:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                 val pPerE = if (snapshot.encounters > 0) String.format(Locale.ENGLISH, "%.2f", snapshot.proceduresPerEncounter) else "N/A"
-                                Text(pPerE, style = MonoStyle.copy(color = Success, fontWeight = FontWeight.Bold))
+                                Text(pPerE, style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Encounters / Active Patient:", color = TextSecondary, fontSize = 12.sp)
+                                Text("Encounters / Active Patient:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                 val ePerP = if (snapshot.activePatients > 0) String.format(Locale.ENGLISH, "%.2f", snapshot.encountersPerPatient) else "N/A"
-                                Text(ePerP, style = MonoStyle.copy(color = Gold, fontWeight = FontWeight.Bold))
+                                Text(ePerP, style = MonoStyle.copy(color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
                             }
 
                             if (snapshot.clinicalTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Clinical Activity Trend (Encounters / Bucket)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Clinical Activity Trend (Encounters / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxE = snapshot.clinicalTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.clinicalTrendBuckets.forEach { (bucket, count) ->
-                                    TrendBarRow(label = bucket, amount = count, max = maxE, color = Cyan)
+                                    TrendBarRow(label = bucket, amount = count, max = maxE, color = LocalAppColors.current.primary)
                                 }
                             }
                         }
@@ -146,30 +147,30 @@ fun ClinicalAnalyticsScreen(
 
                 // 3. PROCEDURE ANALYTICS & PROCEDURE TREND
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("PROCEDURE ANALYTICS (CLINICAL COUNTS)", style = MaterialTheme.typography.labelSmall, color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("PROCEDURE ANALYTICS (CLINICAL COUNTS)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                             if (snapshot.topClinicalProcedures.isEmpty()) {
-                                Text("No clinical activity for this period.", color = TextTertiary, fontSize = 12.sp)
+                                Text("No clinical activity for this period.", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                             } else {
                                 snapshot.topClinicalProcedures.forEach { proc ->
                                     val avgCharge = if (proc.count > 0) proc.totalRevenue / proc.count else 0.0
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Column {
-                                            Text(proc.name, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            Text("Avg Charge: ${avgCharge.toInt()} EGP", color = TextTertiary, fontSize = 10.sp)
+                                            Text(proc.name, color = LocalAppColors.current.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Avg Charge: ${avgCharge.toInt()} EGP", color = LocalAppColors.current.textMuted, fontSize = 10.sp)
                                         }
-                                        Text("${proc.count} performed (${(proc.percentage * 100).toInt()}%)", style = MonoStyle.copy(color = Cyan, fontWeight = FontWeight.Bold))
+                                        Text("${proc.count} performed (${(proc.percentage * 100).toInt()}%)", style = MonoStyle.copy(color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
 
                             if (snapshot.procedureTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Procedure Activity Trend (Procedures / Bucket)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Procedure Activity Trend (Procedures / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxProc = snapshot.procedureTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.procedureTrendBuckets.forEach { (bucket, count) ->
-                                    TrendBarRow(label = bucket, amount = count, max = maxProc, color = Cyan)
+                                    TrendBarRow(label = bucket, amount = count, max = maxProc, color = LocalAppColors.current.primary)
                                 }
                             }
                         }
@@ -178,29 +179,29 @@ fun ClinicalAnalyticsScreen(
 
                 // 4. TOOTH ANALYTICS & DENTITION CLASSIFICATION
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("TOOTH ACTIVITY DISTRIBUTION & DENTITION", style = MaterialTheme.typography.labelSmall, color = Success, fontWeight = FontWeight.Bold)
+                            Text("TOOTH ACTIVITY DISTRIBUTION & DENTITION", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Primary Dentition (51-85):", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.primaryDentitionCount.toString(), style = MonoStyle.copy(color = Gold, fontWeight = FontWeight.Bold))
+                                Text("Primary Dentition (51-85):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.primaryDentitionCount.toString(), style = MonoStyle.copy(color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Mixed Dentition (Primary + Permanent):", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.mixedDentitionCount.toString(), style = MonoStyle.copy(color = Cyan, fontWeight = FontWeight.Bold))
+                                Text("Mixed Dentition (Primary + Permanent):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.mixedDentitionCount.toString(), style = MonoStyle.copy(color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Permanent Dentition (11-48):", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.permanentDentitionCount.toString(), style = MonoStyle.copy(color = Success, fontWeight = FontWeight.Bold))
+                                Text("Permanent Dentition (11-48):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.permanentDentitionCount.toString(), style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                             }
 
                             if (snapshot.proceduresByTooth.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Most Treated Teeth", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Most Treated Teeth", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 snapshot.proceduresByTooth.entries.take(5).forEach { (tooth, count) ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Tooth #$tooth", color = TextSecondary, fontSize = 12.sp)
-                                        Text("$count procedures", style = MonoStyle.copy(color = Success, fontWeight = FontWeight.Bold))
+                                        Text("Tooth #$tooth", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                        Text("$count procedures", style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
@@ -210,39 +211,39 @@ fun ClinicalAnalyticsScreen(
 
                 // 5. TREATMENT CASE ANALYTICS & CASE TREND
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("TREATMENT CASE ANALYTICS & SCOPE", style = MaterialTheme.typography.labelSmall, color = Gold, fontWeight = FontWeight.Bold)
+                            Text("TREATMENT CASE ANALYTICS & SCOPE", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Active Cases (In Progress):", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.activeCases.toString(), style = MonoStyle.copy(color = Gold, fontWeight = FontWeight.Bold))
+                                Text("Active Cases (In Progress):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.activeCases.toString(), style = MonoStyle.copy(color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Completed Cases:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.completedCases.toString(), style = MonoStyle.copy(color = Success, fontWeight = FontWeight.Bold))
+                                Text("Completed Cases:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.completedCases.toString(), style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Abandoned Cases:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.abandonedCases.toString(), style = MonoStyle.copy(color = Red, fontWeight = FontWeight.Bold))
+                                Text("Abandoned Cases:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.abandonedCases.toString(), style = MonoStyle.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
                             }
 
                             if (snapshot.casesByScope.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Cases by Scope", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Cases by Scope", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 snapshot.casesByScope.forEach { (scope, count) ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(scope, color = TextSecondary, fontSize = 12.sp)
-                                        Text(count.toString(), style = MonoStyle.copy(color = Gold, fontWeight = FontWeight.Bold))
+                                        Text(scope, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                        Text(count.toString(), style = MonoStyle.copy(color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
 
                             if (snapshot.caseTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Treatment Case Activity Trend (Cases Started / Bucket)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Treatment Case Activity Trend (Cases Started / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxC = snapshot.caseTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.caseTrendBuckets.forEach { (bucket, count) ->
-                                    TrendBarRow(label = bucket, amount = count, max = maxC, color = Gold)
+                                    TrendBarRow(label = bucket, amount = count, max = maxC, color = LocalAppColors.current.warning)
                                 }
                             }
                         }
@@ -251,26 +252,26 @@ fun ClinicalAnalyticsScreen(
 
                 // 6. RECOMMENDATION ANALYTICS & TREND
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("TREATMENT RECOMMENDATION LIFECYCLE", style = MaterialTheme.typography.labelSmall, color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("TREATMENT RECOMMENDATION LIFECYCLE", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                             if (snapshot.recommendationLifecycle.isEmpty()) {
-                                Text("No recommendations for this period.", color = TextTertiary, fontSize = 12.sp)
+                                Text("No recommendations for this period.", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                             } else {
                                 snapshot.recommendationLifecycle.forEach { (status, count) ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(status, color = TextSecondary, fontSize = 12.sp)
-                                        Text(count.toString(), style = MonoStyle.copy(color = Cyan, fontWeight = FontWeight.Bold))
+                                        Text(status, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                        Text(count.toString(), style = MonoStyle.copy(color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
 
                             if (snapshot.recommendationTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = Edge, thickness = 0.5.dp)
-                                Text("Recommendation Activity Trend (Created / Bucket)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                Text("Recommendation Activity Trend (Created / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxR = snapshot.recommendationTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.recommendationTrendBuckets.forEach { (bucket, count) ->
-                                    TrendBarRow(label = bucket, amount = count, max = maxR, color = Cyan)
+                                    TrendBarRow(label = bucket, amount = count, max = maxR, color = LocalAppColors.current.primary)
                                 }
                             }
                         }
@@ -279,20 +280,20 @@ fun ClinicalAnalyticsScreen(
 
                 // 7. CLINICAL LAB ANALYTICS
                 item {
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("CLINICAL LAB ANALYTICS", style = MaterialTheme.typography.labelSmall, color = Gold, fontWeight = FontWeight.Bold)
+                            Text("CLINICAL LAB ANALYTICS", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Linked Lab Orders Sent:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.labSent.toString(), style = MonoStyle.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                                Text("Linked Lab Orders Sent:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.labSent.toString(), style = MonoStyle.copy(color = LocalAppColors.current.text, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Delivered:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.labDelivered.toString(), style = MonoStyle.copy(color = Success, fontWeight = FontWeight.Bold))
+                                Text("Delivered:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.labDelivered.toString(), style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Returned Orders:", color = TextSecondary, fontSize = 12.sp)
-                                Text(snapshot.labReturned.toString(), style = MonoStyle.copy(color = Red, fontWeight = FontWeight.Bold))
+                                Text("Returned Orders:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(snapshot.labReturned.toString(), style = MonoStyle.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -303,11 +304,11 @@ fun ClinicalAnalyticsScreen(
 }
 
 @Composable
-private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color = Cyan) {
+private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color = LocalAppColors.current.primary) {
     val fraction = (amount / max).toFloat().coerceIn(0.01f, 1f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary, fontSize = 10.sp)
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted, fontSize = 10.sp)
             Text(text = "${amount.toInt()} count", style = MonoStyle.copy(fontSize = 10.sp, color = color, fontWeight = FontWeight.Bold))
         }
         Box(
@@ -315,7 +316,7 @@ private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(CircleShape)
-                .background(Edge)
+                .background(MaterialTheme.colorScheme.outline)
         ) {
             Box(
                 modifier = Modifier
@@ -349,11 +350,11 @@ fun ClinicalPeriodSelector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onPrevious) {
-                Icon(Icons.Rounded.ChevronLeft, null, tint = Cyan)
+                Icon(Icons.Rounded.ChevronLeft, null, tint = LocalAppColors.current.primary)
             }
-            Text("Period Navigation", style = MaterialTheme.typography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text("Period Navigation", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.Bold)
             IconButton(onClick = onNext) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = Cyan)
+                Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.primary)
             }
         }
 
@@ -366,14 +367,14 @@ fun ClinicalPeriodSelector(
                 Surface(
                     onClick = { onRangeChange(range) },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) Cyan else Layer1,
-                    border = if (isSelected) null else BorderStroke(1.dp, Edge)
+                    color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.surface,
+                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
                         text = label,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) Color.Black else TextPrimary,
+                        color = if (isSelected) Color.Black else LocalAppColors.current.text,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
                 }

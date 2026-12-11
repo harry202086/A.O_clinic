@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -49,8 +50,8 @@ fun DebtDetailsScreen(
     }
 
     if (!canViewDebts) {
-        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
-            Text("Access Denied: Financial Ledger capability required.", color = Red, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
+            Text("Access Denied: Financial Ledger capability required.", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
         }
         return
     }
@@ -58,7 +59,7 @@ fun DebtDetailsScreen(
     var showQuickPayByPatient by remember { mutableStateOf<DebtorEntry?>(null) }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -82,7 +83,7 @@ fun DebtDetailsScreen(
                             }
                         }
                     ) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Debtors PDF", tint = Color.White)
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Debtors PDF", tint = LocalAppColors.current.text)
                     }
                 }
             )
@@ -98,7 +99,7 @@ fun DebtDetailsScreen(
             // 2. HERO TOTAL
             item {
                 val totalDebt = debtors.sumOf { it.debt }
-                AOClinicCard(containerColor = Layer1) {
+                AOClinicCard {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -108,19 +109,19 @@ fun DebtDetailsScreen(
                             style = MonoStyle.copy(
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Red
+                                color = LocalAppColors.current.danger
                             )
                         )
                         Text(
                             text = "TOTAL OUTSTANDING · EGP",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = TextSecondary,
+                            color = LocalAppColors.current.textMuted,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                         Text(
                             text = "${debtors.size} patients with balance",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextTertiary,
+                            color = LocalAppColors.current.textMuted,
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     }
@@ -164,8 +165,7 @@ fun DebtorRow(
 ) {
     AOClinicCard(
         onClick = onClick,
-        containerColor = Layer1,
-        accentColor = Red
+        accentColor = LocalAppColors.current.danger
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -176,12 +176,12 @@ fun DebtorRow(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(ShapeAvatar)
-                    .background(Red.copy(0.1f)),
+                    .background(LocalAppColors.current.danger.copy(0.1f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = debtor.patientName.take(1).uppercase(),
-                    color = Red,
+                    color = LocalAppColors.current.danger,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -193,16 +193,16 @@ fun DebtorRow(
                     text = debtor.patientName,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 if (debtor.wallet > 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Cyan, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Rounded.AccountBalanceWallet, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "${debtor.wallet.toInt()} EGP in wallet",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Cyan
+                            color = LocalAppColors.current.primary
                         )
                     }
                 }
@@ -212,7 +212,7 @@ fun DebtorRow(
                 MoneyText(
                     amount = debtor.debt,
                     colorBySign = false,
-                    style = MonoStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.Black, color = Red)
+                    style = MonoStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.Black, color = LocalAppColors.current.danger)
                 )
                 
                 Spacer(Modifier.height(8.dp))
@@ -220,11 +220,11 @@ fun DebtorRow(
                 Surface(
                     onClick = onPayClick,
                     shape = CircleShape,
-                    color = Red.copy(0.1f),
+                    color = LocalAppColors.current.danger.copy(0.1f),
                     modifier = Modifier.height(28.dp)
                 ) {
                     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                        Text("PAY", color = Red, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Text("PAY", color = LocalAppColors.current.danger, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
                     }
                 }
             }
