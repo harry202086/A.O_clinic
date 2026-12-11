@@ -18,6 +18,7 @@ import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -35,7 +36,7 @@ fun NextAppointmentPromptDialog(
             onDismiss()
             if (isSaveSuccess) onBack() 
         },
-        containerColor = Color(0xFF111827),
+        containerColor = LocalAppColors.current.surface,
         title = { AOClinicText("تذكير بالموعد", isTitle = true) },
         text = { AOClinicText("هل تريد تسجيل موعد الجلسة القادمة لهذا المريض الآن؟") },
         confirmButton = {
@@ -49,7 +50,7 @@ fun NextAppointmentPromptDialog(
                 onDismiss()
                 onBack() 
             }) {
-                Text("ليس الآن", color = Color.White.copy(0.6f))
+                Text("ليس الآن", color = LocalAppColors.current.textMuted)
             }
         }
     )
@@ -72,13 +73,13 @@ fun ScheduleNextAppointmentDialog(
         onDismiss()
         onBack()
     }) {
-        AOClinicCard(containerColor = Color(0xFF111827)) {
+        AOClinicCard {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     "حجز الجلسة القادمة",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = LocalAppColors.current.text
                 )
 
                 AOClinicRow(onClick = {
@@ -92,20 +93,20 @@ fun ScheduleNextAppointmentDialog(
                         }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                     }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
                 }) {
-                    Icon(Icons.Rounded.CalendarToday, null, tint = Color(0xFFF59E0B))
+                    Icon(Icons.Rounded.CalendarToday, null, tint = LocalAppColors.current.warning)
                     Spacer(Modifier.width(12.dp))
                     val sdf = SimpleDateFormat("EEEE, dd MMMM - hh:mm a", Locale("ar"))
-                    Text(sdf.format(Date(nextAppointmentTime)), color = Color.White)
+                    Text(sdf.format(Date(nextAppointmentTime)), color = LocalAppColors.current.text)
                 }
 
                 if (busySlots.isNotEmpty()) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().background(Color.White.copy(0.05f), RoundedCornerShape(8.dp)).padding(8.dp)
+                        modifier = Modifier.fillMaxWidth().background(LocalAppColors.current.surfaceAlt, RoundedCornerShape(8.dp)).padding(8.dp)
                     ) {
-                        Text("مواعيد محجوزة اليوم:", style = MaterialTheme.typography.labelMedium, color = Color(0xFFF59E0B))
+                        Text("مواعيد محجوزة اليوم:", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.warning)
                         busySlots.sortedBy { it.date }.forEach { slot ->
                             Text("• ${SimpleDateFormat("hh:mm a", Locale("ar")).format(Date(slot.date))} (${slot.patientName})", 
-                                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.7f))
+                                style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                         }
                     }
                 }

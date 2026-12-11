@@ -607,7 +607,7 @@ fun PatientTransferDialog(
                             modifier = Modifier.padding(vertical = 4.dp).clickable { onConfirm(doctor.uid) }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Person, null, tint = Cyan)
+                                Icon(Icons.Rounded.Person, null, tint = LocalAppColors.current.primary)
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text(doctor.name, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)

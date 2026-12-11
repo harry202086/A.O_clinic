@@ -25,8 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.LabOrderEntity
-import com.aoclinic.ui.theme.AOColors
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.DateFormat
 import java.util.Date
 
@@ -40,11 +40,11 @@ fun ExistingLabOrderDialog(
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AOColors.DialogBackground,
-        title = { Text(strings.existing_lab_order_title, color = Color.White, fontWeight = FontWeight.Bold) },
+        containerColor = LocalAppColors.current.surface,
+        title = { Text(strings.existing_lab_order_title, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(strings.existing_lab_order_message, color = Color.White.copy(alpha = 0.75f))
+                Text(strings.existing_lab_order_message, color = LocalAppColors.current.textMuted)
                 Column(
                     modifier = Modifier
                         .heightIn(max = 320.dp)
@@ -60,13 +60,13 @@ fun ExistingLabOrderDialog(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("${strings.lab}: ${order.labName}", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text("${strings.lab_order_id}: ${order.id}", color = Color.White.copy(alpha = 0.8f))
-                                Text("${strings.lab_order_status}: ${order.status}", color = Color.White.copy(alpha = 0.8f))
-                                Text("${strings.due_date}: ${order.expectedDate.takeIf { it > 0L }?.let { DateFormat.getDateInstance().format(Date(it)) } ?: "—"}", color = Color.White.copy(alpha = 0.8f))
-                                Text("${strings.lab_material}: ${order.workType}", color = Color.White.copy(alpha = 0.8f))
-                                Text("${strings.shade}: ${order.shade.ifBlank { "—" }}", color = Color.White.copy(alpha = 0.8f))
-                                Text("${strings.remake_cycle}: ${order.remakeCount}", color = Color.White.copy(alpha = 0.8f))
+                                Text("${strings.lab}: ${order.labName}", color = LocalAppColors.current.text, fontWeight = FontWeight.SemiBold)
+                                Text("${strings.lab_order_id}: ${order.id}", color = LocalAppColors.current.textMuted)
+                                Text("${strings.lab_order_status}: ${order.status}", color = LocalAppColors.current.textMuted)
+                                Text("${strings.due_date}: ${order.expectedDate.takeIf { it > 0L }?.let { DateFormat.getDateInstance().format(Date(it)) } ?: "—"}", color = LocalAppColors.current.textMuted)
+                                Text("${strings.lab_material}: ${order.workType}", color = LocalAppColors.current.textMuted)
+                                Text("${strings.shade}: ${order.shade.ifBlank { "—" }}", color = LocalAppColors.current.textMuted)
+                                Text("${strings.remake_cycle}: ${order.remakeCount}", color = LocalAppColors.current.textMuted)
                                 Spacer(Modifier.height(2.dp))
                                 OutlinedButton(
                                     onClick = { onOpenExisting(order) },

@@ -50,7 +50,7 @@ fun AddAssistantScreen(
         // Add assistant card
         AOClinicCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PersonAdd, null, tint = PrimaryBlue, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.PersonAdd, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
                     if (L.save == "حفظ") "ربط مساعد جديد" else "Link New Assistant",
@@ -72,7 +72,7 @@ fun AddAssistantScreen(
                     if (uiState.statusMessage != null) vm.clearStatus()
                 },
                 label = if (L.save == "حفظ") "إيميل المساعد" else "Assistant Email",
-                leadingIcon = { Icon(Icons.Rounded.Email, null, tint = PrimaryBlue) },
+                leadingIcon = { Icon(Icons.Rounded.Email, null, tint = LocalAppColors.current.primary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
 
@@ -82,11 +82,11 @@ fun AddAssistantScreen(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            if (uiState.isError) Color(0xFFF43F5E).copy(.08f) else Color(0xFF10B981).copy(.08f),
+                            if (uiState.isError) LocalAppColors.current.danger.copy(.08f) else LocalAppColors.current.success.copy(.08f),
                             RoundedCornerShape(10.dp)
                         )
                         .border(1.dp,
-                            if (uiState.isError) Color(0xFFF43F5E).copy(.2f) else Color(0xFF10B981).copy(.2f),
+                            if (uiState.isError) LocalAppColors.current.danger.copy(.2f) else LocalAppColors.current.success.copy(.2f),
                             RoundedCornerShape(10.dp))
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -95,7 +95,7 @@ fun AddAssistantScreen(
                     Icon(
                         if (uiState.isError) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
                         null,
-                        tint = if (uiState.isError) Color(0xFFF43F5E) else Color(0xFF10B981),
+                        tint = if (uiState.isError) LocalAppColors.current.danger else LocalAppColors.current.success,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(uiState.statusMessage!!, color = LocalAppColors.current.text, fontSize = 12.sp)
@@ -109,12 +109,12 @@ fun AddAssistantScreen(
                     assistantEmail = ""
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary),
                 shape = RoundedCornerShape(14.dp),
                 enabled = assistantEmail.isNotBlank() && !uiState.isLoading
             ) {
                 if (uiState.isLoading) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = LocalAppColors.current.onPrimary, strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -129,7 +129,7 @@ fun AddAssistantScreen(
         // Current assistants
         if (assistants.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Group, null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Group, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     if (L.save == "حفظ") "المساعدون الحاليون" else "Current Assistants",
@@ -138,10 +138,10 @@ fun AddAssistantScreen(
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
-                        .background(Color(0xFF3B82F6).copy(.15f), RoundedCornerShape(6.dp))
+                        .background(LocalAppColors.current.primary.copy(.15f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
-                    Text("${assistants.size}", color = Color(0xFF3B82F6),
+                    Text("${assistants.size}", color = LocalAppColors.current.primary,
                         fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -160,12 +160,12 @@ fun AddAssistantScreen(
                     ) {
                         Box(
                             Modifier.size(44.dp)
-                                .background(Color(0xFF8B5CF6).copy(.15f), RoundedCornerShape(13.dp))
-                                .border(1.dp, Color(0xFF8B5CF6).copy(.25f), RoundedCornerShape(13.dp)),
+                                .background(LocalAppColors.current.primary.copy(.15f), RoundedCornerShape(13.dp))
+                                .border(1.dp, LocalAppColors.current.primary.copy(.25f), RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Person, null,
-                                tint = Color(0xFF8B5CF6), modifier = Modifier.size(20.dp))
+                                tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
                             Text(assistant.email, color = LocalAppColors.current.text,
@@ -175,7 +175,7 @@ fun AddAssistantScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Box(Modifier.size(6.dp).background(Color(0xFF10B981), CircleShape))
+                                Box(Modifier.size(6.dp).background(LocalAppColors.current.success, CircleShape))
                                 Text("Assistant", color = LocalAppColors.current.textMuted, fontSize = 10.sp)
                             }
                         }
@@ -184,7 +184,7 @@ fun AddAssistantScreen(
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, null,
-                                tint = Color(0xFFF43F5E).copy(.7f),
+                                tint = LocalAppColors.current.danger.copy(.7f),
                                 modifier = Modifier.size(16.dp))
                         }
                     }
@@ -220,7 +220,7 @@ fun AddAssistantScreen(
     showDeleteConfirm?.let { assistant ->
         ModalBottomSheet(
             onDismissRequest = { showDeleteConfirm = null },
-            containerColor = Color(0xFF0C1828),
+            containerColor = LocalAppColors.current.surface,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             Column(
@@ -230,20 +230,20 @@ fun AddAssistantScreen(
             ) {
                 Box(
                     Modifier.size(56.dp)
-                        .background(Color(0xFFF43F5E).copy(.12f), CircleShape)
-                        .border(1.dp, Color(0xFFF43F5E).copy(.25f), CircleShape),
+                        .background(LocalAppColors.current.danger.copy(.12f), CircleShape)
+                        .border(1.dp, LocalAppColors.current.danger.copy(.25f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.PersonOff, null,
-                        tint = Color(0xFFF43F5E), modifier = Modifier.size(24.dp))
+                        tint = LocalAppColors.current.danger, modifier = Modifier.size(24.dp))
                 }
                 Text(
                     if (L.save == "حفظ") "إزالة المساعد" else "Remove Assistant",
-                    fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White
+                    fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = LocalAppColors.current.text
                 )
                 Text(
                     "${assistant.email}\n${if (L.save == "حفظ") "هل تريد إزالة هذا المساعد من العيادة؟" else "Remove this assistant from your clinic?"}",
-                    color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
+                    color = LocalAppColors.current.textMuted, fontSize = 12.sp, textAlign = TextAlign.Center
                 )
                 Button(
                     onClick = {
@@ -251,7 +251,7 @@ fun AddAssistantScreen(
                         showDeleteConfirm = null
                     },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(if (L.save == "حفظ") "إزالة" else "Remove", fontWeight = FontWeight.ExtraBold)
@@ -259,8 +259,8 @@ fun AddAssistantScreen(
                 OutlinedButton(
                     onClick = { showDeleteConfirm = null },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Gray),
-                    border = BorderStroke(1.dp, Color.White.copy(.08f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.textMuted),
+                    border = BorderStroke(1.dp, LocalAppColors.current.outline),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(if (L.save == "حفظ") "إلغاء" else "Cancel", fontWeight = FontWeight.Bold)
