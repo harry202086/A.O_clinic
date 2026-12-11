@@ -21,6 +21,7 @@ import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.domain.PatientLongitudinalSummary
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun PatientLongitudinalSummaryCard(
@@ -51,7 +52,7 @@ fun PatientLongitudinalSummaryCard(
     val activeRisks = summary.risks.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
     val surgs = summary.surgicalHistories.filter { !it.isDeleted }
 
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -68,12 +69,12 @@ fun PatientLongitudinalSummaryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.MedicalServices, null, tint = Cyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.MedicalServices, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                     Text(
                         text = "Longitudinal Summary",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = LocalAppColors.current.text
                     )
                     // Summary badge counts
                     val totalActive = activeAllergies.size + activeMeds.size + activeConditions.size + activeRisks.size + surgs.size
@@ -84,7 +85,7 @@ fun PatientLongitudinalSummaryCard(
                 Icon(
                     if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     null,
-                    tint = TextSecondary
+                    tint = LocalAppColors.current.textMuted
                 )
             }
 
@@ -93,7 +94,7 @@ fun PatientLongitudinalSummaryCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = Color.White.copy(0.05f))
+                    HorizontalDivider(color = LocalAppColors.current.outline)
 
                     // 1. ALLERGIES SECTION
                     LongitudinalDomainSection(
@@ -110,22 +111,22 @@ fun PatientLongitudinalSummaryCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(text = alg.allergen, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        Text(text = alg.allergen, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                         Surface(
-                                            color = Cyan.copy(alpha = 0.1f),
+                                            color = LocalAppColors.current.primary.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = alg.allergyType, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = alg.allergyType, color = LocalAppColors.current.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                         Surface(
-                                            color = Gold.copy(alpha = 0.1f),
+                                            color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = alg.severity, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = alg.severity, color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (alg.reactionDescription.isNotBlank()) {
-                                        Text(text = alg.reactionDescription, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(text = alg.reactionDescription, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -144,22 +145,22 @@ fun PatientLongitudinalSummaryCard(
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (alg.verificationState != "CONFIRMED" && alg.verificationState != "REFUTED" && onVerifyAllergy != null) {
                                                 TextButton(onClick = { onVerifyAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Verify", fontSize = 10.sp, color = Green)
+                                                    Text("Verify", fontSize = 10.sp, color = LocalAppColors.current.success)
                                                 }
                                             }
                                             if (alg.verificationState != "REFUTED" && onRefuteAllergy != null) {
                                                 TextButton(onClick = { onRefuteAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Refute", fontSize = 10.sp, color = AOColors.Error)
+                                                    Text("Refute", fontSize = 10.sp, color = LocalAppColors.current.danger)
                                                 }
                                             }
                                             if (alg.lifecycleState == "ACTIVE" && onDeactivateAllergy != null) {
                                                 TextButton(onClick = { onDeactivateAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Inactivate", fontSize = 10.sp, color = TextSecondary)
+                                                    Text("Inactivate", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                                                 }
                                             }
                                             if (onEditAllergy != null) {
                                                 TextButton(onClick = { onEditAllergy(alg) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Edit", fontSize = 10.sp, color = Cyan)
+                                                    Text("Edit", fontSize = 10.sp, color = LocalAppColors.current.primary)
                                                 }
                                             }
                                         }
@@ -183,10 +184,10 @@ fun PatientLongitudinalSummaryCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = med.medicationName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                    Text(text = med.medicationName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                     val details = listOf(med.dose, med.unit, med.frequency).filter { it.isNotBlank() }.joinToString(" ")
                                     if (details.isNotBlank()) {
-                                        Text(text = details, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(text = details, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -217,16 +218,16 @@ fun PatientLongitudinalSummaryCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(text = cond.conditionName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        Text(text = cond.conditionName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                         Surface(
-                                            color = Gold.copy(alpha = 0.1f),
+                                            color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = cond.severity, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = cond.severity, color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (cond.notes.isNotBlank()) {
-                                        Text(text = cond.notes, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(text = cond.notes, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -245,35 +246,35 @@ fun PatientLongitudinalSummaryCard(
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (cond.verificationStatus != "CONFIRMED" && cond.verificationStatus != "REFUTED" && onVerifyCondition != null) {
                                                 TextButton(onClick = { onVerifyCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Verify", fontSize = 10.sp, color = Green)
+                                                    Text("Verify", fontSize = 10.sp, color = LocalAppColors.current.success)
                                                 }
                                             }
                                             if (cond.verificationStatus != "REFUTED" && onRefuteCondition != null) {
                                                 TextButton(onClick = { onRefuteCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Refute", fontSize = 10.sp, color = AOColors.Error)
+                                                    Text("Refute", fontSize = 10.sp, color = LocalAppColors.current.danger)
                                                 }
                                             }
                                             if (cond.clinicalStatus == "ACTIVE") {
                                                 if (onResolveCondition != null) {
                                                     TextButton(onClick = { onResolveCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                        Text("Resolve", fontSize = 10.sp, color = Green)
+                                                        Text("Resolve", fontSize = 10.sp, color = LocalAppColors.current.success)
                                                     }
                                                 }
                                                 if (onInactivateCondition != null) {
                                                     TextButton(onClick = { onInactivateCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                        Text("Inactivate", fontSize = 10.sp, color = TextSecondary)
+                                                        Text("Inactivate", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                                                     }
                                                 }
                                             } else {
                                                 if (onReactivateCondition != null) {
                                                     TextButton(onClick = { onReactivateCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                        Text("Reactivate", fontSize = 10.sp, color = Cyan)
+                                                        Text("Reactivate", fontSize = 10.sp, color = LocalAppColors.current.primary)
                                                     }
                                                 }
                                             }
                                             if (onEditCondition != null) {
                                                 TextButton(onClick = { onEditCondition(cond) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text("Edit", fontSize = 10.sp, color = Cyan)
+                                                    Text("Edit", fontSize = 10.sp, color = LocalAppColors.current.primary)
                                                 }
                                             }
                                         }
@@ -299,15 +300,15 @@ fun PatientLongitudinalSummaryCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(text = risk.riskName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                        Text(text = risk.riskName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                         if (isDerived) {
                                             Surface(
-                                                color = Purple.copy(alpha = 0.2f),
+                                                color = LocalAppColors.current.chipNeutral,
                                                 shape = RoundedCornerShape(4.dp)
                                             ) {
                                                 Text(
                                                     text = "SYSTEM DERIVED",
-                                                    color = Purple,
+                                                    color = LocalAppColors.current.textMuted,
                                                     fontSize = 8.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -316,7 +317,7 @@ fun PatientLongitudinalSummaryCard(
                                         }
                                     }
                                     if (risk.notes.isNotBlank()) {
-                                        Text(text = risk.notes, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(text = risk.notes, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -346,14 +347,14 @@ fun PatientLongitudinalSummaryCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = surg.procedureName, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                    Text(text = surg.procedureName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                     val ageDesc = when {
                                         surg.ageAtEvent != null -> "Age at event: ${surg.ageAtEvent}y"
                                         surg.ageRangeStart != null && surg.ageRangeEnd != null -> "Age range: ${surg.ageRangeStart}-${surg.ageRangeEnd}y"
                                         surg.eventYear != null -> "Year: ${surg.eventYear}"
                                         else -> surg.datePrecision
                                     }
-                                    Text(text = ageDesc, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Text(text = ageDesc, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                 }
                                 if (surg.verificationStatus == "CONFIRMED") {
                                     StatusBadge(BadgeStyle.DONE, "Confirmed")
@@ -384,7 +385,7 @@ fun <T> LongitudinalDomainSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Layer2)
+            .background(LocalAppColors.current.surfaceAlt)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -397,7 +398,7 @@ fun <T> LongitudinalDomainSection(
                 text = "$title (${items.size})",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = Cyan
+                color = LocalAppColors.current.primary
             )
             if (canEdit && available) {
                 TextButton(
@@ -405,9 +406,9 @@ fun <T> LongitudinalDomainSection(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     modifier = Modifier.height(28.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(14.dp), tint = Cyan)
+                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(14.dp), tint = LocalAppColors.current.primary)
                     Spacer(Modifier.width(2.dp))
-                    Text("Add", color = Cyan, fontSize = 11.sp)
+                    Text("Add", color = LocalAppColors.current.primary, fontSize = 11.sp)
                 }
             }
         }
@@ -416,7 +417,7 @@ fun <T> LongitudinalDomainSection(
             Text(
                 text = if (!available) "Not available for your role / غير متاح لدورك" else "No recorded items",
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 11.sp
             )
         } else {
@@ -427,7 +428,7 @@ fun <T> LongitudinalDomainSection(
                 Text(
                     text = "...and ${items.size - 4} more",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextTertiary,
+                    color = LocalAppColors.current.textMuted,
                     fontSize = 10.sp
                 )
             }
