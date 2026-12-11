@@ -106,9 +106,9 @@ fun DashboardScreen(
                     }
 
                     Surface(
-                        color = GoldDim,
+                        color = LocalAppColors.current.warning.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.warning),
                         modifier = Modifier.fillMaxWidth().clickable { onNavigate(Routes.SETTINGS_BACKUP) }
                     ) {
                         Row(
@@ -117,20 +117,20 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Rounded.Warning, contentDescription = null, tint = Gold, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Rounded.Warning, contentDescription = null, tint = LocalAppColors.current.warning, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = warningText,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Gold
+                                    color = LocalAppColors.current.warning
                                 )
                             }
                             Text(
                                 text = if (L.save == "حفظ") "نسخ الآن ➔" else "Backup Now ➔",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Gold
+                                color = LocalAppColors.current.warning
                             )
                         }
                     }
@@ -174,7 +174,7 @@ fun DashboardScreen(
                     Text(
                         text = "⚠️ ${L.needs_followup}".uppercase(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Red,
+                        color = LocalAppColors.current.danger,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp)
                     )
@@ -200,7 +200,7 @@ fun DashboardScreen(
                         value = searchQuery,
                         onValueChange = { viewModel.onSearchQueryChange(it) },
                         label = L.search_patient,
-                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = PrimaryBlue) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -238,8 +238,8 @@ fun MetricsStrip(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = GlassDesign.SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Edge)
+        color = LocalAppColors.current.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Box {
             // Subtle gradient overlay
@@ -248,7 +248,7 @@ fun MetricsStrip(
                     .size(100.dp)
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(Cyan.copy(alpha = 0.04f), Color.Transparent),
+                            colors = listOf(LocalAppColors.current.primary.copy(alpha = 0.04f), Color.Transparent),
                             radius = 100f
                         )
                     )
@@ -260,13 +260,13 @@ fun MetricsStrip(
                     .padding(vertical = 20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MetricItem(value = todayPatients.toString(), label = L.today_patients, color = Cyan, modifier = Modifier.weight(1f))
+                MetricItem(value = todayPatients.toString(), label = L.today_patients, color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
                 MetricDivider()
-                MetricItem(value = remainingVisits.toString(), label = L.remaining, color = Green, modifier = Modifier.weight(1f))
+                MetricItem(value = remainingVisits.toString(), label = L.remaining, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
                 MetricDivider()
-                MetricItem(value = todayRevenue.toString(), label = L.today_revenue, color = Green, modifier = Modifier.weight(1f))
+                MetricItem(value = todayRevenue.toString(), label = L.today_revenue, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
                 MetricDivider()
-                MetricItem(value = pendingLabs.toString(), label = L.pending, color = Gold, modifier = Modifier.weight(1f))
+                MetricItem(value = pendingLabs.toString(), label = L.pending, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -306,7 +306,7 @@ fun MetricDivider() {
         modifier = Modifier
             .width(1.dp)
             .height(24.dp)
-            .background(Edge)
+            .background(LocalAppColors.current.outline)
     )
 }
 
@@ -332,7 +332,7 @@ fun TodayScheduleCard(
                 color = LocalAppColors.current.text
             )
             TextButton(onClick = onViewAll) {
-                Text(text = L.see_all, color = PrimaryBlue, style = MaterialTheme.typography.labelSmall)
+                Text(text = L.see_all, color = LocalAppColors.current.primary, style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -379,7 +379,7 @@ fun AppointmentRowNew(
         ) {
             Text(
                 text = appt.patientName.take(2).uppercase(),
-                color = Cyan,
+                color = LocalAppColors.current.primary,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -418,9 +418,9 @@ fun AppointmentRowNew(
             } else {
                 IconButton(
                     onClick = { onMarkCompleted(appt.id) },
-                    modifier = Modifier.size(32.dp).background(PrimaryBlue.copy(0.15f), CircleShape)
+                    modifier = Modifier.size(32.dp).background(LocalAppColors.current.primary.copy(alpha = 0.15f), CircleShape)
                 ) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryBlue, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.CheckCircle, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -432,7 +432,7 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = GlassDesign.SurfaceColor
+        color = LocalAppColors.current.surface
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(
@@ -461,19 +461,19 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background((if (isPositive) Green else Red).copy(alpha = 0.1f))
+                            .background((if (isPositive) LocalAppColors.current.success else LocalAppColors.current.danger).copy(alpha = 0.1f))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 if (isPositive) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                                 null,
-                                tint = if (isPositive) Green else Red,
+                                tint = if (isPositive) LocalAppColors.current.success else LocalAppColors.current.danger,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 "${Math.abs(changePct)}%",
-                                color = if (isPositive) Green else Red,
+                                color = if (isPositive) LocalAppColors.current.success else LocalAppColors.current.danger,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -486,7 +486,7 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
                             contentDescription = "More",
-                            tint = TextSecondary
+                            tint = LocalAppColors.current.textMuted
                         )
                     }
                 }
@@ -519,11 +519,11 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
                                 .fillMaxHeight(heightFactor)
                                 .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                                 .background(
-                                    if (isToday) Brush.verticalGradient(listOf(Cyan, Cyan.copy(0.6f)))
-                                    else Brush.verticalGradient(listOf(Layer3, Layer2))
+                                    if (isToday) Brush.verticalGradient(listOf(LocalAppColors.current.primary, LocalAppColors.current.primary.copy(alpha = 0.6f)))
+                                    else Brush.verticalGradient(listOf(LocalAppColors.current.surface, LocalAppColors.current.surfaceAlt))
                                 )
                                 .then(
-                                    if (isToday) Modifier.shadow(8.dp, RoundedCornerShape(4.dp), ambientColor = Cyan, spotColor = Cyan)
+                                    if (isToday) Modifier.shadow(8.dp, RoundedCornerShape(4.dp), ambientColor = LocalAppColors.current.primary, spotColor = LocalAppColors.current.primary)
                                     else Modifier
                                 )
                         )
@@ -536,7 +536,7 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
                         Text(
                             text = dayLabel,
                             style = MonoStyle.copy(fontSize = 7.sp),
-                            color = if (isToday) Cyan else TextTertiary
+                            color = if (isToday) LocalAppColors.current.primary else LocalAppColors.current.textMuted
                         )
                     }
                 }
@@ -550,8 +550,8 @@ fun FollowUpRow(patientName: String, debtAmount: Double, onPayClick: () -> Unit)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = Red.copy(0.05f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Red.copy(0.1f))
+        color = LocalAppColors.current.danger.copy(alpha = 0.05f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.1f))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -561,26 +561,26 @@ fun FollowUpRow(patientName: String, debtAmount: Double, onPayClick: () -> Unit)
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Red.copy(0.1f)),
+                    .background(LocalAppColors.current.danger.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(patientName.take(1).uppercase(), color = Red, fontWeight = FontWeight.Bold)
+                Text(patientName.take(1).uppercase(), color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Red)
-                Text("${debtAmount.toInt()} EGP", style = MonoStyle.copy(fontSize = 12.sp), color = Red.copy(0.8f))
+                Text(patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger)
+                Text("${debtAmount.toInt()} EGP", style = MonoStyle.copy(fontSize = 12.sp), color = LocalAppColors.current.danger.copy(alpha = 0.8f))
             }
             
             // Pay-pill button
             Surface(
                 onClick = onPayClick,
                 shape = CircleShape,
-                color = Red,
+                color = LocalAppColors.current.danger,
                 modifier = Modifier.height(32.dp)
             ) {
                 Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    Text("PAY", color = Color.Black, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                    Text("PAY", color = LocalAppColors.current.background, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
                 }
             }
         }
