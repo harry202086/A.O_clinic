@@ -21,7 +21,7 @@ fun shellTabs(role: UserRole): List<ShellTab> {
             ShellTab(Routes.MORE, "more", Icons.Rounded.MoreHoriz)
         )
         UserRole.SPECIALIST -> listOf(
-            ShellTab(Routes.DASHBOARD, "home", Icons.Rounded.Home),
+            ShellTab(Routes.ASSISTANT_DASHBOARD, "home", Icons.Rounded.Home),
             ShellTab(Routes.APPOINTMENT_HUB, "schedule", Icons.Rounded.CalendarMonth),
             ShellTab(Routes.PATIENTS, "my_patients", Icons.Rounded.Group),
             ShellTab(Routes.MORE, "more", Icons.Rounded.MoreHoriz)
@@ -33,10 +33,7 @@ fun shellTabs(role: UserRole): List<ShellTab> {
             ShellTab(Routes.DAILY_SETTLEMENT, "collect", Icons.Rounded.AccountBalanceWallet),
             ShellTab(Routes.MORE, "more", Icons.Rounded.MoreHoriz)
         )
-        UserRole.NONE -> listOf(
-            ShellTab(Routes.DASHBOARD, "home", Icons.Rounded.Home),
-            ShellTab(Routes.MORE, "more", Icons.Rounded.MoreHoriz)
-        )
+        UserRole.NONE -> emptyList()
     }
 }
 

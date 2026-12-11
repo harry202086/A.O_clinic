@@ -157,7 +157,6 @@ class MainActivity : FragmentActivity() {
             val customDrawerContent = remember { mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null) }
 
             val unlocked by isUnlocked
-            val userProfile by auth.userProfile.collectAsState()
             val session by sessionManager.session.collectAsState()
             val context = LocalContext.current
             val uiPrefs = remember { UiPrefs(context) }
@@ -325,7 +324,7 @@ class MainActivity : FragmentActivity() {
                                     val navBackStackEntry by nav.currentBackStackEntryAsState()
                                     val currentRoute = navBackStackEntry?.destination?.route
 
-                                    val role = userProfile?.role ?: UserRole.NONE
+                                    val role = session.role
                                     val tabRoutes = shellTabs(role).map { it.route }
                                     val showBottomBar = isLoggedIn && isTabRoute(currentRoute, tabRoutes + Routes.MORE)
 

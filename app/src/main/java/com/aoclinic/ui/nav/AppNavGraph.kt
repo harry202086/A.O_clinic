@@ -52,6 +52,7 @@ fun AppNavGraph(
     }
 
     val userProfile by authManager.userProfile.collectAsState()
+    val session by sessionManager.session.collectAsState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val preAuthRoutes = listOf(Routes.SPLASH, Routes.LOGIN, Routes.REGISTER, Routes.FORGOT_PASSWORD, Routes.CREATE_PIN)
@@ -78,7 +79,7 @@ fun AppNavGraph(
         composable(Routes.SPLASH) {
             SplashScreen(onNext = {
                 val user = sessionManager.session.value
-                if (user.sessionState == SessionState.SIGNED_OUT || !authManager.isLoggedIn) {
+                if (user.sessionState != SessionState.SESSION_READY || !authManager.isLoggedIn) {
                     navController.navigate(Routes.LOGIN) { popUpTo(Routes.SPLASH) { inclusive = true } }
                 } else {
                     val dest = if (user.role == UserRole.ASSISTANT || user.role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
@@ -161,8 +162,7 @@ fun AppNavGraph(
         }
 
         composable(Routes.MORE) {
-            val userProfile by authManager.userProfile.collectAsState()
-            val role = userProfile?.role ?: UserRole.NONE
+            val role = session.role
             MoreScreen(
                 userRole = role,
                 onNavigate = { route -> navigateMain(route) }
@@ -510,7 +510,7 @@ fun AppNavGraph(
         }
 
         composable(Routes.ARCHIVED_PATIENTS) {
-            if (userProfile?.role == UserRole.OWNER) {
+            if (session.role == UserRole.OWNER) {
                 ArchivedPatientsScreen(
                     onBack = { navController.popBackStack() },
                     drawerState = drawerState
