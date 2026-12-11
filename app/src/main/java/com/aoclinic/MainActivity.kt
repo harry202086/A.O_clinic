@@ -287,6 +287,7 @@ class MainActivity : FragmentActivity() {
                                     AppNavGraph(
                                         navController = nav,
                                         authManager = auth,
+                                        sessionManager = sessionManager,
                                         drawerState = drawerState,
                                         setCustomDrawer = { content -> customDrawerContent.value = content },
                                         modifier = Modifier.fillMaxSize().padding(innerPadding)
@@ -411,6 +412,7 @@ class MainActivity : FragmentActivity() {
                                             AppNavGraph(
                                                 navController = nav,
                                                 authManager = auth,
+                                                sessionManager = sessionManager,
                                                 drawerState = drawerState,
                                                 setCustomDrawer = { _ -> },
                                                 modifier = Modifier.weight(1f)

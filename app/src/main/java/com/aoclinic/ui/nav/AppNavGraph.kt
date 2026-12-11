@@ -18,6 +18,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.system.AuthManager
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SessionState
 import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.AppError
 import com.aoclinic.domain.ProcedureType
@@ -31,6 +33,7 @@ import kotlinx.coroutines.launch
 fun AppNavGraph(
     navController: NavHostController,
     authManager: AuthManager,
+    sessionManager: SessionManager,
     drawerState: DrawerState,
     setCustomDrawer: ((@Composable ColumnScope.() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
@@ -74,8 +77,8 @@ fun AppNavGraph(
     NavHost(navController = navController, startDestination = Routes.SPLASH, modifier = modifier) {
         composable(Routes.SPLASH) {
             SplashScreen(onNext = {
-                val user = authManager.userProfile.value
-                if (user == null || !authManager.isLoggedIn) {
+                val user = sessionManager.session.value
+                if (user.sessionState == SessionState.SIGNED_OUT || !authManager.isLoggedIn) {
                     navController.navigate(Routes.LOGIN) { popUpTo(Routes.SPLASH) { inclusive = true } }
                 } else {
                     val dest = if (user.role == UserRole.ASSISTANT || user.role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
@@ -87,7 +90,7 @@ fun AppNavGraph(
         composable(Routes.LOGIN) {
             LoginScreen(
                 onLoginSuccess = {
-                    val role = authManager.userProfile.value?.role
+                    val role = sessionManager.session.value.role
                     val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
                     if (!hasPasscode) {
                         navController.navigate(Routes.CREATE_PIN) { popUpTo(Routes.LOGIN) { inclusive = true } }
@@ -104,7 +107,7 @@ fun AppNavGraph(
             RegisterScreen(
                 onNavigateToLogin = { navController.navigate(Routes.LOGIN) { popUpTo(Routes.REGISTER) { inclusive = true } } },
                 onSuccess = {
-                    val role = authManager.userProfile.value?.role
+                    val role = sessionManager.session.value.role
                     val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
                     if (!hasPasscode) {
                         navController.navigate(Routes.CREATE_PIN) { popUpTo(Routes.REGISTER) { inclusive = true } }
@@ -124,7 +127,7 @@ fun AppNavGraph(
         composable(Routes.CREATE_PIN) {
             CreatePinScreen(
                 onPinCreated = {
-                    val role = authManager.userProfile.value?.role
+                    val role = sessionManager.session.value.role
                     val dest = if (role == UserRole.ASSISTANT || role == UserRole.RECEPTION) Routes.ASSISTANT_DASHBOARD else Routes.DASHBOARD
                     navController.navigate(dest) { popUpTo(Routes.CREATE_PIN) { inclusive = true } }
                 }
@@ -133,32 +136,16 @@ fun AppNavGraph(
 
         composable(Routes.DASHBOARD) {
             LaunchedEffect(Unit) { setCustomDrawer(null) } // إعادة تعيين للقائمة الافتراضية
-            // TEMP-DIAGNOSTIC
-            Log.d("AppNavGraph", "TEMP-DIAGNOSTIC: userProfile is null? ${userProfile == null}, resolved role: ${userProfile?.role}")
-            val isOwner = userProfile?.role == UserRole.OWNER
-            if (isOwner) {
-                DashboardV2Screen(
-                    onOpenPatientProfile = { id -> 
-                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
-                    onNavigate = { route -> navigateMain(route) },
-                    drawerState = drawerState
-                )
-            } else {
-                DashboardScreen(
-                    onOpenPatientProfile = { id -> 
-                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
-                    onNavigate = { route -> navigateMain(route) },
-                    drawerState = drawerState
-                )
-            }
+            DashboardV2Screen(
+                onOpenPatientProfile = { id ->
+                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenTodaySchedule = { navigateMain(Routes.TODAY_SCHEDULE) },
+                onNavigate = { route -> navigateMain(route) },
+                drawerState = drawerState
+            )
         }
 
         composable(Routes.DAILY_SETTLEMENT) {
