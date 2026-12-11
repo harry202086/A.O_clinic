@@ -23,6 +23,7 @@ import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.domain.AppResult
 import com.aoclinic.system.AOFormatter
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -125,7 +126,8 @@ fun ArchivedPatientsScreen(
                         TextButton(onClick = { patientToRestore = null }) {
                             Text("Cancel")
                         }
-                    }
+                    },
+                    containerColor = LocalAppColors.current.surface
                 )
             }
         }

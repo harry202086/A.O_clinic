@@ -231,6 +231,7 @@ fun SettingsScreen(
 
         AlertDialog(
             onDismissRequest = { showMoneyCheckDialog = false },
+            containerColor = LocalAppColors.current.surface,
             title = { Text("Money check (read-only)", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,6 +269,7 @@ fun SettingsScreen(
                 passwordInput = ""
                 pendingExportUri = null
             },
+            containerColor = LocalAppColors.current.surface,
             title = { Text("Set Backup Password") },
             text = {
                 Column {

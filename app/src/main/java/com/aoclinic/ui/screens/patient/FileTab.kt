@@ -268,6 +268,7 @@ fun FileTab(
     patientToUnlink?.let { target ->
         AlertDialog(
             onDismissRequest = { patientToUnlink = null },
+            containerColor = LocalAppColors.current.surface,
             title = { Text(L.unlink) },
             text = { Text(L.unlink_confirm) },
             confirmButton = {

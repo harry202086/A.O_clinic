@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun EndodonticWorkspaceModule(
@@ -40,6 +41,7 @@ fun EndodonticWorkspaceModule(
                     if (targetRoot != null && targetCanal != null) {
                         AlertDialog(
                             onDismissRequest = { pendingDeleteCanalInfo = null },
+                            containerColor = LocalAppColors.current.surface,
                             title = { Text("Remove Canal ${targetCanal.name}?", fontWeight = FontWeight.Bold) },
                             text = { Text("This canal (${targetCanal.name} in ${targetRoot.rootName}) contains recorded clinical data. Removing it will delete those canal values.") },
                             confirmButton = {

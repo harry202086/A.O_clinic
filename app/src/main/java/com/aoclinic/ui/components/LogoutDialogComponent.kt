@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.screens.PendingPushDaoEntryPoint
 import com.aoclinic.ui.theme.AOClinicText
 import com.aoclinic.ui.theme.Red
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -59,7 +60,8 @@ fun rememberLogoutHandler(
                 ) {
                     AOClinicText("Cancel / إلغاء")
                 }
-            }
+            },
+            containerColor = LocalAppColors.current.surface
         )
     }
 

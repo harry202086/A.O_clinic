@@ -515,6 +515,7 @@ fun BackupSettingsScreen(
         val isSetupValid = setupPassword.length >= 8 && setupPassword == setupConfirmPassword && setupSavedCheckbox
         AlertDialog(
             onDismissRequest = { showSetupBackupDialog = false },
+            containerColor = LocalAppColors.current.surface,
             title = { Text(if (isArabic) "إعداد كلمة سر النسخ" else "Setup Backup Password") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -581,6 +582,7 @@ fun BackupSettingsScreen(
                 selectedBackupItemForRestore = null
                 restoreConfirmInput = ""
             },
+            containerColor = LocalAppColors.current.surface,
             title = { Text(if (isArabic) "تأكيد الاسترجاع" else "Confirm Restore", color = LocalAppColors.current.danger) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -639,6 +641,7 @@ fun BackupSettingsScreen(
                 selectedBackupItemForDelete = null
                 deleteBackupConfirmInput = ""
             },
+            containerColor = LocalAppColors.current.surface,
             title = { Text(if (isArabic) "تأكيد حذف النسخة" else "Confirm Delete Backup", color = LocalAppColors.current.danger) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -694,6 +697,7 @@ fun BackupSettingsScreen(
                 showDeleteLegacyConfirmDialog = false
                 deleteConfirmInput = ""
             },
+            containerColor = LocalAppColors.current.surface,
             title = {
                 Text(if (isArabic) "تأكيد حذف النسخ القديمة" else "Confirm Delete Legacy Copies", color = LocalAppColors.current.danger)
             },
@@ -752,6 +756,7 @@ fun BackupSettingsScreen(
                 confirmPasswordInput = ""
                 pendingUri = null
             },
+            containerColor = LocalAppColors.current.surface,
             title = {
                 Text(
                     when (passwordDialogMode) {

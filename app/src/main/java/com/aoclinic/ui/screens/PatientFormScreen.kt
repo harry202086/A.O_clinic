@@ -680,6 +680,7 @@ fun PatientFormScreen(
         duplicatePatient?.let { dup ->
             AlertDialog(
                 onDismissRequest = { duplicatePatient = null },
+                containerColor = LocalAppColors.current.surface,
                 title = { Text(L.duplicate_phone_title) },
                 text = { Text("The phone is already registered to ${dup.name}.") },
                 confirmButton = {
@@ -714,6 +715,7 @@ fun PatientFormScreen(
             val relations = listOf("Father", "Mother", "Brother", "Sister", "Husband", "Wife", "Other Relative")
             AlertDialog(
                 onDismissRequest = { showRelationDialog = false; pendingRelationTarget = null },
+                containerColor = LocalAppColors.current.surface,
                 title = { Text(L.select_relation) },
                 text = {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

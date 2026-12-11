@@ -357,6 +357,7 @@ fun PatientsScreen(
         patientToArchive?.let { patient ->
             AlertDialog(
                 onDismissRequest = { patientToArchive = null },
+                containerColor = LocalAppColors.current.surface,
                 title = { Text(L.archive) },
                 text = { Text(L.archive_confirm) },
                 confirmButton = {

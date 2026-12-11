@@ -68,7 +68,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                     Icon(
                         if (hasPasscode) Icons.Rounded.CheckCircle else Icons.Rounded.Pin,
                         null,
-                        tint = if (hasPasscode) Success else PrimaryBlue,
+                        tint = if (hasPasscode) LocalAppColors.current.success else LocalAppColors.current.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(Modifier.width(16.dp))
@@ -122,7 +122,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                 showPasscodeDialog = false; currentPasscodeInput = ""; newPasscodeInput =
                 ""; errorMessage = null
             },
-            containerColor = Color(0xFF1E293B),
+            containerColor = LocalAppColors.current.surface,
             title = {
                 AOClinicText(
                     if (hasPasscode) "Update Security Code" else "Create New Passcode",
@@ -175,7 +175,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                 TextButton(onClick = { showPasscodeDialog = false }) {
                     Text(
                         "Cancel",
-                        color = Color.Gray
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
