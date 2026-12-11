@@ -33,6 +33,7 @@ import com.aoclinic.system.ReportExportManagerEntryPoint
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -70,7 +71,7 @@ fun FinancialCenterScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             MainTopBar(
                 date = SimpleDateFormat("EEEE, dd MMMM", Locale.ENGLISH).format(Date()),
@@ -88,15 +89,15 @@ fun FinancialCenterScreen(
             // TABS ROW
             ScrollableTabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = Layer1,
-                contentColor = Cyan,
+                containerColor = LocalAppColors.current.surface,
+                contentColor = LocalAppColors.current.primary,
                 edgePadding = 16.dp
             ) {
                 tabs.forEachIndexed { index, title ->
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        text = { Text(title, fontWeight = FontWeight.Bold, color = if (selectedTab == index) Cyan else TextSecondary) }
+                        text = { Text(title, fontWeight = FontWeight.Bold, color = if (selectedTab == index) LocalAppColors.current.primary else LocalAppColors.current.textMuted) }
                     )
                 }
             }
@@ -160,7 +161,7 @@ fun ExecutivePeriodSelector(
     onNext: () -> Unit,
     isEnglish: Boolean
 ) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -170,15 +171,15 @@ fun ExecutivePeriodSelector(
                 Text(
                     text = if (isEnglish) "PERIOD NAVIGATION" else "تنقل الفترات",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Cyan,
+                    color = LocalAppColors.current.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.ChevronLeft, null, tint = Cyan)
+                        Icon(Icons.Rounded.ChevronLeft, null, tint = LocalAppColors.current.primary)
                     }
                     IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.ChevronRight, null, tint = Cyan)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.primary)
                     }
                 }
             }
@@ -196,14 +197,14 @@ fun ExecutivePeriodSelector(
                     Surface(
                         onClick = { onRangeChange(range) },
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) Cyan else Layer2,
+                        color = if (isSelected) Cyan else LocalAppColors.current.surfaceAlt,
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) Color.Black else TextPrimary,
+                                color = if (isSelected) Color.Black else LocalAppColors.current.text,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -218,15 +219,15 @@ fun ExecutivePeriodSelector(
 fun ExecutiveSnapshotSection(snapshot: FinancialAnalyticsSnapshot, onOpenExpenses: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SnapshotCard(label = "Production", amount = snapshot.production, color = Cyan, modifier = Modifier.weight(1f))
-            SnapshotCard(label = "Collections", amount = snapshot.collections, color = Green, modifier = Modifier.weight(1f))
-            SnapshotCard(label = "Discounts", amount = snapshot.discounts, color = Gold, modifier = Modifier.weight(1f))
+            SnapshotCard(label = "Production", amount = snapshot.production, color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
+            SnapshotCard(label = "Collections", amount = snapshot.collections, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
+            SnapshotCard(label = "Discounts", amount = snapshot.discounts, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SnapshotCard(
                 label = "Expenses",
                 amount = snapshot.expenses,
-                color = Red,
+                color = LocalAppColors.current.danger,
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onOpenExpenses)
@@ -264,19 +265,19 @@ private fun SnapshotCard(label: String, amount: Double, color: Color, modifier: 
 
 @Composable
 fun PeriodOutstandingCard(snapshot: FinancialAnalyticsSnapshot, isEnglish: Boolean) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard(containerColor = LocalAppColors.current.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (isEnglish) "Period Outstanding Balance" else "المستحقات المتبقية للفترة", fontWeight = FontWeight.Bold, color = Gold, fontSize = 14.sp)
-                MoneyText(snapshot.periodOutstanding, style = MaterialTheme.typography.titleMedium.copy(color = Gold, fontWeight = FontWeight.Bold))
+                Text(if (isEnglish) "Period Outstanding Balance" else "المستحقات المتبقية للفترة", fontWeight = FontWeight.Bold, color = LocalAppColors.current.warning, fontSize = 14.sp)
+                MoneyText(snapshot.periodOutstanding, style = MaterialTheme.typography.titleMedium.copy(color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
             }
             Text(
                 text = if (isEnglish) "Uncollected production minus discounts within the selected period window." else "الإنتاج غير المحصل ناقص الخصومات خلال نافذة الفترة المحددة.",
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 11.sp
             )
         }
@@ -286,7 +287,6 @@ fun PeriodOutstandingCard(snapshot: FinancialAnalyticsSnapshot, isEnglish: Boole
 @Composable
 fun CurrentPatientDebtCard(snapshot: FinancialAnalyticsSnapshot, isEnglish: Boolean, onOpenDebtors: () -> Unit) {
     AOClinicCard(
-        containerColor = Layer1,
         modifier = Modifier.clickable(onClick = onOpenDebtors)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,15 +295,15 @@ fun CurrentPatientDebtCard(snapshot: FinancialAnalyticsSnapshot, isEnglish: Bool
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (isEnglish) "Current Patient Debt" else "إجمالي ديون المرضى الحالية", fontWeight = FontWeight.Bold, color = Red, fontSize = 14.sp)
+                Text(if (isEnglish) "Current Patient Debt" else "إجمالي ديون المرضى الحالية", fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger, fontSize = 14.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MoneyText(snapshot.currentPatientDebt, style = MaterialTheme.typography.titleMedium.copy(color = Red, fontWeight = FontWeight.Bold))
-                    Icon(Icons.Rounded.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    MoneyText(snapshot.currentPatientDebt, style = MaterialTheme.typography.titleMedium.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
+                    Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(16.dp))
                 }
             }
             Text(
                 text = if (isEnglish) "Current cumulative patient balance across all active treatments (Current State, not period movement)." else "رصيد مديونية المرضى التراكمي الحالي (حالة حالية وليس حركة خلال الفترة).",
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 11.sp
             )
         }
@@ -319,12 +319,12 @@ fun MultiSeriesFinancialTrendCard(snapshot: FinancialAnalyticsSnapshot, isEnglis
 
     val maxVal = maxOf(production, collections, expenses, abs(netIncome), 1.0)
 
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 text = if (isEnglish) "MULTI-SERIES FINANCIAL TREND (SELECTED PERIOD)" else "الاتجاه المالي متعدد السلاسل (الفترة المحددة)",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontWeight = FontWeight.Bold
             )
 
@@ -332,18 +332,18 @@ fun MultiSeriesFinancialTrendCard(snapshot: FinancialAnalyticsSnapshot, isEnglis
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                SeriesLegendItem(label = if (isEnglish) "Production" else "الإنتاج", value = production.toInt().toString(), color = Cyan)
-                SeriesLegendItem(label = if (isEnglish) "Collections" else "التحصيل", value = collections.toInt().toString(), color = Green)
-                SeriesLegendItem(label = if (isEnglish) "Expenses" else "المصروفات", value = expenses.toInt().toString(), color = Red)
+                SeriesLegendItem(label = if (isEnglish) "Production" else "الإنتاج", value = production.toInt().toString(), color = LocalAppColors.current.primary)
+                SeriesLegendItem(label = if (isEnglish) "Collections" else "التحصيل", value = collections.toInt().toString(), color = LocalAppColors.current.success)
+                SeriesLegendItem(label = if (isEnglish) "Expenses" else "المصروفات", value = expenses.toInt().toString(), color = LocalAppColors.current.danger)
                 SeriesLegendItem(label = if (isEnglish) "Net Income" else "صافي الدخل", value = netIncome.toInt().toString(), color = Success)
             }
 
-            HorizontalDivider(color = Edge, thickness = 0.5.dp)
+            HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SeriesBarRow(label = if (isEnglish) "Production" else "الإنتاج", amount = production, max = maxVal, color = Cyan)
-                SeriesBarRow(label = if (isEnglish) "Collections" else "التحصيل", amount = collections, max = maxVal, color = Green)
-                SeriesBarRow(label = if (isEnglish) "Expenses" else "المصروفات", amount = expenses, max = maxVal, color = Red)
+                SeriesBarRow(label = if (isEnglish) "Production" else "الإنتاج", amount = production, max = maxVal, color = LocalAppColors.current.primary)
+                SeriesBarRow(label = if (isEnglish) "Collections" else "التحصيل", amount = collections, max = maxVal, color = LocalAppColors.current.success)
+                SeriesBarRow(label = if (isEnglish) "Expenses" else "المصروفات", amount = expenses, max = maxVal, color = LocalAppColors.current.danger)
                 SeriesBarRow(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = netIncome, max = maxVal, color = Success)
             }
         }
@@ -355,9 +355,9 @@ fun SeriesLegendItem(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
-            Text(text = value, style = MonoStyle.copy(fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Bold))
+            Text(text = value, style = MonoStyle.copy(fontSize = 13.sp, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold))
         }
-        Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = TextSecondary)
+        Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = LocalAppColors.current.textMuted)
     }
 }
 
@@ -366,7 +366,7 @@ fun SeriesBarRow(label: String, amount: Double, max: Double, color: Color) {
     val fraction = (amount / max).toFloat().coerceIn(0.01f, 1f)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
             Text(text = "${amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 11.sp, color = color, fontWeight = FontWeight.Bold))
         }
         Box(
@@ -374,7 +374,7 @@ fun SeriesBarRow(label: String, amount: Double, max: Double, color: Color) {
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(CircleShape)
-                .background(Edge)
+                .background(LocalAppColors.current.outline)
         ) {
             Box(
                 modifier = Modifier
@@ -431,12 +431,12 @@ fun AnalyticsTab(
     ) {
         // 1. PERIOD COMPARISON SECTION
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isEnglish) "PERIOD COMPARISON (VS PREVIOUS EQUIVALENT)" else "مقارنة الفترات (مقابل الفترة السابقة المماثلة)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                     ComparisonRow(label = if (isEnglish) "Production" else "الإنتاج", current = production, diff = prodDiff, pct = prodDiffPct, isEnglish = isEnglish)
@@ -449,12 +449,12 @@ fun AnalyticsTab(
 
         // 2. FINANCIAL TREND WORKSPACE WITH METRIC SELECTOR
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isEnglish) "CANONICAL FINANCIAL TREND" else "الاتجاه المالي المعتمد",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
 
@@ -472,13 +472,13 @@ fun AnalyticsTab(
                             Surface(
                                 onClick = { vm.setTrendMetric(m) },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) Cyan else Layer2
+                                color = if (isSelected) Cyan else LocalAppColors.current.surfaceAlt
                             ) {
                                 Text(
                                     text = label,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSelected) Color.Black else TextPrimary,
+                                    color = if (isSelected) Color.Black else LocalAppColors.current.text,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -486,7 +486,7 @@ fun AnalyticsTab(
                     }
 
                     if (snapshot.financialTrendBuckets.isEmpty()) {
-                        Text(if (isEnglish) "No trend data for this period" else "لا توجد بيانات اتجاه لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No trend data for this period" else "لا توجد بيانات اتجاه لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     } else {
                         val maxTrendVal = snapshot.financialTrendBuckets.maxOfOrNull { abs(it.second) } ?: 1.0
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -501,30 +501,30 @@ fun AnalyticsTab(
 
         // 3. DISCOUNT TREND SECTION
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (isEnglish) "DISCOUNT TREND & COMPOSITION" else "اتجاه وتركيبة الخصومات",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Gold,
+                        color = LocalAppColors.current.warning,
                         fontWeight = FontWeight.Bold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Total Discounts:" else "إجمالي الخصومات:", color = TextSecondary, fontSize = 12.sp)
-                        MoneyText(snapshot.discounts, style = MaterialTheme.typography.bodyMedium.copy(color = Gold))
+                        Text(if (isEnglish) "Total Discounts:" else "إجمالي الخصومات:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                        MoneyText(snapshot.discounts, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.warning))
                     }
                     val discRatio = if (production > 0) (snapshot.discounts / production * 100).toInt() else 0
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Discount / Production Ratio:" else "نسبة الخصم / الإنتاج:", color = TextSecondary, fontSize = 12.sp)
-                        Text("$discRatio%", style = MonoStyle.copy(fontSize = 12.sp, color = Gold, fontWeight = FontWeight.Bold))
+                        Text(if (isEnglish) "Discount / Production Ratio:" else "نسبة الخصم / الإنتاج:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                        Text("$discRatio%", style = MonoStyle.copy(fontSize = 12.sp, color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold))
                     }
 
                     if (snapshot.discountTrendBuckets.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
-                        Text(if (isEnglish) "Discount Trend Buckets" else "فترات اتجاه الخصومات", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(if (isEnglish) "Discount Trend Buckets" else "فترات اتجاه الخصومات", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                         val maxDisc = snapshot.discountTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                         snapshot.discountTrendBuckets.forEach { (bucket, amt) ->
-                            TrendBarRow(label = bucket, amount = amt, max = maxValOf(maxDisc), color = Gold)
+                            TrendBarRow(label = bucket, amount = amt, max = maxValOf(maxDisc), color = LocalAppColors.current.warning)
                         }
                     }
                 }
@@ -533,42 +533,42 @@ fun AnalyticsTab(
 
         // 4. FINANCIAL PERFORMANCE & COLLECTION RATE
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
                         text = if (isEnglish) "COLLECTION EFFICIENCY & EXPENSE BREAKDOWN" else "كفاءة التحصيل وتفصيل المصروفات",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Period Collection Rate" else "معدل تحصيل الفترة", color = TextSecondary, fontSize = 13.sp)
-                        Text(text = "$collectionRate%", style = MonoStyle.copy(fontSize = 16.sp, color = Green, fontWeight = FontWeight.Bold))
+                        Text(if (isEnglish) "Period Collection Rate" else "معدل تحصيل الفترة", color = LocalAppColors.current.textMuted, fontSize = 13.sp)
+                        Text(text = "$collectionRate%", style = MonoStyle.copy(fontSize = 16.sp, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                     }
                     Text(
                         text = if (isEnglish) "Formula: Collections / (Production - Discounts). Period movement collection efficiency ratio." else "المعادلة: التحصيلات / (الإنتاج - الخصومات). نسبة كفاءة التحصيل خلال الفترة.",
-                        color = TextTertiary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 10.sp
                     )
 
-                    HorizontalDivider(color = Edge, thickness = 0.5.dp)
+                    HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
 
-                    Text(if (isEnglish) "Expense Categories Breakdown" else "تفصيل فئات المصروفات", fontWeight = FontWeight.Bold, color = Red, fontSize = 14.sp)
+                    Text(if (isEnglish) "Expense Categories Breakdown" else "تفصيل فئات المصروفات", fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger, fontSize = 14.sp)
                     if (snapshot.expenseCategories.isEmpty()) {
-                        Text(if (isEnglish) "No expenses recorded for this period" else "لا توجد مصروفات مسجلة لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No expenses recorded for this period" else "لا توجد مصروفات مسجلة لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     } else {
                         snapshot.expenseCategories.forEach { (category, amount) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(category, color = TextSecondary, fontSize = 12.sp)
-                                MoneyText(amount, style = MaterialTheme.typography.bodyMedium.copy(color = Red))
+                                Text(category, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                MoneyText(amount, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.danger))
                             }
                         }
                     }
-                    HorizontalDivider(color = Edge, thickness = 0.5.dp)
+                    HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Total Expenses" else "إجمالي المصروفات", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        MoneyText(snapshot.expenses, style = MaterialTheme.typography.bodyLarge.copy(color = Red, fontWeight = FontWeight.Bold))
+                        Text(if (isEnglish) "Total Expenses" else "إجمالي المصروفات", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        MoneyText(snapshot.expenses, style = MaterialTheme.typography.bodyLarge.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -576,21 +576,21 @@ fun AnalyticsTab(
 
         // 5. PAYMENT SOURCE DISTRIBUTION
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (isEnglish) "PAYMENT SOURCE DISTRIBUTION (EXCL. WALLET)" else "توزيع مصادر التحصيل (باستثناء المحفظة)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Green,
+                        color = LocalAppColors.current.success,
                         fontWeight = FontWeight.Bold
                     )
                     if (snapshot.sourceBreakdown.isEmpty()) {
-                        Text(if (isEnglish) "No payment sources recorded for this period" else "لا توجد مصادر تحصيل مسجلة لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No payment sources recorded for this period" else "لا توجد مصادر تحصيل مسجلة لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     } else {
                         snapshot.sourceBreakdown.forEach { (source, total) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(source.displayLabel(), color = TextSecondary, fontSize = 12.sp)
-                                Text("${total.toInt()} EGP", style = MonoStyle.copy(fontSize = 12.sp, color = Green, fontWeight = FontWeight.Bold))
+                                Text(source.displayLabel(), color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text("${total.toInt()} EGP", style = MonoStyle.copy(fontSize = 12.sp, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -601,7 +601,6 @@ fun AnalyticsTab(
         // 6. PATIENT FINANCIAL ANALYTICS (CURRENT DEBT & DEBTORS)
         item {
             AOClinicCard(
-                containerColor = Layer1,
                 modifier = Modifier.clickable(onClick = onOpenDebtors)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -610,20 +609,20 @@ fun AnalyticsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(if (isEnglish) "Patient Financial Analytics (Debt)" else "تحليلات مديونية المرضى", fontWeight = FontWeight.Bold, color = Red, fontSize = 14.sp)
+                        Text(if (isEnglish) "Patient Financial Analytics (Debt)" else "تحليلات مديونية المرضى", fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger, fontSize = 14.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MoneyText(snapshot.currentPatientDebt, style = MaterialTheme.typography.titleMedium.copy(color = Red, fontWeight = FontWeight.Bold))
-                            Icon(Icons.Rounded.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            MoneyText(snapshot.currentPatientDebt, style = MaterialTheme.typography.titleMedium.copy(color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
                     Text(
                         text = if (isEnglish) "Active Debtors Count: ${snapshot.activeDebtorsCount} • Average Debt: ${snapshot.averagePatientDebt.toInt()} EGP" else "عدد المدينين النشطين: ${snapshot.activeDebtorsCount} • متوسط المديونية: ${snapshot.averagePatientDebt.toInt()} جنيه",
-                        color = TextSecondary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 11.sp
                     )
                     Text(
                         text = if (isEnglish) "Historical debt trend: Not enough historical data." else "الاتجاه التاريخي للمديونية: لا توجد بيانات تاريخية كافية.",
-                        color = TextTertiary,
+                        color = LocalAppColors.current.textMuted,
                         fontSize = 10.sp
                     )
                 }
@@ -632,25 +631,25 @@ fun AnalyticsTab(
 
         // 7. WALLET ANALYTICS
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (isEnglish) "WALLET ANALYTICS (INDEPENDENT OF COLLECTIONS)" else "تحليلات المحفظة (مستقلة عن التحصيلات)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Wallet Deposits (In):" else "إيداعات المحفظة:", color = TextSecondary, fontSize = 12.sp)
-                        MoneyText(snapshot.walletIn, style = MaterialTheme.typography.bodyMedium.copy(color = Cyan))
+                        Text(if (isEnglish) "Wallet Deposits (In):" else "إيداعات المحفظة:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                        MoneyText(snapshot.walletIn, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.primary))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Wallet Usage (Out):" else "استخدامات المحفظة:", color = TextSecondary, fontSize = 12.sp)
-                        MoneyText(snapshot.walletOut, style = MaterialTheme.typography.bodyMedium.copy(color = Red))
+                        Text(if (isEnglish) "Wallet Usage (Out):" else "استخدامات المحفظة:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                        MoneyText(snapshot.walletOut, style = MaterialTheme.typography.bodyMedium.copy(color = LocalAppColors.current.danger))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isEnglish) "Net Wallet Movement:" else "صافي حركة المحفظة:", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        MoneyText(snapshot.netWalletMovement, style = MaterialTheme.typography.bodyLarge.copy(color = Cyan, fontWeight = FontWeight.Bold))
+                        Text(if (isEnglish) "Net Wallet Movement:" else "صافي حركة المحفظة:", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        MoneyText(snapshot.netWalletMovement, style = MaterialTheme.typography.bodyLarge.copy(color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -659,18 +658,18 @@ fun AnalyticsTab(
         // 8. FACT-BASED FINANCIAL SIGNALS
         if (snapshot.signals.isNotEmpty()) {
             item {
-                AOClinicCard(containerColor = Layer1) {
+                AOClinicCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = if (isEnglish) "FACT-BASED FINANCIAL SIGNALS" else "المؤشرات المالية الموضوعية",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Gold,
+                            color = LocalAppColors.current.warning,
                             fontWeight = FontWeight.Bold
                         )
                         snapshot.signals.forEach { signal ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.Info, null, tint = Gold, modifier = Modifier.size(14.dp))
-                                Text(text = signal, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                Icon(Icons.Rounded.Info, null, tint = LocalAppColors.current.warning, modifier = Modifier.size(14.dp))
+                                Text(text = signal, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.text)
                             }
                         }
                     }
@@ -680,16 +679,16 @@ fun AnalyticsTab(
 
         // 9. PRODUCTION ANALYTICS (TOP PROCEDURES WITH AVERAGE CHARGE)
         item {
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (isEnglish) "PRODUCTION ANALYTICS & AVERAGE CHARGE" else "تحليلات الإنتاج ومتوسط التكلفة",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                     if (snapshot.topProcedures.isEmpty()) {
-                        Text(if (isEnglish) "No procedures recorded for this period" else "لا توجد إجراءات مسجلة لهذه الفترة", color = TextTertiary, fontSize = 12.sp)
+                        Text(if (isEnglish) "No procedures recorded for this period" else "لا توجد إجراءات مسجلة لهذه الفترة", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     } else {
                         snapshot.topProcedures.forEach { proc ->
                             Row(
@@ -698,13 +697,13 @@ fun AnalyticsTab(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(text = proc.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text(text = proc.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                                     val avgCharge = if (proc.count > 0) proc.totalRevenue / proc.count else 0.0
-                                    Text(text = "Count: ${proc.count} • Avg Charge: ${avgCharge.toInt()} EGP", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                    Text(text = "Count: ${proc.count} • Avg Charge: ${avgCharge.toInt()} EGP", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    MoneyText(proc.totalRevenue, style = MonoStyle.copy(fontSize = 14.sp, color = Cyan, fontWeight = FontWeight.Bold))
-                                    Text(text = "${(proc.percentage * 100).toInt()}% of prod", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = TextTertiary)
+                                    MoneyText(proc.totalRevenue, style = MonoStyle.copy(fontSize = 14.sp, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold))
+                                    Text(text = "${(proc.percentage * 100).toInt()}% of prod", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = LocalAppColors.current.textMuted)
                                 }
                             }
                         }
@@ -719,12 +718,12 @@ fun AnalyticsTab(
             val reportExportManager = remember {
                 EntryPointAccessors.fromApplication(context.applicationContext, ReportExportManagerEntryPoint::class.java).reportExportManager()
             }
-            AOClinicCard(containerColor = Layer1) {
+            AOClinicCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isEnglish) "FINANCIAL EXPORT TOOLS" else "أدوات التصدير المالي",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Button(
@@ -739,7 +738,7 @@ fun AnalyticsTab(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = Color.Black)
                     ) {
                         Icon(Icons.Rounded.PictureAsPdf, null)
                         Spacer(Modifier.width(8.dp))
@@ -768,11 +767,11 @@ fun AnalyticsTab(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, Cyan)
+                        border = BorderStroke(1.dp, LocalAppColors.current.primary)
                     ) {
-                        Icon(Icons.Rounded.Download, null, tint = Cyan)
+                        Icon(Icons.Rounded.Download, null, tint = LocalAppColors.current.primary)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isEnglish) "Export Financial Data (CSV)" else "تصدير البيانات المالية (CSV)", color = Cyan)
+                        Text(if (isEnglish) "Export Financial Data (CSV)" else "تصدير البيانات المالية (CSV)", color = LocalAppColors.current.primary)
                     }
                 }
             }
@@ -781,11 +780,11 @@ fun AnalyticsTab(
 }
 
 @Composable
-private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color = Cyan) {
+private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color = LocalAppColors.current.primary) {
     val fraction = (amount / max).toFloat().coerceIn(0.01f, 1f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary, fontSize = 10.sp)
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted, fontSize = 10.sp)
             Text(text = "${amount.toInt()} EGP", style = MonoStyle.copy(fontSize = 10.sp, color = color, fontWeight = FontWeight.Bold))
         }
         Box(
@@ -793,7 +792,7 @@ private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(CircleShape)
-                .background(Edge)
+                .background(LocalAppColors.current.outline)
         ) {
             Box(
                 modifier = Modifier
@@ -811,9 +810,9 @@ private fun maxValOf(v: Double): Double = if (v > 0.0) v else 1.0
 @Composable
 fun ComparisonRow(label: String, current: Double, diff: Double, pct: Int, isEnglish: Boolean, isExpense: Boolean = false) {
     val diffColor = if (isExpense) {
-        if (diff <= 0) Success else Red
+        if (diff <= 0) LocalAppColors.current.success else LocalAppColors.current.danger
     } else {
-        if (diff >= 0) Success else Red
+        if (diff >= 0) LocalAppColors.current.success else LocalAppColors.current.danger
     }
 
     Row(
@@ -822,8 +821,8 @@ fun ComparisonRow(label: String, current: Double, diff: Double, pct: Int, isEngl
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
-            Text(text = "Current: ${current.toInt()} EGP", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)
+            Text(text = "Current: ${current.toInt()} EGP", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
         }
         Column(horizontalAlignment = Alignment.End) {
             val sign = if (diff > 0) "+" else ""
@@ -831,7 +830,7 @@ fun ComparisonRow(label: String, current: Double, diff: Double, pct: Int, isEngl
                 text = "$sign${diff.toInt()} EGP ($sign$pct%)",
                 style = MonoStyle.copy(fontSize = 12.sp, color = diffColor, fontWeight = FontWeight.Bold)
             )
-            Text(text = if (isEnglish) "vs previous period" else "مقارنة بالفترة السابقة", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = TextTertiary)
+            Text(text = if (isEnglish) "vs previous period" else "مقارنة بالفترة السابقة", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = LocalAppColors.current.textMuted)
         }
     }
 }
