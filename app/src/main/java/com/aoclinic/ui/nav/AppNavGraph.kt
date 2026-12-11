@@ -454,8 +454,6 @@ fun AppNavGraph(
                 onNavigateToPatient = { pid -> navController.navigate("${Routes.PATIENT_PROFILE}/$pid") }
             )
         }
-        
-        composable(Routes.PATHOLOGY_TRACKER) { PathologyTrackerScreen(null, onBack = { navController.popBackStack() }) }
 
         composable(Routes.CLINICAL_ANALYTICS) {
             ClinicalAnalyticsScreen(

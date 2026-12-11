@@ -86,7 +86,6 @@ import com.aoclinic.ui.components.v2.AoBottomBar
 import com.aoclinic.ui.components.v2.BottomBarItem
 import com.aoclinic.ui.nav.shellTabs
 import com.aoclinic.ui.nav.isTabRoute
-import com.aoclinic.ui.components.AppDrawer
 import com.aoclinic.ui.components.GlobalLoadingState
 import com.aoclinic.ui.components.SessionErrorState
 import com.aoclinic.system.AuthManager

@@ -32,7 +32,6 @@ object Routes {
     const val GALLERY = "gallery"
     const val PATIENT_GALLERY_FULL = GALLERY
     const val LAB_ORDERS = "lab_orders"
-    const val PATHOLOGY_TRACKER = "pathology_tracker"
     const val ADD_ASSISTANT = "add_assistant"
     const val MANAGE_DOCTORS = "manage_doctors"
     const val MANAGE_CLINICS = "manage_clinics"
