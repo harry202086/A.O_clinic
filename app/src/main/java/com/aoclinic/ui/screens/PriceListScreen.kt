@@ -25,6 +25,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -50,14 +51,14 @@ fun PriceListScreen(
     var showEditSheet by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
                 title = "Price List",
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = { showAddSheet = true }) {
-                        Icon(Icons.Rounded.Add, null, tint = Cyan)
+                        Icon(Icons.Rounded.Add, null, tint = LocalAppColors.current.primary)
                     }
                 }
             )
@@ -74,7 +75,7 @@ fun PriceListScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     label = L.search,
-                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Cyan) }
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) }
                 )
             }
 
@@ -96,7 +97,7 @@ fun PriceListScreen(
                                 Text(
                                     text = category.name.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Cyan,
+                                    color = LocalAppColors.current.primary,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
@@ -149,7 +150,7 @@ fun PriceCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -160,13 +161,13 @@ fun PriceCard(
                     text = price.label,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 if (price.variant != "DEFAULT") {
                     Text(
                         text = price.variant,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -174,16 +175,16 @@ fun PriceCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "${price.price.toInt()} EGP",
-                    style = MonoStyle.copy(fontSize = 16.sp, color = Green, fontWeight = FontWeight.Bold)
+                    style = MonoStyle.copy(fontSize = 16.sp, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold)
                 )
                 
                 if (isOwner) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, null, tint = Cyan.copy(0.7f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Edit, null, tint = LocalAppColors.current.primary.copy(0.7f), modifier = Modifier.size(18.dp))
                     }
                     
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, null, tint = AOColors.Error.copy(0.7f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Delete, null, tint = LocalAppColors.current.danger.copy(0.7f), modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -201,7 +202,7 @@ fun EditPriceSheet(
     var label by remember { mutableStateOf(priceItem.label) }
     var price by remember { mutableStateOf(priceItem.price.toString()) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Layer1) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalAppColors.current.surface) {
         Column(
             modifier = Modifier
                 .padding(24.dp)
@@ -209,7 +210,7 @@ fun EditPriceSheet(
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text("Edit Price", style = MaterialTheme.typography.headlineSmall, color = TextPrimary, fontWeight = FontWeight.Black)
+            Text("Edit Price", style = MaterialTheme.typography.headlineSmall, color = LocalAppColors.current.text, fontWeight = FontWeight.Black)
 
             SmartTextField(value = label, onValueChange = { label = it }, label = "Label")
             SmartTextField(value = price, onValueChange = { price = it }, label = "Price", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -239,7 +240,7 @@ fun AddPriceSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Layer1
+        containerColor = LocalAppColors.current.surface
     ) {
         Column(
             modifier = Modifier
@@ -251,7 +252,7 @@ fun AddPriceSheet(
             Text(
                 "Add Procedure Price",
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
+                color = LocalAppColors.current.text,
                 fontWeight = FontWeight.Black
             )
 
@@ -269,21 +270,21 @@ fun AddPriceSheet(
                         .menuAnchor()
                         .fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = Cyan,
-                        unfocusedBorderColor = Layer3
+                        focusedTextColor = LocalAppColors.current.text,
+                        unfocusedTextColor = LocalAppColors.current.text,
+                        focusedBorderColor = LocalAppColors.current.primary,
+                        unfocusedBorderColor = LocalAppColors.current.surfaceAlt
                     )
                 )
 
                 ExposedDropdownMenu(
                     expanded = typeExpanded,
                     onDismissRequest = { typeExpanded = false },
-                    modifier = Modifier.background(Layer1)
+                    modifier = Modifier.background(LocalAppColors.current.surface)
                 ) {
                     ProcedureType.entries.forEach { type ->
                         DropdownMenuItem(
-                            text = { Text(type.name, color = TextPrimary) },
+                            text = { Text(type.name, color = LocalAppColors.current.text) },
                             onClick = {
                                 selectedType = type
                                 typeExpanded = false

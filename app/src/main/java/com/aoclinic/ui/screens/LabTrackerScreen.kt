@@ -28,6 +28,7 @@ import com.aoclinic.ui.screens.lab.LabOrderDetailsSheet
 import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.data.repo.LAB_ORDER_CONFIRMATION_REQUIRED
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 import android.widget.Toast
@@ -125,7 +126,7 @@ fun LabTrackerScreen(
     val patientName = if (patientId != null && orders.isNotEmpty()) orders.first().patientName else null
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -138,15 +139,15 @@ fun LabTrackerScreen(
                 badge = if (patientName != null) {
                     {
                         Surface(
-                            color = Cyan.copy(0.1f),
+                            color = LocalAppColors.current.primary.copy(0.1f),
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, Cyan.copy(0.2f))
+                            border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(0.2f))
                         ) {
                             Text(
                                 text = patientName,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Cyan,
+                                color = LocalAppColors.current.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -169,7 +170,7 @@ fun LabTrackerScreen(
                                 }
                             }
                         ) {
-                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Lab Report PDF", tint = Color.White)
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Lab Report PDF", tint = LocalAppColors.current.text)
                         }
                     }
                 }
@@ -201,10 +202,10 @@ fun LabTrackerScreen(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StatBox(label = "Sent", value = stats.pendingCount.toString(), color = Gold, modifier = Modifier.weight(1f))
-                    StatBox(label = "Received", value = stats.receivedCount.toString(), color = Cyan, modifier = Modifier.weight(1f))
-                    StatBox(label = "Remake", value = stats.remakeCount.toString(), color = Red, modifier = Modifier.weight(1f))
-                    StatBox(label = "Accepted", value = stats.acceptedCount.toString(), color = Green, modifier = Modifier.weight(1f))
+                    StatBox(label = "Sent", value = stats.pendingCount.toString(), color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
+                    StatBox(label = "Received", value = stats.receivedCount.toString(), color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
+                    StatBox(label = "Remake", value = stats.remakeCount.toString(), color = LocalAppColors.current.danger, modifier = Modifier.weight(1f))
+                    StatBox(label = "Accepted", value = stats.acceptedCount.toString(), color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
                 }
             }
 
@@ -215,7 +216,7 @@ fun LabTrackerScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         label = L.search,
-                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Cyan) }
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) }
                     )
                 }
 
@@ -229,8 +230,8 @@ fun LabTrackerScreen(
                         Surface(
                             onClick = { statusFilter = f },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) Cyan else Layer1,
-                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, Edge)
+                            color = if (isSelected) Cyan else LocalAppColors.current.surface,
+                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Text(
                                 text = when (f) {
@@ -243,7 +244,7 @@ fun LabTrackerScreen(
                                 },
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) Color.Black else TextPrimary,
+                                color = if (isSelected) Color.Black else LocalAppColors.current.text,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         }
@@ -375,8 +376,8 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = Layer1,
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Edge)
+        color = LocalAppColors.current.surface,
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -391,7 +392,7 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp
             )
@@ -402,17 +403,16 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
 @Composable
 fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> Unit) {
     val statusColor = when (order.status) {
-        "SENT" -> Gold
-        "DELIVERED" -> Green
-        "RETURNED" -> Red
-        else -> Cyan
+        "SENT" -> LocalAppColors.current.warning
+        "DELIVERED" -> LocalAppColors.current.success
+        "RETURNED" -> LocalAppColors.current.danger
+        else -> LocalAppColors.current.primary
     }
 
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
 
     AOClinicCard(
-        onClick = onClick,
-        containerColor = Layer1
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -436,18 +436,18 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> 
                     text = order.workType,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = LocalAppColors.current.text
                 )
                 Text(
                     text = "Lab: ${order.labName} • Teeth: ${order.toothNumbers.ifBlank { "-" }}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
+                    color = LocalAppColors.current.textMuted
                 )
                 if (showPatientName) {
                     Text(
                         text = order.patientName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -467,7 +467,7 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> 
                 Text(
                     text = "Due: ${df.format(Date(order.expectedDate))}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Gold,
+                    color = LocalAppColors.current.warning,
                     fontSize = 11.sp
                 )
             }

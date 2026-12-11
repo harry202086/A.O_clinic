@@ -34,6 +34,7 @@ import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -60,22 +61,22 @@ fun AppointmentHubScreen(
     val actionErrorMessage by vm.errorMessage.collectAsState()
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(Ink)) {
+            Column(modifier = Modifier.fillMaxWidth().background(LocalAppColors.current.background)) {
                 DetailTopBar(
                     title = if (isAssistant) "إدارة المواعيد" else "Appointment Hub",
                     onBack = onBack
                 )
                 ScrollableTabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = Layer1,
+                    containerColor = LocalAppColors.current.surface,
                     edgePadding = 16.dp,
                     indicator = { tabPositions ->
                         if (tabPositions.indices.contains(selectedTab)) {
                             TabRowDefaults.SecondaryIndicator(
                                 modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                color = Cyan
+                                color = LocalAppColors.current.primary
                             )
                         }
                     }
@@ -84,7 +85,7 @@ fun AppointmentHubScreen(
                         Tab(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
-                            text = { Text(title, fontWeight = FontWeight.Bold, color = if (selectedTab == index) Cyan else TextSecondary) }
+                            text = { Text(title, fontWeight = FontWeight.Bold, color = if (selectedTab == index) LocalAppColors.current.primary else LocalAppColors.current.textMuted) }
                         )
                     }
                 }
@@ -102,14 +103,14 @@ fun AppointmentHubScreen(
             actionErrorMessage?.let { msg ->
                 AlertDialog(
                     onDismissRequest = { vm.clearErrorMessage() },
-                    title = { Text("تنبيه", color = Color.White, fontWeight = FontWeight.Bold) },
-                    text = { Text(msg, color = Color.White) },
+                    title = { Text("تنبيه", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold) },
+                    text = { Text(msg, color = LocalAppColors.current.text) },
                     confirmButton = {
                         TextButton(onClick = { vm.clearErrorMessage() }) {
-                            Text("موافق", color = Cyan)
+                            Text("موافق", color = LocalAppColors.current.primary)
                         }
                     },
-                    containerColor = Layer1
+                    containerColor = LocalAppColors.current.surface
                 )
             }
         }
@@ -196,7 +197,7 @@ fun CalendarModeContent(
                         Text(
                             text = SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.ENGLISH).format(Date(dayMillis)).uppercase(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Cyan,
+                            color = LocalAppColors.current.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -245,25 +246,25 @@ fun HubAppointmentCard(
     val appt = item.appointment
     val timeStr = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(appt.date))
 
-    AOClinicCard(onClick = onClick, containerColor = Layer1) {
+    AOClinicCard(onClick = onClick) {
         Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Layer2,
+                    color = LocalAppColors.current.surfaceAlt,
                     modifier = Modifier.padding(end = 12.dp)
                 ) {
                     Text(
                         text = timeStr,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MonoStyle.copy(fontSize = 11.sp, color = TextPrimary)
+                        style = MonoStyle.copy(fontSize = 11.sp, color = LocalAppColors.current.text)
                     )
                 }
 
                 Column(Modifier.weight(1f)) {
-                    Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                     if (appt.nextStep.isNotBlank()) {
-                        Text(text = appt.nextStep, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(text = appt.nextStep, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                     }
                 }
 
@@ -291,7 +292,7 @@ fun HubAppointmentCard(
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        Text("Arrived", fontSize = 11.sp, color = SuccessEmerald)
+                        Text("Arrived", fontSize = 11.sp, color = LocalAppColors.current.success)
                     }
                 }
 
@@ -301,7 +302,7 @@ fun HubAppointmentCard(
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
-                    Text("Cancel", fontSize = 11.sp, color = Red)
+                    Text("Cancel", fontSize = 11.sp, color = LocalAppColors.current.danger)
                 }
 
                 OutlinedButton(
@@ -310,7 +311,7 @@ fun HubAppointmentCard(
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
-                    Text("No Show", fontSize = 11.sp, color = Gold)
+                    Text("No Show", fontSize = 11.sp, color = LocalAppColors.current.warning)
                 }
 
                 if (!isAssistant) {
@@ -320,7 +321,7 @@ fun HubAppointmentCard(
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        Text("Done", fontSize = 11.sp, color = Cyan)
+                        Text("Done", fontSize = 11.sp, color = LocalAppColors.current.primary)
                     }
                 }
             }
@@ -336,21 +337,21 @@ fun FutureAppointmentCard(
 ) {
     val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH).format(Date(appt.date))
 
-    AOClinicCard(onClick = onClick, containerColor = Layer1) {
+    AOClinicCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text(text = dateStr, style = MonoStyle.copy(fontSize = 11.sp, color = Cyan))
+                Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                Text(text = dateStr, style = MonoStyle.copy(fontSize = 11.sp, color = LocalAppColors.current.primary))
                 if (appt.nextStep.isNotBlank()) {
-                    Text(text = appt.nextStep, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text(text = appt.nextStep, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
             IconButton(onClick = { vm.markAppointmentStatus(appt.id, "CANCELLED") }) {
-                Icon(Icons.Rounded.Cancel, "Cancel", tint = Red, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Cancel, "Cancel", tint = LocalAppColors.current.danger, modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = { vm.deleteAppointment(appt.id) }) {
-                Icon(Icons.Rounded.DeleteOutline, "Delete", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.DeleteOutline, "Delete", tint = LocalAppColors.current.textMuted, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -362,11 +363,11 @@ fun HistoryAppointmentCard(
     onClick: () -> Unit
 ) {
     val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH).format(Date(appt.date))
-    AOClinicCard(onClick = onClick, containerColor = Layer1) {
+    AOClinicCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text(text = dateStr, style = MonoStyle.copy(fontSize = 11.sp, color = TextSecondary))
+                Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                Text(text = dateStr, style = MonoStyle.copy(fontSize = 11.sp, color = LocalAppColors.current.textMuted))
             }
             StatusBadge(
                 style = when (appt.contactStatus) {
