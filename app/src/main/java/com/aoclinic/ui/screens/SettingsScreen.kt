@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.components.*
 import kotlinx.coroutines.launch
@@ -71,7 +72,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
                 title = L.settings,
@@ -129,7 +130,7 @@ fun SettingsScreen(
                     
                     // Auto-lock slider
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Auto-lock timer", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text("Auto-lock timer", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                         val durations = listOf(60000L, 300000L, 900000L) // 1m, 5m, 15m
                         val sliderValue = when {
                             lockDuration <= durations[0] -> 0f
@@ -141,10 +142,14 @@ fun SettingsScreen(
                             onValueChange = { vm.setLockDuration(durations[it.toInt()]) },
                             valueRange = 0f..2f,
                             steps = 1,
-                            colors = SliderDefaults.colors(thumbColor = Cyan, activeTrackColor = Cyan, inactiveTrackColor = Edge)
+                            colors = SliderDefaults.colors(
+                                thumbColor = LocalAppColors.current.primary,
+                                activeTrackColor = LocalAppColors.current.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.outline
+                            )
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf("1m", "5m", "15m").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = TextTertiary) }
+                            listOf("1m", "5m", "15m").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted) }
                         }
                     }
 
@@ -155,7 +160,10 @@ fun SettingsScreen(
                             Switch(
                                 checked = biometricEnabled, 
                                 onCheckedChange = { vm.setBiometricEnabled(it) }, 
-                                colors = SwitchDefaults.colors(checkedThumbColor = Cyan, checkedTrackColor = CyanDim)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = LocalAppColors.current.primary,
+                                    checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                                )
                             )
                         }
                     )
@@ -172,14 +180,14 @@ fun SettingsScreen(
                             Surface(
                                 onClick = { isEn = !isEn },
                                 shape = RoundedCornerShape(8.dp),
-                                color = Layer2,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Edge)
+                                color = LocalAppColors.current.surfaceAlt,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Text(
                                     text = if (isEn) "EN" else "AR",
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Cyan,
+                                    color = LocalAppColors.current.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -190,7 +198,14 @@ fun SettingsScreen(
                         label = "Notifications",
                         trailing = {
                             var checked by remember { mutableStateOf(true) }
-                            Switch(checked = checked, onCheckedChange = { checked = it }, colors = SwitchDefaults.colors(checkedThumbColor = Cyan, checkedTrackColor = CyanDim))
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = { checked = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = LocalAppColors.current.primary,
+                                    checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                                )
+                            )
                         }
                     )
                 }
@@ -219,20 +234,20 @@ fun SettingsScreen(
             title = { Text("Money check (read-only)", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Count of rows: ${results.size}", fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text("Total over-reversed: $totalReversalAmount", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("Count of rows: ${results.size}", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                    Text("Total over-reversed: $totalReversalAmount", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                     Spacer(Modifier.height(8.dp))
                     if (first10.isEmpty()) {
-                        Text("No over-reversed rows found.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text("No over-reversed rows found.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                     } else {
-                        Text("First 10 rows:", style = MaterialTheme.typography.labelMedium, color = Cyan)
+                        Text("First 10 rows:", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary)
                         first10.forEach { row ->
                             val pEnd = if (row.patientId.length >= 4) row.patientId.takeLast(4) else row.patientId
                             val rEnd = if (row.recordId.length >= 4) row.recordId.takeLast(4) else row.recordId
                             Text(
                                 "...$pEnd | ...$rEnd | ${row.chargeAmount} | ${row.reversalAmount} | ${row.status}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary
+                                color = LocalAppColors.current.text
                             )
                         }
                     }
@@ -240,7 +255,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showMoneyCheckDialog = false }) {
-                    Text("Close", color = Cyan)
+                    Text("Close", color = LocalAppColors.current.primary)
                 }
             }
         )
@@ -259,7 +274,7 @@ fun SettingsScreen(
                     Text(
                         "Choose a strong password. You will need it to restore this backup later. Do not lose it.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
@@ -296,7 +311,7 @@ fun SettingsScreen(
 
 @Composable
 fun UserProfileCard(name: String, role: String, clinicName: String, onEdit: () -> Unit) {
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,39 +322,39 @@ fun UserProfileCard(name: String, role: String, clinicName: String, onEdit: () -
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Cyan, Purple))),
+                    .background(Brush.linearGradient(listOf(Cyan, Purple))), // Exception preserved
                 contentAlignment = Alignment.Center
             ) {
-                Text(name.take(1).uppercase(), color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text(name.take(1).uppercase(), color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.Black) // Exception preserved
             }
             
             Spacer(Modifier.width(16.dp))
             
             Column(Modifier.weight(1f)) {
-                Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = CyanDim, shape = RoundedCornerShape(4.dp)) {
+                    Surface(color = LocalAppColors.current.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(4.dp)) {
                         Text(
                             text = role.uppercase(),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Cyan,
+                            color = LocalAppColors.current.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     if (clinicName != name && clinicName.isNotBlank()) {
                         Spacer(Modifier.width(8.dp))
-                        Text(text = clinicName, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(text = clinicName, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                     }
                 }
             }
             
             IconButton(
                 onClick = onEdit,
-                colors = IconButtonDefaults.iconButtonColors(containerColor = Layer2.copy(alpha = 0.5f))
+                colors = IconButtonDefaults.iconButtonColors(containerColor = LocalAppColors.current.surfaceAlt.copy(alpha = 0.5f))
             ) {
-                Icon(Icons.Rounded.Edit, null, tint = Cyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Edit, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -351,11 +366,11 @@ fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
         Text(
             text = title.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
-            color = TextTertiary,
+            color = LocalAppColors.current.textMuted,
             fontWeight = FontWeight.Black,
             modifier = Modifier.padding(start = 12.dp)
         )
-        AOClinicCard(containerColor = Layer1, padding = 0.dp) {
+        AOClinicCard(padding = 0.dp) {
             Column {
                 content()
             }
@@ -381,21 +396,21 @@ fun SettingsRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Layer2)
-                .border(1.dp, Edge, RoundedCornerShape(10.dp)),
+                .background(LocalAppColors.current.surfaceAlt)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+            Icon(icon, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(18.dp))
         }
         
         Spacer(Modifier.width(16.dp))
         
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = LocalAppColors.current.text, modifier = Modifier.weight(1f))
         
         if (trailing != null) {
             trailing()
         } else if (onClick != null) {
-            Icon(Icons.Rounded.ChevronRight, null, tint = TextTertiary)
+            Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted)
         }
     }
 }

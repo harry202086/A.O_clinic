@@ -26,6 +26,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.system.UserRole
 import java.text.SimpleDateFormat
 import java.util.*
@@ -103,7 +104,7 @@ fun BackupSettingsScreen(
     }
 
     Scaffold(
-        containerColor = Ink,
+        containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(title = "Backup & Restore", onBack = onBack)
         }
@@ -119,16 +120,16 @@ fun BackupSettingsScreen(
             if (status != null) {
                 item {
                     Surface(
-                        color = CyanDim,
+                        color = LocalAppColors.current.primary.copy(alpha = 0.15f),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(16.dp), color = Cyan, strokeWidth = 2.dp)
+                            CircularProgressIndicator(Modifier.size(16.dp), color = LocalAppColors.current.primary, strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text(status!!, style = MaterialTheme.typography.bodySmall, color = Cyan, modifier = Modifier.weight(1f))
+                            Text(status!!, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
                             IconButton(onClick = { vm.clearStatus() }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Rounded.Close, null, tint = Cyan)
+                                Icon(Icons.Rounded.Close, null, tint = LocalAppColors.current.primary)
                             }
                         }
                     }
@@ -139,9 +140,9 @@ fun BackupSettingsScreen(
             if (!vaultMigrationError.isNullOrBlank()) {
                 item {
                     Surface(
-                        color = RedDim,
+                        color = LocalAppColors.current.danger.copy(alpha = 0.15f),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Red),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.danger),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(16.dp)) {
@@ -149,13 +150,13 @@ fun BackupSettingsScreen(
                                 text = if (isArabic) "خطأ في ترحيل قاعدة البيانات (Vault):" else "Database Vault Migration Error:",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Red
+                                color = LocalAppColors.current.danger
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = vaultMigrationError,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary
+                                color = LocalAppColors.current.text
                             )
                         }
                     }
@@ -188,7 +189,7 @@ fun BackupSettingsScreen(
                         if (treeUriStr != null) vm.listBackupV2Files(context) else emptyList()
                     }
 
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -200,20 +201,20 @@ fun BackupSettingsScreen(
                                         text = if (isArabic) "النسخ الاحتياطي (v2)" else "Backup & Recovery (v2)",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Gold
+                                        color = LocalAppColors.current.warning
                                     )
                                     if (folderName != null) {
                                         Text(
                                             text = if (isArabic) "مجلد النسخ: $folderName" else "Folder: $folderName",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary
+                                            color = LocalAppColors.current.textMuted
                                         )
                                     }
                                 }
 
                                 if (hasPassword && folderName != null) {
                                     TextButton(onClick = { treePickerLauncher.launch(null) }) {
-                                        Text(if (isArabic) "تغيير المجلد" else "Change Folder", color = Cyan, fontSize = 12.sp)
+                                        Text(if (isArabic) "تغيير المجلد" else "Change Folder", color = LocalAppColors.current.primary, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -221,7 +222,7 @@ fun BackupSettingsScreen(
                             Text(
                                 text = lastBackupText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
+                                color = LocalAppColors.current.textMuted
                             )
 
                             if (!hasPassword || folderName == null) {
@@ -248,11 +249,11 @@ fun BackupSettingsScreen(
                                 )
 
                                 if (backupFiles.isNotEmpty()) {
-                                    HorizontalDivider(color = Edge)
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                                     Text(
                                         text = if (isArabic) "النسخ الاحتياطية المحفوظة:" else "Saved Backups:",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary,
+                                        color = LocalAppColors.current.textMuted,
                                         fontWeight = FontWeight.Bold
                                     )
 
@@ -262,9 +263,9 @@ fun BackupSettingsScreen(
                                             val sizeMb = "%.2f".format(item.fileSize / 1024.0 / 1024.0)
 
                                             Surface(
-                                                color = Layer2,
+                                                color = LocalAppColors.current.surfaceAlt,
                                                 shape = RoundedCornerShape(10.dp),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Edge),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,8 +274,8 @@ fun BackupSettingsScreen(
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text(item.fileName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                                        Text("${sizeMb} MB", style = MonoStyle.copy(fontSize = 11.sp, color = TextTertiary))
+                                                        Text(item.fileName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                                        Text("${sizeMb} MB", style = MonoStyle.copy(fontSize = 11.sp, color = LocalAppColors.current.textMuted))
                                                     }
 
                                                     if (item.isValid && item.manifest != null) {
@@ -283,7 +284,7 @@ fun BackupSettingsScreen(
                                                             text = if (isArabic) "تاريخ: $formattedDate | مرضى: $patientsCount | صور: ${item.manifest.mediaFileCount}"
                                                             else "Date: $formattedDate | Patients: $patientsCount | Media: ${item.manifest.mediaFileCount}",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = TextSecondary
+                                                            color = LocalAppColors.current.textMuted
                                                         )
 
                                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,7 +293,7 @@ fun BackupSettingsScreen(
                                                                 restoreConfirmInput = ""
                                                                 showRestoreBackupConfirmDialog = true
                                                             }) {
-                                                                Text(if (isArabic) "استرجاع" else "Restore", color = Cyan, fontSize = 12.sp)
+                                                                Text(if (isArabic) "استرجاع" else "Restore", color = LocalAppColors.current.primary, fontSize = 12.sp)
                                                             }
 
                                                             TextButton(onClick = {
@@ -303,7 +304,7 @@ fun BackupSettingsScreen(
                                                                 }
                                                                 context.startActivity(Intent.createChooser(shareIntent, "Share Backup"))
                                                             }) {
-                                                                Text(if (isArabic) "إرسال" else "Share", color = TextSecondary, fontSize = 12.sp)
+                                                                Text(if (isArabic) "إرسال" else "Share", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                                             }
 
                                                             TextButton(onClick = {
@@ -311,17 +312,17 @@ fun BackupSettingsScreen(
                                                                 deleteBackupConfirmInput = ""
                                                                 showDeleteBackupConfirmDialog = true
                                                             }) {
-                                                                Text(if (isArabic) "حذف" else "Delete", color = Red, fontSize = 12.sp)
+                                                                Text(if (isArabic) "حذف" else "Delete", color = LocalAppColors.current.danger, fontSize = 12.sp)
                                                             }
                                                         }
                                                     } else {
-                                                        Text(if (isArabic) "غير صالح" else "Invalid / Corrupt", color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                        Text(if (isArabic) "غير صالح" else "Invalid / Corrupt", color = LocalAppColors.current.danger, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                         TextButton(onClick = {
                                                             selectedBackupItemForDelete = item
                                                             deleteBackupConfirmInput = ""
                                                             showDeleteBackupConfirmDialog = true
                                                         }) {
-                                                            Text(if (isArabic) "حذف" else "Delete", color = Red, fontSize = 12.sp)
+                                                            Text(if (isArabic) "حذف" else "Delete", color = LocalAppColors.current.danger, fontSize = 12.sp)
                                                         }
                                                     }
                                                 }
@@ -350,7 +351,7 @@ fun BackupSettingsScreen(
                 var isAdvancedExpanded by remember { mutableStateOf(false) }
                 val report = vm.getLastMigrationReport()
 
-                AOClinicCard(containerColor = Layer1) {
+                AOClinicCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier
@@ -363,18 +364,18 @@ fun BackupSettingsScreen(
                                 text = if (isArabic) "متقدم" else "Advanced",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = Gold
+                                color = LocalAppColors.current.warning
                             )
                             Icon(
                                 imageVector = if (isAdvancedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                 contentDescription = null,
-                                tint = TextSecondary
+                                tint = LocalAppColors.current.textMuted
                             )
                         }
 
                         AnimatedVisibility(visible = isAdvancedExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                HorizontalDivider(color = Edge)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
                                 AOClinicButton(
                                     text = if (isArabic) "استرجاع من ملف قديم (v1)" else "Restore from legacy file (v1)",
@@ -394,9 +395,9 @@ fun BackupSettingsScreen(
 
                                 if (com.aoclinic.BuildConfig.DEBUG || vm.authManager.hasAccess(UserRole.OWNER)) {
                                     Surface(
-                                        color = Layer2,
+                                        color = LocalAppColors.current.surfaceAlt,
                                         shape = RoundedCornerShape(12.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Edge),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -404,7 +405,7 @@ fun BackupSettingsScreen(
                                                 text = if (isArabic) "ترحيل الصور القديمة" else "Legacy Media Migration",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Gold
+                                                color = LocalAppColors.current.warning
                                             )
                                             if (report != null) {
                                                 Text(
@@ -413,7 +414,7 @@ fun BackupSettingsScreen(
                                                     else
                                                         "Last Run: ${report.totalFiles} files (${"%.2f".format(report.totalBytes / 1024.0 / 1024.0)}MB) | Copied: ${report.copied} | Skipped: ${report.skipped} | Failed: ${report.failed.size} | Verified: ${report.allVerified}",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = TextSecondary
+                                                    color = LocalAppColors.current.textMuted
                                                 )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -450,7 +451,7 @@ fun BackupSettingsScreen(
                 item {
                     var isDebugExpanded by remember { mutableStateOf(false) }
 
-                    AOClinicCard(containerColor = Layer1) {
+                    AOClinicCard {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier
@@ -463,18 +464,18 @@ fun BackupSettingsScreen(
                                     text = if (isArabic) "أدوات المطور" else "Developer Tools",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Cyan
+                                    color = LocalAppColors.current.primary
                                 )
                                 Icon(
                                     imageVector = if (isDebugExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                     contentDescription = null,
-                                    tint = TextSecondary
+                                    tint = LocalAppColors.current.textMuted
                                 )
                             }
 
                             AnimatedVisibility(visible = isDebugExpanded) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HorizontalDivider(color = Edge)
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         AOClinicButton(
@@ -523,7 +524,7 @@ fun BackupSettingsScreen(
                         else
                             "Save this password in a safe place (paper or password manager). Without it you cannot restore backups on a new device.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Gold
+                        color = LocalAppColors.current.warning
                     )
 
                     OutlinedTextField(
@@ -548,10 +549,10 @@ fun BackupSettingsScreen(
                         Checkbox(
                             checked = setupSavedCheckbox,
                             onCheckedChange = { setupSavedCheckbox = it },
-                            colors = CheckboxDefaults.colors(checkedColor = Cyan)
+                            colors = CheckboxDefaults.colors(checkedColor = LocalAppColors.current.primary)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isArabic) "حفظتها في مكان آمن" else "I saved it in a safe place", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                        Text(if (isArabic) "حفظتها في مكان آمن" else "I saved it in a safe place", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.text)
                     }
                 }
             },
@@ -580,7 +581,7 @@ fun BackupSettingsScreen(
                 selectedBackupItemForRestore = null
                 restoreConfirmInput = ""
             },
-            title = { Text(if (isArabic) "تأكيد الاسترجاع" else "Confirm Restore", color = Red) },
+            title = { Text(if (isArabic) "تأكيد الاسترجاع" else "Confirm Restore", color = LocalAppColors.current.danger) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -589,7 +590,7 @@ fun BackupSettingsScreen(
                         else
                             "All data on this device will be replaced with data from backup (${selectedBackupItemForRestore!!.fileName}). Type \"استرجاع\" or \"RESTORE\" to confirm:",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
+                        color = LocalAppColors.current.text
                     )
                     OutlinedTextField(
                         value = restoreConfirmInput,
@@ -617,7 +618,7 @@ fun BackupSettingsScreen(
                         )
                     },
                     enabled = isRestoreConfirmValid
-                ) { Text(if (isArabic) "استرجاع الآن" else "Restore Now", color = Red) }
+                ) { Text(if (isArabic) "استرجاع الآن" else "Restore Now", color = LocalAppColors.current.danger) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -638,7 +639,7 @@ fun BackupSettingsScreen(
                 selectedBackupItemForDelete = null
                 deleteBackupConfirmInput = ""
             },
-            title = { Text(if (isArabic) "تأكيد حذف النسخة" else "Confirm Delete Backup", color = Red) },
+            title = { Text(if (isArabic) "تأكيد حذف النسخة" else "Confirm Delete Backup", color = LocalAppColors.current.danger) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -647,7 +648,7 @@ fun BackupSettingsScreen(
                         else
                             "The backup file (${selectedBackupItemForDelete!!.fileName}) will be permanently deleted. Type \"حذف\" or \"DELETE\" to confirm:",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
+                        color = LocalAppColors.current.text
                     )
                     OutlinedTextField(
                         value = deleteBackupConfirmInput,
@@ -673,7 +674,7 @@ fun BackupSettingsScreen(
                         }
                     },
                     enabled = isDeleteConfirmValid
-                ) { Text(if (isArabic) "حذف نهائي" else "Delete Permanently", color = Red) }
+                ) { Text(if (isArabic) "حذف نهائي" else "Delete Permanently", color = LocalAppColors.current.danger) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -694,7 +695,7 @@ fun BackupSettingsScreen(
                 deleteConfirmInput = ""
             },
             title = {
-                Text(if (isArabic) "تأكيد حذف النسخ القديمة" else "Confirm Delete Legacy Copies", color = Red)
+                Text(if (isArabic) "تأكيد حذف النسخ القديمة" else "Confirm Delete Legacy Copies", color = LocalAppColors.current.danger)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -704,7 +705,7 @@ fun BackupSettingsScreen(
                         else
                             "This will delete media files from the legacy public folder after verifying they match private storage. Type \"حذف\" or \"DELETE\" to confirm:",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
+                        color = LocalAppColors.current.text
                     )
                     OutlinedTextField(
                         value = deleteConfirmInput,
@@ -723,7 +724,7 @@ fun BackupSettingsScreen(
                         vm.deleteLegacyCopies()
                     },
                     enabled = isDeleteConfirmValid
-                ) { Text(if (isArabic) "حذف نهائي" else "Delete Permanently", color = Red) }
+                ) { Text(if (isArabic) "حذف نهائي" else "Delete Permanently", color = LocalAppColors.current.danger) }
             },
             dismissButton = {
                 TextButton(
@@ -768,7 +769,7 @@ fun BackupSettingsScreen(
                         else
                             if (isArabic) "اختر كلمة سر تشفير للتصدير." else "Choose an encryption password for export.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                     OutlinedTextField(
                         value = passwordInput,
@@ -824,7 +825,7 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ENGLISH).format(Date(autoSuccessTime))
     }
     
-    AOClinicCard(containerColor = Layer1) {
+    AOClinicCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -832,13 +833,13 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(if (isArabic) "نسخ احتياطي يومي تلقائي" else "Daily Auto-Backup", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text(if (isArabic) "يوميًا حوالي الساعة 2 صباحًا" else "Daily around 2 AM", style = MaterialTheme.typography.labelSmall, color = Cyan)
-                    Text(if (isArabic) "آخر نسخة ناجحة: $lastAutoSuccessStr" else "Last Auto Success: $lastAutoSuccessStr", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text(if (isArabic) "نسخ احتياطي يومي تلقائي" else "Daily Auto-Backup", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                    Text(if (isArabic) "يوميًا حوالي الساعة 2 صباحًا" else "Daily around 2 AM", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary)
+                    Text(if (isArabic) "آخر نسخة ناجحة: $lastAutoSuccessStr" else "Last Auto Success: $lastAutoSuccessStr", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                     if (!autoError.isNullOrBlank()) {
-                        Text(text = "Error: $autoError", style = MaterialTheme.typography.labelSmall, color = Red)
+                        Text(text = "Error: $autoError", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.danger)
                     }
-                    Text(if (isArabic) "الاحتفاظ: آخر 14 يوم + 3 شهور" else "Retention: Last 14 days + 3 months", style = MaterialTheme.typography.labelSmall, color = TextTertiary)
+                    Text(if (isArabic) "الاحتفاظ: آخر 14 يوم + 3 شهور" else "Retention: Last 14 days + 3 months", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                 }
                 Switch(
                     checked = enabled, 
@@ -853,7 +854,10 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
                             vm.setAutoBackupV2Enabled(context, false)
                         }
                     },
-                    colors = SwitchDefaults.colors(checkedThumbColor = Cyan, checkedTrackColor = CyanDim)
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = LocalAppColors.current.primary,
+                        checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                    )
                 )
             }
             
@@ -880,22 +884,22 @@ fun StatusLogSection(lastStatus: String?) {
         Text(
             text = "STATUS LOG",
             style = MaterialTheme.typography.labelSmall,
-            color = TextTertiary,
+            color = LocalAppColors.current.textMuted,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 8.dp)
         )
         
-        AOClinicCard(containerColor = Layer1) {
+        AOClinicCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (lastStatus != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(lastStatus, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        Text("Just now", style = MonoStyle.copy(fontSize = 9.sp, color = TextTertiary))
+                        Text(lastStatus, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                        Text("Just now", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
-                    HorizontalDivider(color = Edge)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 }
                 
                 repeat(2) { i ->
@@ -903,10 +907,10 @@ fun StatusLogSection(lastStatus: String?) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Local Database Check", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        Text("System Idle", style = MonoStyle.copy(fontSize = 9.sp, color = TextTertiary))
+                        Text("Local Database Check", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                        Text("System Idle", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
-                    if (i < 1) HorizontalDivider(color = Edge)
+                    if (i < 1) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 }
             }
         }
