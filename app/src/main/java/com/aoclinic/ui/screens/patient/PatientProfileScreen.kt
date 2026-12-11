@@ -124,7 +124,7 @@ fun PatientProfileScreen(
             } else {
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
-                    containerColor = Color.Transparent,
+                    containerColor = LocalAppColors.current.background,
                     topBar = {
                         DetailTopBar(
                             title = L.patient_profile,
@@ -166,9 +166,9 @@ fun PatientProfileScreen(
                                             )
                                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                             DropdownMenuItem(
-                                                text = { Text(L.delete, color = AOColors.Error) },
+                                                text = { Text(L.delete, color = LocalAppColors.current.danger) },
                                                 onClick = { showMenu = false; showDeleteConfirm = true },
-                                                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = AOColors.Error) }
+                                                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = LocalAppColors.current.danger) }
                                             )
                                         }
                                     }
@@ -188,8 +188,8 @@ fun PatientProfileScreen(
                                         fabExpanded = false
                                         showQuickPayment = true 
                                     },
-                                    containerColor = AOColors.MoneyPositive,
-                                    contentColor = Color.Black
+                                    containerColor = LocalAppColors.current.success,
+                                    contentColor = LocalAppColors.current.background
                                 ) {
                                     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.AddCard, null, Modifier.size(18.dp))
@@ -205,8 +205,8 @@ fun PatientProfileScreen(
                                             fabExpanded = false
                                             onOpenChart() 
                                         },
-                                        containerColor = AOColors.AccentBlue,
-                                        contentColor = Color.White
+                                        containerColor = LocalAppColors.current.primary,
+                                        contentColor = LocalAppColors.current.onPrimary
                                     ) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
@@ -221,8 +221,8 @@ fun PatientProfileScreen(
                                             fabExpanded = false
                                             onOpenPrescription() 
                                         },
-                                        containerColor = AOColors.AccentPurple,
-                                        contentColor = Color.White
+                                        containerColor = LocalAppColors.current.primary,
+                                        contentColor = LocalAppColors.current.onPrimary
                                     ) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.Description, null, Modifier.size(18.dp))
@@ -238,8 +238,8 @@ fun PatientProfileScreen(
                                         fabExpanded = false
                                         showAppointmentDialog = true 
                                     },
-                                    containerColor = AOColors.Gold,
-                                    contentColor = Color.Black
+                                    containerColor = LocalAppColors.current.warning,
+                                    contentColor = LocalAppColors.current.background
                                 ) {
                                     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Event, null, Modifier.size(18.dp))
@@ -255,8 +255,8 @@ fun PatientProfileScreen(
                                             fabExpanded = false
                                             showDiscountDialog = true
                                         },
-                                        containerColor = AOColors.AccentPurple,
-                                        contentColor = Color.White
+                                        containerColor = LocalAppColors.current.primary,
+                                        contentColor = LocalAppColors.current.onPrimary
                                     ) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.Percent, null, Modifier.size(18.dp))
@@ -273,8 +273,8 @@ fun PatientProfileScreen(
                                             fabExpanded = false
                                             showRefundDialog = true
                                         },
-                                        containerColor = AOColors.Error,
-                                        contentColor = Color.White
+                                        containerColor = LocalAppColors.current.danger,
+                                        contentColor = LocalAppColors.current.background
                                     ) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.MoneyOff, null, Modifier.size(18.dp))
@@ -287,8 +287,8 @@ fun PatientProfileScreen(
                             
                             FloatingActionButton(
                                 onClick = { fabExpanded = !fabExpanded },
-                                containerColor = if (fabExpanded) Color.Gray else AOColors.AccentBlue,
-                                contentColor = Color.White,
+                                containerColor = if (fabExpanded) LocalAppColors.current.textMuted else LocalAppColors.current.primary,
+                                contentColor = LocalAppColors.current.onPrimary,
                                 shape = CircleShape
                             ) {
                                 Icon(
@@ -423,8 +423,8 @@ fun PatientProfileScreen(
             }
             AlertDialog(
                 onDismissRequest = { showReportPeriodDialog = false },
-                containerColor = Layer1,
-                title = { Text("Select Report Period", color = TextPrimary) },
+                containerColor = LocalAppColors.current.surface,
+                title = { Text("Select Report Period", color = LocalAppColors.current.text) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ReportPeriod.entries.forEach { period ->
@@ -440,7 +440,7 @@ fun PatientProfileScreen(
                                     onClick = { selectedReportPeriod = period }
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(period.name.replace("_", " "), color = TextPrimary)
+                                Text(period.name.replace("_", " "), color = LocalAppColors.current.text)
                             }
                         }
                     }
@@ -467,7 +467,7 @@ fun PatientProfileScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showReportPeriodDialog = false }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = LocalAppColors.current.textMuted)
                     }
                 }
             )
@@ -476,20 +476,20 @@ fun PatientProfileScreen(
         if (showDeleteConfirm) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
-                containerColor = Layer1,
-                title = { Text(L.delete_patient, color = TextPrimary) },
-                text = { Text(L.delete_profile_confirm, color = TextSecondary) },
+                containerColor = LocalAppColors.current.surface,
+                title = { Text(L.delete_patient, color = LocalAppColors.current.text) },
+                text = { Text(L.delete_profile_confirm, color = LocalAppColors.current.textMuted) },
                 confirmButton = {
                     TextButton(onClick = { 
                         showDeleteConfirm = false
                         vm.deletePatient(onBack) 
                     }) {
-                        Text(L.delete, color = AOColors.Error, fontWeight = FontWeight.Bold)
+                        Text(L.delete, color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDeleteConfirm = false }) {
-                        Text(L.cancel, color = TextSecondary)
+                        Text(L.cancel, color = LocalAppColors.current.textMuted)
                     }
                 }
             )
@@ -498,7 +498,8 @@ fun PatientProfileScreen(
         if (showDiscountDialog) {
             AlertDialog(
                 onDismissRequest = { showDiscountDialog = false },
-                title = { Text("Apply Discount") },
+                containerColor = LocalAppColors.current.surface,
+                title = { Text("Apply Discount", color = LocalAppColors.current.text) },
                 text = {
                     Column {
                         OutlinedTextField(
@@ -532,7 +533,7 @@ fun PatientProfileScreen(
                     ) { Text("Apply") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDiscountDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDiscountDialog = false }) { Text("Cancel", color = LocalAppColors.current.textMuted) }
                 }
             )
         }
@@ -540,7 +541,8 @@ fun PatientProfileScreen(
         if (showRefundDialog) {
             AlertDialog(
                 onDismissRequest = { showRefundDialog = false },
-                title = { Text("Refund cash from patient credit") },
+                containerColor = LocalAppColors.current.surface,
+                title = { Text("Refund cash from patient credit", color = LocalAppColors.current.text) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -575,10 +577,10 @@ fun PatientProfileScreen(
                             refundNote = ""
                         },
                         enabled = amt > 0 && amt <= finance.walletBalance + 0.01
-                    ) { Text("Confirm Refund", color = AOColors.Error) }
+                    ) { Text("Confirm Refund", color = LocalAppColors.current.danger) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showRefundDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showRefundDialog = false }) { Text("Cancel", color = LocalAppColors.current.textMuted) }
                 }
             )
         }
@@ -593,22 +595,22 @@ fun PatientTransferDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Layer1,
-        title = { Text("Transfer Case", color = TextPrimary) },
+        containerColor = LocalAppColors.current.surface,
+        title = { Text("Transfer Case", color = LocalAppColors.current.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Select a doctor to transfer this patient to:", color = LocalAppColors.current.textMuted, fontSize = 14.sp)
                 LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
                     items(doctors) { doctor ->
                         AOClinicCard(
-                            containerColor = Layer2,
+                            containerColor = LocalAppColors.current.surfaceAlt,
                             modifier = Modifier.padding(vertical = 4.dp).clickable { onConfirm(doctor.uid) }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Person, null, tint = Cyan)
                                 Spacer(Modifier.width(12.dp))
                                 Column {
-                                    Text(doctor.name, color = TextPrimary, fontWeight = FontWeight.Bold)
+                                    Text(doctor.name, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)
                                     Text(doctor.role.name, color = LocalAppColors.current.textMuted, fontSize = 10.sp)
                                 }
                             }
@@ -642,13 +644,13 @@ fun PatientHeroCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(LocalAppColors.current.surfaceAlt)
-            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
+            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(22.dp))
     ) {
         // Top section with gradient overlay
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(AOColors.AccentBlue.copy(0.05f), Color.Transparent)))
+                .background(Brush.verticalGradient(listOf(LocalAppColors.current.primary.copy(0.05f), Color.Transparent)))
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -667,7 +669,7 @@ fun PatientHeroCard(
                         text = avatarInitials,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AOColors.AccentBlue
+                        color = LocalAppColors.current.primary
                     )
                 }
 
@@ -698,12 +700,12 @@ fun PatientHeroCard(
 
                 if (finance.debt > 0.1) {
                     Column(horizontalAlignment = Alignment.End) {
-                        MoneyText(finance.debt, style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AOColors.MoneyNegative))
+                        MoneyText(finance.debt, style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.danger))
                         Text(
                             text = "DEBT ${L.currency}",
                             fontSize = 8.sp,
                             fontFamily = SpaceMonoFont,
-                            color = AOColors.MoneyNegative.copy(alpha = 0.5f)
+                            color = LocalAppColors.current.danger.copy(alpha = 0.5f)
                         )
                     }
                 }
@@ -724,7 +726,7 @@ fun PatientHeroCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 medicalAlerts.forEach { (alert, isCondition) ->
-                    val color = if (isCondition) AOColors.Error else AOColors.AccentBlue
+                    val color = if (isCondition) LocalAppColors.current.danger else LocalAppColors.current.primary
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -742,20 +744,20 @@ fun PatientHeroCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.White.copy(0.02f))
+                .background(LocalAppColors.current.surfaceAlt)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (familyMembers.isNotEmpty() || patient.familyId != null) {
-                IconWithLabel(Icons.Rounded.Group, "${familyMembers.size + 1}", AOColors.AccentBlue)
+                IconWithLabel(Icons.Rounded.Group, "${familyMembers.size + 1}", LocalAppColors.current.primary)
             }
-            if (patient.hasHeartDisease) IconWithLabel(Icons.Rounded.Favorite, L.heart, AOColors.Error)
-            if (patient.hasDiabetes) IconWithLabel(Icons.Rounded.Bloodtype, L.diabetes, AOColors.Gold)
-            if (patient.hasAllergy) IconWithLabel(Icons.Rounded.Warning, L.allergy, AOColors.Gold)
-            if (patient.isOnBloodThinners) IconWithLabel(Icons.Rounded.Opacity, L.thinners, AOColors.Error)
-            if (patient.hasHepatitis) IconWithLabel(Icons.Rounded.Coronavirus, L.hepatitis, AOColors.Error)
-            if (patient.hasPregnancy) IconWithLabel(Icons.Rounded.ChildFriendly, L.pregnancy, AOColors.AccentPurple)
+            if (patient.hasHeartDisease) IconWithLabel(Icons.Rounded.Favorite, L.heart, LocalAppColors.current.danger)
+            if (patient.hasDiabetes) IconWithLabel(Icons.Rounded.Bloodtype, L.diabetes, LocalAppColors.current.warning)
+            if (patient.hasAllergy) IconWithLabel(Icons.Rounded.Warning, L.allergy, LocalAppColors.current.warning)
+            if (patient.isOnBloodThinners) IconWithLabel(Icons.Rounded.Opacity, L.thinners, LocalAppColors.current.danger)
+            if (patient.hasHepatitis) IconWithLabel(Icons.Rounded.Coronavirus, L.hepatitis, LocalAppColors.current.danger)
+            if (patient.hasPregnancy) IconWithLabel(Icons.Rounded.ChildFriendly, L.pregnancy, LocalAppColors.current.primary)
         }
 
         // Family Members List
@@ -770,7 +772,7 @@ fun PatientHeroCard(
                     text = L.family_members,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AOColors.AccentBlue
+                    color = LocalAppColors.current.primary
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -780,11 +782,11 @@ fun PatientHeroCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(0.05f))
+                                .background(LocalAppColors.current.surfaceAlt)
                                 .clickable { onMemberClick(member.id) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text(text = member.name, color = TextPrimary, fontSize = 10.sp)
+                            Text(text = member.name, color = LocalAppColors.current.text, fontSize = 10.sp)
                         }
                     }
                 }
@@ -833,8 +835,8 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(16.dp))
+            .background(LocalAppColors.current.surface)
+            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -850,8 +852,8 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                     .then(
                         if (isActive) {
                             Modifier
-                                .background(GlassDesign.SurfaceColor)
-                                .border(0.5.dp, Color.White.copy(0.1f), RoundedCornerShape(12.dp))
+                                .background(LocalAppColors.current.surface)
+                                .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(12.dp))
                                 .shadow(elevation = 2.dp, shape = RoundedCornerShape(12.dp), clip = false)
                         } else Modifier
                     )
@@ -860,7 +862,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             ) {
                 Text(
                     text = label,
-                    color = if (isActive) Color.White else TextSecondary,
+                    color = if (isActive) LocalAppColors.current.text else LocalAppColors.current.textMuted,
                     fontSize = 12.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
                 )
