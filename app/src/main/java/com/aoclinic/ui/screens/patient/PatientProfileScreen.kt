@@ -137,7 +137,7 @@ fun PatientProfileScreen(
                             actions = {
                                 Box {
                                     IconButton(onClick = { showMenu = true }) {
-                                        Icon(Icons.Rounded.MoreVert, null, tint = Color.White)
+                                        Icon(Icons.Rounded.MoreVert, null, tint = LocalAppColors.current.text)
                                     }
                                     DropdownMenu(
                                         expanded = showMenu,
@@ -546,7 +546,7 @@ fun PatientProfileScreen(
                         Text(
                             "Patient credit balance: ${finance.walletBalance}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = LocalAppColors.current.textMuted
                         )
                         OutlinedTextField(
                             value = refundAmountText,
@@ -597,7 +597,7 @@ fun PatientTransferDialog(
         title = { Text("Transfer Case", color = TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Select a doctor to transfer this patient to:", color = TextSecondary, fontSize = 14.sp)
+                Text("Select a doctor to transfer this patient to:", color = LocalAppColors.current.textMuted, fontSize = 14.sp)
                 LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
                     items(doctors) { doctor ->
                         AOClinicCard(
@@ -609,7 +609,7 @@ fun PatientTransferDialog(
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text(doctor.name, color = TextPrimary, fontWeight = FontWeight.Bold)
-                                    Text(doctor.role.name, color = TextSecondary, fontSize = 10.sp)
+                                    Text(doctor.role.name, color = LocalAppColors.current.textMuted, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -620,7 +620,7 @@ fun PatientTransferDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = LocalAppColors.current.textMuted)
             }
         }
     )
@@ -641,8 +641,8 @@ fun PatientHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(22.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
     ) {
         // Top section with gradient overlay
         Box(
@@ -678,19 +678,19 @@ fun PatientHeroCard(
                         text = patient.name,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = LocalAppColors.current.text,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "${patient.age}y · ${patient.gender} · ${patient.phone}",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                     if (patient.address.isNotBlank()) {
                         Text(
                             text = "📍 ${patient.address}",
                             fontSize = 10.sp,
-                            color = TextSecondary.copy(alpha = 0.7f),
+                            color = LocalAppColors.current.textMuted,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
@@ -803,14 +803,14 @@ fun PatientHeroCard(
                     Text(
                         text = "💊 Medications: ${patient.chronicMeds}",
                         fontSize = 10.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
                 if (patient.medicalHistory.isNotBlank()) {
                     Text(
                         text = "📝 Notes: ${patient.medicalHistory}",
                         fontSize = 10.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }

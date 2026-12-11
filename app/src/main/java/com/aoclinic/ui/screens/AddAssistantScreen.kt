@@ -24,6 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.FormScaffold
 import com.aoclinic.ui.components.AOClinicCard
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 
@@ -53,14 +54,14 @@ fun AddAssistantScreen(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     if (L.save == "حفظ") "ربط مساعد جديد" else "Link New Assistant",
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text
                 )
             }
             Spacer(Modifier.height(6.dp))
             Text(
                 if (L.save == "حفظ") "أدخل الإيميل الخاص بالمساعد لربطه بالعيادة"
                 else "Enter the assistant's email to link them to your clinic.",
-                color = Color.Gray, fontSize = 12.sp
+                color = LocalAppColors.current.textMuted, fontSize = 12.sp
             )
             Spacer(Modifier.height(14.dp))
 
@@ -132,7 +133,7 @@ fun AddAssistantScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     if (L.save == "حفظ") "المساعدون الحاليون" else "Current Assistants",
-                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White
+                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = LocalAppColors.current.text
                 )
                 Spacer(Modifier.width(8.dp))
                 Box(
@@ -148,8 +149,8 @@ fun AddAssistantScreen(
             assistants.forEach { assistant ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(.04f),
-                    border = BorderStroke(1.dp, Color.White.copy(.07f)),
+                    color = LocalAppColors.current.surfaceAlt,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -167,7 +168,7 @@ fun AddAssistantScreen(
                                 tint = Color(0xFF8B5CF6), modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(assistant.email, color = Color.White,
+                            Text(assistant.email, color = LocalAppColors.current.text,
                                 fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Row(
                                 Modifier.padding(top = 3.dp),
@@ -175,7 +176,7 @@ fun AddAssistantScreen(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Color(0xFF10B981), CircleShape))
-                                Text("Assistant", color = Color.Gray, fontSize = 10.sp)
+                                Text("Assistant", color = LocalAppColors.current.textMuted, fontSize = 10.sp)
                             }
                         }
                         IconButton(
@@ -193,8 +194,8 @@ fun AddAssistantScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.White.copy(.02f), RoundedCornerShape(16.dp))
-                    .border(1.dp, Color.White.copy(.05f), RoundedCornerShape(16.dp))
+                    .background(LocalAppColors.current.surfaceAlt, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -203,10 +204,10 @@ fun AddAssistantScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Rounded.GroupOff, null,
-                        tint = Color.White.copy(.15f), modifier = Modifier.size(32.dp))
+                        tint = LocalAppColors.current.textMuted.copy(alpha = 0.4f), modifier = Modifier.size(32.dp))
                     Text(
                         if (L.save == "حفظ") "لا يوجد مساعدون حتى الآن" else "No assistants yet",
-                        color = Color.Gray, fontSize = 12.sp
+                        color = LocalAppColors.current.textMuted, fontSize = 12.sp
                     )
                 }
             }

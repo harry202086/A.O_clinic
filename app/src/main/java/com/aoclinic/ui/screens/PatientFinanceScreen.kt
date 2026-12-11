@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.components.FormScaffold
 import com.aoclinic.ui.components.QuickPaymentSheet
 import java.text.SimpleDateFormat
@@ -70,12 +71,12 @@ fun PatientFinanceScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color.White.copy(alpha = 0.05f),
+                    color = LocalAppColors.current.surfaceAlt,
                     shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(L.total_debt, style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                        Text(L.total_debt, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                         Spacer(Modifier.height(8.dp))
                         Text("${finance.debt.toInt()} ${L.currency}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if(finance.debt > 0) Color(0xFFEF4444) else Color(0xFF10B981))
                         
@@ -96,7 +97,7 @@ fun PatientFinanceScreen(
             // 2. FINANCIAL STATS GRID
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FinancialStatSmallInFinance(L.total_charged, "${finance.totalCharged.toInt()} ${L.currency}", Color.White, Modifier.weight(1f))
+                    FinancialStatSmallInFinance(L.total_charged, "${finance.totalCharged.toInt()} ${L.currency}", LocalAppColors.current.text, Modifier.weight(1f))
                     FinancialStatSmallInFinance(L.total_paid, "${finance.totalPaid.toInt()} ${L.currency}", Color(0xFF10B981), Modifier.weight(1f))
                     FinancialStatSmallInFinance(L.total_discount, "${finance.totalDiscount.toInt()} ${L.currency}", Color(0xFF3B82F6), Modifier.weight(1f))
                 }
@@ -120,22 +121,22 @@ fun PatientFinanceScreen(
                         onClick = { onOpenWallet(patientId) },
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = LocalAppColors.current.text)
                         Spacer(Modifier.width(8.dp))
-                        Text(L.wallet, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(L.wallet, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            item { Text(L.visit_history, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White) }
+            item { Text(L.visit_history, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text) }
 
             items(visitsWithFinance.sortedByDescending { it.visit.visitDate }) { item ->
                 val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    color = Color.White.copy(alpha = 0.03f),
+                    color = LocalAppColors.current.surfaceAlt,
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(
@@ -144,15 +145,15 @@ fun PatientFinanceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(sdf.format(Date(item.visit.visitDate)), fontWeight = FontWeight.Medium, color = Color.White)
-                            Text(item.visit.complaint.ifEmpty { L.general_visit }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text(sdf.format(Date(item.visit.visitDate)), fontWeight = FontWeight.Medium, color = LocalAppColors.current.text)
+                            Text(item.visit.complaint.ifEmpty { L.general_visit }, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${item.calculatedCost.toInt()} ${L.currency}", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("${item.calculatedCost.toInt()} ${L.currency}", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                             if (item.calculatedPaid > 0) {
                                 Text("${L.paid}: ${item.calculatedPaid.toInt()} ${L.currency}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF10B981))
                             } else {
-                                Text(L.general_visit, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                Text(L.general_visit, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }
@@ -166,12 +167,12 @@ fun PatientFinanceScreen(
 fun FinancialStatSmallInFinance(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        color = Color.White.copy(alpha = 0.03f),
+        color = LocalAppColors.current.surfaceAlt,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
         }

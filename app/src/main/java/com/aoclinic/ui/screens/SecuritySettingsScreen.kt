@@ -17,6 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.TopBar
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -79,13 +80,13 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                         AOClinicText(
                             if (hasPasscode) "Tap to change your code" else "Required to enable lock features",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(0.5f)
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                     Icon(
                         Icons.Rounded.ChevronRight,
                         null,
-                        tint = Color.White.copy(0.2f),
+                        tint = LocalAppColors.current.textMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -198,7 +199,7 @@ fun SecurityToggleItem(
         Icon(
             icon,
             null,
-            tint = if (enabled) PrimaryBlue else Color.Gray,
+            tint = if (enabled) LocalAppColors.current.primary else LocalAppColors.current.textMuted,
             modifier = Modifier.size(24.dp)
         )
         Spacer(Modifier.width(16.dp))
@@ -206,17 +207,17 @@ fun SecurityToggleItem(
             AOClinicText(
                 title,
                 fontWeight = FontWeight.Bold,
-                color = if (enabled) Color.White else Color.Gray
+                color = if (enabled) LocalAppColors.current.text else LocalAppColors.current.textMuted
             )
-            AOClinicText(subtitle, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(0.5f))
+            AOClinicText(subtitle, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = PrimaryBlue,
-                checkedTrackColor = PrimaryBlue.copy(0.3f)
+                checkedThumbColor = LocalAppColors.current.primary,
+                checkedTrackColor = LocalAppColors.current.primary.copy(0.3f)
             )
         )
     }

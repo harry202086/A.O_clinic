@@ -123,7 +123,7 @@ fun AssistantDashboardScreen(
                                 text = "Collected today / المحصّل اليوم",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextSecondary
+                                color = LocalAppColors.current.textMuted
                             )
                             Text(
                                 text = "$todayCollected EGP",
@@ -231,7 +231,7 @@ fun AssistantStatItem(value: String, label: String, color: Color, modifier: Modi
             style = MonoStyle.copy(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary
+                color = LocalAppColors.current.text
             )
         )
         Text(
@@ -254,7 +254,7 @@ fun TodayAppointmentsCard(
             text = L.today_schedule,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            color = LocalAppColors.current.text,
             modifier = Modifier.padding(bottom = 12.dp)
         )
 
@@ -302,7 +302,7 @@ fun AssistantAppointmentRowNew(
         ) {
             Text(
                 text = (patient?.name ?: "P").take(2).uppercase(),
-                color = Cyan,
+                color = LocalAppColors.current.primary,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -311,11 +311,11 @@ fun AssistantAppointmentRowNew(
         Spacer(Modifier.width(12.dp))
 
         Column(Modifier.weight(1f)) {
-            Text(text = patient?.name ?: "مريض غير معروف", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+            Text(text = patient?.name ?: "مريض غير معروف", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text)
             Text(
                 text = "$timeStr • ${appt.nextStep}",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+                color = LocalAppColors.current.textMuted
             )
         }
 
@@ -392,14 +392,14 @@ fun WalkinArrivalDialog(
                     value = searchQuery,
                     onValueChange = vm::setSearchQuery,
                     label = "ابحث عن المريض للوصول المفاجئ",
-                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Cyan) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (searchQuery.isNotEmpty() && searchResults.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("لم يتم العثور على مريض بهذا الاسم", color = Color.Gray)
+                            Text("لم يتم العثور على مريض بهذا الاسم", color = LocalAppColors.current.textMuted)
                             Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = {
@@ -414,7 +414,7 @@ fun WalkinArrivalDialog(
                     }
                 } else if (searchResults.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("اكتب حرفين على الأقل للبحث عن المريض", color = Color.Gray)
+                        Text("اكتب حرفين على الأقل للبحث عن المريض", color = LocalAppColors.current.textMuted)
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,9 +426,9 @@ fun WalkinArrivalDialog(
                                     onSuccess()
                                     onDismiss()
                                 },
-                                color = SurfaceDark,
+                                color = LocalAppColors.current.surfaceAlt,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Edge)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -472,8 +472,8 @@ fun AssistantQuickActionCard(modifier: Modifier, title: String, emoji: String, o
         modifier = modifier.height(84.dp),
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = GlassDesign.SurfaceColorLight,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Edge)
+        color = LocalAppColors.current.surfaceAlt,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally, 
@@ -482,7 +482,7 @@ fun AssistantQuickActionCard(modifier: Modifier, title: String, emoji: String, o
         ) {
             Text(emoji, fontSize = 24.sp)
             Spacer(Modifier.height(4.dp))
-            Text(text = title, fontWeight = FontWeight.Bold, color = TextPrimary, style = MaterialTheme.typography.labelMedium)
+            Text(text = title, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

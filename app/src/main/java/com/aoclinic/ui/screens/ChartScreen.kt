@@ -355,8 +355,8 @@ fun PatientStrip(patient: com.aoclinic.data.db.PatientEntity, debt: Double) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(14.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -374,8 +374,8 @@ fun PatientStrip(patient: com.aoclinic.data.db.PatientEntity, debt: Double) {
         Spacer(Modifier.width(12.dp))
         
         Column(Modifier.weight(1f)) {
-            Text(patient.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text("${patient.age}y", color = TextSecondary, fontSize = 11.sp)
+            Text(patient.name, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("${patient.age}y", color = LocalAppColors.current.textMuted, fontSize = 11.sp)
         }
         
         if (debt > 0.1) {
@@ -409,16 +409,16 @@ fun MultiToothActionBar(count: Int, onClear: () -> Unit, onProceed: () -> Unit) 
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(GlassDesign.SurfaceColor)
+            .background(LocalAppColors.current.surfaceAlt)
             .border(0.5.dp, CyanBorder.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("$count teeth selected", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("$count teeth selected", color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onClear) {
-                Text("Clear", color = TextSecondary)
+                Text("Clear", color = LocalAppColors.current.textMuted)
             }
             Button(
                 onClick = onProceed,
@@ -443,7 +443,7 @@ fun ToothItem(
     
     val (bgColor, borderColor) = when {
         isSelected -> ToothSelected.copy(alpha = 0.2f) to ToothSelected
-        record == null -> Color.White.copy(0.04f) to Color.White.copy(0.08f)
+        record == null -> LocalAppColors.current.surfaceAlt to MaterialTheme.colorScheme.outline
         else -> record.procedureType.toChartCategory().getChartColors()
     }
 
@@ -466,7 +466,7 @@ fun ToothItem(
         Text(
             text = if (number > 50) getToothDisplayName(number, true) else (number % 10).toString(),
             fontSize = if (isSmall) 7.sp else 8.sp,
-            color = if (record == null && !isSelected) TextTertiary else Color.White,
+            color = if (record == null && !isSelected) LocalAppColors.current.textMuted else Color.White,
             fontWeight = FontWeight.Bold
         )
 
@@ -488,7 +488,7 @@ fun ChartLegendItem(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 9.sp, color = TextSecondary)
+        Text(label, fontSize = 9.sp, color = LocalAppColors.current.textMuted)
     }
 }
 
@@ -506,14 +506,14 @@ fun SelectedToothPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = "${if (L.app_name == "AO Clinic") "TOOTH" else "سن"} $toothNumber",
-            style = MonoStyle.copy(fontSize = 10.sp, color = TextSecondary)
+            style = MonoStyle.copy(fontSize = 10.sp, color = LocalAppColors.current.textMuted)
         )
 
         if (record != null) {
@@ -540,7 +540,7 @@ fun SelectedToothPanel(
                         text = getLocalizedProcedureName(record.procedureType, L),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
+                        color = LocalAppColors.current.text
                     )
                 }
                 
@@ -549,7 +549,7 @@ fun SelectedToothPanel(
                     Text(
                         text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(if (record.creationTimestamp > 0L) record.creationTimestamp else record.updatedAt)),
                         fontSize = 9.sp,
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -569,7 +569,7 @@ fun SelectedToothPanel(
                         },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 11.sp,
-                        color = Cyan
+                        color = LocalAppColors.current.primary
                     )
                 }
             }
@@ -592,7 +592,7 @@ fun SelectedToothPanel(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     if (L.app_name == "AO Clinic") "Quick Add:" else "إضافة سريعة:",
-                    color = TextSecondary,
+                    color = LocalAppColors.current.textMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -606,8 +606,8 @@ fun SelectedToothPanel(
                             onClick = { onAddProcedure(type.name) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(0.05f),
-                            border = BorderStroke(0.5.dp, Color.White.copy(0.1f))
+                            color = LocalAppColors.current.surfaceAlt,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Column(
                                 modifier = Modifier.padding(vertical = 12.dp),
@@ -618,7 +618,7 @@ fun SelectedToothPanel(
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = getLocalizedProcedureName(type, L),
-                                    color = Color.White,
+                                    color = LocalAppColors.current.text,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
@@ -648,7 +648,7 @@ fun SelectedToothPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(0.02f))
+                        .background(LocalAppColors.current.surfaceAlt)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -656,17 +656,17 @@ fun SelectedToothPanel(
                     Column {
                         Text(
                             text = getLocalizedProcedureName(hist.procedureType, L),
-                            color = Color.White,
+                            color = LocalAppColors.current.text,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "${hist.status.name} • ${SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(if (hist.creationTimestamp > 0L) hist.creationTimestamp else hist.updatedAt))}",
-                            color = TextSecondary,
+                            color = LocalAppColors.current.textMuted,
                             fontSize = 10.sp
                         )
                     }
-                    MoneyText(hist.cost, style = TextStyle(color = TextSecondary, fontSize = 12.sp))
+                    MoneyText(hist.cost, style = TextStyle(color = LocalAppColors.current.textMuted, fontSize = 12.sp))
                 }
             }
         }

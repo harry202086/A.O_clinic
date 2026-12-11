@@ -284,7 +284,7 @@ fun MetricItem(value: String, label: String, color: Color, modifier: Modifier = 
             style = MonoStyle.copy(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Black,
-                color = TextPrimary
+                color = LocalAppColors.current.text
             )
         )
         Spacer(Modifier.height(2.dp))
@@ -329,7 +329,7 @@ fun TodayScheduleCard(
                 text = L.today_schedule,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = LocalAppColors.current.text
             )
             TextButton(onClick = onViewAll) {
                 Text(text = L.see_all, color = PrimaryBlue, style = MaterialTheme.typography.labelSmall)
@@ -388,11 +388,11 @@ fun AppointmentRowNew(
         Spacer(Modifier.width(12.dp))
 
         Column(Modifier.weight(1f)) {
-            Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+            Text(text = appt.patientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text)
             Text(
                 text = "$timeStr • ${appt.nextStep}",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+                color = LocalAppColors.current.textMuted
             )
         }
 
@@ -446,13 +446,13 @@ fun RevenuePanel(totalToday: Double, dailyData: List<Double>, changePct: Int, on
                         style = MonoStyle.copy(
                             fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            brush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(0.6f)))
+                            brush = Brush.verticalGradient(listOf(LocalAppColors.current.text, LocalAppColors.current.text.copy(0.6f)))
                         )
                     )
                     Text(
                         text = "TODAY'S REVENUE · EGP",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = TextSecondary
+                        color = LocalAppColors.current.textMuted
                     )
                 }
 
@@ -591,8 +591,8 @@ fun FollowUpRow(patientName: String, debtAmount: Double, onPayClick: () -> Unit)
 fun PatientSearchResultRow(patient: PatientEntity, onClick: () -> Unit) {
     AOClinicRow(onClick = onClick) {
         Column {
-            Text(patient.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = TextPrimary)
-            Text(patient.phone, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(patient.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+            Text(patient.phone, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
         }
     }
 }

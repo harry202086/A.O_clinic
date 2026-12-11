@@ -25,6 +25,7 @@ import com.aoclinic.system.ClinicInfo
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,23 +124,23 @@ fun ClinicBranchCard(clinic: ClinicInfo, isActive: Boolean, onSwitch: () -> Unit
     AOClinicCard(
         onClick = if (!isActive) onSwitch else null,
         borderBrush = if (isActive) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(PrimaryBlue, PrimaryBlue.copy(0.2f))) 
-                      else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(0.15f), Color.Transparent))
+                      else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.outline, Color.Transparent))
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
-                color = if(isActive) PrimaryBlue else Color.White.copy(0.05f),
+                color = if(isActive) PrimaryBlue else LocalAppColors.current.surfaceAlt,
                 shape = CircleShape,
                 modifier = Modifier.size(52.dp),
-                border = if(!isActive) BorderStroke(1.dp, Color.White.copy(0.1f)) else null
+                border = if(!isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.HomeWork, null, tint = if(isActive) Color.White else Color.White.copy(0.4f), modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.HomeWork, null, tint = if(isActive) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted, modifier = Modifier.size(24.dp))
                 }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 AOClinicText(clinic.name, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-                AOClinicText("Code: ${clinic.inviteCode}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(0.4f))
+                AOClinicText("Code: ${clinic.inviteCode}", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
             }
             if (isActive) {
                 Surface(
@@ -156,7 +157,7 @@ fun ClinicBranchCard(clinic: ClinicInfo, isActive: Boolean, onSwitch: () -> Unit
                     )
                 }
             } else {
-                Icon(Icons.Rounded.ChevronRight, null, tint = Color.White.copy(0.3f))
+                Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted)
             }
         }
     }

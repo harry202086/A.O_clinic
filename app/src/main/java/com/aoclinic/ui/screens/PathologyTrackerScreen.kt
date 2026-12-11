@@ -41,6 +41,7 @@ import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.TopBar
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -52,7 +53,7 @@ fun PathologyImagePickerSlot(label: String, fileName: String?, vm: PathologyVm, 
         uri?.let { scope.launch { onImagePicked(vm.uploadImage(it)) } }
     }
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        AOClinicText(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(0.6f))
+        AOClinicText(label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
         Spacer(Modifier.height(4.dp))
         Surface(
             modifier = Modifier
@@ -62,8 +63,8 @@ fun PathologyImagePickerSlot(label: String, fileName: String?, vm: PathologyVm, 
                 .aspectRatio(1f)
                 .clickable { picker.launch("image/*") },
             shape = RoundedCornerShape(16.dp),
-            color = Color.White.copy(0.05f),
-            border = BorderStroke(1.dp, Color.White.copy(0.1f))
+            color = LocalAppColors.current.surfaceAlt,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (fileName != null) {
@@ -136,7 +137,7 @@ fun PathologyTrackerScreen(patientId: String?, onBack: () -> Unit) {
                         TextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { AOClinicText(if(isDoctor) "Search biopsy/patient..." else "بحث في التحاليل...", color = Color.White.copy(0.4f), style = MaterialTheme.typography.bodyMedium) },
+                            placeholder = { AOClinicText(if(isDoctor) "Search biopsy/patient..." else "بحث في التحاليل...", color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.bodyMedium) },
                             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = AccentPurple, modifier = Modifier.size(20.dp)) },
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -144,8 +145,8 @@ fun PathologyTrackerScreen(patientId: String?, onBack: () -> Unit) {
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
                                 cursorColor = AccentPurple,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
+                                focusedTextColor = LocalAppColors.current.text,
+                                unfocusedTextColor = LocalAppColors.current.text
                             ),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -161,15 +162,15 @@ fun PathologyTrackerScreen(patientId: String?, onBack: () -> Unit) {
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { statusFilter = f },
-                                    label = { AOClinicText(f, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if(isSelected) Color.White else Color.White.copy(0.6f)) },
+                                    label = { AOClinicText(f, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if(isSelected) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted) },
                                     shape = RoundedCornerShape(12.dp),
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = AccentPurple,
                                         selectedLabelColor = Color.White,
-                                        containerColor = Color.White.copy(0.05f),
-                                        labelColor = Color.Gray
+                                        containerColor = LocalAppColors.current.chipNeutral,
+                                        labelColor = LocalAppColors.current.textMuted
                                     ),
-                                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = isSelected, borderColor = Color.White.copy(0.05f), selectedBorderColor = Color.Transparent)
+                                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = isSelected, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = Color.Transparent)
                                 )
                             }
                         }
@@ -179,9 +180,9 @@ fun PathologyTrackerScreen(patientId: String?, onBack: () -> Unit) {
                 if (filteredOrders.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.Biotech, null, modifier = Modifier.size(80.dp), tint = Color.White.copy(0.1f))
+                            Icon(Icons.Rounded.Biotech, null, modifier = Modifier.size(80.dp), tint = LocalAppColors.current.textMuted.copy(alpha = 0.4f))
                             Spacer(Modifier.height(16.dp))
-                            AOClinicText(if(isDoctor) "No pathology records" else "لا توجد سجلات تحاليل", color = Color.White.copy(0.4f), fontWeight = FontWeight.SemiBold)
+                            AOClinicText(if(isDoctor) "No pathology records" else "لا توجد سجلات تحاليل", color = LocalAppColors.current.textMuted, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 } else {
@@ -278,12 +279,12 @@ fun PathologyOrderCard(order: LabOrderEntity, isDoctor: Boolean, onClick: () -> 
 
             Column(Modifier.weight(1f)) {
                 AOClinicText(order.patientName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                AOClinicText(order.workType, color = Color.White.copy(0.6f), style = MaterialTheme.typography.bodySmall)
+                AOClinicText(order.workType, color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(6.dp))
                 PathLabStatusBadge(order.status, isDoctor)
             }
             
-            Icon(Icons.Rounded.ChevronRight, null, tint = Color.White.copy(0.3f))
+            Icon(Icons.Rounded.ChevronRight, null, tint = LocalAppColors.current.textMuted)
         }
     }
 }
@@ -304,7 +305,7 @@ fun PathologyDetailDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     AOClinicText(if(isDoctor) "Biopsy Details" else "تفاصيل العينة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                    IconButton(onClick = onDismiss, modifier = Modifier.background(Color.White.copy(0.05f), CircleShape)) { Icon(Icons.Rounded.Close, null, tint = Color.Gray, modifier = Modifier.size(18.dp)) }
+                    IconButton(onClick = onDismiss, modifier = Modifier.background(LocalAppColors.current.surfaceAlt, CircleShape)) { Icon(Icons.Rounded.Close, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(18.dp)) }
                 }
                 
                 Spacer(Modifier.height(20.dp))
@@ -325,11 +326,11 @@ fun PathologyDetailDialog(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(images) { (url, label) ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Surface(modifier = Modifier.size(100.dp), shape = RoundedCornerShape(12.dp), color = Color.White.copy(0.03f), border = BorderStroke(1.dp, Color.White.copy(0.05f))) {
+                                Surface(modifier = Modifier.size(100.dp), shape = RoundedCornerShape(12.dp), color = LocalAppColors.current.surfaceAlt, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                                     AsyncImage(model = vm.photoFile(url), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                AOClinicText(label, color = Color.White.copy(0.4f), style = MaterialTheme.typography.labelSmall)
+                                AOClinicText(label, color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -433,7 +434,7 @@ fun PathDetailRow(label: String, value: String, icon: androidx.compose.ui.graphi
         Icon(icon, null, tint = AccentPurple, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(12.dp))
         Column {
-            AOClinicText(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(0.4f))
+            AOClinicText(label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
             AOClinicText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         }
     }
