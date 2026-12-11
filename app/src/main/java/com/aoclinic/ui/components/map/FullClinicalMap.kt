@@ -58,14 +58,14 @@ fun FullClinicalMap(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(GlassDesign.SurfaceColor)
-            .border(0.5.dp, Color.White.copy(0.05f), RoundedCornerShape(20.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp))
             .padding(vertical = 14.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = L.upper_jaw.uppercase(),
-            style = MonoStyle.copy(fontSize = 8.sp, color = TextTertiary, letterSpacing = 3.sp)
+            style = MonoStyle.copy(fontSize = 8.sp, color = LocalAppColors.current.textMuted, letterSpacing = 3.sp)
         )
 
         Spacer(Modifier.height(10.dp))
@@ -144,7 +144,7 @@ fun FullClinicalMap(
 
         // Center Separator & Bridge/Arch Active Indicators
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.outline.copy(0.4f), Color.Transparent))))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, LocalAppColors.current.outline.copy(0.4f), Color.Transparent))))
             
             if (overlays.bridgeSpans.isNotEmpty() || overlays.rpdArchs.isNotEmpty()) {
                 Surface(
@@ -167,7 +167,7 @@ fun FullClinicalMap(
 
         Text(
             text = L.lower_jaw.uppercase(),
-            style = MonoStyle.copy(fontSize = 8.sp, color = TextTertiary, letterSpacing = 3.sp)
+            style = MonoStyle.copy(fontSize = 8.sp, color = LocalAppColors.current.textMuted, letterSpacing = 3.sp)
         )
 
         Spacer(Modifier.height(12.dp))
@@ -290,6 +290,6 @@ private fun MapLegendItem(label: String, color: Color) {
                 .background(color)
         )
         Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 9.sp, color = TextSecondary)
+        Text(label, fontSize = 9.sp, color = LocalAppColors.current.textMuted)
     }
 }

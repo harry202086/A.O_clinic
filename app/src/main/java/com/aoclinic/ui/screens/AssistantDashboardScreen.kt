@@ -73,7 +73,7 @@ fun AssistantDashboardScreen(
                     actions = {
                         IconButton(
                             onClick = { /* Could open global search for payment */ },
-                            colors = IconButtonDefaults.iconButtonColors(containerColor = Green.copy(alpha = 0.1f))
+                            colors = IconButtonDefaults.iconButtonColors(containerColor = LocalAppColors.current.success.copy(alpha = 0.1f))
                         ) {
                             Text("💳", fontSize = 18.sp)
                         }
@@ -93,7 +93,7 @@ fun AssistantDashboardScreen(
                         value = searchQuery,
                         onValueChange = vm::setSearchQuery,
                         label = L.search_patient,
-                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = PrimaryBlue) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -109,8 +109,8 @@ fun AssistantDashboardScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        color = GlassDesign.SurfaceColor,
-                        border = BorderStroke(1.dp, Edge)
+                        color = LocalAppColors.current.surfaceAlt,
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Row(
                             modifier = Modifier
@@ -130,7 +130,7 @@ fun AssistantDashboardScreen(
                                 style = MonoStyle.copy(
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Green
+                                    color = LocalAppColors.current.success
                                 )
                             )
                         }
@@ -202,8 +202,8 @@ fun AssistantStatsStrip(total: Int, attended: Int, upcoming: Int) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = GlassDesign.SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Edge)
+        color = LocalAppColors.current.surfaceAlt,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Row(
             modifier = Modifier
@@ -211,11 +211,11 @@ fun AssistantStatsStrip(total: Int, attended: Int, upcoming: Int) {
                 .padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AssistantStatItem(value = total.toString(), label = L.all_today, color = Cyan, modifier = Modifier.weight(1f))
+            AssistantStatItem(value = total.toString(), label = L.all_today, color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
             MetricDivider()
-            AssistantStatItem(value = attended.toString(), label = L.attended, color = Green, modifier = Modifier.weight(1f))
+            AssistantStatItem(value = attended.toString(), label = L.attended, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
             MetricDivider()
-            AssistantStatItem(value = upcoming.toString(), label = L.upcoming, color = Gold, modifier = Modifier.weight(1f))
+            AssistantStatItem(value = upcoming.toString(), label = L.upcoming, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -323,7 +323,7 @@ fun AssistantAppointmentRowNew(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "خلص ✓",
-                    color = Green,
+                    color = LocalAppColors.current.success,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 8.dp)
@@ -332,12 +332,12 @@ fun AssistantAppointmentRowNew(
                 Surface(
                     onClick = onPayClick,
                     shape = CircleShape,
-                    color = Green.copy(alpha = 0.1f),
+                    color = LocalAppColors.current.success.copy(alpha = 0.1f),
                     modifier = Modifier.height(30.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Green.copy(0.2f))
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.success.copy(0.2f))
                 ) {
                     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                        Text("دفع", color = Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Text("دفع", color = LocalAppColors.current.success, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
                     }
                 }
             }
@@ -428,7 +428,7 @@ fun WalkinArrivalDialog(
                                 },
                                 color = LocalAppColors.current.surfaceAlt,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, LocalAppColors.current.outline)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -446,10 +446,10 @@ fun WalkinArrivalDialog(
                                             onSuccess()
                                             onDismiss()
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Green.copy(0.2f)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success.copy(0.2f)),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        Text("وصول ARRIVED", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("وصول ARRIVED", color = LocalAppColors.current.success, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -473,7 +473,7 @@ fun AssistantQuickActionCard(modifier: Modifier, title: String, emoji: String, o
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = LocalAppColors.current.surfaceAlt,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally, 
