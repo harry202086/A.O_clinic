@@ -344,7 +344,7 @@ fun MultiSeriesFinancialTrendCard(snapshot: FinancialAnalyticsSnapshot, isEnglis
                 SeriesBarRow(label = if (isEnglish) "Production" else "الإنتاج", amount = production, max = maxVal, color = LocalAppColors.current.primary)
                 SeriesBarRow(label = if (isEnglish) "Collections" else "التحصيل", amount = collections, max = maxVal, color = LocalAppColors.current.success)
                 SeriesBarRow(label = if (isEnglish) "Expenses" else "المصروفات", amount = expenses, max = maxVal, color = LocalAppColors.current.danger)
-                SeriesBarRow(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = netIncome, max = maxVal, color = Success)
+                SeriesBarRow(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = netIncome, max = maxVal, color = LocalAppColors.current.success)
             }
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun TmdWorkspaceModule(
@@ -76,7 +77,7 @@ fun TmdWorkspaceModule(
             ) {
                 Column {
                     Text("Home Exercises Assigned", style = MaterialTheme.typography.bodyMedium)
-                    Text("Jaw stretching & physical therapy protocol", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Jaw stretching & physical therapy protocol", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
                 Switch(
                     checked = details.exerciseAssigned,

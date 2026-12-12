@@ -72,7 +72,7 @@ fun ContextSelectorBar(
                     Text(
                         text = "تم تحديد $selectedCount أسنان",
                         fontSize = 13.sp,
-                        color = Color.White,
+                        color = LocalAppColors.current.text,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }

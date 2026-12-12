@@ -53,8 +53,8 @@ fun ExistingLabOrderDialog(
                 ) {
                     orders.forEach { order ->
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),

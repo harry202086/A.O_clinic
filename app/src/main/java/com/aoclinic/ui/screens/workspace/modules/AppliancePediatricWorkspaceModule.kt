@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun AppliancePediatricWorkspaceModule(
@@ -54,7 +55,7 @@ fun AppliancePediatricWorkspaceModule(
             Text(
                 text = "Track activation dates and orthodontic wire adjustments.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalAppColors.current.textMuted
             )
         }
 

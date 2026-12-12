@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -159,7 +160,7 @@ fun ProcedureWorkspaceShell(
                                 Text(
                                     text = "Treatment Sessions & Clinical Chronology",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = LocalAppColors.current.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
@@ -169,7 +170,7 @@ fun ProcedureWorkspaceShell(
                                         } ?: "New"
                                     }",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = LocalAppColors.current.textMuted
                                 )
                                 Text(
                                     text = "Database updated: ${
@@ -178,7 +179,7 @@ fun ProcedureWorkspaceShell(
                                         } ?: "Not saved"
                                     }",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = LocalAppColors.current.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
@@ -191,7 +192,7 @@ fun ProcedureWorkspaceShell(
                                     Text(
                                         text = "No treatment progress recorded yet.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = LocalAppColors.current.textMuted
                                     )
                                 } else {
                                     val groupedSessions = uiState.procedureDetails.sessions.sortedBy { it.date }.groupBy { it.visitId }
@@ -200,7 +201,7 @@ fun ProcedureWorkspaceShell(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(vertical = 4.dp),
-                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(12.dp),
@@ -210,7 +211,7 @@ fun ProcedureWorkspaceShell(
                                                     text = "Encounter / Visit ID: ${visitId.ifBlank { "Current Visit" }}",
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    color = LocalAppColors.current.primary
                                                 )
                                                 sessions.forEachIndexed { idx, session ->
                                                     Spacer(modifier = Modifier.height(2.dp))
@@ -226,7 +227,7 @@ fun ProcedureWorkspaceShell(
                                                         Text(
                                                             text = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(session.date)),
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            color = LocalAppColors.current.textMuted
                                                         )
                                                     }
                                                     if (session.notes.isNotBlank()) {
@@ -239,7 +240,7 @@ fun ProcedureWorkspaceShell(
                                                         Text(
                                                             text = "Clinical Snapshot: ${session.clinicalSnapshotJson}",
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            color = LocalAppColors.current.textMuted
                                                         )
                                                     }
                                                 }

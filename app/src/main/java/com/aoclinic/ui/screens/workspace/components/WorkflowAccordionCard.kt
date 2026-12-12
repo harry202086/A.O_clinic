@@ -22,13 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun WorkflowAccordionCard(
     stageNumber: Int,
     title: String,
     badgeText: String? = null,
-    badgeColor: Color = MaterialTheme.colorScheme.primary,
+    badgeColor: Color = LocalAppColors.current.primary,
     defaultExpanded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -38,7 +39,7 @@ fun WorkflowAccordionCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt.copy(alpha = 0.7f)),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -61,14 +62,14 @@ fun WorkflowAccordionCard(
                         modifier = Modifier
                             .size(26.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(LocalAppColors.current.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = stageNumber.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = LocalAppColors.current.onPrimary
                         )
                     }
 
@@ -76,7 +77,7 @@ fun WorkflowAccordionCard(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalAppColors.current.textMuted
                     )
                 }
 
@@ -102,7 +103,7 @@ fun WorkflowAccordionCard(
                     Icon(
                         imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = if (expanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -119,7 +120,7 @@ fun WorkflowAccordionCard(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
+                    HorizontalDivider(color = LocalAppColors.current.textMuted.copy(alpha = 0.1f))
                     content()
                 }
             }

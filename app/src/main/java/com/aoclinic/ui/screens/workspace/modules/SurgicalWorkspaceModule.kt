@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun SurgicalWorkspaceModule(
@@ -32,7 +33,7 @@ fun SurgicalWorkspaceModule(
             Text(
                 text = "Local Anesthesia administered. Verify medical alerts prior to procedure.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalAppColors.current.textMuted
             )
         }
 
@@ -271,7 +272,7 @@ fun SurgicalWorkspaceModule(
             Text(
                 text = "Pre-op and Post-op X-rays are optional and can be attached in the Media tab.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalAppColors.current.textMuted
             )
         }
     }

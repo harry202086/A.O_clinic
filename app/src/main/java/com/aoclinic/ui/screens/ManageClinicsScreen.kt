@@ -144,14 +144,14 @@ fun ClinicBranchCard(clinic: ClinicInfo, isActive: Boolean, onSwitch: () -> Unit
             }
             if (isActive) {
                 Surface(
-                    color = Success.copy(0.12f),
+                    color = LocalAppColors.current.success.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Success.copy(0.2f))
+                    border = BorderStroke(1.dp, LocalAppColors.current.success.copy(alpha = 0.2f))
                 ) {
                     AOClinicText(
                         "ACTIVE", 
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), 
-                        color = Success, 
+                        color = LocalAppColors.current.success, 
                         style = MaterialTheme.typography.labelSmall, 
                         fontWeight = FontWeight.Black
                     )

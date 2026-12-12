@@ -57,7 +57,7 @@ fun EndodonticWorkspaceModule(
                                         pendingDeleteCanalInfo = null
                                     }
                                 ) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                    Text("Remove", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                                 }
                             },
                             dismissButton = {
@@ -81,7 +81,7 @@ fun EndodonticWorkspaceModule(
                     rootCanals.forEachIndexed { rootIndex, root ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(
@@ -92,13 +92,13 @@ fun EndodonticWorkspaceModule(
                                     text = "Root: ${root.rootName}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = LocalAppColors.current.primary
                                 )
 
                                 root.canals.forEachIndexed { canalIndex, canal ->
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Column(
@@ -127,14 +127,14 @@ fun EndodonticWorkspaceModule(
                                                     )
                                                 } else {
                                                     Surface(
-                                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                                        color = LocalAppColors.current.primary.copy(alpha = 0.5f),
                                                         shape = RoundedCornerShape(6.dp)
                                                     ) {
                                                         Text(
                                                             text = canal.name,
                                                             style = MaterialTheme.typography.titleMedium,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                                            color = LocalAppColors.current.onPrimary,
                                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                                         )
                                                     }
@@ -159,7 +159,7 @@ fun EndodonticWorkspaceModule(
                                                             onDetailsChange(details.copy(rootCanals = updatedRoots))
                                                         }
                                                     }) {
-                                                        Icon(Icons.Rounded.Delete, contentDescription = "Remove Canal", tint = MaterialTheme.colorScheme.error)
+                                                        Icon(Icons.Rounded.Delete, contentDescription = "Remove Canal", tint = LocalAppColors.current.danger)
                                                     }
                                                 }
                                             }

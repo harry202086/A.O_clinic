@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 private data class QuickDrugPreset(
     val name: String,
@@ -95,7 +96,7 @@ fun PrescriptionWorkspaceModule(
         // 1-CLICK TEMPLATES & EGYPTIAN DRUGS QUICK ACCESS
         if (!readOnly) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -106,7 +107,7 @@ fun PrescriptionWorkspaceModule(
                         text = "⚡ روشتات نموذجية سريعة (1-Click Templates)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalAppColors.current.primary
                     )
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -181,14 +182,14 @@ fun PrescriptionWorkspaceModule(
                 Text(
                     text = "No medications added yet. Click 'Add Drug' or choose a quick template above.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LocalAppColors.current.textMuted
                 )
             }
 
             details.drugs.forEachIndexed { index, drug ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -208,7 +209,7 @@ fun PrescriptionWorkspaceModule(
                                         onDetailsChange(details.copy(drugs = updated))
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = LocalAppColors.current.danger)
                                 }
                             }
                         }

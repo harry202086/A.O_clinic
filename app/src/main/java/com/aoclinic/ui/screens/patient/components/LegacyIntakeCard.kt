@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun LegacyIntakeCard(
@@ -30,8 +31,8 @@ fun LegacyIntakeCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Layer1)
-            .border(1.dp, Gold.copy(0.3f), RoundedCornerShape(16.dp))
+            .background(LocalAppColors.current.surfaceAlt)
+            .border(1.dp, LocalAppColors.current.warning.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
             .padding(14.dp)
     ) {
         Row(
@@ -41,7 +42,7 @@ fun LegacyIntakeCard(
             Text("📜", fontSize = 14.sp)
             Text(
                 text = "بيانات استبيان قديمة غير موثقة (Legacy Unverified)",
-                color = Gold,
+                color = LocalAppColors.current.warning,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp
             )
@@ -50,21 +51,21 @@ fun LegacyIntakeCard(
         if (patient.forbiddenDrugs.isNotBlank()) {
             Text(
                 text = "أدوية ممنوعة/حساسية: ${patient.forbiddenDrugs}",
-                color = Color.White.copy(0.9f),
+                color = LocalAppColors.current.text.copy(alpha = 0.9f),
                 fontSize = 12.sp
             )
         }
         if (patient.medicalHistory.isNotBlank()) {
             Text(
                 text = "تاريخ مرضي سابق: ${patient.medicalHistory}",
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 12.sp
             )
         }
         if (patient.chronicMeds.isNotBlank()) {
             Text(
                 text = "أدوية مزمنة سابقة: ${patient.chronicMeds}",
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 fontSize = 12.sp
             )
         }

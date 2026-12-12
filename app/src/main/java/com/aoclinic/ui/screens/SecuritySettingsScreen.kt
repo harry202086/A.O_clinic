@@ -150,7 +150,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                     )
                     if (errorMessage != null) AOClinicText(
                         errorMessage!!,
-                        color = Error,
+                        color = LocalAppColors.current.danger,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
