@@ -3,6 +3,7 @@ package com.aoclinic.ui.components.map
 import androidx.compose.ui.graphics.Color
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LightAppColors
 
 object ClinicalMapVisualStateResolver {
 
@@ -30,7 +31,7 @@ object ClinicalMapVisualStateResolver {
             VisualClinicalStatus.PLANNED -> Pair(categoryColor.copy(alpha = 0.15f), categoryColor.copy(alpha = 0.6f))
             VisualClinicalStatus.ACTIVE -> Pair(categoryColor.copy(alpha = 0.35f), categoryColor)
             VisualClinicalStatus.COMPLETED -> Pair(ToothFilling.copy(alpha = 0.3f), ToothFilling)
-            VisualClinicalStatus.EXISTING -> Pair(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.2f))
+            VisualClinicalStatus.EXISTING -> Pair(LightAppColors.surfaceAlt.copy(alpha = 0.06f), LightAppColors.surfaceAlt.copy(alpha = 0.2f))
             VisualClinicalStatus.FINDING -> Pair(ToothMissing.copy(alpha = 0.3f), ToothMissing)
         }
     }

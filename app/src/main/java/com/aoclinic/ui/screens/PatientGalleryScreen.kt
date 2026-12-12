@@ -70,15 +70,15 @@ fun PatientGalleryScreen(
                 badge = patient?.let { p ->
                     {
                         Surface(
-                            color = Cyan.copy(0.1f),
+                            color = LocalAppColors.current.primary.copy(alpha = 0.1f),
                             shape = CircleShape,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(0.2f))
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.2f))
                         ) {
                             Text(
                                 text = p.name,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Cyan,
+                                color = LocalAppColors.current.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -86,10 +86,10 @@ fun PatientGalleryScreen(
                 },
                 actions = {
                     IconButton(onClick = { cameraLauncher.launch() }) {
-                        Icon(Icons.Rounded.PhotoCamera, null, tint = Cyan)
+                        Icon(Icons.Rounded.PhotoCamera, null, tint = LocalAppColors.current.primary)
                     }
                     IconButton(onClick = { galleryLauncher.launch("image/*") }) {
-                        Icon(Icons.Rounded.Collections, null, tint = Cyan)
+                        Icon(Icons.Rounded.Collections, null, tint = LocalAppColors.current.primary)
                     }
                 }
             )
@@ -159,7 +159,7 @@ fun GallerySectionHeader(title: String) {
     Text(
         text = title.uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = TextTertiary,
+        color = LocalAppColors.current.textMuted,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
     )
@@ -173,7 +173,7 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
         modifier = Modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, Edge, RoundedCornerShape(12.dp))
+            .border(1.dp, LocalAppColors.current.outline, RoundedCornerShape(12.dp))
             .clickable { onClick() }
     ) {
         AsyncImage(
@@ -187,7 +187,7 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Cyan.copy(alpha = 0.1f))
+                    .background(LocalAppColors.current.primary.copy(alpha = 0.1f))
             )
             Surface(
                 modifier = Modifier

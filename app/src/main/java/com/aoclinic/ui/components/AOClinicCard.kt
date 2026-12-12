@@ -42,7 +42,7 @@ fun AOClinicCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color(0x0AFFFFFF))
+                .background(LocalAppColors.current.surfaceAlt.copy(alpha = 0.04f))
         )
         
         Row(

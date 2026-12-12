@@ -100,7 +100,7 @@ fun EmailVerificationScreen(
                 .padding(24.dp),
             colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(1.dp, LocalAppColors.current.outline)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),

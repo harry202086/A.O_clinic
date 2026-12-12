@@ -2,6 +2,7 @@ package com.aoclinic.ui.components.map
 
 import androidx.compose.ui.graphics.Color
 import com.aoclinic.domain.*
+import com.aoclinic.ui.theme.v2.LightAppColors
 
 enum class ToothAnatomyType {
     MOLAR,
@@ -34,8 +35,8 @@ data class ToothVisualState(
     val orientation: ToothOrientation,
     val status: VisualClinicalStatus = VisualClinicalStatus.EXISTING,
     val primaryProcedureType: ProcedureType? = null,
-    val fillColor: Color = Color.White.copy(alpha = 0.05f),
-    val borderColor: Color = Color.White.copy(alpha = 0.15f),
+    val fillColor: Color = LightAppColors.surfaceAlt.copy(alpha = 0.05f),
+    val borderColor: Color = LightAppColors.surfaceAlt.copy(alpha = 0.15f),
     val borderStyle: BorderStyle = BorderStyle.SOLID,
     val badgeLabel: String? = null,
     val surfaces: List<String> = emptyList(), // "M", "O", "D", "B", "L"

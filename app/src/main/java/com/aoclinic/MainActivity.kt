@@ -230,7 +230,7 @@ class MainActivity : FragmentActivity() {
                     }
 
                     if (lockEnabled == null) {
-                        Box(modifier = Modifier.fillMaxSize().background(Ink))
+                        Box(modifier = Modifier.fillMaxSize().background(LocalAppColors.current.background))
                     } else if (lockEnabled == true && !unlocked && isLoggedIn) {
                         LockScreen(
                             onUnlocked = { isUnlocked.value = true },

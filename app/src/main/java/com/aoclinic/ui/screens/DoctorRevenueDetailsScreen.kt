@@ -153,7 +153,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(28.dp),
                             color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.4f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -200,7 +200,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
                                 color = LocalAppColors.current.surfaceAlt.copy(alpha = 0.4f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, LocalAppColors.current.outline)
                             ) {
                                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -266,7 +266,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                                             RoundedCornerShape(12.dp)
                                         )
                                         .border(1.dp,
-                                            if (sel) LocalAppColors.current.primary.copy(.5f) else MaterialTheme.colorScheme.outline,
+                                            if (sel) LocalAppColors.current.primary.copy(.5f) else LocalAppColors.current.outline,
                                             RoundedCornerShape(12.dp))
                                         .clickable { tempMonth = idx }
                                         .padding(vertical = 12.dp),

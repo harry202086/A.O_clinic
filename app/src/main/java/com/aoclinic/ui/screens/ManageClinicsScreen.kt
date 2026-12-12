@@ -55,8 +55,8 @@ fun ManageClinicsScreen(onBack: () -> Unit) {
         floatingActionButton = {
             LargeFloatingActionButton(
                 onClick = { if(isOwner) showAddDialog = true else showJoinDialog = true },
-                containerColor = PrimaryBlue,
-                contentColor = Color.White,
+                containerColor = LocalAppColors.current.primary,
+                contentColor = LocalAppColors.current.onPrimary,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.padding(bottom = 20.dp)
             ) {
@@ -88,7 +88,7 @@ fun ManageClinicsScreen(onBack: () -> Unit) {
                         value = inputField,
                         onValueChange = { inputField = it },
                         label = if(showAddDialog) "Clinic Name" else "Enter Invite Code",
-                        leadingIcon = { Icon(if(showAddDialog) Icons.Rounded.Storefront else Icons.Rounded.VpnKey, null, tint = PrimaryBlue) }
+                        leadingIcon = { Icon(if(showAddDialog) Icons.Rounded.Storefront else Icons.Rounded.VpnKey, null, tint = LocalAppColors.current.primary) }
                     )
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,14 +124,14 @@ fun ClinicBranchCard(clinic: ClinicInfo, isActive: Boolean, onSwitch: () -> Unit
     AOClinicCard(
         onClick = if (!isActive) onSwitch else null,
         borderBrush = if (isActive) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(PrimaryBlue, PrimaryBlue.copy(0.2f))) 
-                      else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.outline, Color.Transparent))
+                      else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(LocalAppColors.current.outline, Color.Transparent))
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 color = if(isActive) LocalAppColors.current.primary else LocalAppColors.current.surfaceAlt,
                 shape = CircleShape,
                 modifier = Modifier.size(52.dp),
-                border = if(!isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
+                border = if(!isActive) BorderStroke(1.dp, LocalAppColors.current.outline) else null
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.HomeWork, null, tint = if(isActive) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted, modifier = Modifier.size(24.dp))

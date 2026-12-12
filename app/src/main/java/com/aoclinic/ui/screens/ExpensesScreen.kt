@@ -234,15 +234,15 @@ fun ExpenseCategoryHeader(category: String, total: Double) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Surface(
-            color = PurpleDim,
+            color = LocalAppColors.current.primary.copy(alpha = 0.08f),
             shape = RoundedCornerShape(8.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Purple.copy(0.2f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.2f))
         ) {
             Text(
                 text = category.uppercase(),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelSmall,
-                color = Purple,
+                color = LocalAppColors.current.primary,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -381,14 +381,14 @@ fun AddExpenseSheet(
                         Surface(
                             onClick = { category = cat },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) PurpleDim else LocalAppColors.current.surfaceAlt,
-                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, Purple) else null
+                            color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.08f) else LocalAppColors.current.surfaceAlt,
+                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.primary) else null
                         ) {
                             Text(
                                 text = cat,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) Purple else LocalAppColors.current.text
+                                color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.text
                             )
                         }
                     }

@@ -43,7 +43,7 @@ fun AuditScreen(vm: AuditVm, onBack: () -> Unit) {
 
     if (!canViewAudit) {
         Box(Modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
-            Text("Access Denied", color = Red, fontWeight = FontWeight.Bold)
+            Text("Access Denied", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
         }
         return
     }
@@ -99,7 +99,7 @@ fun AuditLogItem(log: AuditLogEntity) {
                 Text(
                     text = log.action,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalAppColors.current.primary,
                     fontSize = 16.sp
                 )
                 Text(

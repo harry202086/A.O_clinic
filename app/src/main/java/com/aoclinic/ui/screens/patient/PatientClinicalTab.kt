@@ -524,7 +524,7 @@ fun ClinicalTab(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = LocalAppColors.current.surfaceAlt,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             Row(
                                 Modifier
@@ -1226,7 +1226,7 @@ fun EncounterDetailsBottomSheet(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
 
             if (matchedAppointment != null) {
                 Row(
@@ -1289,7 +1289,7 @@ fun EncounterDetailsBottomSheet(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = LocalAppColors.current.surfaceAlt,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1338,7 +1338,7 @@ fun EncounterDetailsBottomSheet(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    HorizontalDivider(color = LocalAppColors.current.outline)
 
                     // 3. Patient Overall Account Balance
                     Row(
@@ -1443,7 +1443,7 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                     color = LocalAppColors.current.text
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
             Text(
                 text = "The following information comes from historical intake records and has not been clinically verified or reconciled into canonical domain records.",
                 style = MaterialTheme.typography.bodySmall,

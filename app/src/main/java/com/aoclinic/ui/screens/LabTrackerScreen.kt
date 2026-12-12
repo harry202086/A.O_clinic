@@ -231,7 +231,7 @@ fun LabTrackerScreen(
                             onClick = { statusFilter = f },
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) Cyan else LocalAppColors.current.surface,
-                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
                             Text(
                                 text = when (f) {
@@ -377,7 +377,7 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = LocalAppColors.current.surface,
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

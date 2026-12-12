@@ -145,7 +145,7 @@ fun SettingsScreen(
                             colors = SliderDefaults.colors(
                                 thumbColor = LocalAppColors.current.primary,
                                 activeTrackColor = LocalAppColors.current.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outline
+                                inactiveTrackColor = LocalAppColors.current.outline
                             )
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -181,7 +181,7 @@ fun SettingsScreen(
                                 onClick = { isEn = !isEn },
                                 shape = RoundedCornerShape(8.dp),
                                 color = LocalAppColors.current.surfaceAlt,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                             ) {
                                 Text(
                                     text = if (isEn) "EN" else "AR",
@@ -399,7 +399,7 @@ fun SettingsRow(
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(LocalAppColors.current.surfaceAlt)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+                .border(1.dp, LocalAppColors.current.outline, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(18.dp))

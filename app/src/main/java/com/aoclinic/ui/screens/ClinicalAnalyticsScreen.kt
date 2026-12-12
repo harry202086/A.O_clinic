@@ -98,7 +98,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.patientActivityTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Patient Activity Trend (Active Patients / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxP = snapshot.patientActivityTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.patientActivityTrendBuckets.forEach { (bucket, count) ->
@@ -134,7 +134,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.clinicalTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Clinical Activity Trend (Encounters / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxE = snapshot.clinicalTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.clinicalTrendBuckets.forEach { (bucket, count) ->
@@ -166,7 +166,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.procedureTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Procedure Activity Trend (Procedures / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxProc = snapshot.procedureTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.procedureTrendBuckets.forEach { (bucket, count) ->
@@ -196,7 +196,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.proceduresByTooth.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Most Treated Teeth", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 snapshot.proceduresByTooth.entries.take(5).forEach { (tooth, count) ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -228,7 +228,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.casesByScope.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Cases by Scope", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 snapshot.casesByScope.forEach { (scope, count) ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -239,7 +239,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.caseTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Treatment Case Activity Trend (Cases Started / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxC = snapshot.caseTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.caseTrendBuckets.forEach { (bucket, count) ->
@@ -267,7 +267,7 @@ fun ClinicalAnalyticsScreen(
                             }
 
                             if (snapshot.recommendationTrendBuckets.isNotEmpty()) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                                HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Recommendation Activity Trend (Created / Bucket)", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                                 val maxR = snapshot.recommendationTrendBuckets.maxOfOrNull { it.second } ?: 1.0
                                 snapshot.recommendationTrendBuckets.forEach { (bucket, count) ->
@@ -316,7 +316,7 @@ private fun TrendBarRow(label: String, amount: Double, max: Double, color: Color
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.outline)
+                .background(LocalAppColors.current.outline)
         ) {
             Box(
                 modifier = Modifier
@@ -368,7 +368,7 @@ fun ClinicalPeriodSelector(
                     onClick = { onRangeChange(range) },
                     shape = RoundedCornerShape(12.dp),
                     color = if (isSelected) Cyan else LocalAppColors.current.surfaceAlt,
-                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = if (isSelected) null else BorderStroke(1.dp, LocalAppColors.current.outline)
                 ) {
                     Text(
                         text = label,

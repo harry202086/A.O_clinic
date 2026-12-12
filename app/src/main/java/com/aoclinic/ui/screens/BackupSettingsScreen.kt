@@ -249,7 +249,7 @@ fun BackupSettingsScreen(
                                 )
 
                                 if (backupFiles.isNotEmpty()) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    HorizontalDivider(color = LocalAppColors.current.outline)
                                     Text(
                                         text = if (isArabic) "النسخ الاحتياطية المحفوظة:" else "Saved Backups:",
                                         style = MaterialTheme.typography.labelSmall,
@@ -265,7 +265,7 @@ fun BackupSettingsScreen(
                                             Surface(
                                                 color = LocalAppColors.current.surfaceAlt,
                                                 shape = RoundedCornerShape(10.dp),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -375,7 +375,7 @@ fun BackupSettingsScreen(
 
                         AnimatedVisibility(visible = isAdvancedExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                HorizontalDivider(color = LocalAppColors.current.outline)
 
                                 AOClinicButton(
                                     text = if (isArabic) "استرجاع من ملف قديم (v1)" else "Restore from legacy file (v1)",
@@ -397,7 +397,7 @@ fun BackupSettingsScreen(
                                     Surface(
                                         color = LocalAppColors.current.surfaceAlt,
                                         shape = RoundedCornerShape(12.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -475,7 +475,7 @@ fun BackupSettingsScreen(
 
                             AnimatedVisibility(visible = isDebugExpanded) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    HorizontalDivider(color = LocalAppColors.current.outline)
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         AOClinicButton(
@@ -904,7 +904,7 @@ fun StatusLogSection(lastStatus: String?) {
                         Text(lastStatus, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                         Text("Just now", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    HorizontalDivider(color = LocalAppColors.current.outline)
                 }
                 
                 repeat(2) { i ->
@@ -915,7 +915,7 @@ fun StatusLogSection(lastStatus: String?) {
                         Text("Local Database Check", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                         Text("System Idle", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
-                    if (i < 1) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    if (i < 1) HorizontalDivider(color = LocalAppColors.current.outline)
                 }
             }
         }
