@@ -114,7 +114,8 @@ class PatientProfileVm @Inject constructor(
     private val conditionRepo: PatientConditionRepository,
     private val riskRepo: PatientRiskRepository,
     private val surgicalHistoryRepo: PatientSurgicalHistoryRepository,
-    private val accessPolicy: AccessPolicy
+    private val accessPolicy: AccessPolicy,
+    private val diagRepo: DiagnosisRepository
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _patientId = MutableStateFlow<String?>(null)
@@ -715,6 +716,57 @@ class PatientProfileVm @Inject constructor(
     val allPatientMedia = uiState.map { it.media }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val clinicDoctors = uiState.map { it.clinicDoctors }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val priceForProc = MutableStateFlow<Map<ProcedureType, Double>>(emptyMap())
+
+    val catalog: StateFlow<List<ClinicDiagnosisCatalogEntity>> = sessionManager.session
+        .map { it.activeClinicId }
+        .distinctUntilChanged()
+        .flatMapLatest { cid: String ->
+            if (cid.isBlank()) flowOf(emptyList())
+            else diagRepo.observeCatalog(cid)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun loadPriceFor(type: ProcedureType) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cid = sessionManager.session.value.activeClinicId
+            if (cid.isBlank()) return@launch
+            val price = priceRepo.getDefaultPrice(cid, type, "DEFAULT")
+            withContext(Dispatchers.Main) {
+                priceForProc.value = priceForProc.value + (type to price)
+            }
+        }
+    }
+
+    fun saveToothDiagnosis(toothNumber: Int, diagnosisName: String, procedure: ProcedureType) {
+        val cid = sessionManager.session.value.activeClinicId
+        val pid = _patientId.value ?: return
+        if (cid.isBlank() || diagnosisName.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            diagRepo.saveDiagnosis(cid, pid, toothNumber, diagnosisName, procedure)
+        }
+    }
+
+    fun addDiagnosisToCatalog(name: String) {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank() || name.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            diagRepo.addToCatalog(cid, name)
+        }
+    }
+
+    fun retrySeedDiagnoses() {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            priceRepo.seedDiagnoses(cid)
+        }
+    }
+
+    suspend fun suggestedProcedure(diagnosisName: String): ProcedureType? {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return null
+        return diagRepo.suggestedProcedure(cid, diagnosisName)
+    }
 
     fun getPriceForProcedure(type: ProcedureType) = priceForProc.value[type] ?: 0.0
     val clinicId: String get() = sessionManager.session.value.activeClinicId

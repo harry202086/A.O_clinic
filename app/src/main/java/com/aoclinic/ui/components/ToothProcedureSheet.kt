@@ -1,0 +1,622 @@
+package com.aoclinic.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.CanonicalClinicalFindingEntity
+import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
+import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.domain.*
+import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.getChartColors
+import com.aoclinic.ui.theme.v2.LocalAppColors
+import java.text.SimpleDateFormat
+import java.util.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ToothProcedureSheet(
+    toothNumber: Int,
+    findings: List<CanonicalClinicalFindingEntity>,
+    toothRecords: List<ToothRecordEntity>,
+    catalog: List<ClinicDiagnosisCatalogEntity>,
+    onDismiss: () -> Unit,
+    onPickProcedure: (ProcedureType) -> Unit,
+    onSaveDiagnosis: (toothNumber: Int, diagnosisName: String, procedure: ProcedureType) -> Unit,
+    onAddDiagnosisToCatalog: (name: String) -> Unit,
+    suggestedProcedureProvider: suspend (diagnosisName: String) -> ProcedureType?,
+    loadPriceFor: (ProcedureType) -> Unit,
+    priceForProc: Map<ProcedureType, Double>
+) {
+    var selectedDiagnosisName by remember { mutableStateOf<String?>(null) }
+    var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
+    var suggestedProcMap by remember { mutableStateOf<Map<String, ProcedureType?>>(emptyMap()) }
+    var procSearchQuery by remember { mutableStateOf("") }
+    var showOtherDialog by remember { mutableStateOf(false) }
+    var otherDiagnosisInput by remember { mutableStateOf("") }
+
+    val spec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
+    val isArabic = LocalStrings.current == ArabicStrings
+
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+
+    LaunchedEffect(selectedDiagnosisName) {
+        val diag = selectedDiagnosisName
+        if (!diag.isNullOrBlank()) {
+            suggestedProc = suggestedProcedureProvider(diag)
+            suggestedProc?.let { loadPriceFor(it) }
+        } else {
+            suggestedProc = null
+        }
+    }
+
+    LaunchedEffect(catalog) {
+        val map = mutableMapOf<String, ProcedureType?>()
+        catalog.take(15).forEach { item ->
+            map[item.name] = suggestedProcedureProvider(item.name)
+        }
+        suggestedProcMap = map
+    }
+
+    LaunchedEffect(Unit) {
+        ProcedureType.entries.forEach { type ->
+            if (!priceForProc.containsKey(type)) {
+                loadPriceFor(type)
+            }
+        }
+    }
+
+    fun handlePick(type: ProcedureType) {
+        val diag = selectedDiagnosisName
+        if (!diag.isNullOrBlank()) {
+            onSaveDiagnosis(toothNumber, diag, type)
+        }
+        onPickProcedure(type)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = LocalAppColors.current.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // a) HEADER
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalAppColors.current.primary.copy(alpha = 0.1f)
+                            ) {
+                                Text(
+                                    text = "FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.primary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+
+                            val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: "INTACT"
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalAppColors.current.chipNeutral
+                            ) {
+                                Text(
+                                    text = currentState,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LocalAppColors.current.text,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // b) FINDINGS (Read-Only)
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "FINDINGS (${findings.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LocalAppColors.current.textMuted,
+                            letterSpacing = 1.sp
+                        )
+
+                        if (findings.isEmpty()) {
+                            Text(
+                                text = if (isArabic) "لا توجد نتائج مسجلة" else "No active findings",
+                                fontSize = 13.sp,
+                                color = LocalAppColors.current.textMuted,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        } else {
+                            findings.forEach { finding ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(LocalAppColors.current.warning, CircleShape)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = finding.findingType.name.replace("_", " "),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            if (finding.description.isNotBlank()) {
+                                                Text(
+                                                    text = finding.description,
+                                                    fontSize = 11.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = dateFormat.format(Date(finding.timestamp)),
+                                            fontSize = 10.sp,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // c) DIAGNOSIS
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "DIAGNOSIS",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LocalAppColors.current.textMuted,
+                            letterSpacing = 1.sp
+                        )
+
+                        catalog.forEach { item ->
+                            val isSelected = selectedDiagnosisName == item.name
+                            val suggested = suggestedProcMap[item.name]
+
+                            Surface(
+                                onClick = {
+                                    selectedDiagnosisName = if (isSelected) null else item.name
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.08f) else LocalAppColors.current.surfaceAlt,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 0.5.dp,
+                                    color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.outline
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    RadioButton(
+                                        selected = isSelected,
+                                        onClick = null,
+                                        colors = RadioButtonDefaults.colors(selectedColor = LocalAppColors.current.primary)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.name,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = LocalAppColors.current.text
+                                        )
+                                        if (suggested != null) {
+                                            Text(
+                                                text = "usually ${suggested.name.replace("_", " ")} (used ${item.usageCount} times)",
+                                                fontSize = 11.sp,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Dashed "+ Other" row
+                        Surface(
+                            onClick = { showOtherDialog = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = "Other",
+                                    tint = LocalAppColors.current.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (isArabic) "+ تشخيص آخر..." else "+ Other diagnosis...",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LocalAppColors.current.primary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // d) SUGGESTED PROCEDURE
+                item {
+                    val sProc = suggestedProc
+                    if (sProc != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "SUGGESTED PROCEDURE",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = LocalAppColors.current.textMuted,
+                                letterSpacing = 1.sp
+                            )
+
+                            val price = priceForProc[sProc] ?: 0.0
+                            val categoryName = sProc.toChartCategory().name
+
+                            Card(
+                                onClick = { handlePick(sProc) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f)),
+                                border = BorderStroke(1.dp, LocalAppColors.current.primary)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = categoryName,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.primary
+                                        )
+                                        Text(
+                                            text = sProc.name.replace("_", " "),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.text
+                                        )
+                                        Text(
+                                            text = "EGP ${price.toInt()}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Open workspace",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.primary
+                                        )
+                                        Icon(
+                                            Icons.Rounded.ArrowForward,
+                                            contentDescription = "Go",
+                                            tint = LocalAppColors.current.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // e) ALL PROCEDURES
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "ALL PROCEDURES",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LocalAppColors.current.textMuted,
+                            letterSpacing = 1.sp
+                        )
+
+                        OutlinedTextField(
+                            value = procSearchQuery,
+                            onValueChange = { procSearchQuery = it },
+                            placeholder = { Text(if (isArabic) "بحث عن إجراء..." else "Search procedure...", fontSize = 13.sp) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+
+                        val allTypes = remember {
+                            ProcedureType.entries.filter {
+                                it != ProcedureType.CARIES && it != ProcedureType.MISSING &&
+                                it != ProcedureType.EXISTING_PROSTHO && it != ProcedureType.EXISTING_RESTO
+                            }
+                        }
+
+                        val filteredTypes = allTypes.filter { type ->
+                            matchArabicOrEnglish(type.name.replace("_", " "), procSearchQuery)
+                        }
+
+                        val grouped = filteredTypes.groupBy { it.toChartCategory() }
+
+                        grouped.forEach { (category, types) ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = category.name,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.textMuted,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                )
+
+                                types.forEach { type ->
+                                    val price = priceForProc[type] ?: 0.0
+                                    Surface(
+                                        onClick = { handlePick(type) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = LocalAppColors.current.surfaceAlt,
+                                        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .background(category.getChartColors().second, CircleShape)
+                                                )
+                                                Text(
+                                                    text = type.name.replace("_", " "),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                            }
+                                            Text(
+                                                text = "EGP ${price.toInt()}",
+                                                fontSize = 12.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // f) EXISTING WORK & HISTORY
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "EXISTING WORK & HISTORY",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LocalAppColors.current.textMuted,
+                            letterSpacing = 1.sp
+                        )
+
+                        if (toothRecords.isEmpty()) {
+                            Text(
+                                text = "No records for this tooth",
+                                fontSize = 12.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        } else {
+                            toothRecords.forEach { record ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = LocalAppColors.current.surfaceAlt
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = record.procedureType.name.replace("_", " "),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = LocalAppColors.current.text
+                                        )
+                                        Text(
+                                            text = dateFormat.format(Date(record.creationTimestamp)),
+                                            fontSize = 11.sp,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        val hasEndo = toothRecords.any { it.procedureType == ProcedureType.RCT || it.procedureType == ProcedureType.ENDO_REtreatment }
+                        if (!hasEndo) {
+                            Text(
+                                text = "No endodontic treatment on this tooth — none",
+                                fontSize = 11.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
+
+                        val hasProstho = toothRecords.any {
+                            it.procedureType in listOf(
+                                ProcedureType.CROWN, ProcedureType.BRIDGE, ProcedureType.RPD,
+                                ProcedureType.COMPLETE_DENTURE, ProcedureType.VENEER, ProcedureType.INLAY,
+                                ProcedureType.ONLAY, ProcedureType.OVERLAY, ProcedureType.ENDOCROWN,
+                                ProcedureType.EXISTING_PROSTHO
+                            )
+                        }
+                        if (!hasProstho) {
+                            Text(
+                                text = "No crown or prosthesis on this tooth — none",
+                                fontSize = 11.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            // FOOTER
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(text = if (isArabic) "إغلاق" else "Close")
+                }
+
+                val suggested = suggestedProc
+                Button(
+                    onClick = {
+                        if (suggested != null) {
+                            handlePick(suggested)
+                        }
+                    },
+                    enabled = suggested != null,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(text = if (isArabic) "فتح منطقة العمل ←" else "Open workspace →")
+                }
+            }
+        }
+    }
+
+    if (showOtherDialog) {
+        AlertDialog(
+            onDismissRequest = { showOtherDialog = false },
+            title = { Text(if (isArabic) "إضافة تشخيص جديد" else "Add New Diagnosis") },
+            text = {
+                OutlinedTextField(
+                    value = otherDiagnosisInput,
+                    onValueChange = { otherDiagnosisInput = it },
+                    label = { Text(if (isArabic) "اسم التشخيص" else "Diagnosis Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val name = otherDiagnosisInput.trim()
+                        if (name.isNotBlank()) {
+                            onAddDiagnosisToCatalog(name)
+                            selectedDiagnosisName = name
+                        }
+                        showOtherDialog = false
+                        otherDiagnosisInput = ""
+                    }
+                ) {
+                    Text(if (isArabic) "إضافة وتحديد" else "Add & Select")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOtherDialog = false }) {
+                    Text(if (isArabic) "إلغاء" else "Cancel")
+                }
+            }
+        )
+    }
+}
+
+private fun matchArabicOrEnglish(text: String, query: String): Boolean {
+    if (query.isBlank()) return true
+    val normText = normalizeArabic(text).lowercase()
+    val normQuery = normalizeArabic(query).lowercase()
+    return normText.contains(normQuery)
+}
+
+private fun normalizeArabic(str: String): String {
+    return str
+        .replace(Regex("[أإآ]"), "ا")
+        .replace("ة", "ه")
+        .replace("ى", "ي")
+        .replace(Regex("[\u064B-\u0652\u0640]"), "")
+}
