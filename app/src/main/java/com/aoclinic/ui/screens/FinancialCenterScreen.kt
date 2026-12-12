@@ -232,7 +232,7 @@ fun ExecutiveSnapshotSection(snapshot: FinancialAnalyticsSnapshot, onOpenExpense
                     .weight(1f)
                     .clickable(onClick = onOpenExpenses)
             )
-            SnapshotCard(label = "Net Income", amount = snapshot.netIncome, color = Success, modifier = Modifier.weight(1f))
+            SnapshotCard(label = "Net Income", amount = snapshot.netIncome, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -335,7 +335,7 @@ fun MultiSeriesFinancialTrendCard(snapshot: FinancialAnalyticsSnapshot, isEnglis
                 SeriesLegendItem(label = if (isEnglish) "Production" else "الإنتاج", value = production.toInt().toString(), color = LocalAppColors.current.primary)
                 SeriesLegendItem(label = if (isEnglish) "Collections" else "التحصيل", value = collections.toInt().toString(), color = LocalAppColors.current.success)
                 SeriesLegendItem(label = if (isEnglish) "Expenses" else "المصروفات", value = expenses.toInt().toString(), color = LocalAppColors.current.danger)
-                SeriesLegendItem(label = if (isEnglish) "Net Income" else "صافي الدخل", value = netIncome.toInt().toString(), color = Success)
+                SeriesLegendItem(label = if (isEnglish) "Net Income" else "صافي الدخل", value = netIncome.toInt().toString(), color = LocalAppColors.current.success)
             }
 
             HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)

@@ -113,7 +113,7 @@ fun DailySettlementContent(
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SnapshotCard(label = if (isEnglish) "Expenses" else "المصروفات", amount = snapshot.totalExpenses, color = LocalAppColors.current.danger, modifier = Modifier.weight(1f))
-                        SnapshotCard(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = snapshot.netIncome, color = Success, modifier = Modifier.weight(1f))
+                        SnapshotCard(label = if (isEnglish) "Net Income" else "صافي الدخل", amount = snapshot.netIncome, color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
                         SnapshotCard(label = if (isEnglish) "Period Outstanding" else "مستحقات الفترة", amount = snapshot.periodOutstanding, color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
                     }
                 }
