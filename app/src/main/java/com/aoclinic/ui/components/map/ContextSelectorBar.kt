@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun ContextSelectorBar(
@@ -28,8 +29,8 @@ fun ContextSelectorBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = GlassDesign.SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, CyanBorder)
+        color = LocalAppColors.current.surfaceAlt,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Column(
             modifier = Modifier
@@ -43,7 +44,7 @@ fun ContextSelectorBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("تحديد سريع:", fontSize = 11.sp, color = Cyan, fontWeight = FontWeight.Bold)
+                Text("تحديد سريع:", fontSize = 11.sp, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
                 FilterChip(
                     selected = false,
                     onClick = onSelectUpperArch,
@@ -65,7 +66,7 @@ fun ContextSelectorBar(
                     Text(
                         text = "وضع التحديد المتعدد (Multi-Selection)",
                         fontSize = 10.sp,
-                        color = Cyan,
+                        color = LocalAppColors.current.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -78,10 +79,10 @@ fun ContextSelectorBar(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onClear, enabled = selectedCount > 0) {
-                        Text("مسح", color = if (selectedCount > 0) TextSecondary else TextTertiary, fontSize = 12.sp)
+                        Text("مسح", color = if (selectedCount > 0) LocalAppColors.current.textMuted else LocalAppColors.current.textMuted.copy(alpha = 0.5f), fontSize = 12.sp)
                     }
                     TextButton(onClick = onCancel) {
-                        Text("إلغاء", color = TextSecondary, fontSize = 12.sp)
+                        Text("إلغاء", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                     }
                     Button(
                         onClick = onDone,

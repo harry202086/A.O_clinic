@@ -60,7 +60,7 @@ fun MainTopBar(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (isSynced) GreenDim else GoldDim)
+                        .background(if (isSynced) LocalAppColors.current.success.copy(alpha = 0.12f) else LocalAppColors.current.warning.copy(alpha = 0.08f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -69,12 +69,12 @@ fun MainTopBar(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(if (isSynced) Green else Gold)
+                            .background(if (isSynced) LocalAppColors.current.success else LocalAppColors.current.warning)
                     )
                     Text(
                         text = if (isSynced) L.synced else L.syncing,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSynced) Green else Gold
+                        color = if (isSynced) LocalAppColors.current.success else LocalAppColors.current.warning
                     )
                 }
 

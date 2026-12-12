@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
@@ -30,7 +31,7 @@ fun AnnotationCanvas(
     modifier: Modifier = Modifier,
     initialPathsJson: String? = null,
     onPathsChanged: (String) -> Unit,
-    strokeColor: Color = Color.Red,
+    strokeColor: Color = LocalAppColors.current.danger,
     strokeWidth: Float = 5f,
     isEnabled: Boolean = true
 ) {

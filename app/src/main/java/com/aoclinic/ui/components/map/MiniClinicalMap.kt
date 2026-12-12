@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.Edge
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun MiniClinicalMap(
@@ -115,8 +116,8 @@ fun MiniClinicalMap(
 
         // Center Separator
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(Edge.copy(alpha = 0.3f)))
-            Box(Modifier.size(3.dp).clip(CircleShape).background(Edge.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalAppColors.current.outline.copy(alpha = 0.3f)))
+            Box(Modifier.size(3.dp).clip(CircleShape).background(LocalAppColors.current.outline.copy(alpha = 0.6f)))
         }
 
         Spacer(Modifier.height(6.dp))

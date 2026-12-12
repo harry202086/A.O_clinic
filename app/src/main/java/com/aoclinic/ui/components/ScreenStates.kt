@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun LoadingCard(modifier: Modifier = Modifier) {
@@ -30,9 +31,9 @@ fun LoadingCard(modifier: Modifier = Modifier) {
     )
 
     val shimmerColors = listOf(
-        Layer2,
-        Layer3,
-        Layer2
+        LocalAppColors.current.surfaceAlt,
+        LocalAppColors.current.surfaceAlt,
+        LocalAppColors.current.surfaceAlt
     )
 
     val brush = Brush.linearGradient(
@@ -79,7 +80,7 @@ fun ErrorState(
         Text(
             text = message,
             style = MaterialTheme.typography.bodyLarge,
-            color = TextPrimary,
+            color = LocalAppColors.current.text,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         if (onRetry != null) {

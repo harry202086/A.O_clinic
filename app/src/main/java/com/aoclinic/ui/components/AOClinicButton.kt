@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 enum class ButtonVariant { PRIMARY, SUCCESS, DANGER, GHOST }
 
@@ -38,20 +39,20 @@ fun AOClinicButton(
     }
     
     val backgroundColor = when (variant) {
-        ButtonVariant.DANGER -> RedDim
+        ButtonVariant.DANGER -> LocalAppColors.current.danger.copy(alpha = 0.08f)
         ButtonVariant.GHOST -> Color.Transparent
         else -> Color.Transparent
     }
     
     val contentColor = when (variant) {
         ButtonVariant.PRIMARY, ButtonVariant.SUCCESS -> Color.Black
-        ButtonVariant.DANGER -> Red
-        ButtonVariant.GHOST -> TextSecondary
+        ButtonVariant.DANGER -> LocalAppColors.current.danger
+        ButtonVariant.GHOST -> LocalAppColors.current.textMuted
     }
     
     val borderColor = when (variant) {
-        ButtonVariant.DANGER -> Red
-        ButtonVariant.GHOST -> Edge
+        ButtonVariant.DANGER -> LocalAppColors.current.danger
+        ButtonVariant.GHOST -> LocalAppColors.current.outline
         else -> Color.Transparent
     }
 
@@ -63,7 +64,7 @@ fun AOClinicButton(
             .height(54.dp)
             .then(
                 if (variant == ButtonVariant.PRIMARY && enabled) 
-                    Modifier.shadow(8.dp, shape, ambientColor = Cyan, spotColor = Cyan)
+                    Modifier.shadow(8.dp, shape, ambientColor = LocalAppColors.current.primary, spotColor = LocalAppColors.current.primary)
                 else Modifier
             ),
         shape = shape,

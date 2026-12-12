@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun EmptyState(
@@ -41,8 +42,8 @@ fun EmptyState(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Layer2)
-                    .border(1.dp, Edge, CircleShape),
+                    .background(LocalAppColors.current.surfaceAlt)
+                    .border(1.dp, LocalAppColors.current.outline, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(emoji, fontSize = 32.sp)
@@ -53,7 +54,7 @@ fun EmptyState(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
-                color = TextSecondary,
+                color = LocalAppColors.current.textMuted,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             
@@ -62,7 +63,7 @@ fun EmptyState(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextTertiary,
+                    color = LocalAppColors.current.textMuted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
@@ -71,9 +72,9 @@ fun EmptyState(
                 Spacer(Modifier.height(32.dp))
                 OutlinedButton(
                     onClick = onAction,
-                    border = BorderStroke(1.dp, Cyan),
+                    border = BorderStroke(1.dp, LocalAppColors.current.primary),
                     shape = ShapeButton,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.primary)
                 ) {
                     Text(actionLabel, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }

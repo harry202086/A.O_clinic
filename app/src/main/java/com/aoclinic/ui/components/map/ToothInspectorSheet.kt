@@ -193,7 +193,7 @@ fun ToothInspectorSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
 
             // MULTI-UNIT MEMBERSHIP BANNER (BRIDGE / RPD / DENTURE)
             if (primaryRep != null) {
@@ -288,7 +288,7 @@ fun ToothInspectorSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = LocalAppColors.current.outline)
 
             // CLINICAL PROCEDURES LIST
             Text(
@@ -302,7 +302,7 @@ fun ToothInspectorSheet(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = LocalAppColors.current.surfaceAlt,
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -318,7 +318,7 @@ fun ToothInspectorSheet(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = LocalAppColors.current.surface,
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, LocalAppColors.current.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {

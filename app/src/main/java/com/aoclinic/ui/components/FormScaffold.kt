@@ -49,7 +49,7 @@ fun FormScaffold(
                     showExitConfirmation = false
                     onBack() 
                 }) {
-                    Text(L.discard, color = AOColors.Error)
+                    Text(L.discard, color = LocalAppColors.current.danger)
                 }
             },
             dismissButton = {

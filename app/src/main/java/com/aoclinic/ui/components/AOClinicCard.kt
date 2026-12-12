@@ -31,7 +31,7 @@ fun AOClinicCard(
             .background(containerColor)
             .then(
                 if (borderBrush != null) Modifier.border(1.dp, borderBrush, ShapeCard)
-                else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, ShapeCard)
+                else Modifier.border(1.dp, LocalAppColors.current.outline, ShapeCard)
             )
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
