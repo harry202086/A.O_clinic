@@ -87,7 +87,6 @@ fun ClinicalTab(
 
     var selectedTooth by remember { mutableStateOf<Int?>(null) }
     var procedureSheetTooth by remember { mutableStateOf<Int?>(null) }
-    var chartContextSheetOpen by remember { mutableStateOf(false) }
     var chartSymptomsSheetOpen by remember { mutableStateOf(false) }
 
     var chartComplaintSheetOpen by remember { mutableStateOf(false) }
@@ -224,7 +223,7 @@ fun ClinicalTab(
                             chartType = chartType,
                             onToothClick = { toothNum -> 
                                 selectedTooth = toothNum
-                                chartContextSheetOpen = true
+                                procedureSheetTooth = toothNum
                             }
                         )
                     }
@@ -378,39 +377,7 @@ fun ClinicalTab(
         )
     }
 
-    // ── SHEET 1: TOOTH INSPECTOR SHEET ──
-    if (chartContextSheetOpen && selectedTooth != null) {
-        val toothNum = selectedTooth!!
-        com.aoclinic.ui.components.map.ToothInspectorSheet(
-            toothNumber = toothNum,
-            records = allRecords,
-            canonicalFindings = uiState.canonicalFindings,
-            canonicalToothStates = uiState.canonicalToothStates,
-            onOpenProcedure = { visitId, tNum, procType ->
-                onOpenProcedure(visitId, tNum, procType)
-            },
-            onAddProcedure = { tNum, _ ->
-                chartContextSheetOpen = false
-                procedureSheetTooth = tNum
-            },
-            onChartCaries = { tNum, surfaces, notes ->
-                vm.chartCariesFinding(tNum, surfaces, notes)
-            },
-            onChartMissing = { tNum ->
-                vm.chartMissingCondition(tNum)
-            },
-            onChartExistingResto = { tNum, mat, surfaces, notes ->
-                vm.chartExistingRestorationCondition(tNum, mat, surfaces, notes)
-            },
-            onEditFinding = { findingId, tNum, surfaces, notes ->
-                vm.chartCariesFinding(tNum, surfaces, notes, existingId = findingId)
-            },
-            onEditCondition = { stateId, tNum, mat, surfaces, notes ->
-                vm.chartExistingRestorationCondition(tNum, mat, surfaces, notes, existingId = stateId)
-            },
-            onDismiss = { chartContextSheetOpen = false }
-        )
-    }
+    // ── SHEET 1: TOOTH INSPECTOR SHEET REMOVED ──
 
     // ── SHEET 2: SYMPTOMS / DIAGNOSIS ──
     if (chartSymptomsSheetOpen && selectedTooth != null) {
@@ -419,61 +386,61 @@ fun ClinicalTab(
         var painLevel by remember { mutableStateOf(currentSymptoms.painLevel) }
         var diagnosisText by remember { mutableStateOf(currentSymptoms.diagnosis) }
 
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { chartSymptomsSheetOpen = false },
-            title = {
+            containerColor = LocalAppColors.current.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text(
                     if (strings == ArabicStrings) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
                     fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
                 )
-            },
-            text = {
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        if (strings == ArabicStrings) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
-                        color = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.textMuted,
-                        fontWeight = FontWeight.Bold, fontSize = 13.sp
-                    )
-                    Slider(
-                        value = painLevel.toFloat(),
-                        onValueChange = { painLevel = it.toInt() },
-                        valueRange = 0f..10f,
-                        steps = 9,
-                        colors = SliderDefaults.colors(
-                            thumbColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary,
-                            activeTrackColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary
-                        )
-                    )
 
-                    SmartTextField(
-                        value = diagnosisText,
-                        onValueChange = { diagnosisText = it },
-                        label = if (strings == ArabicStrings) "التشخيص التشريحي" else "Diagnosis"
+                // Pain Level Slider
+                Text(
+                    if (strings == ArabicStrings) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
+                    color = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.textMuted,
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp
+                )
+                Slider(
+                    value = painLevel.toFloat(),
+                    onValueChange = { painLevel = it.toInt() },
+                    valueRange = 0f..10f,
+                    steps = 9,
+                    colors = SliderDefaults.colors(
+                        thumbColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary,
+                        activeTrackColor = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.primary
                     )
-                }
-            },
-            confirmButton = {
-                TextButton(
+                )
+
+                // Diagnosis Input
+                SmartTextField(
+                    value = diagnosisText,
+                    onValueChange = { diagnosisText = it },
+                    label = if (strings == ArabicStrings) "التشخيص التشريحي" else "Diagnosis"
+                )
+
+                AOClinicButton(
+                    text = strings.save,
+                    icon = Icons.Rounded.Check,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         vm.saveToothSymptoms(toothNum, ToothSymptoms(painLevel = painLevel, diagnosis = diagnosisText))
                         chartSymptomsSheetOpen = false
                     }
-                ) {
-                    Text(strings.save)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { chartSymptomsSheetOpen = false }) {
-                    Text(if (strings == ArabicStrings) "إلغاء" else "Cancel")
-                }
+                )
             }
-        )
+        }
     }
 
-    // ── SHEET 3: TOOTH PROCEDURE SHEET ──
+    // ── SHEET 3: PROCEDURE PICKER ──
     if (procedureSheetTooth != null) {
         val toothNum = procedureSheetTooth!!
         val findings = uiState.canonicalFindings.filter { it.siteJson.contains(toothNum.toString()) }
@@ -503,7 +470,11 @@ fun ClinicalTab(
             loadPriceFor = { type ->
                 vm.loadPriceFor(type)
             },
-            priceForProc = priceMap
+            priceForProc = priceMap,
+            onRetrySeedCatalog = { vm.retrySeedDiagnoses() },
+            onChartCaries = { tNum, surfaces, notes -> vm.chartCariesFinding(tNum, surfaces, notes) },
+            onChartExistingResto = { tNum, mat, surfaces, notes -> vm.chartExistingRestorationCondition(tNum, mat, surfaces, notes) },
+            onChartMissing = { tNum -> vm.chartMissingCondition(tNum) }
         )
     }
 
@@ -512,39 +483,41 @@ fun ClinicalTab(
         val tooth = pendingTooth!!
         val type = pendingProcType!!
 
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { chartComplaintSheetOpen = false },
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        if (strings == ArabicStrings) "الشكوى الرئيسية لليوم" else "Chief Complaint for Today",
-                        fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
-                    )
-                    Text(
-                        if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
-                        color = LocalAppColors.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            text = {
+            containerColor = LocalAppColors.current.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    if (strings == ArabicStrings) "الشكوى الرئيسية لليوم" else "Chief Complaint for Today",
+                    fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
+                )
+                Text(
+                    if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
+                    color = LocalAppColors.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                )
+
                 SmartTextField(
                     value = complaintText,
                     onValueChange = { complaintText = it },
                     label = if (strings == ArabicStrings) "الشكوى الرئيسية (اختياري)" else "Chief Complaint (Optional)",
                     minLines = 2
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = proceedWithProcedure) {
-                    Text(if (strings == ArabicStrings) "متابعة" else "Continue")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { chartComplaintSheetOpen = false }) {
-                    Text(if (strings == ArabicStrings) "إلغاء" else "Cancel")
-                }
+
+                AOClinicButton(
+                    text = if (strings == ArabicStrings) "متابعة الشاشة السريرية" else "Continue to Procedure Screen",
+                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = proceedWithProcedure
+                )
             }
-        )
+        }
     }
 
     if (showAddAllergy) {
@@ -1120,19 +1093,20 @@ fun EncounterDetailsBottomSheet(
 
     val sdf = remember { SimpleDateFormat("dd/MM/yyyy · hh:mm a", Locale.ENGLISH) }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            color = LocalAppColors.current.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = LocalAppColors.current.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        tonalElevation = 0.dp,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LocalAppColors.current.outline) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1353,7 +1327,6 @@ fun EncounterDetailsBottomSheet(
             Spacer(Modifier.height(8.dp))
         }
     }
-}
 }
 
 @Composable

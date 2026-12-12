@@ -22,6 +22,11 @@ import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
 import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
+import com.aoclinic.ui.components.map.ToothInspectorIndex
+import com.aoclinic.ui.components.map.CariesChartingSheet
+import com.aoclinic.ui.components.map.ExistingRestoChartingSheet
+import com.aoclinic.ui.components.map.MarkMissingDialog
+import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.getChartColors
@@ -42,7 +47,11 @@ fun ToothProcedureSheet(
     onAddDiagnosisToCatalog: (name: String) -> Unit,
     suggestedProcedureProvider: suspend (diagnosisName: String) -> ProcedureType?,
     loadPriceFor: (ProcedureType) -> Unit,
-    priceForProc: Map<ProcedureType, Double>
+    priceForProc: Map<ProcedureType, Double>,
+    onRetrySeedCatalog: () -> Unit,
+    onChartCaries: (Int, List<String>, String) -> Unit,
+    onChartExistingResto: (Int, FillingMaterial, List<String>, String) -> Unit,
+    onChartMissing: (Int) -> Unit
 ) {
     var selectedDiagnosisName by remember { mutableStateOf<String?>(null) }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
@@ -51,8 +60,16 @@ fun ToothProcedureSheet(
     var showOtherDialog by remember { mutableStateOf(false) }
     var otherDiagnosisInput by remember { mutableStateOf("") }
 
+    var showCariesSheet by remember { mutableStateOf(false) }
+    var showExistingRestoSheet by remember { mutableStateOf(false) }
+    var showMissingDialog by remember { mutableStateOf(false) }
+
+    var showAllDiagnoses by remember { mutableStateOf(false) }
+    var expandedCategory by remember { mutableStateOf<DentalChartCategory?>(null) }
+
     val spec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
     val isArabic = LocalStrings.current == ArabicStrings
+    val L = LocalStrings.current
 
     val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
 
@@ -68,18 +85,10 @@ fun ToothProcedureSheet(
 
     LaunchedEffect(catalog) {
         val map = mutableMapOf<String, ProcedureType?>()
-        catalog.take(15).forEach { item ->
+        catalog.forEach { item ->
             map[item.name] = suggestedProcedureProvider(item.name)
         }
         suggestedProcMap = map
-    }
-
-    LaunchedEffect(Unit) {
-        ProcedureType.entries.forEach { type ->
-            if (!priceForProc.containsKey(type)) {
-                loadPriceFor(type)
-            }
-        }
     }
 
     fun handlePick(type: ProcedureType) {
@@ -113,7 +122,8 @@ fun ToothProcedureSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -146,6 +156,43 @@ fun ToothProcedureSheet(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
+                        }
+
+                        Text(
+                            text = ToothInspectorIndex.getToothDisplayName(toothNumber),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LocalAppColors.current.text
+                        )
+                    }
+                }
+
+                // Charting Actions Row (Caries, Existing Resto, Missing)
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showCariesSheet = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(if (isArabic) "تسوس" else "Caries", fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showExistingRestoSheet = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(if (isArabic) "حشو سابق" else "Resto", fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showMissingDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(if (isArabic) "مفقود" else "Missing", fontSize = 11.sp)
                         }
                     }
                 }
@@ -225,48 +272,85 @@ fun ToothProcedureSheet(
                             letterSpacing = 1.sp
                         )
 
-                        catalog.forEach { item ->
-                            val isSelected = selectedDiagnosisName == item.name
-                            val suggested = suggestedProcMap[item.name]
-
-                            Surface(
-                                onClick = {
-                                    selectedDiagnosisName = if (isSelected) null else item.name
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.08f) else LocalAppColors.current.surfaceAlt,
-                                border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 0.5.dp,
-                                    color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.outline
-                                )
+                        if (catalog.isEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = null,
-                                        colors = RadioButtonDefaults.colors(selectedColor = LocalAppColors.current.primary)
+                                Text(
+                                    text = if (isArabic) "الكتالوج مش متزرع" else "Diagnosis catalog is not seeded",
+                                    fontSize = 12.sp,
+                                    color = LocalAppColors.current.danger
+                                )
+                                TextButton(onClick = onRetrySeedCatalog) {
+                                    Text(if (isArabic) "إعادة المحاولة" else "Retry", fontSize = 12.sp)
+                                }
+                            }
+                        } else {
+                            val visibleCatalog = if (showAllDiagnoses) catalog else catalog.take(5)
+
+                            visibleCatalog.forEach { item ->
+                                val isSelected = selectedDiagnosisName == item.name
+                                val suggested = suggestedProcMap[item.name]
+
+                                Surface(
+                                    onClick = {
+                                        selectedDiagnosisName = if (isSelected) null else item.name
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.08f) else LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 0.5.dp,
+                                        color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.outline
                                     )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.name,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 13.sp,
-                                            color = LocalAppColors.current.text
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        RadioButton(
+                                            selected = isSelected,
+                                            onClick = null,
+                                            colors = RadioButtonDefaults.colors(selectedColor = LocalAppColors.current.primary)
                                         )
-                                        if (suggested != null) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "usually ${suggested.name.replace("_", " ")} (used ${item.usageCount} times)",
-                                                fontSize = 11.sp,
-                                                color = LocalAppColors.current.primary
+                                                text = item.name,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = 13.sp,
+                                                color = LocalAppColors.current.text
                                             )
+                                            if (suggested != null) {
+                                                Text(
+                                                    text = "usually ${getLocalizedProcedureName(suggested, L)} (used ${item.usageCount} times)",
+                                                    fontSize = 11.sp,
+                                                    color = LocalAppColors.current.primary
+                                                )
+                                            }
                                         }
                                     }
+                                }
+                            }
+
+                            if (catalog.size > 5) {
+                                TextButton(
+                                    onClick = { showAllDiagnoses = !showAllDiagnoses },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                ) {
+                                    Text(
+                                        text = if (isArabic) {
+                                            if (showAllDiagnoses) "أقل" else "عرض الكل (${catalog.size - 5})"
+                                        } else {
+                                            if (showAllDiagnoses) "Less" else "View all (${catalog.size - 5})"
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = LocalAppColors.current.primary
+                                    )
                                 }
                             }
                         }
@@ -316,6 +400,7 @@ fun ToothProcedureSheet(
                             )
 
                             val price = priceForProc[sProc] ?: 0.0
+                            val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
                             val categoryName = sProc.toChartCategory().name
 
                             Card(
@@ -339,13 +424,13 @@ fun ToothProcedureSheet(
                                             color = LocalAppColors.current.primary
                                         )
                                         Text(
-                                            text = sProc.name.replace("_", " "),
+                                            text = getLocalizedProcedureName(sProc, L),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = LocalAppColors.current.text
                                         )
                                         Text(
-                                            text = "EGP ${price.toInt()}",
+                                            text = priceStr,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = LocalAppColors.current.textMuted
@@ -402,60 +487,90 @@ fun ToothProcedureSheet(
                         }
 
                         val filteredTypes = allTypes.filter { type ->
-                            matchArabicOrEnglish(type.name.replace("_", " "), procSearchQuery)
+                            val locName = getLocalizedProcedureName(type, L)
+                            matchArabicOrEnglish(locName, procSearchQuery) || matchArabicOrEnglish(type.name, procSearchQuery)
                         }
 
                         val grouped = filteredTypes.groupBy { it.toChartCategory() }
+                        val isSearching = procSearchQuery.isNotBlank()
 
                         grouped.forEach { (category, types) ->
+                            val isExpanded = isSearching || expandedCategory == category
+
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    text = category.name,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.textMuted,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                                )
-
-                                types.forEach { type ->
-                                    val price = priceForProc[type] ?: 0.0
-                                    Surface(
-                                        onClick = { handlePick(type) },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = LocalAppColors.current.surfaceAlt,
-                                        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                Surface(
+                                    onClick = {
+                                        if (!isSearching) {
+                                            expandedCategory = if (expandedCategory == category) null else category
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        Text(
+                                            text = category.name,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.text
+                                        )
+                                        Text(
+                                            text = if (isExpanded) "▲" else "▼",
+                                            fontSize = 10.sp,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                }
+
+                                if (isExpanded) {
+                                    types.forEach { type ->
+                                        val price = priceForProc[type] ?: 0.0
+                                        val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
+                                        Surface(
+                                            onClick = { handlePick(type) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = LocalAppColors.current.surfaceAlt,
+                                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
                                         ) {
                                             Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .background(category.getChartColors().second, CircleShape)
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .background(category.getChartColors().second, CircleShape)
+                                                    )
+                                                    Text(
+                                                        text = getLocalizedProcedureName(type, L),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = LocalAppColors.current.text
+                                                    )
+                                                }
                                                 Text(
-                                                    text = type.name.replace("_", " "),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = LocalAppColors.current.text
+                                                    text = priceStr,
+                                                    fontSize = 12.sp,
+                                                    color = LocalAppColors.current.textMuted
                                                 )
                                             }
-                                            Text(
-                                                text = "EGP ${price.toInt()}",
-                                                fontSize = 12.sp,
-                                                color = LocalAppColors.current.textMuted
-                                            )
                                         }
                                     }
                                 }
@@ -494,7 +609,7 @@ fun ToothProcedureSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = record.procedureType.name.replace("_", " "),
+                                            text = getLocalizedProcedureName(record.procedureType, L),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = LocalAppColors.current.text
@@ -601,6 +716,37 @@ fun ToothProcedureSheet(
                 TextButton(onClick = { showOtherDialog = false }) {
                     Text(if (isArabic) "إلغاء" else "Cancel")
                 }
+            }
+        )
+    }
+
+    if (showCariesSheet) {
+        CariesChartingSheet(
+            toothNumber = toothNumber,
+            onDismiss = { showCariesSheet = false },
+            onSave = { surfaces, notes ->
+                onChartCaries(toothNumber, surfaces, notes)
+                showCariesSheet = false
+            }
+        )
+    }
+    if (showExistingRestoSheet) {
+        ExistingRestoChartingSheet(
+            toothNumber = toothNumber,
+            onDismiss = { showExistingRestoSheet = false },
+            onSave = { mat, surfaces, notes ->
+                onChartExistingResto(toothNumber, mat, surfaces, notes)
+                showExistingRestoSheet = false
+            }
+        )
+    }
+    if (showMissingDialog) {
+        MarkMissingDialog(
+            toothNumber = toothNumber,
+            onDismiss = { showMissingDialog = false },
+            onConfirm = {
+                onChartMissing(toothNumber)
+                showMissingDialog = false
             }
         )
     }
