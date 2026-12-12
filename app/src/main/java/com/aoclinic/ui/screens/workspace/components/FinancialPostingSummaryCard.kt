@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,7 +37,7 @@ fun FinancialPostingSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -61,7 +62,7 @@ fun FinancialPostingSummaryCard(
 
                 if (isCostLocked) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = LocalAppColors.current.danger.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
@@ -69,18 +70,18 @@ fun FinancialPostingSummaryCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
+                            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalAppColors.current.danger)
                             Text(
                                 text = "COST LOCKED",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                                color = LocalAppColors.current.danger
                             )
                         }
                     }
                 } else {
                     Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = LocalAppColors.current.primary.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
@@ -88,7 +89,7 @@ fun FinancialPostingSummaryCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = LocalAppColors.current.primary
                         )
                     }
                 }
@@ -105,9 +106,9 @@ fun FinancialPostingSummaryCard(
                 label = { Text("Clinical Material (from Clinical Details)") },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                    disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    disabledTextColor = LocalAppColors.current.text,
+                    disabledBorderColor = LocalAppColors.current.outline,
+                    disabledLabelColor = LocalAppColors.current.textMuted
                 )
             )
 
@@ -140,13 +141,13 @@ fun FinancialPostingSummaryCard(
                     Text(
                         text = "Laboratory Fee (Expense):",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalAppColors.current.textMuted
                     )
                     Text(
                         text = "$${String.format(Locale.US, "%.2f", totalLabFee)}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.tertiary
+                        color = LocalAppColors.current.primary
                     )
                 }
             }
@@ -158,7 +159,7 @@ fun FinancialPostingSummaryCard(
                     "Saving as ACTIVE or COMPLETED will post this charge directly to the Patient Ledger."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalAppColors.current.textMuted
             )
         }
     }

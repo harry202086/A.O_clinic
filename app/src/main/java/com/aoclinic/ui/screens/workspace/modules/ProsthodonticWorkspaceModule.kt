@@ -16,6 +16,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.ProsthoMaterial
 import com.aoclinic.domain.UnitRole
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -145,7 +146,7 @@ fun ProsthodonticWorkspaceModule(
                     badgeText = "Ready",
                     defaultExpanded = false
                 ) {
-                    Text("Verify partial design, shade, and lab linkage before completing RPD procedure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Verify partial design, shade, and lab linkage before completing RPD procedure.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -162,7 +163,7 @@ fun ProsthodonticWorkspaceModule(
                             Text(
                                 text = "Historical Record: Arch unclassified. Please select Upper, Lower, or Both.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = LocalAppColors.current.danger
                             )
                         }
                         Text("Select Denture Arch Scope", style = MaterialTheme.typography.labelMedium)
@@ -252,7 +253,7 @@ fun ProsthodonticWorkspaceModule(
                     badgeText = "Ready",
                     defaultExpanded = false
                 ) {
-                    Text("Verify arch scope, impressions, bite registration, shade, and lab linkage before completing arch procedure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Verify arch scope, impressions, bite registration, shade, and lab linkage before completing arch procedure.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -341,7 +342,7 @@ fun ProsthodonticWorkspaceModule(
                     badgeText = "Ready",
                     defaultExpanded = false
                 ) {
-                    Text("Verify fit, occlusion, and delivery.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Verify fit, occlusion, and delivery.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -357,7 +358,7 @@ fun ProsthodonticWorkspaceModule(
                         if (prosthDetails.units.isNotEmpty()) {
                             Text("Units: ${prosthDetails.units.joinToString(", ") { "#${it.toothNumber}" }}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         } else {
-                            Text("Single or segment span procedure", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Single or segment span procedure", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                         }
                         OutlinedTextField(
                             value = prosthDetails.notes,
@@ -391,7 +392,7 @@ fun ProsthodonticWorkspaceModule(
                     badgeText = "Ready",
                     defaultExpanded = false
                 ) {
-                    Text("Review clinical outcome and complete procedure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Review clinical outcome and complete procedure.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -425,7 +426,7 @@ fun ProsthodonticWorkspaceModule(
                     badgeText = "No Lab",
                     defaultExpanded = false
                 ) {
-                    Text("Maintenance or diagnostic record. No laboratory order required or permitted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Maintenance or diagnostic record. No laboratory order required or permitted.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
             }
 
@@ -437,7 +438,7 @@ fun ProsthodonticWorkspaceModule(
                 WorkflowAccordionCard(stageNumber = 1, title = "Case / Clinical Scope", badgeText = "${prosthDetails.units.size} Units", defaultExpanded = true) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${procedureType.name} Fixed Prosthetic Case", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Configuring span, unit roles, preparation, impression, and lab linkage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Configuring span, unit roles, preparation, impression, and lab linkage.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                     }
                 }
 
@@ -610,15 +611,15 @@ private fun LabCaseSection(
             val selectedOrder = patientLabOrders.find { it.id == selectedLabOrderId }
 
             if (selectedOrder != null) {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Lab Order: ${selectedOrder.workType}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Surface(
                                 color = when (selectedOrder.status) {
-                                    "ACCEPTED" -> MaterialTheme.colorScheme.primaryContainer
-                                    "RECEIVED" -> MaterialTheme.colorScheme.secondaryContainer
-                                    else -> MaterialTheme.colorScheme.errorContainer
+                                    "ACCEPTED" -> LocalAppColors.current.primary.copy(alpha = 0.08f)
+                                    "RECEIVED" -> LocalAppColors.current.surfaceAlt
+                                    else -> LocalAppColors.current.danger.copy(alpha = 0.08f)
                                 },
                                 shape = RoundedCornerShape(4.dp)
                             ) {
@@ -672,7 +673,7 @@ private fun LabCaseSection(
                 Text(
                     text = if (isLabRequired) "A Lab Order is REQUIRED for this procedure before completion." else "No lab order linked (Optional).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isLabRequired && selectedLabOrderId == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isLabRequired && selectedLabOrderId == null) LocalAppColors.current.danger else LocalAppColors.current.textMuted
                 )
             }
 
