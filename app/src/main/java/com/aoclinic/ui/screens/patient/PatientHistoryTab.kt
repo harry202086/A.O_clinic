@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.LedgerEntryType
 import com.aoclinic.domain.TimelineEntry
+import com.aoclinic.domain.*
 import com.aoclinic.system.AOFormatter
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -79,7 +80,7 @@ fun HistoryTabTimelineRow(
         is TimelineEntry.ProcedureEntry -> {
             val rec = entry.record
             Tuple4(
-                getProcedureColorForType(rec.procedureType),
+                rec.procedureType.toChartCategory().resolvedColor(),
                 "PROCEDURE: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Visit #${rec.visitId.take(4)} • ${rec.status}",
                 { onOpenProcedure(rec.visitId, rec.toothNumber, rec.procedureType.name) }

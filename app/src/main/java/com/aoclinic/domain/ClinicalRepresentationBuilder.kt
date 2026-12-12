@@ -58,7 +58,8 @@ object ClinicalRepresentationBuilder {
             ToothStateStatus.MISSING -> ProcedureType.MISSING
             ToothStateStatus.EXISTING_RESTO -> ProcedureType.EXISTING_RESTO
             ToothStateStatus.EXISTING_PROSTHO -> ProcedureType.EXISTING_PROSTHO
-            else -> ProcedureType.MISSING
+            ToothStateStatus.INTACT -> ProcedureType.EXISTING_RESTO
+            ToothStateStatus.FRACTURED -> ProcedureType.EXISTING_RESTO
         }
 
         val details = try {

@@ -330,7 +330,7 @@ fun ChartScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    val col = getProcedureColorForType(type)
+                                    val col = type.toChartCategory().resolvedColor()
                                     Box(Modifier.size(10.dp).background(col, RoundedCornerShape(3.dp)))
                                     Text(
                                         text = getLocalizedProcedureName(type, L),
@@ -620,7 +620,7 @@ fun SelectedToothPanel(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Box(Modifier.size(8.dp).background(getProcedureColorForType(type), CircleShape))
+                                Box(Modifier.size(8.dp).background(type.toChartCategory().resolvedColor(), CircleShape))
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = getLocalizedProcedureName(type, L),

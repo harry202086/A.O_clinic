@@ -3,7 +3,6 @@ package com.aoclinic.ui.components.map
 import androidx.compose.ui.graphics.Color
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
-import com.aoclinic.ui.theme.v2.LightAppColors
 
 object ClinicalMapVisualStateResolver {
 
@@ -15,24 +14,57 @@ object ClinicalMapVisualStateResolver {
         return com.aoclinic.domain.anatomy.FdiAnatomyRegistry.getSpec(toothNumber).orientation
     }
 
-    fun resolveVisualStatus(status: RecordStatus): VisualClinicalStatus {
+    fun resolveVisualStatus(status: RecordStatus, procedureType: ProcedureType? = null): VisualClinicalStatus {
+        if (procedureType == ProcedureType.MISSING) return VisualClinicalStatus.MISSING
         return when (status) {
             RecordStatus.PROPOSED -> VisualClinicalStatus.PLANNED
             RecordStatus.ACTIVE -> VisualClinicalStatus.ACTIVE
             RecordStatus.COMPLETED -> VisualClinicalStatus.COMPLETED
             RecordStatus.EXISTING -> VisualClinicalStatus.EXISTING
-            RecordStatus.CANCELLED -> VisualClinicalStatus.EXISTING
+            RecordStatus.CANCELLED -> VisualClinicalStatus.CANCELLED
         }
     }
 
-    fun resolveColors(visualStatus: VisualClinicalStatus, procedureType: ProcedureType?): Pair<Color, Color> {
-        val categoryColor = procedureType?.toChartCategory()?.getChartColors()?.first ?: ToothSelected
+    fun resolveColors(visualStatus: VisualClinicalStatus, category: DentalChartCategory?, isDark: Boolean = true): Pair<Color, Color> {
+        val catColor = category?.let {
+            val cols = when (it) {
+                DentalChartCategory.RESTORATIVE -> CategoryColors(Color(0xFF047857), Color(0xFF34D399))
+                DentalChartCategory.ENDODONTIC -> CategoryColors(Color(0xFF0369A1), Color(0xFF38BDF8))
+                DentalChartCategory.PROSTHODONTIC -> CategoryColors(Color(0xFFB45309), Color(0xFFFBBF24))
+                DentalChartCategory.SURGICAL -> CategoryColors(Color(0xFFB91C1C), Color(0xFFF87171))
+                DentalChartCategory.PERIODONTAL -> CategoryColors(Color(0xFFBE185D), Color(0xFFF472B6))
+                DentalChartCategory.APPLIANCE -> CategoryColors(Color(0xFF6D28D9), Color(0xFFA78BFA))
+                DentalChartCategory.GENERIC -> CategoryColors(Color(0xFF475569), Color(0xFF94A3B8))
+            }
+            if (isDark) cols.dark else cols.light
+        } ?: Color(0xFF64748B)
+
         return when (visualStatus) {
-            VisualClinicalStatus.PLANNED -> Pair(categoryColor.copy(alpha = 0.15f), categoryColor.copy(alpha = 0.6f))
-            VisualClinicalStatus.ACTIVE -> Pair(categoryColor.copy(alpha = 0.35f), categoryColor)
-            VisualClinicalStatus.COMPLETED -> Pair(ToothFilling.copy(alpha = 0.3f), ToothFilling)
-            VisualClinicalStatus.EXISTING -> Pair(LightAppColors.surfaceAlt.copy(alpha = 0.06f), LightAppColors.surfaceAlt.copy(alpha = 0.2f))
-            VisualClinicalStatus.FINDING -> Pair(ToothMissing.copy(alpha = 0.3f), ToothMissing)
+            VisualClinicalStatus.EXISTING -> {
+                val fill = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+                Pair(fill, Color(0xFF64748B))
+            }
+            VisualClinicalStatus.PLANNED -> {
+                Pair(catColor.copy(alpha = 0.12f), catColor.copy(alpha = 1.0f))
+            }
+            VisualClinicalStatus.ACTIVE -> {
+                Pair(catColor.copy(alpha = 0.25f), catColor.copy(alpha = 1.0f))
+            }
+            VisualClinicalStatus.COMPLETED -> {
+                Pair(catColor.copy(alpha = 0.18f), catColor.copy(alpha = 0.6f))
+            }
+            VisualClinicalStatus.FINDING -> {
+                Pair(catColor.copy(alpha = 0.3f), catColor)
+            }
+            VisualClinicalStatus.MISSING -> {
+                Pair(Color.Transparent, Color(0xFF64748B))
+            }
+            VisualClinicalStatus.CANCELLED -> {
+                Pair(Color.Transparent, Color(0xFF64748B))
+            }
+            VisualClinicalStatus.SELECTED -> {
+                Pair(catColor.copy(alpha = 0.25f), catColor)
+            }
         }
     }
 
@@ -58,10 +90,16 @@ object ClinicalMapVisualStateResolver {
         val sortedReps = representations.sortedBy { it.creationTimestamp }
 
         for (rep in sortedReps) {
-            val visualStatus = resolveVisualStatus(rep.status)
-            val (fill, border) = resolveColors(visualStatus, rep.procedureType)
-            val borderStyle = if (visualStatus == VisualClinicalStatus.PLANNED) BorderStyle.DASHED else BorderStyle.SOLID
-            val badge = if (visualStatus == VisualClinicalStatus.PLANNED) "P" else null
+            val category = rep.procedureType.toChartCategory()
+            val visualStatus = resolveVisualStatus(rep.status, rep.procedureType)
+            val borderStyle = if (visualStatus == VisualClinicalStatus.PLANNED || visualStatus == VisualClinicalStatus.CANCELLED) BorderStyle.DASHED else BorderStyle.SOLID
+            val badge = when (visualStatus) {
+                VisualClinicalStatus.PLANNED -> "P"
+                VisualClinicalStatus.CANCELLED -> "C"
+                else -> null
+            }
+            val isMissing = visualStatus == VisualClinicalStatus.MISSING || rep.procedureType == ProcedureType.MISSING
+            val isCancelled = visualStatus == VisualClinicalStatus.CANCELLED
 
             // 1. Bridge Representation
             if (rep.procedureType == ProcedureType.BRIDGE && rep.spanUnits.isNotEmpty()) {
@@ -82,9 +120,8 @@ object ClinicalMapVisualStateResolver {
                     if (existing != null) {
                         toothStateMap[unit.toothNumber] = existing.copy(
                             status = visualStatus,
+                            procedureCategory = category,
                             primaryProcedureType = rep.procedureType,
-                            fillColor = fill,
-                            borderColor = border,
                             borderStyle = borderStyle,
                             badgeLabel = badge,
                             unitRole = unit.role,
@@ -115,11 +152,10 @@ object ClinicalMapVisualStateResolver {
                     val existing = toothStateMap[num]
                     if (existing != null) {
                         toothStateMap[num] = existing.copy(
-                            status = visualStatus,
+                            status = VisualClinicalStatus.MISSING,
+                            procedureCategory = category,
                             primaryProcedureType = rep.procedureType,
                             isMissing = true,
-                            fillColor = ToothMissing.copy(alpha = 0.15f),
-                            borderColor = ToothMissing.copy(alpha = 0.5f),
                             recordId = rep.recordId
                         )
                     }
@@ -161,10 +197,9 @@ object ClinicalMapVisualStateResolver {
                     if (existing != null) {
                         toothStateMap[num] = existing.copy(
                             status = visualStatus,
+                            procedureCategory = category,
                             primaryProcedureType = rep.procedureType,
                             relatesToArch = rep.arch,
-                            fillColor = fill,
-                            borderColor = border,
                             borderStyle = borderStyle,
                             recordId = rep.recordId
                         )
@@ -172,7 +207,7 @@ object ClinicalMapVisualStateResolver {
                 }
             }
 
-            // 4. Multi-site / Target Teeth Procedures (Filling, Extraction, Scaling, Endodontics, Surgical)
+            // 4. Multi-site / Target Teeth Procedures
             else {
                 val targetTeeth = when {
                     rep.context.targetTeeth.isNotEmpty() -> rep.context.targetTeeth
@@ -185,19 +220,18 @@ object ClinicalMapVisualStateResolver {
                     if (existing != null) {
                         val isCrownedProc = rep.procedureType in listOf(ProcedureType.CROWN, ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.OVERLAY, ProcedureType.VENEER, ProcedureType.ENDOCROWN)
                         val isObturatedProc = rep.procedureType in listOf(ProcedureType.RCT, ProcedureType.ENDO_REtreatment, ProcedureType.APEXIFICATION) && rep.rootCanals.any { r -> r.canals.any { c -> c.obturated } }
-                        val isMissingProc = rep.procedureType == ProcedureType.EXTRACTION
 
                         toothStateMap[num] = existing.copy(
                             status = visualStatus,
+                            procedureCategory = category,
                             primaryProcedureType = rep.procedureType,
-                            fillColor = fill,
-                            borderColor = border,
                             borderStyle = borderStyle,
                             badgeLabel = badge,
                             surfaces = if (rep.surfaces.isNotEmpty()) rep.surfaces else existing.surfaces,
                             isCrowned = existing.isCrowned || isCrownedProc,
                             isObturated = existing.isObturated || isObturatedProc,
-                            isMissing = existing.isMissing || isMissingProc,
+                            isMissing = isMissing,
+                            isCancelled = isCancelled,
                             siteLabel = rep.siteDescription ?: existing.siteLabel,
                             recordId = rep.recordId
                         )

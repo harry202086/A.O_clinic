@@ -274,7 +274,7 @@ fun ClinicalTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    val procColor = getProcedureColorForType(record.procedureType)
+                                    val procColor = record.procedureType.toChartCategory().resolvedColor()
                                     Box(
                                         modifier = Modifier
                                             .size(10.dp)
@@ -516,7 +516,7 @@ fun ClinicalTab(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(filtered) { type ->
-                        val procColor = getProcedureColorForType(type)
+                        val procColor = type.toChartCategory().resolvedColor()
                         Surface(
                             onClick = {
                                 chartProcPickerOpen = false

@@ -16,9 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aoclinic.domain.ProcedureType
-import com.aoclinic.domain.RecordStatus
-import com.aoclinic.ui.theme.getProcedureColorForType
+import com.aoclinic.domain.*
+import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +33,7 @@ fun WorkspaceHeaderBar(
     syncStatus: String,
     onBack: () -> Unit
 ) {
-    val typeColor = getProcedureColorForType(procedureType)
+    val typeColor = procedureType.toChartCategory().resolvedColor()
 
     Surface(
         tonalElevation = 2.dp,

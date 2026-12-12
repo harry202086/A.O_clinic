@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -29,13 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.aoclinic.R
 import com.aoclinic.domain.UnitRole
-import com.aoclinic.ui.theme.AOColors
-import com.aoclinic.ui.theme.Cyan
-import com.aoclinic.ui.theme.Gold
-import com.aoclinic.ui.theme.MonoStyle
-import com.aoclinic.ui.theme.TextSecondary
+import com.aoclinic.ui.theme.*
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -49,7 +46,12 @@ fun AnatomicalTooth(
     modifier: Modifier = Modifier
 ) {
     val isUpper = state.orientation == ToothOrientation.MAXILLARY_UPPER
-    val shadowGlow = AOColors.AccentBlue.copy(alpha = 0.4f)
+    val isDark = isSystemInDarkTheme()
+    val ringColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827)
+    val inkColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF0F172A)
+
+    val visualStatus = if (isSelected) VisualClinicalStatus.SELECTED else state.status
+    val (fillColor, borderColor) = ClinicalMapVisualStateResolver.resolveColors(visualStatus, state.procedureCategory, isDark)
 
     val toothDrawableRes = when (state.anatomyType) {
         ToothAnatomyType.INCISOR -> R.drawable.ic_tooth_incisor
@@ -58,14 +60,21 @@ fun AnatomicalTooth(
         ToothAnatomyType.MOLAR -> R.drawable.ic_tooth_molar
     }
 
-    val toothColor = if (isSelected) Cyan else if (state.isMissing) Color.Red.copy(alpha = 0.3f) else state.borderColor
+    val toothColor = when {
+        state.isMissing -> Color.Transparent
+        state.isCancelled -> Color(0xFF64748B)
+        else -> borderColor
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .then(
-                if (isSelected) Modifier.shadow(8.dp, RoundedCornerShape(6.dp), spotColor = shadowGlow, ambientColor = shadowGlow)
-                else Modifier
+                if (isSelected) {
+                    Modifier
+                        .border(2.dp, ringColor, RoundedCornerShape(6.dp))
+                        .padding(2.dp)
+                } else Modifier
             )
             .combinedClickable(
                 onClick = onClick,
@@ -76,10 +85,10 @@ fun AnatomicalTooth(
         // Upper Tooth: Tooth Number at Top
         if (isUpper) {
             Text(
-                text = if (state.toothNumber > 50) (state.toothNumber % 10).toString() else (state.toothNumber % 10).toString(),
+                text = (state.toothNumber % 10).toString(),
                 fontSize = 8.sp,
                 style = MonoStyle,
-                color = if (isSelected) Cyan else TextSecondary,
+                color = if (isSelected) ringColor else TextSecondary,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
             Spacer(Modifier.height(2.dp))
@@ -90,33 +99,48 @@ fun AnatomicalTooth(
             modifier = Modifier
                 .size(width = width, height = height)
                 .clip(RoundedCornerShape(4.dp))
-                .background(if (isSelected) Cyan.copy(alpha = 0.25f) else Color.Transparent)
-                .border(
-                    width = if (isSelected) 1.5.dp else 0.5.dp,
-                    color = if (isSelected) Cyan else Color.White.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(4.dp)
+                .background(fillColor)
+                .then(
+                    if (state.borderStyle == BorderStyle.DASHED) {
+                        Modifier.border(
+                            BorderStroke(
+                                1.dp,
+                                borderColor
+                            ),
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                    } else {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = borderColor,
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // Vector Drawable Tooth Image
-            Image(
-                painter = painterResource(id = toothDrawableRes),
-                contentDescription = "Tooth #${state.toothNumber}",
-                colorFilter = ColorFilter.tint(toothColor),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-                    .graphicsLayer {
-                        rotationX = if (isUpper) 0f else 180f
-                    }
-            )
+            // Vector Drawable Tooth Image (only if not missing)
+            if (!state.isMissing) {
+                Image(
+                    painter = painterResource(id = toothDrawableRes),
+                    contentDescription = "Tooth #${state.toothNumber}",
+                    colorFilter = ColorFilter.tint(toothColor),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .graphicsLayer {
+                            rotationX = if (isUpper) 0f else 180f
+                        }
+                )
+            }
 
-            // Canvas for Clinical Overlays (Surface Facets, Crown Caps, Missing Cross-out, RPD Markers)
+            // Canvas for Clinical Overlays
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawClinicalOverlays(
                     width = size.width,
                     height = size.height,
-                    state = state
+                    state = state,
+                    inkColor = inkColor
                 )
             }
 
@@ -144,14 +168,14 @@ fun AnatomicalTooth(
                 }
             }
 
-            // Planned Badge Indicator
+            // Planned / Cancelled Badge Indicator
             if (state.badgeLabel != null && state.unitRole == null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(9.dp)
                         .clip(CircleShape)
-                        .background(Color.Yellow.copy(alpha = 0.8f)),
+                        .background(if (state.isCancelled) Color(0xFF64748B) else Color.Yellow.copy(alpha = 0.8f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -168,10 +192,10 @@ fun AnatomicalTooth(
         if (!isUpper) {
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (state.toothNumber > 50) (state.toothNumber % 10).toString() else (state.toothNumber % 10).toString(),
+                text = (state.toothNumber % 10).toString(),
                 fontSize = 8.sp,
                 style = MonoStyle,
-                color = if (isSelected) Cyan else TextSecondary,
+                color = if (isSelected) ringColor else TextSecondary,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
         }
@@ -181,7 +205,8 @@ fun AnatomicalTooth(
 private fun DrawScope.drawClinicalOverlays(
     width: Float,
     height: Float,
-    state: ToothVisualState
+    state: ToothVisualState,
+    inkColor: Color
 ) {
     // Crown Cap for Crowned / Abutment tooth
     if (state.isCrowned) {
@@ -204,7 +229,7 @@ private fun DrawScope.drawClinicalOverlays(
 
     // Surface Facet Highlights (M, O, D, B, L)
     if (state.surfaces.isNotEmpty()) {
-        val facetColor = Color(0xFF00E5A0).copy(alpha = 0.7f)
+        val facetColor = Color(0xFF34D399).copy(alpha = 0.7f)
         if ("O" in state.surfaces || "I" in state.surfaces) {
             drawCircle(
                 color = facetColor,
@@ -228,16 +253,16 @@ private fun DrawScope.drawClinicalOverlays(
         }
     }
 
-    // Missing Tooth Cross-out
-    if (state.isMissing) {
+    // Missing Tooth / Cancelled X Cross-out
+    if (state.isMissing || state.isCancelled) {
         drawLine(
-            color = Color.Red,
+            color = inkColor,
             start = Offset(width * 0.15f, height * 0.15f),
             end = Offset(width * 0.85f, height * 0.85f),
             strokeWidth = 2f
         )
         drawLine(
-            color = Color.Red,
+            color = inkColor,
             start = Offset(width * 0.85f, height * 0.15f),
             end = Offset(width * 0.15f, height * 0.85f),
             strokeWidth = 2f

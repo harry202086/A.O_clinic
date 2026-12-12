@@ -2,7 +2,6 @@ package com.aoclinic.ui.components.map
 
 import androidx.compose.ui.graphics.Color
 import com.aoclinic.domain.*
-import com.aoclinic.ui.theme.v2.LightAppColors
 
 enum class ToothAnatomyType {
     MOLAR,
@@ -21,7 +20,10 @@ enum class VisualClinicalStatus {
     PLANNED,
     ACTIVE,
     COMPLETED,
-    FINDING
+    FINDING,
+    MISSING,
+    CANCELLED,
+    SELECTED
 }
 
 enum class BorderStyle {
@@ -34,14 +36,17 @@ data class ToothVisualState(
     val anatomyType: ToothAnatomyType,
     val orientation: ToothOrientation,
     val status: VisualClinicalStatus = VisualClinicalStatus.EXISTING,
+    val procedureCategory: DentalChartCategory? = null,
     val primaryProcedureType: ProcedureType? = null,
-    val fillColor: Color = LightAppColors.surfaceAlt.copy(alpha = 0.05f),
-    val borderColor: Color = LightAppColors.surfaceAlt.copy(alpha = 0.15f),
+    val fillColor: Color = Color.Transparent,
+    val borderColor: Color = Color(0xFF64748B),
     val borderStyle: BorderStyle = BorderStyle.SOLID,
     val badgeLabel: String? = null,
     val surfaces: List<String> = emptyList(), // "M", "O", "D", "B", "L"
     val unitRole: UnitRole? = null, // ABUTMENT, PONTIC, CANTILEVER
     val isMissing: Boolean = false,
+    val isCancelled: Boolean = false,
+    val isFractured: Boolean = false,
     val isCrowned: Boolean = false,
     val isObturated: Boolean = false,
     val isClaspTooth: Boolean = false,
