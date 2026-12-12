@@ -14,12 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,6 +67,8 @@ fun AnatomicalTooth(
         else -> borderColor
     }
 
+    val isDashed = state.borderStyle == BorderStyle.DASHED
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -101,14 +104,17 @@ fun AnatomicalTooth(
                 .clip(RoundedCornerShape(4.dp))
                 .background(fillColor)
                 .then(
-                    if (state.borderStyle == BorderStyle.DASHED) {
-                        Modifier.border(
-                            BorderStroke(
-                                1.dp,
-                                borderColor
-                            ),
-                            shape = RoundedCornerShape(4.dp)
-                        )
+                    if (isDashed) {
+                        Modifier.drawBehind {
+                            drawRoundRect(
+                                color = borderColor,
+                                style = Stroke(
+                                    width = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+                                ),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            )
+                        }
                     } else {
                         Modifier.border(
                             width = 1.dp,
@@ -140,7 +146,8 @@ fun AnatomicalTooth(
                     width = size.width,
                     height = size.height,
                     state = state,
-                    inkColor = inkColor
+                    inkColor = inkColor,
+                    borderColor = borderColor
                 )
             }
 
@@ -170,18 +177,21 @@ fun AnatomicalTooth(
 
             // Planned / Cancelled Badge Indicator
             if (state.badgeLabel != null && state.unitRole == null) {
+                val badgeBg = if (state.isCancelled) Color(0xFF64748B) else borderColor
+                val badgeTextCol = if (isDark) Color(0xFF0B1220) else Color.White
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(9.dp)
-                        .clip(CircleShape)
-                        .background(if (state.isCancelled) Color(0xFF64748B) else Color.Yellow.copy(alpha = 0.8f)),
+                        .padding(2.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = state.badgeLabel,
-                        fontSize = 6.sp,
-                        color = Color.Black,
+                        text = if (state.isCancelled) "Cancelled" else state.badgeLabel,
+                        fontSize = if (state.isCancelled) 5.sp else 6.sp,
+                        color = badgeTextCol,
                         fontWeight = FontWeight.Black
                     )
                 }
@@ -206,20 +216,21 @@ private fun DrawScope.drawClinicalOverlays(
     width: Float,
     height: Float,
     state: ToothVisualState,
-    inkColor: Color
+    inkColor: Color,
+    borderColor: Color
 ) {
     // Crown Cap for Crowned / Abutment tooth
     if (state.isCrowned) {
         val capRect = Rect(left = width * 0.2f, top = height * 0.25f, right = width * 0.8f, bottom = height * 0.75f)
         drawRoundRect(
-            color = Color(0xFFFBBF24).copy(alpha = 0.3f),
+            color = borderColor.copy(alpha = 0.3f),
             topLeft = Offset(capRect.left, capRect.top),
             size = Size(capRect.width, capRect.height),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
             style = Fill
         )
         drawRoundRect(
-            color = Color(0xFFFBBF24),
+            color = borderColor,
             topLeft = Offset(capRect.left, capRect.top),
             size = Size(capRect.width, capRect.height),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
@@ -229,7 +240,7 @@ private fun DrawScope.drawClinicalOverlays(
 
     // Surface Facet Highlights (M, O, D, B, L)
     if (state.surfaces.isNotEmpty()) {
-        val facetColor = Color(0xFF34D399).copy(alpha = 0.7f)
+        val facetColor = borderColor.copy(alpha = 0.7f)
         if ("O" in state.surfaces || "I" in state.surfaces) {
             drawCircle(
                 color = facetColor,
@@ -253,8 +264,8 @@ private fun DrawScope.drawClinicalOverlays(
         }
     }
 
-    // Missing Tooth / Cancelled X Cross-out
-    if (state.isMissing || state.isCancelled) {
+    // Missing Tooth X Cross-out
+    if (state.isMissing) {
         drawLine(
             color = inkColor,
             start = Offset(width * 0.15f, height * 0.15f),
@@ -269,10 +280,35 @@ private fun DrawScope.drawClinicalOverlays(
         )
     }
 
+    // Cancelled Strike-through line
+    if (state.isCancelled) {
+        drawLine(
+            color = inkColor,
+            start = Offset(width * 0.1f, height * 0.8f),
+            end = Offset(width * 0.9f, height * 0.2f),
+            strokeWidth = 2f
+        )
+    }
+
+    // Fractured tooth zigzag line
+    if (state.isFractured) {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(width * 0.3f, height * 0.1f)
+            lineTo(width * 0.5f, height * 0.4f)
+            lineTo(width * 0.4f, height * 0.6f)
+            lineTo(width * 0.7f, height * 0.9f)
+        }
+        drawPath(
+            path = path,
+            color = inkColor,
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+    }
+
     // Clasp / Rest Markers for RPD
     if (state.isClaspTooth) {
         drawCircle(
-            color = Color(0xFFFBBF24),
+            color = borderColor,
             radius = width * 0.12f,
             center = Offset(width * 0.2f, height * 0.2f),
             style = Stroke(width = 2f)
@@ -280,7 +316,7 @@ private fun DrawScope.drawClinicalOverlays(
     }
     if (state.isRestTooth) {
         drawRect(
-            color = Color(0xFFFBBF24),
+            color = borderColor,
             topLeft = Offset(width * 0.35f, height * 0.2f),
             size = Size(width * 0.3f, height * 0.2f),
             style = Fill

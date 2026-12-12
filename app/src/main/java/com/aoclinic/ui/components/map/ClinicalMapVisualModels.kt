@@ -1,6 +1,5 @@
 package com.aoclinic.ui.components.map
 
-import androidx.compose.ui.graphics.Color
 import com.aoclinic.domain.*
 
 enum class ToothAnatomyType {
@@ -38,8 +37,6 @@ data class ToothVisualState(
     val status: VisualClinicalStatus = VisualClinicalStatus.EXISTING,
     val procedureCategory: DentalChartCategory? = null,
     val primaryProcedureType: ProcedureType? = null,
-    val fillColor: Color = Color.Transparent,
-    val borderColor: Color = Color(0xFF64748B),
     val borderStyle: BorderStyle = BorderStyle.SOLID,
     val badgeLabel: String? = null,
     val surfaces: List<String> = emptyList(), // "M", "O", "D", "B", "L"

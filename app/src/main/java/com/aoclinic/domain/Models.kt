@@ -58,6 +58,8 @@ enum class ProcedureType {
     @SerialName("OCCLUSAL_SPLINT") OCCLUSAL_SPLINT,
     @SerialName("SPACE_MAINTAINER") SPACE_MAINTAINER,
     @SerialName("BONE_GRAFT") BONE_GRAFT,
+    @SerialName("INTACT") INTACT,
+    @SerialName("FRACTURED") FRACTURED,
     @SerialName("GUM_GRAFT") GUM_GRAFT,
     @SerialName("DRUG_PRESCRIPTION") DRUG_PRESCRIPTION,
     @SerialName("IMPLANT_PLACEMENT") IMPLANT_PLACEMENT,
@@ -631,7 +633,7 @@ fun ProcedureType?.toChartCategory(): DentalChartCategory = when (this) {
     ProcedureType.OCCLUSAL_SPLINT, ProcedureType.TMJ_THERAPY -> DentalChartCategory.APPLIANCE
 
     ProcedureType.FOLLOW_UP, ProcedureType.PEDO_GEN, ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX,
-    ProcedureType.HOSPITAL_REFERRAL, ProcedureType.DRUG_PRESCRIPTION, null -> DentalChartCategory.GENERIC
+    ProcedureType.HOSPITAL_REFERRAL, ProcedureType.DRUG_PRESCRIPTION, ProcedureType.INTACT, ProcedureType.FRACTURED, null -> DentalChartCategory.GENERIC
 }
 
 @Serializable
