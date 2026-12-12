@@ -446,11 +446,11 @@ fun ProsthodonticWorkspaceModule(
                     WorkflowAccordionCard(stageNumber = 2, title = "Unit Mapping & Roles", badgeText = "${prosthDetails.units.size} Units", defaultExpanded = false) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             prosthDetails.units.forEachIndexed { index, unit ->
-                                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface)) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text("Tooth #${unit.toothNumber}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                            Text("Role: ${unit.role.label}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                            Text("Role: ${unit.role.label}", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary)
                                         }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             UnitRole.entries.forEach { role ->

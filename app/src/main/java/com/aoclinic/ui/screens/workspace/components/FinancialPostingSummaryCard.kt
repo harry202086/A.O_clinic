@@ -52,7 +52,7 @@ fun FinancialPostingSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.Payments, contentDescription = null, tint = LocalAppColors.current.primary)
                     Text(
                         text = "Financial Posting & Summary",
                         style = MaterialTheme.typography.titleMedium,
@@ -127,7 +127,7 @@ fun FinancialPostingSummaryCard(
                     text = "$${String.format(Locale.US, "%.2f", resolvedCost)}",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = LocalAppColors.current.primary
                 )
             }
 

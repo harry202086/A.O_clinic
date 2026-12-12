@@ -73,21 +73,21 @@ fun PatientFinanceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     color = LocalAppColors.current.surfaceAlt,
                     shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
                 ) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(L.total_debt, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                         Spacer(Modifier.height(8.dp))
-                        Text("${finance.debt.toInt()} ${L.currency}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if(finance.debt > 0) Color(0xFFEF4444) else Color(0xFF10B981))
+                        Text("${finance.debt.toInt()} ${L.currency}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if(finance.debt > 0) LocalAppColors.current.danger else LocalAppColors.current.success)
                         
                         if (finance.walletBalance > 0) {
                             Spacer(Modifier.height(8.dp))
                             Surface(
-                                color = Color(0xFF10B981).copy(alpha = 0.15f),
+                                color = LocalAppColors.current.success.copy(alpha = 0.15f),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.clickable { onOpenWallet(patientId) }
                             ) {
-                                Text("💳 ${L.wallet_balance}: ${finance.walletBalance.toInt()} ${L.currency}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color(0xFF10B981), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("💳 ${L.wallet_balance}: ${finance.walletBalance.toInt()} ${L.currency}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = LocalAppColors.current.success, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -98,8 +98,8 @@ fun PatientFinanceScreen(
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FinancialStatSmallInFinance(L.total_charged, "${finance.totalCharged.toInt()} ${L.currency}", LocalAppColors.current.text, Modifier.weight(1f))
-                    FinancialStatSmallInFinance(L.total_paid, "${finance.totalPaid.toInt()} ${L.currency}", Color(0xFF10B981), Modifier.weight(1f))
-                    FinancialStatSmallInFinance(L.total_discount, "${finance.totalDiscount.toInt()} ${L.currency}", Color(0xFF3B82F6), Modifier.weight(1f))
+                    FinancialStatSmallInFinance(L.total_paid, "${finance.totalPaid.toInt()} ${L.currency}", LocalAppColors.current.success, Modifier.weight(1f))
+                    FinancialStatSmallInFinance(L.total_discount, "${finance.totalDiscount.toInt()} ${L.currency}", LocalAppColors.current.primary, Modifier.weight(1f))
                 }
             }
 
@@ -110,7 +110,7 @@ fun PatientFinanceScreen(
                         onClick = { showAddPayment = true },
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -121,7 +121,7 @@ fun PatientFinanceScreen(
                         onClick = { onOpenWallet(patientId) },
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = LocalAppColors.current.text)
                         Spacer(Modifier.width(8.dp))
@@ -151,7 +151,7 @@ fun PatientFinanceScreen(
                         Column(horizontalAlignment = Alignment.End) {
                             Text("${item.calculatedCost.toInt()} ${L.currency}", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                             if (item.calculatedPaid > 0) {
-                                Text("${L.paid}: ${item.calculatedPaid.toInt()} ${L.currency}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF10B981))
+                                Text("${L.paid}: ${item.calculatedPaid.toInt()} ${L.currency}", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.success)
                             } else {
                                 Text(L.general_visit, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
                             }
@@ -169,7 +169,7 @@ fun FinancialStatSmallInFinance(label: String, value: String, color: Color, modi
         modifier = modifier,
         color = LocalAppColors.current.surfaceAlt,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
     ) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted, maxLines = 1)

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.theme.getProcedureColorForType
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +39,7 @@ fun WorkspaceHeaderBar(
     Surface(
         tonalElevation = 2.dp,
         shadowElevation = 4.dp,
-        color = MaterialTheme.colorScheme.surface
+        color = LocalAppColors.current.surface
     ) {
         Column(
             modifier = Modifier
@@ -66,7 +67,7 @@ fun WorkspaceHeaderBar(
                         Text(
                             text = "Visit: $visitDateStr",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LocalAppColors.current.textMuted
                         )
                     }
                 }
@@ -77,9 +78,9 @@ fun WorkspaceHeaderBar(
                 ) {
                     // Sync Status Badge
                     val (syncColor, syncLabel) = when (syncStatus) {
-                        "SYNCED" -> Color(0xFF10B981) to "SYNCED"
-                        "PENDING" -> Color(0xFFF59E0B) to "PENDING"
-                        else -> Color(0xFFEF4444) to "SYNC BLOCKED"
+                        "SYNCED" -> LocalAppColors.current.success to "SYNCED"
+                        "PENDING" -> LocalAppColors.current.warning to "PENDING"
+                        else -> LocalAppColors.current.danger to "SYNC BLOCKED"
                     }
                     Surface(
                         color = syncColor.copy(alpha = 0.15f),
@@ -108,10 +109,10 @@ fun WorkspaceHeaderBar(
                     // Record Status Badge
                     if (recordStatus != null) {
                         val statusColor = when (recordStatus) {
-                            RecordStatus.COMPLETED -> Color(0xFF10B981)
-                            RecordStatus.ACTIVE -> Color(0xFF3B82F6)
-                            RecordStatus.CANCELLED -> Color(0xFFEF4444)
-                            else -> Color(0xFF6B7280)
+                            RecordStatus.COMPLETED -> LocalAppColors.current.success
+                            RecordStatus.ACTIVE -> LocalAppColors.current.primary
+                            RecordStatus.CANCELLED -> LocalAppColors.current.danger
+                            else -> LocalAppColors.current.textMuted
                         }
                         Surface(
                             color = statusColor.copy(alpha = 0.15f),
@@ -139,7 +140,7 @@ fun WorkspaceHeaderBar(
             ) {
                 // Tooth / Units Badge
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = LocalAppColors.current.surfaceAlt,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
@@ -147,7 +148,7 @@ fun WorkspaceHeaderBar(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = LocalAppColors.current.text
                     )
                 }
 
@@ -168,14 +169,14 @@ fun WorkspaceHeaderBar(
                 // Treatment Case Badge
                 if (!caseId.isNullOrBlank()) {
                     Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        color = LocalAppColors.current.primary.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = "Case #${caseId.takeLast(6)}",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                            color = LocalAppColors.current.primary
                         )
                     }
                 }
