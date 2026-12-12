@@ -27,7 +27,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.ui.theme.*
+import com.aoclinic.LocalAppLanguage
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.ui.theme.v2.AppLanguage
+import com.aoclinic.ui.theme.v2.LocalThemeMode
+import com.aoclinic.ui.theme.v2.LocalThemeModeSetter
+import com.aoclinic.ui.theme.v2.ThemeMode
 import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.components.*
 import kotlinx.coroutines.launch
@@ -171,7 +176,51 @@ fun SettingsScreen(
             }
 
             item {
+                val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(LocalAppLanguage.current, context.resources.configuration.locales[0].language)
                 SettingsGroup(title = "PREFERENCES") {
+                    SettingsRow(
+                        icon = Icons.Rounded.BrightnessMedium,
+                        label = if (isArabic) "مظهر التطبيق" else "Theme Mode",
+                        trailing = {
+                            val themeMode = LocalThemeMode.current
+                            val setThemeMode = LocalThemeModeSetter.current
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box {
+                                Surface(
+                                    onClick = { showMenu = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Text(
+                                        text = when (themeMode) {
+                                            ThemeMode.DARK -> if (isArabic) "غامق" else "Dark"
+                                            ThemeMode.LIGHT -> if (isArabic) "فاتح" else "Light"
+                                            ThemeMode.SYSTEM -> if (isArabic) "حسب النظام" else "System"
+                                        },
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LocalAppColors.current.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (isArabic) "غامق" else "Dark") },
+                                        onClick = { setThemeMode(ThemeMode.DARK); showMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (isArabic) "فاتح" else "Light") },
+                                        onClick = { setThemeMode(ThemeMode.LIGHT); showMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (isArabic) "حسب النظام" else "System") },
+                                        onClick = { setThemeMode(ThemeMode.SYSTEM); showMenu = false }
+                                    )
+                                }
+                            }
+                        }
+                    )
                     SettingsRow(
                         icon = Icons.Rounded.Language,
                         label = "Language",

@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
@@ -36,8 +37,10 @@ fun MiniClinicalMap(
         (q1 + q2 + q4 + q3 + p1 + p2 + p4 + p3).distinct()
     }
 
-    val (toothVisualStates, _) = remember(representations, allTeeth) {
-        ClinicalMapVisualStateResolver.resolve(representations, allTeeth)
+    val isDark = LocalAppColors.current.background.luminance() < 0.5f
+
+    val (toothVisualStates, _) = remember(representations, allTeeth, isDark) {
+        ClinicalMapVisualStateResolver.resolve(representations, allTeeth, isDark)
     }
 
     val toothWidth = if (chartType == ChartType.MIXED) 13.dp else 15.dp

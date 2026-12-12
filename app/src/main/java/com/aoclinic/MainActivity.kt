@@ -42,6 +42,8 @@ import com.aoclinic.ui.theme.v2.DarkAoColors
 import com.aoclinic.ui.theme.v2.LightAoColors
 import com.aoclinic.ui.theme.v2.LocalAoColors
 import com.aoclinic.ui.theme.v2.ThemeMode
+import com.aoclinic.ui.theme.v2.LocalThemeMode
+import com.aoclinic.ui.theme.v2.LocalThemeModeSetter
 import com.aoclinic.ui.theme.v2.UiPrefs
 import com.aoclinic.ui.theme.v2.resolveIsArabic
 import androidx.compose.ui.unit.LayoutDirection
@@ -166,7 +168,19 @@ class MainActivity : FragmentActivity() {
                     uiPrefs.language = lang
                 }
             }
-            val isDark = true // TEMP: light off until screens stop hardcoding dark backgrounds
+            var themeMode by remember { mutableStateOf(uiPrefs.themeMode) }
+            val setThemeMode: (ThemeMode) -> Unit = remember {
+                { mode ->
+                    themeMode = mode
+                    uiPrefs.themeMode = mode
+                }
+            }
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
             val appColors = if (isDark) DarkAppColors else LightAppColors
             val aoColors = if (isDark) DarkAoColors else LightAoColors
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -207,7 +221,9 @@ class MainActivity : FragmentActivity() {
                     LocalAppColors provides appColors,
                     LocalAoColors provides aoColors,
                     LocalAppLanguage provides appLanguage,
-                    LocalLanguageSetter provides setAppLanguage
+                    LocalLanguageSetter provides setAppLanguage,
+                    LocalThemeMode provides themeMode,
+                    LocalThemeModeSetter provides setThemeMode
                 ) {
                     val logoutHandler = rememberLogoutHandler { scope.launch { auth.logout() } }
                     val lockEnabled by produceState<Boolean?>(initialValue = null) {

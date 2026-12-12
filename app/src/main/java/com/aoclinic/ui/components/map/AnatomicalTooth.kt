@@ -31,9 +31,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
 import com.aoclinic.R
 import com.aoclinic.domain.UnitRole
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -47,7 +49,7 @@ fun AnatomicalTooth(
     modifier: Modifier = Modifier
 ) {
     val isUpper = state.orientation == ToothOrientation.MAXILLARY_UPPER
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalAppColors.current.background.luminance() < 0.5f
     val ringColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827)
     val inkColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF0F172A)
 

@@ -2,6 +2,7 @@ package com.aoclinic.ui.theme.v2
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.staticCompositionLocalOf
 
 enum class AppLanguage {
     SYSTEM,
@@ -10,10 +11,13 @@ enum class AppLanguage {
 }
 
 enum class ThemeMode {
-    SYSTEM,
+    DARK,
     LIGHT,
-    DARK
+    SYSTEM
 }
+
+val LocalThemeMode = staticCompositionLocalOf { ThemeMode.DARK }
+val LocalThemeModeSetter = staticCompositionLocalOf<(ThemeMode) -> Unit> { {} }
 
 fun resolveIsArabic(lang: AppLanguage, deviceLanguage: String): Boolean {
     return when (lang) {
@@ -37,8 +41,8 @@ class UiPrefs(context: Context) {
 
     var themeMode: ThemeMode
         get() {
-            val name = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
-            return try { ThemeMode.valueOf(name) } catch (_: Exception) { ThemeMode.SYSTEM }
+            val name = prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name) ?: ThemeMode.DARK.name
+            return try { ThemeMode.valueOf(name) } catch (_: Exception) { ThemeMode.DARK }
         }
         set(value) {
             prefs.edit().putString(KEY_THEME_MODE, value.name).apply()
