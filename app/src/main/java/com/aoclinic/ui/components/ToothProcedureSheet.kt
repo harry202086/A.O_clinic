@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.CanonicalClinicalFindingEntity
+import com.aoclinic.data.db.CanonicalToothStateEntity
 import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
@@ -39,6 +40,7 @@ import java.util.*
 fun ToothProcedureSheet(
     toothNumber: Int,
     findings: List<CanonicalClinicalFindingEntity>,
+    canonicalToothStates: List<CanonicalToothStateEntity>,
     toothRecords: List<ToothRecordEntity>,
     catalog: List<ClinicDiagnosisCatalogEntity>,
     onDismiss: () -> Unit,
@@ -182,8 +184,11 @@ fun ToothProcedureSheet(
 
                 // b) FINDINGS (Read-Only)
                 item {
-                    SectionCard(title = "FINDINGS") {
-                        if (findings.isEmpty()) {
+                    val statesForTooth = remember(canonicalToothStates, toothNumber) {
+                        canonicalToothStates.filter { it.toothNumber == toothNumber }
+                    }
+                    SectionCard(title = "FINDINGS (${findings.size + statesForTooth.size})") {
+                        if (findings.isEmpty() && statesForTooth.isEmpty()) {
                             Text(
                                 text = if (isArabic) "لا توجد نتائج مسجلة" else "No active findings",
                                 fontSize = 13.sp,
@@ -226,6 +231,40 @@ fun ToothProcedureSheet(
                                         }
                                         Text(
                                             text = dateFormat.format(Date(finding.timestamp)),
+                                            fontSize = 10.sp,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                }
+                            }
+                            statesForTooth.forEach { state ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(LocalAppColors.current.warning, CircleShape)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = state.status.name.replace("_", " "),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = LocalAppColors.current.text
+                                            )
+                                        }
+                                        Text(
+                                            text = dateFormat.format(Date(state.updatedAt)),
                                             fontSize = 10.sp,
                                             color = LocalAppColors.current.textMuted
                                         )

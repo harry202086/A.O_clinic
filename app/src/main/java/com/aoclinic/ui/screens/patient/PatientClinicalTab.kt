@@ -451,6 +451,7 @@ fun ClinicalTab(
         ToothProcedureSheet(
             toothNumber = toothNum,
             findings = findings,
+            canonicalToothStates = uiState.canonicalToothStates,
             toothRecords = recordsForTooth,
             catalog = catalogItems,
             onDismiss = { procedureSheetTooth = null },
