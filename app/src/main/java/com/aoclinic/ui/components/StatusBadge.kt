@@ -13,23 +13,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 enum class BadgeStyle { PRESENT, INSIDE, UPCOMING, DONE, DEBT, VIP, IN_PROGRESS, COMPLETED, PLANNED, CANCELLED, WARNING }
 
 @Composable
 fun StatusBadge(style: BadgeStyle, label: String? = null) {
     val (bgColor, textColor, borderColor) = when (style) {
-        BadgeStyle.PRESENT -> Triple(GreenDim, Green, GreenBorder)
-        BadgeStyle.INSIDE -> Triple(CyanDim, Cyan, CyanBorder)
-        BadgeStyle.UPCOMING -> Triple(GoldDim, Gold, Gold.copy(alpha = 0.18f))
-        BadgeStyle.DONE -> Triple(GreenDim, Green, Color.Transparent)
-        BadgeStyle.DEBT -> Triple(RedDim, Red, Red.copy(alpha = 0.18f))
-        BadgeStyle.VIP -> Triple(CyanDim, Cyan, Color.Transparent)
-        BadgeStyle.IN_PROGRESS -> Triple(CyanDim, Cyan, Color.Transparent)
-        BadgeStyle.COMPLETED -> Triple(GreenDim, Green, Color.Transparent)
-        BadgeStyle.PLANNED -> Triple(Layer2, TextSecondary, Color.Transparent)
-        BadgeStyle.CANCELLED -> Triple(Layer2, TextSecondary, Color.Transparent)
-        BadgeStyle.WARNING -> Triple(GoldDim, Gold, Gold.copy(alpha = 0.18f))
+        BadgeStyle.PRESENT -> Triple(LocalAppColors.current.success.copy(alpha = 0.12f), LocalAppColors.current.success, LocalAppColors.current.success.copy(alpha = 0.2f))
+        BadgeStyle.INSIDE -> Triple(LocalAppColors.current.primary.copy(alpha = 0.08f), LocalAppColors.current.primary, LocalAppColors.current.primary.copy(alpha = 0.18f))
+        BadgeStyle.UPCOMING -> Triple(LocalAppColors.current.warning.copy(alpha = 0.08f), LocalAppColors.current.warning, LocalAppColors.current.warning.copy(alpha = 0.18f))
+        BadgeStyle.DONE -> Triple(LocalAppColors.current.success.copy(alpha = 0.12f), LocalAppColors.current.success, Color.Transparent)
+        BadgeStyle.DEBT -> Triple(LocalAppColors.current.danger.copy(alpha = 0.08f), LocalAppColors.current.danger, LocalAppColors.current.danger.copy(alpha = 0.18f))
+        BadgeStyle.VIP -> Triple(LocalAppColors.current.primary.copy(alpha = 0.08f), LocalAppColors.current.primary, Color.Transparent)
+        BadgeStyle.IN_PROGRESS -> Triple(LocalAppColors.current.primary.copy(alpha = 0.08f), LocalAppColors.current.primary, Color.Transparent)
+        BadgeStyle.COMPLETED -> Triple(LocalAppColors.current.success.copy(alpha = 0.12f), LocalAppColors.current.success, Color.Transparent)
+        BadgeStyle.PLANNED -> Triple(LocalAppColors.current.surfaceAlt, LocalAppColors.current.textMuted, Color.Transparent)
+        BadgeStyle.CANCELLED -> Triple(LocalAppColors.current.surfaceAlt, LocalAppColors.current.textMuted, Color.Transparent)
+        BadgeStyle.WARNING -> Triple(LocalAppColors.current.warning.copy(alpha = 0.08f), LocalAppColors.current.warning, LocalAppColors.current.warning.copy(alpha = 0.18f))
     }
 
     val defaultText = when (style) {

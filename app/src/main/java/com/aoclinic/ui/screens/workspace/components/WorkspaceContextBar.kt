@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.ui.screens.workspace.ProcedureEncounterConflictState
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun WorkspaceContextBar(
@@ -39,7 +40,7 @@ fun WorkspaceContextBar(
         // Validation Error Banner
         if (!validationError.isNullOrBlank()) {
             Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
+                color = LocalAppColors.current.danger.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -53,15 +54,15 @@ fun WorkspaceContextBar(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = LocalAppColors.current.danger)
                         Text(
                             text = validationError,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = LocalAppColors.current.danger
                         )
                     }
                     TextButton(onClick = onClearError) {
-                        Text("Dismiss", color = MaterialTheme.colorScheme.error)
+                        Text("Dismiss", color = LocalAppColors.current.danger)
                     }
                 }
             }
@@ -70,7 +71,7 @@ fun WorkspaceContextBar(
         // P2-02 Encounter Conflict Resolution Banner
         if (encounterConflict != null) {
             Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
+                color = LocalAppColors.current.primary.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -79,12 +80,12 @@ fun WorkspaceContextBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Event, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        Icon(Icons.Rounded.Event, contentDescription = null, tint = LocalAppColors.current.primary)
                         Text(
                             text = "Multiple ARRIVED appointments exist for this patient. Please select the appointment for this procedure:",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                            color = LocalAppColors.current.primary
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -94,7 +95,7 @@ fun WorkspaceContextBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                         ) {
                             Text("Appointment ID: #${appt.id.takeLast(6)} (${appt.contactStatus})")
                         }
@@ -106,7 +107,7 @@ fun WorkspaceContextBar(
         // Read-Only Capability Warning Banner
         if (!canEdit) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = LocalAppColors.current.surfaceAlt,
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -115,11 +116,11 @@ fun WorkspaceContextBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = LocalAppColors.current.textMuted)
                     Text(
                         text = "Read-Only View: User lacks Capability.PROCEDURE_EDIT.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -128,7 +129,7 @@ fun WorkspaceContextBar(
         // Cost Lock Banner
         if (isCostLocked) {
             Surface(
-                color = Color(0xFFFEF3C7), // Light amber tint
+                color = LocalAppColors.current.warning.copy(alpha = 0.08f), // Light amber tint
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -137,12 +138,12 @@ fun WorkspaceContextBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFD97706))
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = LocalAppColors.current.warning)
                     Text(
                         text = "Procedure cost is financially posted ($${String.format("%.2f", resolvedCost)}) and locked. Cost adjustments must be performed via Financial Adjustments.",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF92400E)
+                        color = LocalAppColors.current.warning
                     )
                 }
             }
@@ -151,7 +152,7 @@ fun WorkspaceContextBar(
         // Next Appointment Prompt
         if (showNextAppointmentPrompt) {
             Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = LocalAppColors.current.primary.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -165,11 +166,11 @@ fun WorkspaceContextBar(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = LocalAppColors.current.primary)
                         Text(
                             text = "Procedure Completed! Would you like to schedule a follow-up appointment?",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = LocalAppColors.current.primary
                         )
                     }
                     TextButton(onClick = onDismissNextAppointment) {
@@ -180,3 +181,4 @@ fun WorkspaceContextBar(
         }
     }
 }
+
