@@ -23,6 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,6 +52,7 @@ fun AnatomicalTooth(
     onLongClick: (() -> Unit)? = null,
     width: Dp = 19.dp,
     height: Dp = 34.dp,
+    rotationZ: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val isUpper = state.orientation == ToothOrientation.MAXILLARY_UPPER
@@ -75,6 +81,7 @@ fun AnatomicalTooth(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .graphicsLayer(rotationZ = rotationZ)
             .then(
                 if (isSelected) {
                     Modifier
@@ -93,7 +100,7 @@ fun AnatomicalTooth(
                 text = (state.toothNumber % 10).toString(),
                 fontSize = 9.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isSelected) ringColor else LocalAppColors.current.text,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
             Spacer(Modifier.height(2.dp))
@@ -207,7 +214,7 @@ fun AnatomicalTooth(
                 text = (state.toothNumber % 10).toString(),
                 fontSize = 9.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isSelected) ringColor else LocalAppColors.current.text,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
         }
@@ -323,5 +330,57 @@ private fun DrawScope.drawClinicalOverlays(
             size = Size(width * 0.3f, height * 0.2f),
             style = Fill
         )
+    }
+}
+
+@Composable
+fun DentalArchLayout(
+    modifier: Modifier = Modifier,
+    toothCount: Int,
+    toothWidth: Dp,
+    toothHeight: Dp,
+    isUpper: Boolean,
+    content: @Composable (Int, Float) -> Unit
+) {
+    Layout(
+        content = {
+            for (i in 0 until toothCount) {
+                val fraction = if (toothCount > 1) i.toFloat() / (toothCount - 1) else 0.5f
+                val rotation = ((fraction - 0.5f) * 80f).coerceIn(-40f, 40f)
+                content(i, rotation)
+            }
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val toothPxW = toothWidth.roundToPx()
+        val toothPxH = toothHeight.roundToPx()
+        
+        val desiredHeight = (toothPxH + 36.dp.roundToPx()).coerceAtLeast(constraints.minHeight)
+        val height = constraints.minHeight.coerceAtLeast(desiredHeight).coerceAtMost(constraints.maxHeight)
+
+        val placeables = measurables.map { measurable ->
+            measurable.measure(Constraints.fixed(toothPxW, toothPxH))
+        }
+
+        val n = placeables.size
+        val cx = width / 2f
+        val cy = if (isUpper) height.toFloat() - 10f else 10f
+        val rx = (width / 2f) - (toothPxW / 2f) - 6f
+        val ry = (height - toothPxH - 16f).coerceAtLeast(18.dp.roundToPx().toFloat())
+
+        layout(width, height) {
+            placeables.forEachIndexed { i, placeable ->
+                val fraction = if (n > 1) i.toFloat() / (n - 1) else 0.5f
+                val theta = Math.PI * (1.0 - fraction)
+                val x = cx + rx * cos(theta).toFloat() - (toothPxW / 2f)
+                val y = if (isUpper) {
+                    cy - ry * sin(theta).toFloat() - (toothPxH / 2f)
+                } else {
+                    cy + ry * sin(theta).toFloat() - (toothPxH / 2f)
+                }
+                placeable.placeRelative(x.roundToInt(), y.roundToInt())
+            }
+        }
     }
 }
