@@ -2,6 +2,7 @@ import java.util.Properties
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     alias(libs.plugins.android.application)
@@ -186,6 +187,10 @@ android {
             }
         }
     }
+}
+
+tasks.withType<Test> {
+    jvmArgs("-XX:+EnableDynamicAgentLoading", "-Djdk.attach.allowAttachSelf=true")
 }
 
 ksp {
