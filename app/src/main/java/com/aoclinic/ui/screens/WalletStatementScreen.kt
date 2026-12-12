@@ -66,8 +66,8 @@ fun WalletStatementScreen(
                         .fillMaxWidth()
                         .padding(16.dp),
                     shape = RoundedCornerShape(24.dp),
-                    color = GreenDim,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, GreenBorder)
+                    color = LocalAppColors.current.success.copy(alpha = 0.12f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.success.copy(alpha = 0.2f))
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),

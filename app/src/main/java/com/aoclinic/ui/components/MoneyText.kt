@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import com.aoclinic.domain.MoneyFormat
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.util.Locale
 
 @Composable
@@ -25,7 +26,7 @@ fun MoneyText(
     val sign = if (showSign && amount > 0) "+" else if (amount < 0) "-" else ""
     
     val textColor = if (colorBySign) {
-        if (amount >= 0) Green else Red
+        if (amount >= 0) LocalAppColors.current.success else LocalAppColors.current.danger
     } else {
         style.color
     }

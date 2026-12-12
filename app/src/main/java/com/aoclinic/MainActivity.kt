@@ -332,7 +332,7 @@ class MainActivity : FragmentActivity() {
                                     val isConverted = cleanRoute in convertedRoutes
 
                                     val appColors = LocalAppColors.current
-                                    val barColor = if (isConverted) appColors.background else Ink
+                                    val barColor = if (isConverted) appColors.background else LocalAppColors.current.background
                                     val navBarColor = if (showBottomBar) appColors.surface else barColor
 
                                     val view = LocalView.current
@@ -367,7 +367,7 @@ class MainActivity : FragmentActivity() {
 
                                     Scaffold(
                                         modifier = Modifier.fillMaxSize(),
-                                        containerColor = if (isConverted) appColors.background else Ink,
+                                        containerColor = if (isConverted) appColors.background else LocalAppColors.current.background,
                                         contentWindowInsets = WindowInsets.systemBars,
                                         bottomBar = {
                                             if (showBottomBar) {

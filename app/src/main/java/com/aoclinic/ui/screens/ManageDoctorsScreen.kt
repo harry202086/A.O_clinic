@@ -77,7 +77,7 @@ fun ManageDoctorsScreen(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
                 contentColor = LocalAppColors.current.primary,
-                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outline) },
+                divider = { HorizontalDivider(color = LocalAppColors.current.outline) },
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
@@ -232,7 +232,7 @@ fun ManageDoctorsScreen(
                     Surface(
                         color = LocalAppColors.current.surfaceAlt,
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -328,14 +328,14 @@ fun StaffCard(staff: UserProfile, canManage: Boolean, onUnlink: () -> Unit) {
                 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
-                        color = PurpleDim,
+                        color = LocalAppColors.current.primary.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
                             text = staff.role.name,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Purple,
+                            color = LocalAppColors.current.primary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp
                         )

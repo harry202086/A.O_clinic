@@ -395,7 +395,7 @@ private fun ConflictDetailDialog(
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f),
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface
+            color = LocalAppColors.current.surface
         ) {
             Column(
                 modifier = Modifier

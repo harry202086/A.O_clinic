@@ -87,7 +87,7 @@ fun ArchivedPatientsScreen(
                     Text(
                         text = "No archived patients",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             } else {
@@ -161,7 +161,7 @@ fun ArchivedPatientCard(
                 Text(
                     text = "Archived: $archivedDate",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LocalAppColors.current.textMuted
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))

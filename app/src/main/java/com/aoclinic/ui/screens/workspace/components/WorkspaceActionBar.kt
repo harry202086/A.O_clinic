@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun WorkspaceActionBar(
@@ -37,7 +38,7 @@ fun WorkspaceActionBar(
     Surface(
         tonalElevation = 8.dp,
         shadowElevation = 8.dp,
-        color = MaterialTheme.colorScheme.surface
+        color = LocalAppColors.current.surface
     ) {
         Column(
             modifier = Modifier
@@ -48,14 +49,14 @@ fun WorkspaceActionBar(
             // COMPLETED Cancellation Block Info Message (only when COMPLETED and !canCancelCompleted)
             if (recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = LocalAppColors.current.surfaceAlt,
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
                         text = "Completed clinical procedures cannot be cancelled directly. To make financial adjustments, use the Patient Financial Ledger.",
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalAppColors.current.textMuted
                     )
                 }
             }
@@ -72,7 +73,7 @@ fun WorkspaceActionBar(
                         enabled = !isLoading && canCreate,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -88,10 +89,10 @@ fun WorkspaceActionBar(
                         enabled = !isLoading && (canCreate || canEdit),
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                     ) {
                         if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = LocalAppColors.current.onPrimary)
                         } else {
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(2.dp))
@@ -123,7 +124,7 @@ fun WorkspaceActionBar(
                     onClick = { showCancelDialog = true },
                     enabled = !isLoading && canDelete,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger)
                 ) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -167,7 +168,7 @@ fun WorkspaceActionBar(
                         noteText = ""
                     },
                     enabled = recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger)
                 ) {
                     Text("Confirm Cancellation")
                 }

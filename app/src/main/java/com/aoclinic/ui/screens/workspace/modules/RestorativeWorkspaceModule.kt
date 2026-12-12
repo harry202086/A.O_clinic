@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.*
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -215,7 +216,7 @@ fun RestorativeWorkspaceModule(
                     badgeText = procedureType.name,
                     defaultExpanded = true
                 ) {
-                    Text(text = "Indirect restoration for ${procedureType.name} on Tooth #$toothNumber. Ensure lab order is linked.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "Indirect restoration for ${procedureType.name} on Tooth #$toothNumber. Ensure lab order is linked.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
 
                 WorkflowAccordionCard(
@@ -277,7 +278,7 @@ fun RestorativeWorkspaceModule(
                     if (selectedOrder != null) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
@@ -291,9 +292,9 @@ fun RestorativeWorkspaceModule(
                                     Text("Lab Order: ${selectedOrder.workType}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Surface(
                                         color = when (selectedOrder.status) {
-                                            "ACCEPTED" -> MaterialTheme.colorScheme.primaryContainer
-                                            "RECEIVED" -> MaterialTheme.colorScheme.secondaryContainer
-                                            else -> MaterialTheme.colorScheme.errorContainer
+                                            "ACCEPTED" -> LocalAppColors.current.primary.copy(alpha = 0.08f)
+                                            "RECEIVED" -> LocalAppColors.current.surfaceAlt
+                                            else -> LocalAppColors.current.danger.copy(alpha = 0.08f)
                                         },
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
@@ -356,7 +357,7 @@ fun RestorativeWorkspaceModule(
                         Text(
                             text = "No lab order linked to this procedure yet.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LocalAppColors.current.textMuted
                         )
                     }
 

@@ -68,7 +68,7 @@ fun ClinicOnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(
@@ -109,7 +109,7 @@ fun ClinicOnboardingScreen(
                         onClick = { vm.setStep(OnboardingStep.JOIN_INPUT) },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Text(if (isArabic) "الانضمام إلى عيادة موجودة" else "Join Existing Clinic", color = LocalAppColors.current.text)
                     }
@@ -120,7 +120,7 @@ fun ClinicOnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(
@@ -176,7 +176,7 @@ fun ClinicOnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +192,7 @@ fun ClinicOnboardingScreen(
                             Surface(
                                 color = LocalAppColors.current.surfaceAlt,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                border = BorderStroke(1.dp, LocalAppColors.current.outline),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -209,10 +209,10 @@ fun ClinicOnboardingScreen(
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Column {
                                             Text(if (isArabic) "الدور المخصص" else "Assigned Role", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
-                                            Surface(color = PurpleDim, shape = RoundedCornerShape(4.dp)) {
+                                            Surface(color = LocalAppColors.current.primary.copy(alpha = 0.08f), shape = RoundedCornerShape(4.dp)) {
                                                 Text(
                                                     text = preview?.role?.name ?: "-",
-                                                    color = Purple,
+                                                    color = LocalAppColors.current.primary,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.sp,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

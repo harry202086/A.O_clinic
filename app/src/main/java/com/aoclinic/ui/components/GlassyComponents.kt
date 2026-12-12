@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.theme.GlassBorder
 import com.aoclinic.ui.theme.GlassWhite
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun GlassyContainer(
@@ -25,12 +26,12 @@ fun GlassyContainer(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius.dp))
-            .background(GlassWhite)
+            .background(LocalAppColors.current.surfaceAlt)
             .border(
                 width = 0.5.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        GlassBorder,
+                        LocalAppColors.current.outline,
                         Color.Transparent
                     )
                 ),

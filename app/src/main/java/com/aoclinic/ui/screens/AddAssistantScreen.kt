@@ -150,7 +150,7 @@ fun AddAssistantScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = LocalAppColors.current.surfaceAlt,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, LocalAppColors.current.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -195,7 +195,7 @@ fun AddAssistantScreen(
                 Modifier
                     .fillMaxWidth()
                     .background(LocalAppColors.current.surfaceAlt, RoundedCornerShape(16.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .border(1.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp))
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {

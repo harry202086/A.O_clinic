@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun PeriodontalWorkspaceModule(
@@ -85,7 +86,7 @@ fun PeriodontalWorkspaceModule(
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -133,7 +134,7 @@ fun PeriodontalWorkspaceModule(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Clinical Attachment Loss (CAL): $cal mm", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("Clinical Attachment Loss (CAL): $cal mm", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
                             }
 
                             HorizontalDivider()

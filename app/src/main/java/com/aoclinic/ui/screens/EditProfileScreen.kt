@@ -139,7 +139,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
                     color = LocalAppColors.current.surfaceAlt.copy(0.4f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +158,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                                 focusedTextColor = LocalAppColors.current.text,
                                 unfocusedTextColor = LocalAppColors.current.text,
                                 focusedBorderColor = LocalAppColors.current.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                unfocusedBorderColor = LocalAppColors.current.outline,
                                 focusedLabelColor = LocalAppColors.current.primary,
                                 unfocusedLabelColor = LocalAppColors.current.textMuted
                             )
@@ -175,7 +175,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                                     focusedTextColor = LocalAppColors.current.text,
                                     unfocusedTextColor = LocalAppColors.current.text,
                                     focusedBorderColor = LocalAppColors.current.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                    unfocusedBorderColor = LocalAppColors.current.outline,
                                     focusedLabelColor = LocalAppColors.current.primary,
                                     unfocusedLabelColor = LocalAppColors.current.textMuted
                                 )
@@ -212,7 +212,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
                     color = LocalAppColors.current.surfaceAlt.copy(0.4f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,7 +232,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                                 focusedTextColor = LocalAppColors.current.text,
                                 unfocusedTextColor = LocalAppColors.current.text,
                                 focusedBorderColor = LocalAppColors.current.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                unfocusedBorderColor = LocalAppColors.current.outline,
                                 focusedLabelColor = LocalAppColors.current.primary,
                                 unfocusedLabelColor = LocalAppColors.current.textMuted
                             )
@@ -249,7 +249,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                                 focusedTextColor = LocalAppColors.current.text,
                                 unfocusedTextColor = LocalAppColors.current.text,
                                 focusedBorderColor = LocalAppColors.current.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                unfocusedBorderColor = LocalAppColors.current.outline,
                                 focusedLabelColor = LocalAppColors.current.primary,
                                 unfocusedLabelColor = LocalAppColors.current.textMuted
                             )

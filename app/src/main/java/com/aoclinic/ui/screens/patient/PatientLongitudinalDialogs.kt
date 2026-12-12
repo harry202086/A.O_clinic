@@ -15,6 +15,7 @@ import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit) {
@@ -34,7 +35,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                 AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
                 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         types.forEach { t ->
                             FilterChip(
@@ -47,7 +48,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -90,7 +91,7 @@ fun EditAllergyDialog(
                 AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         types.forEach { t ->
                             FilterChip(
@@ -103,7 +104,7 @@ fun EditAllergyDialog(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -164,7 +165,7 @@ fun AddConditionDialog(isSubmitting: Boolean = false, onDismiss: () -> Unit, onC
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Clinical Notes", readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -205,7 +206,7 @@ fun EditConditionDialog(
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Clinical Notes", readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(

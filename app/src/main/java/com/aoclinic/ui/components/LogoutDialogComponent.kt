@@ -51,7 +51,7 @@ fun rememberLogoutHandler(
                         onLogout()
                     }
                 ) {
-                    AOClinicText("Sign out anyway / تسجيل الخروج على أي حال", color = Red, fontWeight = FontWeight.Bold)
+                    AOClinicText("Sign out anyway / تسجيل الخروج على أي حال", color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

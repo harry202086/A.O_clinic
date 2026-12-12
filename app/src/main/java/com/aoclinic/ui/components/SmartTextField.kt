@@ -58,7 +58,7 @@ fun SmartTextField(
                 focusedTextColor = LocalAppColors.current.text,
                 unfocusedTextColor = LocalAppColors.current.text,
                 disabledTextColor = LocalAppColors.current.textMuted,
-                cursorColor = PrimaryBlue,
+                cursorColor = LocalAppColors.current.primary,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent
