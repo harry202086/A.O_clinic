@@ -75,8 +75,13 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideAuthManager(auth: FirebaseAuth, db: FirebaseFirestore, sessionManager: SessionManager): AuthManager =
-        AuthManager(auth, db, sessionManager)
+    fun provideAuthManager(
+        auth: FirebaseAuth,
+        db: FirebaseFirestore,
+        sessionManager: SessionManager,
+        priceListRepository: com.aoclinic.data.repo.PriceListRepository
+    ): AuthManager =
+        AuthManager(auth, db, sessionManager, priceListRepository = priceListRepository)
 
     @Provides
     @Singleton

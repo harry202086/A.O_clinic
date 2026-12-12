@@ -79,7 +79,8 @@ class AuthManager(
     private val auth: FirebaseAuth,
     private val db: FirebaseFirestore,
     val sessionManager: SessionManager? = null,
-    private val accessPolicy: AccessPolicy = DefaultAccessPolicy()
+    private val accessPolicy: AccessPolicy = DefaultAccessPolicy(),
+    private val priceListRepository: com.aoclinic.data.repo.PriceListRepository? = null
 ) {
     private val scope = CoroutineScope(Dispatchers.IO)
     private var profileListener: ListenerRegistration? = null
@@ -150,8 +151,16 @@ class AuthManager(
             sessionManager?.session?.collect { session ->
                 if (session.sessionState == SessionState.SESSION_READY && session.activeClinicId.isNotBlank()) {
                     if (lastReadyClinicId != session.activeClinicId) {
-                        lastReadyClinicId = session.activeClinicId
+                        val cId = session.activeClinicId
+                        lastReadyClinicId = cId
                         ensureMemberProfile()
+                        scope.launch {
+                            try {
+                                priceListRepository?.seedDiagnoses(cId)
+                            } catch (e: Exception) {
+                                Log.e("AuthManager", "Failed to seed diagnoses for clinic $cId: ${e.message}", e)
+                            }
+                        }
                     }
                 } else if (session.sessionState != SessionState.SESSION_READY) {
                     lastReadyClinicId = null

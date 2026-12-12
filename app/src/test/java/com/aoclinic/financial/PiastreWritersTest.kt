@@ -20,7 +20,7 @@ class PiastreWritersTest {
         val lazySyncManager = object : dagger.Lazy<SyncManager> {
             override fun get(): SyncManager = syncManager
         }
-        val repo = PriceListRepositoryImpl(dao, pendingPushDao, lazySyncManager)
+        val repo = PriceListRepositoryImpl(dao, mockk(relaxed = true), pendingPushDao, lazySyncManager)
 
         val slot = slot<PriceListEntity>()
         coEvery { dao.upsert(capture(slot)) } just runs

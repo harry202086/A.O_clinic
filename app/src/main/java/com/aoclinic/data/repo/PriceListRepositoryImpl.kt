@@ -16,9 +16,9 @@ import javax.inject.Singleton
 @Singleton
 class PriceListRepositoryImpl @Inject constructor(
     private val dao: PriceListDao,
+    private val catalogDao: ClinicDiagnosisCatalogDao,
     private val pendingPushDao: PendingPushDao,
-    private val syncManagerLazy: dagger.Lazy<com.aoclinic.system.SyncManager>,
-    private val catalogDao: ClinicDiagnosisCatalogDao? = null
+    private val syncManagerLazy: dagger.Lazy<com.aoclinic.system.SyncManager>
 ) : PriceListRepository {
 
     private val syncManager: com.aoclinic.system.SyncManager get() = syncManagerLazy.get()
@@ -96,7 +96,7 @@ class PriceListRepositoryImpl @Inject constructor(
     override suspend fun seedDiagnoses(clinicId: String) {
         if (clinicId.isBlank()) return
         try {
-            catalogDao?.insertCatalog(seedDiagnosesForClinic(clinicId))
+            catalogDao.insertCatalog(seedDiagnosesForClinic(clinicId))
         } catch (e: Exception) {
             Log.e("PriceListRepositoryImpl", "Failed to seed diagnoses for clinic $clinicId: ${e.message}", e)
         }
