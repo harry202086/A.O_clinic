@@ -7,7 +7,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.graphics.Color
 import com.aoclinic.ui.components.v2.SystemBarIcons
 
 object AoTheme {
@@ -53,7 +52,7 @@ fun AOClinicTheme(
             onSurface = DarkAoColors.ink,
             onSurfaceVariant = DarkAoColors.muted,
             outline = DarkAoColors.outline,
-            error = Color(0xFFEF4444)
+            error = DarkAoColors.danger
         )
     } else {
         lightColorScheme(
@@ -73,7 +72,7 @@ fun AOClinicTheme(
             onSurface = LightAoColors.ink,
             onSurfaceVariant = LightAoColors.muted,
             outline = LightAoColors.outline,
-            error = Color(0xFFDC2626)
+            error = LightAoColors.danger
         )
     }
 

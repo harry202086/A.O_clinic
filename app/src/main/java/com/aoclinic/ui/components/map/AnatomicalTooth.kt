@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -85,15 +86,14 @@ fun AnatomicalTooth(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 0.dp)
     ) {
         // Upper Tooth: Tooth Number at Top
         if (isUpper) {
             Text(
                 text = (state.toothNumber % 10).toString(),
-                fontSize = 8.sp,
+                fontSize = 9.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else LocalAppColors.current.textMuted,
+                color = if (isSelected) ringColor else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
             Spacer(Modifier.height(2.dp))
@@ -205,9 +205,9 @@ fun AnatomicalTooth(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = (state.toothNumber % 10).toString(),
-                fontSize = 8.sp,
+                fontSize = 9.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else LocalAppColors.current.textMuted,
+                color = if (isSelected) ringColor else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
         }

@@ -33,7 +33,7 @@ private val DarkColorScheme = darkColorScheme(
     onBackground       = TextPrimary,
     onSurface          = TextPrimary,
     onSurfaceVariant   = TextSecondary,
-    error              = Red,
+    error              = Color(0xFFFF8A80),
     outline            = Edge,
     outlineVariant     = Edge2,
 )
@@ -59,7 +59,7 @@ private val LightColorScheme = lightColorScheme(
     onBackground       = Color(0xFF10302C),
     onSurface          = Color(0xFF10302C),
     onSurfaceVariant   = Color(0xFF5F7774),
-    error              = Red,
+    error              = Color(0xFFB42318),
     outline            = EdgeOnLight,
     outlineVariant     = Edge2OnLight,
 )
