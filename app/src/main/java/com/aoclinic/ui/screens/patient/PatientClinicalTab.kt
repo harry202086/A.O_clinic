@@ -455,8 +455,9 @@ fun ClinicalTab(
             toothRecords = recordsForTooth,
             catalog = catalogItems,
             onDismiss = { procedureSheetTooth = null },
-            onPickProcedure = { type ->
+            onPickProcedure = { type, complaint ->
                 procedureSheetTooth = null
+                complaintText = complaint
                 onOpenProcedureInternal(toothNum, type)
             },
             onSaveDiagnosis = { tNum, diagName, proc ->

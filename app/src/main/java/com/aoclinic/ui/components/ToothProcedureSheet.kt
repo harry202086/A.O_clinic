@@ -44,7 +44,7 @@ fun ToothProcedureSheet(
     toothRecords: List<ToothRecordEntity>,
     catalog: List<ClinicDiagnosisCatalogEntity>,
     onDismiss: () -> Unit,
-    onPickProcedure: (ProcedureType) -> Unit,
+    onPickProcedure: (ProcedureType, String) -> Unit,
     onSaveDiagnosis: (toothNumber: Int, diagnosisName: String, procedure: ProcedureType) -> Unit,
     onAddDiagnosisToCatalog: (name: String) -> Unit,
     suggestedProcedureProvider: suspend (diagnosisName: String) -> ProcedureType?,
@@ -56,6 +56,7 @@ fun ToothProcedureSheet(
     onChartMissing: (Int) -> Unit
 ) {
     var selectedDiagnosisName by remember { mutableStateOf<String?>(null) }
+    var complaint by remember { mutableStateOf("") }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
     var suggestedProcMap by remember { mutableStateOf<Map<String, ProcedureType?>>(emptyMap()) }
     var procSearchQuery by remember { mutableStateOf("") }
@@ -98,7 +99,7 @@ fun ToothProcedureSheet(
         if (!diag.isNullOrBlank()) {
             onSaveDiagnosis(toothNumber, diag, type)
         }
-        onPickProcedure(type)
+        onPickProcedure(type, complaint)
     }
 
     ModalBottomSheet(
@@ -638,6 +639,18 @@ fun ToothProcedureSheet(
                                 color = LocalAppColors.current.textMuted
                             )
                         }
+                    }
+                }
+
+                item {
+                    SectionCard("CHIEF COMPLAINT") {
+                        OutlinedTextField(
+                            value = complaint,
+                            onValueChange = { complaint = it },
+                            label = { Text(if (isArabic) "الشكوى الرئيسية (اختياري)" else "Chief complaint (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2
+                        )
                     }
                 }
             }
