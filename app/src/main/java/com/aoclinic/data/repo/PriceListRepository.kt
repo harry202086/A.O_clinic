@@ -15,4 +15,5 @@ interface PriceListRepository {
     suspend fun deletePriceLocallyOnly(id: String)
     suspend fun getDefaultPrice(clinicId: String, type: ProcedureType, variant: String = "DEFAULT"): Double
     suspend fun seedDefaultPrices(clinicId: String)
+    suspend fun seedDiagnoses(clinicId: String)
 }

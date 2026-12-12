@@ -55,6 +55,9 @@ interface ClinicDiagnosisCatalogDao {
     @Query("SELECT * FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId ORDER BY usageCount DESC, name ASC")
     suspend fun getCatalogOnce(clinicId: String): List<ClinicDiagnosisCatalogEntity>
 
+    @Query("SELECT COUNT(*) FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId")
+    suspend fun countForClinic(clinicId: String): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCatalog(items: List<ClinicDiagnosisCatalogEntity>)
 

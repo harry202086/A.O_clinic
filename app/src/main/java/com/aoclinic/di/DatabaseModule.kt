@@ -169,4 +169,13 @@ object DatabaseModule {
 
     @Provides
     fun provideSyncConflictDao(db: AppDatabase): SyncConflictDao = db.syncConflictDao()
+
+    @Provides
+    fun provideClinicDiagnosisCatalogDao(db: AppDatabase): ClinicDiagnosisCatalogDao = db.clinicDiagnosisCatalogDao()
+
+    @Provides
+    fun provideToothDiagnosisDao(db: AppDatabase): ToothDiagnosisDao = db.toothDiagnosisDao()
+
+    @Provides
+    fun provideDiagnosisProcedureLinkDao(db: AppDatabase): DiagnosisProcedureLinkDao = db.diagnosisProcedureLinkDao()
 }

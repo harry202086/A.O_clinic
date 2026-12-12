@@ -1,9 +1,12 @@
 package com.aoclinic.data.repo
 
+import android.util.Log
+import com.aoclinic.data.db.ClinicDiagnosisCatalogDao
 import com.aoclinic.data.db.PendingPushDao
 import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.data.db.PriceListDao
 import com.aoclinic.data.db.PriceListEntity
+import com.aoclinic.data.db.seedDiagnosesForClinic
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.Piastres
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +17,8 @@ import javax.inject.Singleton
 class PriceListRepositoryImpl @Inject constructor(
     private val dao: PriceListDao,
     private val pendingPushDao: PendingPushDao,
-    private val syncManagerLazy: dagger.Lazy<com.aoclinic.system.SyncManager>
+    private val syncManagerLazy: dagger.Lazy<com.aoclinic.system.SyncManager>,
+    private val catalogDao: ClinicDiagnosisCatalogDao? = null
 ) : PriceListRepository {
 
     private val syncManager: com.aoclinic.system.SyncManager get() = syncManagerLazy.get()
@@ -89,7 +93,17 @@ class PriceListRepositoryImpl @Inject constructor(
         return 0.0
     }
 
+    override suspend fun seedDiagnoses(clinicId: String) {
+        if (clinicId.isBlank()) return
+        try {
+            catalogDao?.insertCatalog(seedDiagnosesForClinic(clinicId))
+        } catch (e: Exception) {
+            Log.e("PriceListRepositoryImpl", "Failed to seed diagnoses for clinic $clinicId: ${e.message}", e)
+        }
+    }
+
     override suspend fun seedDefaultPrices(clinicId: String) {
+        seedDiagnoses(clinicId)
         val existing = dao.getPriceListOnce(clinicId)
         val existingTypes = existing.map { it.procedureType }.toSet()
 

@@ -190,7 +190,7 @@ android {
 }
 
 tasks.withType<Test> {
-    jvmArgs("-XX:+EnableDynamicAgentLoading", "-Djdk.attach.allowAttachSelf=true")
+    jvmArgs("-Djdk.attach.allowAttachSelf=true")
 }
 
 ksp {
