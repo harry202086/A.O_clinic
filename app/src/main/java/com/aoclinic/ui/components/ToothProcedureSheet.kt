@@ -119,51 +119,34 @@ fun ToothProcedureSheet(
             ) {
                 // a) HEADER
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    val toothName = remember(toothNumber) { ToothInspectorIndex.getToothDisplayName(toothNumber) }
+                    val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: "INTACT"
+                    val stateChip = @Composable {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = LocalAppColors.current.chipNeutral
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = LocalAppColors.current.primary.copy(alpha = 0.1f)
-                            ) {
-                                Text(
-                                    text = "FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.primary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-
-                            val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: "INTACT"
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = LocalAppColors.current.chipNeutral
-                            ) {
-                                Text(
-                                    text = currentState,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = LocalAppColors.current.text,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            Text(
+                                text = currentState,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LocalAppColors.current.text,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
+                    }
 
-                        Text(
-                            text = ToothInspectorIndex.getToothDisplayName(toothNumber),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LocalAppColors.current.text
-                        )
+                    Surface(shape = RoundedCornerShape(16.dp), color = LocalAppColors.current.surfaceAlt, border = BorderStroke(1.dp, LocalAppColors.current.outline)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Box(Modifier.size(56.dp).background(LocalAppColors.current.primary.copy(alpha = 0.12f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                Text("$toothNumber", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.primary)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(toothName, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                Text("FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                            }
+                            stateChip()
+                        }
                     }
                 }
 
@@ -199,15 +182,7 @@ fun ToothProcedureSheet(
 
                 // b) FINDINGS (Read-Only)
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "FINDINGS (${findings.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LocalAppColors.current.textMuted,
-                            letterSpacing = 1.sp
-                        )
-
+                    SectionCard(title = "FINDINGS") {
                         if (findings.isEmpty()) {
                             Text(
                                 text = if (isArabic) "لا توجد نتائج مسجلة" else "No active findings",
@@ -263,15 +238,7 @@ fun ToothProcedureSheet(
 
                 // c) DIAGNOSIS
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "DIAGNOSIS",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LocalAppColors.current.textMuted,
-                            letterSpacing = 1.sp
-                        )
-
+                    SectionCard(title = "DIAGNOSIS") {
                         if (catalog.isEmpty()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -461,15 +428,7 @@ fun ToothProcedureSheet(
 
                 // e) ALL PROCEDURES
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "ALL PROCEDURES",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LocalAppColors.current.textMuted,
-                            letterSpacing = 1.sp
-                        )
-
+                    SectionCard(title = "ALL PROCEDURES") {
                         OutlinedTextField(
                             value = procSearchQuery,
                             onValueChange = { procSearchQuery = it },
@@ -581,15 +540,7 @@ fun ToothProcedureSheet(
 
                 // f) EXISTING WORK & HISTORY
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "EXISTING WORK & HISTORY",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LocalAppColors.current.textMuted,
-                            letterSpacing = 1.sp
-                        )
-
+                    SectionCard(title = "EXISTING WORK & HISTORY") {
                         if (toothRecords.isEmpty()) {
                             Text(
                                 text = "No records for this tooth",
@@ -749,6 +700,34 @@ fun ToothProcedureSheet(
                 showMissingDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun SectionCard(
+    title: String,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = LocalAppColors.current.surfaceAlt,
+        border = BorderStroke(1.dp, LocalAppColors.current.outline)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.textMuted, letterSpacing = 1.sp)
+                trailing?.invoke()
+            }
+            content()
+        }
     }
 }
 
