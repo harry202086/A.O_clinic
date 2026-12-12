@@ -25,17 +25,9 @@ object ClinicalMapVisualStateResolver {
         }
     }
 
-    fun resolveColors(visualStatus: VisualClinicalStatus, category: DentalChartCategory?, isDark: Boolean = true): Pair<Color, Color> {
+    fun resolveColors(visualStatus: VisualClinicalStatus, category: DentalChartCategory?, isDark: Boolean): Pair<Color, Color> {
         val catColor = category?.let {
-            val cols = when (it) {
-                DentalChartCategory.RESTORATIVE -> CategoryColors(Color(0xFF047857), Color(0xFF34D399))
-                DentalChartCategory.ENDODONTIC -> CategoryColors(Color(0xFF0369A1), Color(0xFF38BDF8))
-                DentalChartCategory.PROSTHODONTIC -> CategoryColors(Color(0xFFB45309), Color(0xFFFBBF24))
-                DentalChartCategory.SURGICAL -> CategoryColors(Color(0xFFB91C1C), Color(0xFFF87171))
-                DentalChartCategory.PERIODONTAL -> CategoryColors(Color(0xFFBE185D), Color(0xFFF472B6))
-                DentalChartCategory.APPLIANCE -> CategoryColors(Color(0xFF6D28D9), Color(0xFFA78BFA))
-                DentalChartCategory.GENERIC -> CategoryColors(Color(0xFF475569), Color(0xFF94A3B8))
-            }
+            val cols = ClinicalPalette.categoryColors(it, isDark)
             if (isDark) cols.dark else cols.light
         } ?: Color(0xFF64748B)
 
@@ -70,7 +62,8 @@ object ClinicalMapVisualStateResolver {
 
     fun resolve(
         representations: List<ClinicalProcedureRepresentation>,
-        allToothNumbers: List<Int>
+        allToothNumbers: List<Int>,
+        isDark: Boolean = true
     ): Pair<Map<Int, ToothVisualState>, VisualOverlays> {
         val toothStateMap = mutableMapOf<Int, ToothVisualState>()
         val bridgeOverlays = mutableListOf<BridgeSpanOverlay>()
@@ -95,11 +88,11 @@ object ClinicalMapVisualStateResolver {
             val borderStyle = if (visualStatus == VisualClinicalStatus.PLANNED || visualStatus == VisualClinicalStatus.CANCELLED) BorderStyle.DASHED else BorderStyle.SOLID
             val badge = when (visualStatus) {
                 VisualClinicalStatus.PLANNED -> "P"
-                VisualClinicalStatus.CANCELLED -> "C"
                 else -> null
             }
             val isMissing = visualStatus == VisualClinicalStatus.MISSING || rep.procedureType == ProcedureType.MISSING
             val isCancelled = visualStatus == VisualClinicalStatus.CANCELLED
+            val isFractured = rep.procedureType == ProcedureType.FRACTURED || rep.siteDescription?.contains("Fractured", true) == true
 
             // 1. Bridge Representation
             if (rep.procedureType == ProcedureType.BRIDGE && rep.spanUnits.isNotEmpty()) {
@@ -232,6 +225,7 @@ object ClinicalMapVisualStateResolver {
                             isObturated = existing.isObturated || isObturatedProc,
                             isMissing = isMissing,
                             isCancelled = isCancelled,
+                            isFractured = existing.isFractured || isFractured,
                             siteLabel = rep.siteDescription ?: existing.siteLabel,
                             recordId = rep.recordId
                         )

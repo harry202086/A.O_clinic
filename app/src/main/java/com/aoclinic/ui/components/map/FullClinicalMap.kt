@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
@@ -34,6 +36,7 @@ fun FullClinicalMap(
     onToothLongPress: (Int) -> Unit = {}
 ) {
     val L = LocalStrings.current
+    val isDark = LocalAppColors.current.background.luminance() < 0.5f
 
     // Permanent Quadrants (FDI)
     val q1 = if (chartType == ChartType.PRIMARY) emptyList() else listOf(18, 17, 16, 15, 14, 13, 12, 11)
@@ -51,19 +54,32 @@ fun FullClinicalMap(
         (q1 + q2 + q4 + q3 + p1 + p2 + p4 + p3).distinct()
     }
 
-    val (toothVisualStates, overlays) = remember(representations, allTeeth) {
-        ClinicalMapVisualStateResolver.resolve(representations, allTeeth)
+    val (toothVisualStates, overlays) = remember(representations, allTeeth, isDark) {
+        ClinicalMapVisualStateResolver.resolve(representations, allTeeth, isDark)
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .widthIn(max = 360.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(LocalAppColors.current.surfaceAlt)
             .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp))
             .padding(vertical = 14.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Multi-Unit / Arch Spans Active Indicator
+        val activeSpansCount = overlays.bridgeSpans.size + overlays.rpdArchs.size + overlays.dentures.size
+        if (activeSpansCount > 0) {
+            Text(
+                text = "🔗 $activeSpansCount Multi-Unit / Arch Spans Active",
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalAppColors.current.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
         Text(
             text = L.upper_jaw.uppercase(),
             style = MonoStyle.copy(fontSize = 8.sp, color = LocalAppColors.current.textMuted, letterSpacing = 3.sp)
@@ -194,8 +210,7 @@ fun FullClinicalMap(
 
         Spacer(Modifier.height(20.dp))
 
-        // Clinical Map Legend (6 rows/items)
-        val sampleCat = DentalChartCategory.RESTORATIVE
+        // Clinical Map Legend (7 rows)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,12 +218,13 @@ fun FullClinicalMap(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val legendEntries = listOf(
-                "Existing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.EXISTING, null).first,
-                "Planned" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.PLANNED, sampleCat).first,
-                "Active" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.ACTIVE, sampleCat).first,
-                "Completed" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.COMPLETED, sampleCat).first,
-                "Missing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null).second,
-                "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null).second
+                "Existing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.EXISTING, null, isDark).second,
+                "Planned" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.PLANNED, DentalChartCategory.RESTORATIVE, isDark).second,
+                "Active" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.ACTIVE, DentalChartCategory.ENDODONTIC, isDark).second,
+                "Completed" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.COMPLETED, DentalChartCategory.PROSTHODONTIC, isDark).second,
+                "Missing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null, isDark).second,
+                "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
+                "Selected" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.SELECTED, DentalChartCategory.SURGICAL, isDark).second
             )
             legendEntries.chunked(3).forEach { rowItems ->
                 Row(
