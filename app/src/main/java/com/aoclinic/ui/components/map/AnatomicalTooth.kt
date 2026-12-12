@@ -52,7 +52,6 @@ fun AnatomicalTooth(
     onLongClick: (() -> Unit)? = null,
     width: Dp = 19.dp,
     height: Dp = 34.dp,
-    rotationZ: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val isUpper = state.orientation == ToothOrientation.MAXILLARY_UPPER
@@ -81,7 +80,6 @@ fun AnatomicalTooth(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .graphicsLayer(rotationZ = rotationZ)
             .then(
                 if (isSelected) {
                     Modifier

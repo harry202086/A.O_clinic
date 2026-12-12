@@ -43,24 +43,8 @@ fun MiniClinicalMap(
         ClinicalMapVisualStateResolver.resolve(representations, allTeeth, isDark)
     }
 
-    val upperTeeth = remember(chartType, q1, q2, p1, p2) {
-        val q1List = if (chartType == ChartType.PRIMARY) emptyList() else q1
-        val p1List = if (chartType == ChartType.PERMANENT) emptyList() else p1
-        val p2List = if (chartType == ChartType.PERMANENT) emptyList() else p2
-        val q2List = if (chartType == ChartType.PRIMARY) emptyList() else q2
-        (q1List + p1List + p2List + q2List).distinct()
-    }
-
-    val lowerTeeth = remember(chartType, q4, q3, p4, p3) {
-        val q4List = if (chartType == ChartType.PRIMARY) emptyList() else q4
-        val p4List = if (chartType == ChartType.PERMANENT) emptyList() else p4
-        val p3List = if (chartType == ChartType.PERMANENT) emptyList() else p3
-        val q3List = if (chartType == ChartType.PRIMARY) emptyList() else q3
-        (q4List + p4List + p3List + q3List).distinct()
-    }
-
-    val toothWidth = if (chartType == ChartType.MIXED) 12.dp else 14.dp
-    val toothHeight = if (chartType == ChartType.MIXED) 22.dp else 26.dp
+    val toothWidth = if (chartType == ChartType.MIXED) 13.dp else 15.dp
+    val toothHeight = if (chartType == ChartType.MIXED) 24.dp else 28.dp
 
     Column(
         modifier = modifier
@@ -69,23 +53,66 @@ fun MiniClinicalMap(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Upper Jaw
-        DentalArchLayout(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            toothCount = upperTeeth.size,
-            toothWidth = toothWidth,
-            toothHeight = toothHeight,
-            isUpper = true
-        ) { index, rotation ->
-            val num = upperTeeth[index]
-            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MAXILLARY_UPPER)
-            AnatomicalTooth(
-                state = state,
-                isSelected = selectedTooth == num,
-                onClick = { onToothSelect(num) },
-                width = toothWidth,
-                height = toothHeight,
-                rotationZ = rotation
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (q1.isNotEmpty() || q2.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        q1.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MAXILLARY_UPPER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        q2.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MAXILLARY_UPPER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (p1.isNotEmpty() || p2.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        p1.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MAXILLARY_UPPER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        p2.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MAXILLARY_UPPER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(6.dp))
@@ -99,23 +126,66 @@ fun MiniClinicalMap(
         Spacer(Modifier.height(6.dp))
 
         // Lower Jaw
-        DentalArchLayout(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            toothCount = lowerTeeth.size,
-            toothWidth = toothWidth,
-            toothHeight = toothHeight,
-            isUpper = false
-        ) { index, rotation ->
-            val num = lowerTeeth[index]
-            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MANDIBULAR_LOWER)
-            AnatomicalTooth(
-                state = state,
-                isSelected = selectedTooth == num,
-                onClick = { onToothSelect(num) },
-                width = toothWidth,
-                height = toothHeight,
-                rotationZ = rotation
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (p4.isNotEmpty() || p3.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        p4.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MANDIBULAR_LOWER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        p3.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MANDIBULAR_LOWER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (q4.isNotEmpty() || q3.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        q4.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MANDIBULAR_LOWER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        q3.forEach { num ->
+                            val state = toothVisualStates[num] ?: ToothVisualState(num, ToothAnatomyType.MOLAR, ToothOrientation.MANDIBULAR_LOWER)
+                            AnatomicalTooth(
+                                state = state,
+                                isSelected = selectedTooth == num,
+                                onClick = { onToothSelect(num) },
+                                width = toothWidth,
+                                height = toothHeight
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
