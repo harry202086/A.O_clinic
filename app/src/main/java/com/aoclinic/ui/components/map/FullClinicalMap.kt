@@ -115,7 +115,7 @@ fun FullClinicalMap(
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
 
             // Quadrant 2 (Upper Left)
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -175,7 +175,7 @@ fun FullClinicalMap(
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
 
             // Quadrant 3 (Lower Left)
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {

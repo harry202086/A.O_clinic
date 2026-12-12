@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
 import com.aoclinic.ui.components.v2.SystemBarIcons
 
 object AoTheme {
@@ -40,10 +41,19 @@ fun AOClinicTheme(
             onPrimary = DarkAoColors.onPrimary,
             background = DarkAoColors.background,
             surface = DarkAoColors.surface,
+            surfaceVariant = DarkAoColors.surface2,
+            surfaceContainer = DarkAoColors.surface2,
+            surfaceContainerHigh = DarkAoColors.surface2,
+            surfaceContainerHighest = DarkAoColors.surface2,
+            surfaceContainerLow = DarkAoColors.surface,
+            surfaceContainerLowest = DarkAoColors.background,
+            surfaceDim = DarkAoColors.surface,
+            surfaceBright = DarkAoColors.surface2,
             onBackground = DarkAoColors.ink,
             onSurface = DarkAoColors.ink,
+            onSurfaceVariant = DarkAoColors.muted,
             outline = DarkAoColors.outline,
-            error = DarkAoColors.danger
+            error = Color(0xFFEF4444)
         )
     } else {
         lightColorScheme(
@@ -51,10 +61,19 @@ fun AOClinicTheme(
             onPrimary = LightAoColors.onPrimary,
             background = LightAoColors.background,
             surface = LightAoColors.surface,
+            surfaceVariant = LightAoColors.surface2,
+            surfaceContainer = LightAoColors.surface2,
+            surfaceContainerHigh = LightAoColors.surface2,
+            surfaceContainerHighest = LightAoColors.surface2,
+            surfaceContainerLow = LightAoColors.surface,
+            surfaceContainerLowest = LightAoColors.background,
+            surfaceDim = LightAoColors.surface,
+            surfaceBright = LightAoColors.surface2,
             onBackground = LightAoColors.ink,
             onSurface = LightAoColors.ink,
+            onSurfaceVariant = LightAoColors.muted,
             outline = LightAoColors.outline,
-            error = LightAoColors.danger
+            error = Color(0xFFDC2626)
         )
     }
 

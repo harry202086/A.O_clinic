@@ -479,7 +479,7 @@ private fun NeedsFollowUpSectionV2(
             text = h2.needs_followup,
             style = AoTitleStyle,
             fontWeight = FontWeight.Bold,
-            color = colors.danger
+            color = MaterialTheme.colorScheme.error
         )
 
         AoCard(modifier = Modifier.fillMaxWidth()) {
@@ -518,7 +518,7 @@ private fun NeedsFollowUpSectionV2(
                                 text = "${formatMoney(debtor.debt.toLong(), isArabic)} ${h2.currency_short}",
                                 style = AoSectionStyle,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.danger
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     }

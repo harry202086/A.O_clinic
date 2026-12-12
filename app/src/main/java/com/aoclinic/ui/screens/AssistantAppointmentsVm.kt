@@ -305,10 +305,17 @@ class AssistantAppointmentsVm @Inject constructor(
             }.timeInMillis
             val end = start + 86400000L
 
-            val existingActive = allAppts.find { 
-                it.patientId == patientId && it.contactStatus == "ARRIVED" && it.date in start until end && !it.isDeleted 
+            val existing = allAppts.find { 
+                it.patientId == patientId && it.date in start until end && !it.isDeleted && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW"
             }
-            if (existingActive != null) {
+            if (existing != null) {
+                appointmentRepo.upsertAppointment(
+                    existing.copy(
+                        contactStatus = "ARRIVED",
+                        arrivedAt = existing.arrivedAt ?: System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
                 return@launch
             }
 

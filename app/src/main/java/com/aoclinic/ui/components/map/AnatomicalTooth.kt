@@ -85,7 +85,7 @@ fun AnatomicalTooth(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 1.dp)
+            .padding(horizontal = 0.dp)
     ) {
         // Upper Tooth: Tooth Number at Top
         if (isUpper) {
@@ -93,7 +93,7 @@ fun AnatomicalTooth(
                 text = (state.toothNumber % 10).toString(),
                 fontSize = 8.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else TextSecondary,
+                color = if (isSelected) ringColor else LocalAppColors.current.textMuted,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
             Spacer(Modifier.height(2.dp))
@@ -207,7 +207,7 @@ fun AnatomicalTooth(
                 text = (state.toothNumber % 10).toString(),
                 fontSize = 8.sp,
                 style = MonoStyle,
-                color = if (isSelected) ringColor else TextSecondary,
+                color = if (isSelected) ringColor else LocalAppColors.current.textMuted,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
             )
         }

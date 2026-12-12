@@ -1027,16 +1027,36 @@ class PatientProfileVm @Inject constructor(
                 is PatientProfileUiEvent.ScheduleAppointment -> {
                     val cId = sessionManager.session.value.activeClinicId
                     if (cId.isBlank()) return@launch
-                    val appt = AppointmentEntity(
-                        id = IdGenerator.appointment(),
-                        clinicId = cId,
-                        patientId = patientId,
-                        patientName = uiState.value.patient?.name ?: "",
-                        date = event.date,
-                        notes = event.note,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                    appointmentRepo.upsertAppointment(appt)
+                    withContext(Dispatchers.IO) {
+                        val existingAppts = appointmentRepo.getAllAppointmentsOnce()
+                        val existing = existingAppts.find { appt ->
+                            !appt.isDeleted &&
+                            appt.patientId == patientId &&
+                            appt.contactStatus != "CANCELLED" &&
+                            appt.contactStatus != "NO_SHOW" &&
+                            (appt.date == event.date || Math.abs(appt.date - event.date) < 60_000L)
+                        }
+                        if (existing != null) {
+                            appointmentRepo.upsertAppointment(
+                                existing.copy(
+                                    date = event.date,
+                                    notes = event.note.ifBlank { existing.notes },
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                            )
+                        } else {
+                            val appt = AppointmentEntity(
+                                id = IdGenerator.appointment(),
+                                clinicId = cId,
+                                patientId = patientId,
+                                patientName = uiState.value.patient?.name ?: "",
+                                date = event.date,
+                                notes = event.note,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            appointmentRepo.upsertAppointment(appt)
+                        }
+                    }
                 }
                 is PatientProfileUiEvent.DeletePatient -> {
                     deletePatientUseCase(patientId)

@@ -196,7 +196,7 @@ fun ClinicalTab(
                             .clip(RoundedCornerShape(20.dp))
                             .background(LocalAppColors.current.surface)
                             .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp))
-                            .padding(16.dp)
+                            .padding(horizontal = 8.dp, vertical = 12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
