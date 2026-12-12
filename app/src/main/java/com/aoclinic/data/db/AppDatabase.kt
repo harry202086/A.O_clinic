@@ -61,12 +61,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PatientSurgicalHistoryEntity::class,
         PatientSurgicalHistoryHistoryEntity::class,
         PatientSurgicalHistoryConflictEntity::class,
-        SyncConflictEntity::class
+        SyncConflictEntity::class,
+        ClinicDiagnosisCatalogEntity::class,
+        ToothDiagnosisEntity::class,
+        DiagnosisProcedureLinkEntity::class
     ],
-    version = 137,
+    version = 138,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun clinicDiagnosisCatalogDao(): ClinicDiagnosisCatalogDao
+    abstract fun toothDiagnosisDao(): ToothDiagnosisDao
+    abstract fun diagnosisProcedureLinkDao(): DiagnosisProcedureLinkDao
     abstract fun patientDao(): PatientDao
     abstract fun appointmentDao(): AppointmentDao
     abstract fun visitDao(): VisitDao
@@ -1596,6 +1602,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_137_138 = object : Migration(137, 138) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 137->138: Add clinic_diagnosis_catalog, tooth_diagnoses, diagnosis_procedure_links tables")
+                database.execSQL("CREATE TABLE IF NOT EXISTS `clinic_diagnosis_catalog` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `usageCount` INTEGER NOT NULL, `isSeeded` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_diagnosis_catalog_clinicId` ON `clinic_diagnosis_catalog` (`clinicId`)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_clinic_diagnosis_catalog_clinicId_name` ON `clinic_diagnosis_catalog` (`clinicId`, `name`)")
+                
+                database.execSQL("CREATE TABLE IF NOT EXISTS `tooth_diagnoses` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `patientId` TEXT NOT NULL, `toothNumber` INTEGER NOT NULL, `diagnosisName` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `notes` TEXT, `isDeleted` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_tooth_diagnoses_clinicId` ON `tooth_diagnoses` (`clinicId`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_tooth_diagnoses_patientId` ON `tooth_diagnoses` (`patientId`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_tooth_diagnoses_toothNumber` ON `tooth_diagnoses` (`toothNumber`)")
+
+                database.execSQL("CREATE TABLE IF NOT EXISTS `diagnosis_procedure_links` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `diagnosisName` TEXT NOT NULL, `procedureType` TEXT NOT NULL, `linkCount` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_diagnosis_procedure_links_clinicId` ON `diagnosis_procedure_links` (`clinicId`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_diagnosis_procedure_links_diagnosisName` ON `diagnosis_procedure_links` (`diagnosisName`)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_diagnosis_procedure_links_clinicId_diagnosisName_procedureType` ON `diagnosis_procedure_links` (`clinicId`, `diagnosisName`, `procedureType`)")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1616,7 +1641,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_111_112, MIGRATION_112_113, MIGRATION_113_114, MIGRATION_114_115, MIGRATION_115_116,
             MIGRATION_116_117, MIGRATION_117_118, MIGRATION_118_119, MIGRATION_119_120, MIGRATION_120_121,
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
-            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136, MIGRATION_136_137
+            MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136, MIGRATION_136_137,
+            MIGRATION_137_138
         )
     }
 }

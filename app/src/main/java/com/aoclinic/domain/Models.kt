@@ -64,7 +64,11 @@ enum class ProcedureType {
     @SerialName("DRUG_PRESCRIPTION") DRUG_PRESCRIPTION,
     @SerialName("IMPLANT_PLACEMENT") IMPLANT_PLACEMENT,
     @SerialName("IMPLANT_RESTORATION") IMPLANT_RESTORATION,
-    @SerialName("SINUS_LIFT") SINUS_LIFT
+    @SerialName("SINUS_LIFT") SINUS_LIFT,
+    @SerialName("PERIODONTAL_POCKET") PERIODONTAL_POCKET,
+    @SerialName("PERIAPICAL_LESION") PERIAPICAL_LESION,
+    @SerialName("TOOTH_WEAR") TOOTH_WEAR,
+    @SerialName("OTHER") OTHER
 }
 
 val ProcedureType.defaultPrice: Double
@@ -627,13 +631,15 @@ fun ProcedureType?.toChartCategory(): DentalChartCategory = when (this) {
     ProcedureType.JAW_FRACTURE_FIX, ProcedureType.MISSING -> DentalChartCategory.SURGICAL
 
     ProcedureType.SCALING, ProcedureType.DEEP_SCALING, ProcedureType.GINGIVECTOMY, ProcedureType.GUM_GRAFT,
-    ProcedureType.PERIODONTAL_CHART, ProcedureType.BLEACHING, ProcedureType.FLUORIDE -> DentalChartCategory.PERIODONTAL
+    ProcedureType.PERIODONTAL_CHART, ProcedureType.BLEACHING, ProcedureType.FLUORIDE,
+    ProcedureType.PERIODONTAL_POCKET -> DentalChartCategory.PERIODONTAL
 
     ProcedureType.SPACE_MAINTAINER, ProcedureType.SPLINTING, ProcedureType.NIGHT_GUARD,
     ProcedureType.OCCLUSAL_SPLINT, ProcedureType.TMJ_THERAPY -> DentalChartCategory.APPLIANCE
 
     ProcedureType.FOLLOW_UP, ProcedureType.PEDO_GEN, ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX,
-    ProcedureType.HOSPITAL_REFERRAL, ProcedureType.DRUG_PRESCRIPTION, ProcedureType.INTACT, ProcedureType.FRACTURED, null -> DentalChartCategory.GENERIC
+    ProcedureType.HOSPITAL_REFERRAL, ProcedureType.DRUG_PRESCRIPTION, ProcedureType.INTACT, ProcedureType.FRACTURED,
+    ProcedureType.PERIAPICAL_LESION, ProcedureType.TOOTH_WEAR, ProcedureType.OTHER, null -> DentalChartCategory.GENERIC
 }
 
 @Serializable
@@ -826,6 +832,7 @@ data class ProsthoUnit(
 sealed class ProcedureDetails {
     abstract val xRayImages: List<String>
     abstract val sessions: List<TreatmentSession>
+    open val surfaces: List<String> get() = emptyList()
 
     fun copyWithSessions(newSessions: List<TreatmentSession>): ProcedureDetails =
         ProcedureSerializer.copyWithSessions(this, newSessions)
@@ -897,7 +904,7 @@ sealed class ProcedureDetails {
     data class FillingDetails(
         @SerialName("material") val material: FillingMaterial = FillingMaterial.COMPOSITE,
         @SerialName("shade") val shade: String = "",
-        @SerialName("surfaces") val surfaces: List<String> = emptyList(),
+        @SerialName("surfaces") override val surfaces: List<String> = emptyList(),
         @SerialName("cariesDepth") val cariesDepth: CariesDepth = CariesDepth.ENAMEL,
         @SerialName("baseUsed") val baseUsed: String = "",
         @SerialName("dme") val dme: Boolean = false,

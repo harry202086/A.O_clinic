@@ -14,10 +14,19 @@ object ClinicalRepresentationBuilder {
     }
 
     fun buildFromCanonicalFinding(finding: CanonicalClinicalFindingEntity): ClinicalProcedureRepresentation {
+        val procType = when (finding.findingType) {
+            FindingType.CARIES -> ProcedureType.CARIES
+            FindingType.ORAL_LESION -> ProcedureType.ORAL_LESION_DX
+            FindingType.PERIODONTAL_POCKET -> ProcedureType.PERIODONTAL_POCKET
+            FindingType.PERIAPICAL_LESION -> ProcedureType.PERIAPICAL_LESION
+            FindingType.TOOTH_WEAR -> ProcedureType.TOOTH_WEAR
+            FindingType.OTHER -> ProcedureType.OTHER
+        }
+
         val details = try {
-            ProcedureSerializer.parse(finding.detailsJson, ProcedureType.CARIES)
+            ProcedureSerializer.parse(finding.detailsJson, procType)
         } catch (_: Exception) {
-            ProcedureSerializer.default(ProcedureType.CARIES)
+            ProcedureSerializer.default(procType)
         }
 
         val sites: List<ProcedureSite> = try {
@@ -27,14 +36,19 @@ object ClinicalRepresentationBuilder {
         }
 
         val anchorTooth = sites.filterIsInstance<ProcedureSite.Tooth>().firstOrNull()?.toothNumber ?: 0
-        val surfaces = (details as? ProcedureDetails.FillingDetails)?.surfaces ?: emptyList()
-        val contextType = if (surfaces.isNotEmpty()) SemanticContextType.SURFACE else SemanticContextType.TOOTH
+        val siteDesc = sites.filterIsInstance<ProcedureSite.Localized>().firstOrNull()?.description
+            ?: sites.filterIsInstance<ProcedureSite.Arch>().firstOrNull()?.let { if (it.isMaxillary) "Upper Arch" else "Lower Arch" }
+            ?: finding.description
+
+        val surfaces = details.surfaces.ifEmpty { (details as? ProcedureDetails.FillingDetails)?.surfaces ?: emptyList() }
+        val contextType = if (surfaces.isNotEmpty()) SemanticContextType.SURFACE else if (anchorTooth > 0) SemanticContextType.TOOTH else SemanticContextType.SITE_REGION
 
         val context = ClinicalSemanticContext(
             type = contextType,
-            anchorTooth = anchorTooth,
+            anchorTooth = if (anchorTooth > 0) anchorTooth else null,
             targetTeeth = if (anchorTooth > 0) listOf(anchorTooth) else emptyList(),
-            surfaces = surfaces
+            surfaces = surfaces,
+            regionDescription = siteDesc
         )
 
         return ClinicalProcedureRepresentation(
@@ -42,13 +56,14 @@ object ClinicalRepresentationBuilder {
             visitId = "",
             patientId = finding.patientId,
             clinicId = finding.clinicId,
-            procedureType = ProcedureType.CARIES,
+            procedureType = procType,
             status = RecordStatus.EXISTING,
             creationTimestamp = finding.timestamp,
             updatedAt = finding.timestamp,
             anchorTooth = anchorTooth,
             context = context,
             surfaces = surfaces,
+            siteDescription = finding.description.ifBlank { siteDesc },
             isFallbackRepresentation = false
         )
     }
