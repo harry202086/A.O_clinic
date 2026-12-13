@@ -89,21 +89,13 @@ fun ClinicalTab(
     var procedureSheetTooth by remember { mutableStateOf<Int?>(null) }
     var chartSymptomsSheetOpen by remember { mutableStateOf(false) }
 
-    var chartComplaintSheetOpen by remember { mutableStateOf(false) }
     var pendingTooth by remember { mutableStateOf<Int?>(null) }
     var pendingProcType by remember { mutableStateOf<ProcedureType?>(null) }
     var complaintText by remember { mutableStateOf("") }
 
-    val onOpenProcedureInternal: (Int, ProcedureType) -> Unit = { tooth, type ->
-        pendingTooth = tooth
-        pendingProcType = type
-        chartComplaintSheetOpen = true
-    }
-
     val proceedWithProcedure: () -> Unit = proceed@{
         val tooth = pendingTooth ?: return@proceed
         val type = pendingProcType ?: return@proceed
-        chartComplaintSheetOpen = false
         Log.d("AO_FORENSIC_B1_VISIT", "proceedWithProcedure CANONICAL RESOLVER START tooth=$tooth type=${type.name} timestamp=${System.currentTimeMillis()}")
         
         scope.launch(Dispatchers.IO) {
@@ -458,7 +450,9 @@ fun ClinicalTab(
             onPickProcedure = { type, complaint ->
                 procedureSheetTooth = null
                 complaintText = complaint
-                onOpenProcedureInternal(toothNum, type)
+                pendingTooth = toothNum
+                pendingProcType = type
+                proceedWithProcedure()
             },
             onSaveDiagnosis = { tNum, diagName, proc ->
                 vm.saveToothDiagnosis(tNum, diagName, proc)
@@ -480,47 +474,6 @@ fun ClinicalTab(
         )
     }
 
-    // ── SHEET 4: COMPLAINT BEFORE PROCEDURE ──
-    if (chartComplaintSheetOpen && pendingTooth != null && pendingProcType != null) {
-        val tooth = pendingTooth!!
-        val type = pendingProcType!!
-
-        ModalBottomSheet(
-            onDismissRequest = { complaintText = ""; chartComplaintSheetOpen = false },
-            containerColor = LocalAppColors.current.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    if (strings == ArabicStrings) "الشكوى الرئيسية لليوم" else "Chief Complaint for Today",
-                    fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
-                )
-                Text(
-                    if (strings == ArabicStrings) "الإجراء: ${type.name} — السن #$tooth" else "Procedure: ${type.name} on Tooth #$tooth",
-                    color = LocalAppColors.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold
-                )
-
-                SmartTextField(
-                    value = complaintText,
-                    onValueChange = { complaintText = it },
-                    label = if (strings == ArabicStrings) "الشكوى الرئيسية (اختياري)" else "Chief Complaint (Optional)",
-                    minLines = 2
-                )
-
-                AOClinicButton(
-                    text = if (strings == ArabicStrings) "متابعة الشاشة السريرية" else "Continue to Procedure Screen",
-                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = proceedWithProcedure
-                )
-            }
-        }
-    }
 
     if (showAddAllergy) {
         AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction ->
