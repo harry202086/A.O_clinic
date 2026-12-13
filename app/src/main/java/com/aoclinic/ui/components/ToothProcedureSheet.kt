@@ -75,6 +75,9 @@ fun ToothProcedureSheet(
     var expandedCategory by remember { mutableStateOf<DentalChartCategory?>(null) }
     val openRecords = toothRecords.filter { it.status == RecordStatus.ACTIVE && !it.isClosed }
     val historyRecords = toothRecords.filter { !(it.status == RecordStatus.ACTIVE && !it.isClosed) }
+    val lastChartedAt = remember(toothRecords, findings) {
+        (toothRecords.map { it.updatedAt } + findings.map { it.timestamp }).maxOrNull()
+    }
 
     val spec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
     val isArabic = LocalStrings.current == ArabicStrings
@@ -746,32 +749,43 @@ fun ToothProcedureSheet(
             }
 
             // FOOTER
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(text = if (isArabic) "إغلاق" else "Close")
+            if (selectedSheetTab == 0) {
+                if (lastChartedAt != null) {
+                    Text(
+                        text = (if (isArabic) "آخر تسجيل " else "Charted ") + dateFormat.format(Date(lastChartedAt)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        textAlign = TextAlign.End,
+                        fontSize = 11.sp,
+                        color = LocalAppColors.current.textMuted
+                    )
                 }
-
-                val suggested = suggestedProc
-                Button(
-                    onClick = {
-                        if (suggested != null) {
-                            handlePick(suggested)
-                        }
-                    },
-                    enabled = suggested != null,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(text = if (isArabic) "فتح منطقة العمل ←" else "Open workspace →")
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(text = if (isArabic) "إغلاق" else "Close")
+                    }
+
+                    val suggested = suggestedProc
+                    Button(
+                        onClick = {
+                            if (suggested != null) {
+                                handlePick(suggested)
+                            }
+                        },
+                        enabled = suggested != null,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(text = if (isArabic) "فتح منطقة العمل ←" else "Open workspace →")
+                    }
                 }
             }
         }
