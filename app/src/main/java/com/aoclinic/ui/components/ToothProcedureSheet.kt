@@ -246,6 +246,10 @@ fun ToothProcedureSheet(
                             )
                         } else {
                             findings.forEach { finding ->
+                                val surfaces = remember(finding.detailsJson) {
+                                    decodeFindingSurfaces(finding.detailsJson)
+                                }
+                                val dotColor = findingCategoryColor(finding.findingType)
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = LocalAppColors.current.surfaceAlt,
@@ -255,21 +259,41 @@ fun ToothProcedureSheet(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
+                                                .padding(top = 6.dp)
                                                 .size(8.dp)
-                                                .background(LocalAppColors.current.warning, CircleShape)
+                                                .background(dotColor, CircleShape)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = finding.findingType.name.replace("_", " "),
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp,
-                                                color = LocalAppColors.current.text
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = finding.findingType.name.replace("_", " "),
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                                surfaces.forEach { surface ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = LocalAppColors.current.surfaceAlt,
+                                                        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                                    ) {
+                                                        Text(
+                                                            text = surface,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = LocalAppColors.current.textMuted,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             if (finding.description.isNotBlank()) {
                                                 Text(
                                                     text = finding.description,
@@ -302,7 +326,7 @@ fun ToothProcedureSheet(
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
-                                                .background(LocalAppColors.current.warning, CircleShape)
+                                                .background(LocalAppColors.current.textMuted, CircleShape)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -885,6 +909,27 @@ private fun SectionCard(
             content()
         }
     }
+}
+
+private fun decodeFindingSurfaces(detailsJson: String): List<String> {
+    if (detailsJson.isBlank() || detailsJson == "{}") return emptyList()
+    return runCatching {
+        val decoded = ProcedureDetails.parse(detailsJson, ProcedureType.FILLING)
+        (decoded as? ProcedureDetails.FillingDetails)?.surfaces ?: emptyList()
+    }.getOrDefault(emptyList())
+}
+
+@Composable
+private fun findingCategoryColor(type: FindingType): Color {
+    val procType = when (type) {
+        FindingType.CARIES -> ProcedureType.CARIES
+        FindingType.ORAL_LESION -> ProcedureType.ORAL_LESION_DX
+        FindingType.PERIODONTAL_POCKET -> ProcedureType.PERIODONTAL_POCKET
+        FindingType.PERIAPICAL_LESION -> ProcedureType.PERIAPICAL_LESION
+        FindingType.TOOTH_WEAR -> ProcedureType.TOOTH_WEAR
+        FindingType.OTHER -> ProcedureType.OTHER
+    }
+    return procType.toChartCategory().getChartColors().second
 }
 
 private fun matchArabicOrEnglish(text: String, query: String): Boolean {
