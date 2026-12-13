@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.data.repo.PriceListRepository
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.pricing.PriceVariantCatalog
 import com.aoclinic.system.AccessPolicy
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.Capability
@@ -51,27 +52,38 @@ class PriceListVm @Inject constructor(
         }
     }
 
-    fun updatePrice(item: PriceListEntity, newPrice: Double, newLabel: String) {
+    fun updatePrice(item: PriceListEntity, newPrice: Double) {
         if (!hasOwnerAccess()) return
         viewModelScope.launch {
             priceRepo.upsertPrice(item.copy(
                 price = newPrice,
-                label = newLabel,
                 updatedAt = System.currentTimeMillis()
             ))
         }
     }
 
-    fun addVariant(clinicId: String, type: ProcedureType, variant: String, label: String, price: Double) {
+    fun addCustomVariant(clinicId: String, type: ProcedureType, name: String) {
         if (!hasOwnerAccess()) return
         viewModelScope.launch {
-            priceRepo.upsertPrice(PriceListEntity(
-                clinicId = clinicId,
-                procedureType = type,
-                variant = variant,
-                label = label,
-                price = price
-            ))
+            val base = PriceVariantCatalog.keyFromName(name)
+            val existing = priceRepo.getPricesForProcedure(clinicId, type)
+                .map { it.variant.uppercase() }
+                .toSet()
+            var key = base
+            var suffix = 2
+            while (key in existing) {
+                key = base + "_" + suffix
+                suffix++
+            }
+            priceRepo.upsertPrice(
+                PriceListEntity(
+                    clinicId = clinicId,
+                    procedureType = type,
+                    variant = key,
+                    label = name,
+                    price = 0.0
+                )
+            )
         }
     }
 

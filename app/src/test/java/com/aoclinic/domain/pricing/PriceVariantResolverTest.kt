@@ -29,4 +29,19 @@ class PriceVariantResolverTest {
         // Null tooth number -> DEFAULT for RCT
         assertEquals("DEFAULT", PriceVariantResolver.forTooth(ProcedureType.RCT, null))
     }
+
+    @Test
+    fun catalogKeysAreUniquePerType() {
+        ProcedureType.entries.forEach { type ->
+            val keys = PriceVariantCatalog.variantsFor(type).map { it.key }
+            assertEquals("duplicate variant key for " + type, keys.size, keys.distinct().size)
+        }
+    }
+
+    @Test
+    fun keyFromNameIsStable() {
+        assertEquals("ZIRCONIA_PREMIUM", PriceVariantCatalog.keyFromName("Zirconia Premium"))
+        assertEquals("E_MAX", PriceVariantCatalog.keyFromName("e.max"))
+        assertEquals("VARIANT", PriceVariantCatalog.keyFromName("   "))
+    }
 }

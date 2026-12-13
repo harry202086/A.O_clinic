@@ -8,6 +8,7 @@ import com.aoclinic.data.db.PriceListDao
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.data.db.seedDiagnosesForClinic
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.pricing.PriceVariantCatalog
 import com.aoclinic.domain.Piastres
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -104,53 +105,55 @@ class PriceListRepositoryImpl @Inject constructor(
 
     override suspend fun seedDefaultPrices(clinicId: String) {
         seedDiagnoses(clinicId)
+        if (clinicId.isBlank()) return
         val existing = dao.getPriceListOnce(clinicId)
-        val existingTypes = existing.map { it.procedureType }.toSet()
+        val existingKeys = existing.map { it.procedureType to it.variant.uppercase() }.toSet()
+        val validKeys = mutableSetOf<Pair<ProcedureType, String>>()
+        val toCreate = mutableListOf<PriceListEntity>()
 
-        val missingTypes = ProcedureType.entries.filter { 
-            it !in existingTypes &&
-            it !in listOf(ProcedureType.MISSING, ProcedureType.CARIES, ProcedureType.EXISTING_RESTO, ProcedureType.EXISTING_PROSTHO, ProcedureType.PERIODONTAL_CHART)
-        }
-
-        if (missingTypes.isEmpty()) return
-
-        val newDefaults = mutableListOf<PriceListEntity>()
-
-        missingTypes.forEach { type ->
-            when (type) {
-                ProcedureType.FILLING -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "COMPOSITE", label = "Composite Filling", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "AMALGAM", label = "Amalgam Filling", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "GIC", label = "GIC Filling", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "RESIN_CEMENT", label = "Resin Cement", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "IRM", label = "IRM — Temporary", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "Filling", price = 0.0))
+        ProcedureType.entries
+            .filter {
+                it !in listOf(
+                    ProcedureType.MISSING, ProcedureType.CARIES, ProcedureType.EXISTING_RESTO,
+                    ProcedureType.EXISTING_PROSTHO, ProcedureType.PERIODONTAL_CHART
+                )
+            }
+            .forEach { type ->
+                val defs = PriceVariantCatalog.variantsFor(type)
+                val keys = defs.map { it.key.uppercase() }.toMutableSet()
+                defs.forEach { def ->
+                    validKeys.add(type to def.key.uppercase())
+                    if ((type to def.key.uppercase()) !in existingKeys) {
+                        toCreate.add(
+                            PriceListEntity(
+                                clinicId = clinicId,
+                                procedureType = type,
+                                variant = def.key,
+                                label = def.labelEn,
+                                price = 0.0
+                            )
+                        )
+                    }
                 }
-                ProcedureType.RCT -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "ANTERIOR", label = "RCT Anterior", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "PREMOLAR", label = "RCT Premolar", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "MOLAR", label = "RCT Molar", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "RCT", price = 0.0))
-                }
-                ProcedureType.EXTRACTION -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "Simple Extraction", price = 0.0))
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "SURGICAL", label = "Surgical Extraction", price = 0.0))
-                }
-                ProcedureType.SCALING -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "Scaling & Polishing", price = 0.0))
-                }
-                ProcedureType.CROWN -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "Crown", price = 0.0))
-                }
-                ProcedureType.BRIDGE -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = "Bridge Unit", price = 0.0))
-                }
-                else -> {
-                    newDefaults.add(PriceListEntity(clinicId = clinicId, procedureType = type, variant = "DEFAULT", label = type.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() }, price = 0.0))
+                if (PriceVariantCatalog.DEFAULT_KEY !in keys) {
+                    validKeys.add(type to PriceVariantCatalog.DEFAULT_KEY)
+                    if ((type to PriceVariantCatalog.DEFAULT_KEY) !in existingKeys) {
+                        toCreate.add(
+                            PriceListEntity(
+                                clinicId = clinicId,
+                                procedureType = type,
+                                variant = PriceVariantCatalog.DEFAULT_KEY,
+                                label = "Other",
+                                price = 0.0
+                            )
+                        )
+                    }
                 }
             }
-        }
 
-        newDefaults.forEach { upsertPrice(it) }
+        toCreate.forEach { upsertPrice(it) }
+
+        existing.filter { (it.procedureType to it.variant.uppercase()) !in validKeys }
+            .forEach { upsertPrice(it.copy(isActive = false, updatedAt = System.currentTimeMillis())) }
     }
 }
