@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ fun ToothProcedureSheet(
 ) {
     var selectedDiagnosisName by remember { mutableStateOf<String?>(null) }
     var complaint by remember { mutableStateOf("") }
+    var selectedSheetTab by remember { mutableStateOf(0) }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
     var suggestedProcMap by remember { mutableStateOf<Map<String, ProcedureType?>>(emptyMap()) }
     var procSearchQuery by remember { mutableStateOf("") }
@@ -71,6 +73,8 @@ fun ToothProcedureSheet(
 
     var showAllDiagnoses by remember { mutableStateOf(false) }
     var expandedCategory by remember { mutableStateOf<DentalChartCategory?>(null) }
+    val openRecords = toothRecords.filter { it.status == RecordStatus.ACTIVE && !it.isClosed }
+    val historyRecords = toothRecords.filter { !(it.status == RecordStatus.ACTIVE && !it.isClosed) }
 
     val spec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
     val isArabic = LocalStrings.current == ArabicStrings
@@ -155,6 +159,45 @@ fun ToothProcedureSheet(
                     }
                 }
 
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { selectedSheetTab = 0 },
+                            shape = RoundedCornerShape(10.dp),
+                            color = LocalAppColors.current.surfaceAlt,
+                            border = BorderStroke(1.dp, if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.outline)
+                        ) {
+                            Text(
+                                text = if (isArabic) "التشخيص" else "Diagnosis",
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.textMuted
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { selectedSheetTab = 1 },
+                            shape = RoundedCornerShape(10.dp),
+                            color = LocalAppColors.current.surfaceAlt,
+                            border = BorderStroke(1.dp, if (selectedSheetTab == 1) LocalAppColors.current.primary else LocalAppColors.current.outline)
+                        ) {
+                            Text(
+                                text = if (isArabic) "الإجراءات" else "Procedures",
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedSheetTab == 1) LocalAppColors.current.primary else LocalAppColors.current.textMuted
+                            )
+                        }
+                    }
+                }
+
+                if (selectedSheetTab == 0) {
                 // Charting Actions Row (Caries, Existing Resto, Missing)
                 item {
                     Row(
@@ -579,18 +622,59 @@ fun ToothProcedureSheet(
                         }
                     }
                 }
+                }
+
+                if (selectedSheetTab == 1) {
+                    item {
+                        SectionCard(title = "OPEN PROCEDURES") {
+                            if (openRecords.isEmpty()) {
+                                Text(
+                                    text = if (isArabic) "لا يوجد إجراءات مفتوحة" else "No open procedures",
+                                    fontSize = 12.sp,
+                                    color = LocalAppColors.current.textMuted
+                                )
+                            } else {
+                                openRecords.forEach { record ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { onOpenExistingRecord(record) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = LocalAppColors.current.surfaceAlt
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = getLocalizedProcedureName(record.procedureType, L),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Text(
+                                                text = dateFormat.format(Date(record.creationTimestamp)),
+                                                fontSize = 11.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                 // f) EXISTING WORK & HISTORY
                 item {
-                    SectionCard(title = "EXISTING WORK & HISTORY") {
-                        if (toothRecords.isEmpty()) {
+                    SectionCard(title = "HISTORY") {
+                        if (historyRecords.isEmpty()) {
                             Text(
                                 text = "No records for this tooth",
                                 fontSize = 12.sp,
                                 color = LocalAppColors.current.textMuted
                             )
                         } else {
-                            toothRecords.forEach { record ->
+                            historyRecords.forEach { record ->
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().clickable { onOpenExistingRecord(record) },
                                     shape = RoundedCornerShape(8.dp),
@@ -644,7 +728,9 @@ fun ToothProcedureSheet(
                         }
                     }
                 }
+                }
 
+                if (selectedSheetTab == 0) {
                 item {
                     SectionCard("CHIEF COMPLAINT") {
                         OutlinedTextField(
@@ -655,6 +741,7 @@ fun ToothProcedureSheet(
                             minLines = 2
                         )
                     }
+                }
                 }
             }
 
