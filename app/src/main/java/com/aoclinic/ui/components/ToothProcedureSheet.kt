@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -350,7 +352,23 @@ fun ToothProcedureSheet(
 
                 // c) DIAGNOSIS
                 item {
-                    SectionCard(title = "DIAGNOSIS") {
+                    SectionCard(
+                        title = "DIAGNOSIS",
+                        trailing = {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalAppColors.current.chipNeutral
+                            ) {
+                                Text(
+                                    text = if (isArabic) "الأكثر استخدامًا" else "most used first",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LocalAppColors.current.textMuted,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    ) {
                         if (catalog.isEmpty()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -391,10 +409,11 @@ fun ToothProcedureSheet(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        RadioButton(
-                                            selected = isSelected,
-                                            onClick = null,
-                                            colors = RadioButtonDefaults.colors(selectedColor = LocalAppColors.current.primary)
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                            contentDescription = null,
+                                            tint = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.textMuted,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -411,6 +430,12 @@ fun ToothProcedureSheet(
                                                 )
                                             }
                                         }
+                                        Text(
+                                            text = "${item.usageCount}×",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = LocalAppColors.current.textMuted
+                                        )
                                     }
                                 }
                             }
@@ -469,6 +494,11 @@ fun ToothProcedureSheet(
                 item {
                     val sProc = suggestedProc
                     if (sProc != null) {
+                        val catColor = sProc.toChartCategory().getChartColors().second
+                        val price = priceForProc[sProc] ?: 0.0
+                        val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
+                        val categoryName = sProc.toChartCategory().name
+
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "SUGGESTED PROCEDURE",
@@ -478,59 +508,95 @@ fun ToothProcedureSheet(
                                 letterSpacing = 1.sp
                             )
 
-                            val price = priceForProc[sProc] ?: 0.0
-                            val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
-                            val categoryName = sProc.toChartCategory().name
-
                             Card(
                                 onClick = { handlePick(sProc) },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f)),
-                                border = BorderStroke(1.dp, LocalAppColors.current.primary)
+                                colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                                border = BorderStroke(1.dp, catColor.copy(alpha = 0.4f))
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .background(catColor, CircleShape)
+                                            )
+                                            Text(
+                                                text = categoryName.uppercase(),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = catColor.copy(alpha = 0.15f)
+                                        ) {
+                                            Text(
+                                                text = "SUGGESTED",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = catColor,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = getLocalizedProcedureName(sProc, L),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = LocalAppColors.current.text
+                                    )
+
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.CenterEnd
+                                    ) {
                                         Text(
-                                            text = categoryName,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LocalAppColors.current.primary
-                                        )
-                                        Text(
-                                            text = getLocalizedProcedureName(sProc, L),
-                                            fontSize = 14.sp,
+                                            text = priceStr,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = LocalAppColors.current.text
                                         )
-                                        Text(
-                                            text = priceStr,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = LocalAppColors.current.textMuted
-                                        )
                                     }
+
                                     Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "Open workspace",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LocalAppColors.current.primary
-                                        )
-                                        Icon(
-                                            Icons.Rounded.ArrowForward,
-                                            contentDescription = "Go",
-                                            tint = LocalAppColors.current.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                        Spacer(modifier = Modifier.width(1.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "Open workspace",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                            Icon(
+                                                Icons.Rounded.ArrowForward,
+                                                contentDescription = "Go",
+                                                tint = LocalAppColors.current.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
