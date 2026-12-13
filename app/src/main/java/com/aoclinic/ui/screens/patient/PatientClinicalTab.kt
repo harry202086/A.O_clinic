@@ -97,7 +97,6 @@ fun ClinicalTab(
     val onOpenProcedureInternal: (Int, ProcedureType) -> Unit = { tooth, type ->
         pendingTooth = tooth
         pendingProcType = type
-        complaintText = ""
         chartComplaintSheetOpen = true
     }
 
@@ -116,6 +115,7 @@ fun ClinicalTab(
                 }
                 withContext(Dispatchers.Main) {
                     Log.d("AO_FORENSIC_B1_VISIT", "proceedWithProcedure onOpenProcedure WITH CANONICAL RESOLVED VISIT: ${visit.id}")
+                    complaintText = ""
                     onOpenProcedure(visit.id, tooth, type.name)
                 }
             } else {
@@ -486,7 +486,7 @@ fun ClinicalTab(
         val type = pendingProcType!!
 
         ModalBottomSheet(
-            onDismissRequest = { chartComplaintSheetOpen = false },
+            onDismissRequest = { complaintText = ""; chartComplaintSheetOpen = false },
             containerColor = LocalAppColors.current.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
