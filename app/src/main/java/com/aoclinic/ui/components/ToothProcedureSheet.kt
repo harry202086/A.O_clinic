@@ -415,27 +415,31 @@ fun ToothProcedureSheet(
                                             tint = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.textMuted,
                                             modifier = Modifier.size(20.dp)
                                         )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.name,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 13.sp,
-                                                color = LocalAppColors.current.text
-                                            )
+                                        Text(
+                                            text = item.name,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = LocalAppColors.current.text,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
                                             if (suggested != null) {
                                                 Text(
-                                                    text = "usually ${getLocalizedProcedureName(suggested, L)} (used ${item.usageCount} times)",
+                                                    text = "usually ${getLocalizedProcedureName(suggested, L)}",
                                                     fontSize = 11.sp,
-                                                    color = LocalAppColors.current.primary
+                                                    color = LocalAppColors.current.textMuted
                                                 )
                                             }
+                                            Text(
+                                                text = "${item.usageCount}×",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = LocalAppColors.current.textMuted
+                                            )
                                         }
-                                        Text(
-                                            text = "${item.usageCount}×",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = LocalAppColors.current.textMuted
-                                        )
                                     }
                                 }
                             }
@@ -464,7 +468,7 @@ fun ToothProcedureSheet(
                             onClick = { showOtherDialog = true },
                             shape = RoundedCornerShape(10.dp),
                             color = Color.Transparent,
-                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                            border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.4f))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -496,7 +500,7 @@ fun ToothProcedureSheet(
                     if (sProc != null) {
                         val catColor = sProc.toChartCategory().getChartColors().second
                         val price = priceForProc[sProc] ?: 0.0
-                        val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
+                        val priceStr = if (price > 0) "EGP ${price.toInt()}" else "—"
                         val categoryName = sProc.toChartCategory().name
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -566,12 +570,22 @@ fun ToothProcedureSheet(
                                         modifier = Modifier.fillMaxWidth(),
                                         contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        Text(
-                                            text = priceStr,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LocalAppColors.current.text
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = priceStr,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Text(
+                                                text = "PRICE LIST",
+                                                fontSize = 10.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
                                     }
 
                                     Row(
