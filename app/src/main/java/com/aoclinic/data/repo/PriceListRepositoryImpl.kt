@@ -112,16 +112,9 @@ class PriceListRepositoryImpl @Inject constructor(
         val toCreate = mutableListOf<PriceListEntity>()
 
         ProcedureType.entries
-            .filter {
-                it !in listOf(
-                    ProcedureType.MISSING, ProcedureType.CARIES, ProcedureType.EXISTING_RESTO,
-                    ProcedureType.EXISTING_PROSTHO, ProcedureType.PERIODONTAL_CHART
-                )
-            }
+            .filter { it !in PriceVariantCatalog.unpricedTypes }
             .forEach { type ->
-                val defs = PriceVariantCatalog.variantsFor(type)
-                val keys = defs.map { it.key.uppercase() }.toMutableSet()
-                defs.forEach { def ->
+                PriceVariantCatalog.variantsFor(type).forEach { def ->
                     validKeys.add(type to def.key.uppercase())
                     if ((type to def.key.uppercase()) !in existingKeys) {
                         toCreate.add(
@@ -130,20 +123,6 @@ class PriceListRepositoryImpl @Inject constructor(
                                 procedureType = type,
                                 variant = def.key,
                                 label = def.labelEn,
-                                price = 0.0
-                            )
-                        )
-                    }
-                }
-                if (PriceVariantCatalog.DEFAULT_KEY !in keys) {
-                    validKeys.add(type to PriceVariantCatalog.DEFAULT_KEY)
-                    if ((type to PriceVariantCatalog.DEFAULT_KEY) !in existingKeys) {
-                        toCreate.add(
-                            PriceListEntity(
-                                clinicId = clinicId,
-                                procedureType = type,
-                                variant = PriceVariantCatalog.DEFAULT_KEY,
-                                label = "Other",
                                 price = 0.0
                             )
                         )

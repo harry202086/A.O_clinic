@@ -28,7 +28,7 @@ object PriceVariantResolver {
                 ?.uppercase()?.filter { it.isLetterOrDigit() } ?: DEFAULT
             ProcedureType.CROWN, ProcedureType.VENEER, ProcedureType.BRIDGE,
             ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.OVERLAY,
-            ProcedureType.ENDOCROWN, ProcedureType.COMPLETE_DENTURE ->
+            ProcedureType.ENDOCROWN ->
                 (details as? ProcedureDetails.ProsthodonticDetails)?.material?.name ?: DEFAULT
             else -> DEFAULT
         }

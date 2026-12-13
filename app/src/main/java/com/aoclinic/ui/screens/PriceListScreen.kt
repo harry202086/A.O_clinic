@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.pricing.PriceVariantCatalog
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -38,7 +39,6 @@ fun PriceListScreen(
     val auth = vm.authManager
     val userProfile by auth.userProfile.collectAsState()
     val clinicId = userProfile?.clinicId ?: ""
-
     val canManagePrices by vm.canManagePrices.collectAsState()
 
     LaunchedEffect(clinicId) {
@@ -46,16 +46,28 @@ fun PriceListScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
-    var addingVariantFor by remember { mutableStateOf<ProcedureType?>(null) }
+    var openType by remember { mutableStateOf<ProcedureType?>(null) }
     var editingPrice by remember { mutableStateOf<PriceListEntity?>(null) }
-    var showEditSheet by remember { mutableStateOf(false) }
+    var addingVariantFor by remember { mutableStateOf<ProcedureType?>(null) }
+    var showOthers by remember { mutableStateOf(false) }
+
+    val allTypes = remember(prices) { prices.keys.sortedBy { PriceVariantCatalog.displayName(it) } }
+    val variantTypes = remember(prices) { allTypes.filter { PriceVariantCatalog.isFixed(it) } }
+    val singleTypes = remember(prices) { allTypes.filter { !PriceVariantCatalog.isFixed(it) } }
+    val pricedSingle = remember(prices) {
+        singleTypes.filter { type -> prices[type].orEmpty().any { it.price > 0.0 } }
+    }
+    val unpricedSingle = remember(prices) { singleTypes.filter { it !in pricedSingle } }
+    val pricedCount = remember(prices) {
+        allTypes.count { type -> prices[type].orEmpty().any { it.price > 0.0 } }
+    }
 
     Scaffold(
         containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
-                title = "Price List",
-                onBack = onBack
+                title = openType?.let { PriceVariantCatalog.displayName(it) } ?: "Price List",
+                onBack = { if (openType != null) openType = null else onBack() }
             )
         }
     ) { padding ->
@@ -64,63 +76,123 @@ fun PriceListScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            // 2. SEARCH bar
-            Box(Modifier.padding(16.dp)) {
-                SmartTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    label = L.search,
-                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary) }
-                )
-            }
-
-            // 3. PRICES LIST
-            if (prices.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(emoji = "💰", title = "No prices configured")
+            val selected = openType
+            if (selected == null) {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                    SmartTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = L.search,
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Search, null, tint = LocalAppColors.current.primary)
+                        }
+                    )
                 }
-            } else {
+                Text(
+                    text = pricedCount.toString() + " of " + allTypes.size + " procedures priced",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalAppColors.current.textMuted,
+                    modifier = Modifier.padding(start = 24.dp, bottom = 10.dp)
+                )
+
+                val query = searchQuery.trim()
+                val searchResults = if (query.isBlank()) {
+                    emptyList()
+                } else {
+                    allTypes.filter { type ->
+                        PriceVariantCatalog.displayName(type).contains(query, ignoreCase = true) ||
+                            prices[type].orEmpty().any { it.label.contains(query, ignoreCase = true) }
+                    }
+                }
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    prices.forEach { (category, list) ->
-                        val filteredList = list.filter { it.label.contains(searchQuery, ignoreCase = true) || it.variant.contains(searchQuery, ignoreCase = true) }
-                        if (filteredList.isNotEmpty()) {
-                            item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = category.name.uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = LocalAppColors.current.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(start = 8.dp)
-                                    )
-                                    if (canManagePrices) {
-                                        IconButton(onClick = { addingVariantFor = category }) {
-                                            Icon(
-                                                Icons.Rounded.Add,
-                                                null,
-                                                tint = LocalAppColors.current.primary,
-                                                modifier = Modifier.size(18.dp)
+                    if (query.isNotBlank()) {
+                        items(searchResults, key = { "s-" + it.name }) { type ->
+                            TypeRow(type = type, rows = prices[type].orEmpty(), onClick = { openType = type })
+                        }
+                    } else {
+                        item { SectionLabel("With variants") }
+                        items(variantTypes, key = { "v-" + it.name }) { type ->
+                            TypeRow(type = type, rows = prices[type].orEmpty(), onClick = { openType = type })
+                        }
+                        if (pricedSingle.isNotEmpty()) {
+                            item { SectionLabel("Priced procedures") }
+                            items(pricedSingle, key = { "p-" + it.name }) { type ->
+                                TypeRow(type = type, rows = prices[type].orEmpty(), onClick = { openType = type })
+                            }
+                        }
+                        if (unpricedSingle.isNotEmpty()) {
+                            if (showOthers) {
+                                item { SectionLabel("Other procedures") }
+                                items(unpricedSingle, key = { "o-" + it.name }) { type ->
+                                    TypeRow(type = type, rows = prices[type].orEmpty(), onClick = { openType = type })
+                                }
+                            } else {
+                                item {
+                                    AOClinicCard {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { showOthers = true },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "Other procedures (" + unpricedSingle.size + ")",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                            Text(
+                                                text = ">",
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = LocalAppColors.current.textMuted
                                             )
                                         }
                                     }
                                 }
                             }
-                            items(filteredList, key = { it.id }) { price ->
-                                PriceCard(
-                                    price = price,
-                                    isOwner = canManagePrices,
-                                    onEdit = { 
-                                        editingPrice = price
-                                        showEditSheet = true 
-                                    }
+                        }
+                    }
+                }
+            } else {
+                val rows = prices[selected].orEmpty()
+                if (rows.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(emoji = "💰", title = "No prices configured")
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            Text(
+                                text = typeSummary(rows),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalAppColors.current.textMuted,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                        items(rows, key = { it.id }) { row ->
+                            PriceCard(
+                                price = row,
+                                isOwner = canManagePrices,
+                                onEdit = { editingPrice = row }
+                            )
+                        }
+                        if (canManagePrices) {
+                            item {
+                                AOClinicButton(
+                                    text = "Add variant",
+                                    variant = ButtonVariant.PRIMARY,
+                                    onClick = { addingVariantFor = selected },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
@@ -130,13 +202,12 @@ fun PriceListScreen(
         }
     }
 
-    if (showEditSheet && editingPrice != null) {
+    if (editingPrice != null) {
         EditPriceSheet(
             priceItem = editingPrice!!,
-            onDismiss = { showEditSheet = false; editingPrice = null },
+            onDismiss = { editingPrice = null },
             onSave = { newPrice ->
                 vm.updatePrice(editingPrice!!, newPrice)
-                showEditSheet = false
                 editingPrice = null
             }
         )
@@ -152,6 +223,63 @@ fun PriceListScreen(
             }
         )
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalAppColors.current.primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 8.dp, top = 6.dp)
+    )
+}
+
+@Composable
+private fun TypeRow(
+    type: ProcedureType,
+    rows: List<PriceListEntity>,
+    onClick: () -> Unit
+) {
+    AOClinicCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = PriceVariantCatalog.displayName(type),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalAppColors.current.text
+                )
+                Text(
+                    text = typeSummary(rows),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalAppColors.current.textMuted
+                )
+            }
+            Text(
+                text = ">",
+                style = MaterialTheme.typography.titleLarge,
+                color = LocalAppColors.current.textMuted
+            )
+        }
+    }
+}
+
+private fun typeSummary(rows: List<PriceListEntity>): String {
+    if (rows.isEmpty()) return "-"
+    if (rows.size == 1) {
+        val p = rows.first().price
+        return if (p > 0.0) p.toInt().toString() + " EGP" else "Not priced"
+    }
+    val set = rows.count { it.price > 0.0 }
+    return rows.size.toString() + " variants · " + set.toString() + " priced"
 }
 
 @Composable
@@ -175,8 +303,12 @@ fun PriceCard(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${price.price.toInt()} EGP",
-                    style = MonoStyle.copy(fontSize = 16.sp, color = LocalAppColors.current.success, fontWeight = FontWeight.Bold)
+                    text = if (price.price > 0.0) "${price.price.toInt()} EGP" else "Not priced",
+                    style = MonoStyle.copy(
+                        fontSize = 16.sp,
+                        color = if (price.price > 0.0) LocalAppColors.current.success else LocalAppColors.current.textMuted,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
                 if (isOwner) {
                     IconButton(onClick = onEdit) {
@@ -252,7 +384,7 @@ fun AddVariantSheet(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Text(
-                text = "New variant · " + type.name,
+                text = "New variant · " + PriceVariantCatalog.displayName(type),
                 style = MaterialTheme.typography.headlineSmall,
                 color = LocalAppColors.current.text,
                 fontWeight = FontWeight.Black
