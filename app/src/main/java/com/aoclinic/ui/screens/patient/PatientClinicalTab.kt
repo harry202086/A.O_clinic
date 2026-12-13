@@ -43,6 +43,7 @@ import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import kotlinx.serialization.json.Json
 import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
 import compose.icons.fontawesomeicons.solid.Tooth
@@ -435,7 +436,9 @@ fun ClinicalTab(
     // ── SHEET 3: PROCEDURE PICKER ──
     if (procedureSheetTooth != null) {
         val toothNum = procedureSheetTooth!!
-        val findings = uiState.canonicalFindings.filter { it.siteJson.contains(toothNum.toString()) }
+        val findings = remember(uiState.canonicalFindings, toothNum) {
+            uiState.canonicalFindings.filter { findingBelongsToTooth(it.siteJson, toothNum) }
+        }
         val recordsForTooth = allRecords.filter { it.toothNumber == toothNum }
         val catalogItems = vm.catalog.collectAsState().value
         val priceMap = vm.priceForProc.collectAsState().value
@@ -1359,6 +1362,21 @@ fun LegacyIntakeCard(patient: PatientEntity?, isDoctor: Boolean) {
                     )
                 }
             }
+        }
+    }
+}
+
+private fun findingBelongsToTooth(siteJson: String, toothNum: Int): Boolean {
+    val sites = runCatching {
+        Json.decodeFromString<List<ProcedureSite>>(siteJson)
+    }.getOrNull() ?: return siteJson.contains(toothNum.toString())
+    if (sites.isEmpty()) return siteJson.contains(toothNum.toString())
+    return sites.any {
+        when (it) {
+            is ProcedureSite.Tooth -> it.toothNumber == toothNum
+            is ProcedureSite.MultiTooth -> it.toothNumbers.contains(toothNum)
+            is ProcedureSite.Arch -> false
+            is ProcedureSite.Localized -> false
         }
     }
 }
