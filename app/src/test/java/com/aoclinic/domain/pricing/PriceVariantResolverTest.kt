@@ -44,4 +44,21 @@ class PriceVariantResolverTest {
         assertEquals("E_MAX", PriceVariantCatalog.keyFromName("e.max"))
         assertEquals("VARIANT", PriceVariantCatalog.keyFromName("   "))
     }
+
+    @Test
+    fun veneerAndInlayAreCeramicOnly() {
+        assertEquals(0, PriceVariantCatalog.variantsFor(ProcedureType.VENEER).count { it.key == "METAL" })
+        assertEquals(0, PriceVariantCatalog.variantsFor(ProcedureType.VENEER).count { it.key == "ZIRCONIA" })
+        assertEquals(0, PriceVariantCatalog.variantsFor(ProcedureType.INLAY).count { it.key == "METAL" })
+        assertEquals(0, PriceVariantCatalog.variantsFor(ProcedureType.INLAY).count { it.key == "ZIRCONIA" })
+        assertEquals(2, PriceVariantCatalog.variantsFor(ProcedureType.VENEER).size)
+    }
+
+    @Test
+    fun crownKeepsEveryMaterial() {
+        val keys = PriceVariantCatalog.variantsFor(ProcedureType.CROWN).map { it.key }
+        assertEquals(6, keys.size)
+        assertEquals(true, keys.contains("METAL"))
+        assertEquals(true, keys.contains("ACRYLIC"))
+    }
 }

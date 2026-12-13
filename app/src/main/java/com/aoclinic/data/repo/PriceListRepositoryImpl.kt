@@ -27,6 +27,14 @@ class PriceListRepositoryImpl @Inject constructor(
     override fun priceListFlow(clinicId: String): Flow<List<PriceListEntity>> =
         dao.priceListFlow(clinicId)
 
+    override fun hiddenPriceListFlow(clinicId: String): Flow<List<PriceListEntity>> =
+        dao.hiddenPriceListFlow(clinicId)
+
+    override suspend fun setPriceActive(id: String, active: Boolean) {
+        val item = dao.getByIdOnce(id) ?: return
+        upsertPrice(item.copy(isActive = active, updatedAt = System.currentTimeMillis()))
+    }
+
     override suspend fun getPriceListOnce(clinicId: String): List<PriceListEntity> =
         dao.getPriceListOnce(clinicId)
 
@@ -106,7 +114,7 @@ class PriceListRepositoryImpl @Inject constructor(
     override suspend fun seedDefaultPrices(clinicId: String) {
         seedDiagnoses(clinicId)
         if (clinicId.isBlank()) return
-        val existing = dao.getPriceListOnce(clinicId)
+        val existing = dao.getAllOnce(clinicId)
         val existingKeys = existing.map { it.procedureType to it.variant.uppercase() }.toSet()
         val validKeys = mutableSetOf<Pair<ProcedureType, String>>()
         val toCreate = mutableListOf<PriceListEntity>()
@@ -132,7 +140,8 @@ class PriceListRepositoryImpl @Inject constructor(
 
         toCreate.forEach { upsertPrice(it) }
 
-        existing.filter { (it.procedureType to it.variant.uppercase()) !in validKeys }
-            .forEach { upsertPrice(it.copy(isActive = false, updatedAt = System.currentTimeMillis())) }
+        existing.filter { row ->
+            row.isActive && (row.procedureType to row.variant.uppercase()) !in validKeys
+        }.forEach { upsertPrice(it.copy(isActive = false, updatedAt = System.currentTimeMillis())) }
     }
 }

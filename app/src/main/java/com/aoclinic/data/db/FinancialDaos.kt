@@ -84,6 +84,12 @@ interface PriceListDao {
     @Query("SELECT * FROM price_list WHERE clinicId = :clinicId AND procedureType = :type AND isActive = 1")
     suspend fun getPricesForProcedure(clinicId: String, type: ProcedureType): List<PriceListEntity>
 
+    @Query("SELECT * FROM price_list WHERE clinicId = :clinicId")
+    suspend fun getAllOnce(clinicId: String): List<PriceListEntity>
+
+    @Query("SELECT * FROM price_list WHERE clinicId = :clinicId AND isActive = 0 ORDER BY procedureType ASC")
+    fun hiddenPriceListFlow(clinicId: String): Flow<List<PriceListEntity>>
+
     @Query("SELECT * FROM price_list WHERE id = :id LIMIT 1")
     suspend fun getByIdOnce(id: String): PriceListEntity?
 

@@ -1,5 +1,6 @@
 package com.aoclinic.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,6 +37,7 @@ fun PriceListScreen(
     val L = LocalStrings.current
     val vm: PriceListVm = hiltViewModel()
     val prices by vm.groupedPrices.collectAsState()
+    val hiddenPrices by vm.hiddenPrices.collectAsState()
     val auth = vm.authManager
     val userProfile by auth.userProfile.collectAsState()
     val clinicId = userProfile?.clinicId ?: ""
@@ -50,6 +52,10 @@ fun PriceListScreen(
     var editingPrice by remember { mutableStateOf<PriceListEntity?>(null) }
     var addingVariantFor by remember { mutableStateOf<ProcedureType?>(null) }
     var showOthers by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = openType != null) {
+        openType = null
+    }
 
     val allTypes = remember(prices) { prices.keys.sortedBy { PriceVariantCatalog.displayName(it) } }
     val variantTypes = remember(prices) { allTypes.filter { PriceVariantCatalog.isFixed(it) } }
@@ -161,7 +167,8 @@ fun PriceListScreen(
                 }
             } else {
                 val rows = prices[selected].orEmpty()
-                if (rows.isEmpty()) {
+                var showHidden by remember(selected) { mutableStateOf(false) }
+                if (rows.isEmpty() && hiddenPrices[selected].orEmpty().isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         EmptyState(emoji = "💰", title = "No prices configured")
                     }
@@ -183,7 +190,8 @@ fun PriceListScreen(
                             PriceCard(
                                 price = row,
                                 isOwner = canManagePrices,
-                                onEdit = { editingPrice = row }
+                                onEdit = { editingPrice = row },
+                                onHide = { vm.setVariantActive(row, false) }
                             )
                         }
                         if (canManagePrices) {
@@ -194,6 +202,35 @@ fun PriceListScreen(
                                     onClick = { addingVariantFor = selected },
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                            }
+                        }
+                        val hidden = hiddenPrices[selected].orEmpty()
+                        if (hidden.isNotEmpty()) {
+                            item {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showHidden = !showHidden }
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Hidden (${hidden.size})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                    Text(
+                                        text = if (showHidden) "v" else ">",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                }
+                            }
+                            if (showHidden) {
+                                items(hidden, key = { "h-" + it.id }) { row ->
+                                    HiddenRow(row = row, onRestore = { vm.setVariantActive(row, true) })
+                                }
                             }
                         }
                     }
@@ -286,7 +323,8 @@ private fun typeSummary(rows: List<PriceListEntity>): String {
 fun PriceCard(
     price: PriceListEntity,
     isOwner: Boolean,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onHide: () -> Unit
 ) {
     AOClinicCard {
         Row(
@@ -294,13 +332,24 @@ fun PriceCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = price.label.ifBlank { price.variant },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = LocalAppColors.current.text,
-                modifier = Modifier.weight(1f)
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = price.label.ifBlank { price.variant },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalAppColors.current.text
+                )
+                if (isOwner) {
+                    Text(
+                        text = "Hide",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalAppColors.current.textMuted,
+                        modifier = Modifier
+                            .clickable(onClick = onHide)
+                            .padding(top = 4.dp)
+                    )
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (price.price > 0.0) "${price.price.toInt()} EGP" else "Not priced",
@@ -321,6 +370,35 @@ fun PriceCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HiddenRow(
+    row: PriceListEntity,
+    onRestore: () -> Unit
+) {
+    AOClinicCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = row.label.ifBlank { row.variant },
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalAppColors.current.textMuted,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "Restore",
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalAppColors.current.primary,
+                modifier = Modifier
+                    .clickable(onClick = onRestore)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
         }
     }
 }

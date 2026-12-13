@@ -45,6 +45,18 @@ class PriceListVm @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val hiddenPrices: StateFlow<Map<ProcedureType, List<PriceListEntity>>> =
+        _clinicId.flatMapLatest { id ->
+            if (id.isEmpty()) flowOf(emptyMap())
+            else priceRepo.hiddenPriceListFlow(id).map { list ->
+                list.filter { row ->
+                    val key = row.variant.uppercase()
+                    row.price > 0.0 ||
+                        PriceVariantCatalog.variantsFor(row.procedureType).any { it.key.uppercase() == key }
+                }.groupBy { it.procedureType }
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     fun setClinic(id: String) {
         _clinicId.value = id
         viewModelScope.launch(Dispatchers.IO) {
@@ -84,6 +96,13 @@ class PriceListVm @Inject constructor(
                     price = 0.0
                 )
             )
+        }
+    }
+
+    fun setVariantActive(item: PriceListEntity, active: Boolean) {
+        if (!hasOwnerAccess()) return
+        viewModelScope.launch {
+            priceRepo.setPriceActive(item.id, active)
         }
     }
 
