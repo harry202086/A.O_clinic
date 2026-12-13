@@ -36,6 +36,7 @@ import com.aoclinic.ui.screens.PatientProfileUiEvent
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.*
+import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.ui.screens.ActiveEncounterUiModel
 import com.aoclinic.ui.screens.patient.components.LegacyIntakeCard
@@ -471,7 +472,7 @@ fun ClinicalTab(
                 vm.suggestedProcedure(diagName)
             },
             loadPriceFor = { type ->
-                vm.loadPriceFor(type)
+                vm.loadPriceFor(type, PriceVariantResolver.forTooth(type, procedureSheetTooth))
             },
             priceForProc = priceMap,
             onRetrySeedCatalog = { vm.retrySeedDiagnoses() },

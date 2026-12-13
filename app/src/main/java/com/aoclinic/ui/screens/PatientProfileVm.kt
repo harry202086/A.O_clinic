@@ -12,6 +12,7 @@ import com.aoclinic.data.coordination.TransactionCoordinator
 import com.aoclinic.data.coordination.CoordinationResult
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
+import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.system.*
 import com.aoclinic.usecase.clinical.*
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
@@ -726,11 +727,11 @@ class PatientProfileVm @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun loadPriceFor(type: ProcedureType) {
+    fun loadPriceFor(type: ProcedureType, variant: String = PriceVariantResolver.DEFAULT) {
         viewModelScope.launch(Dispatchers.IO) {
             val cid = sessionManager.session.value.activeClinicId
             if (cid.isBlank()) return@launch
-            val price = priceRepo.getDefaultPrice(cid, type, "DEFAULT")
+            val price = priceRepo.getDefaultPrice(cid, type, variant)
             withContext(Dispatchers.Main) {
                 priceForProc.value = priceForProc.value + (type to price)
             }
