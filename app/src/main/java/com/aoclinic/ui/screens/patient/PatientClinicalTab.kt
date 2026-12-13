@@ -454,6 +454,10 @@ fun ClinicalTab(
                 pendingProcType = type
                 proceedWithProcedure()
             },
+            onOpenExistingRecord = { record ->
+                procedureSheetTooth = null
+                onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name)
+            },
             onSaveDiagnosis = { tNum, diagName, proc ->
                 vm.saveToothDiagnosis(tNum, diagName, proc)
             },

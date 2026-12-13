@@ -2,6 +2,7 @@ package com.aoclinic.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,7 @@ fun ToothProcedureSheet(
     catalog: List<ClinicDiagnosisCatalogEntity>,
     onDismiss: () -> Unit,
     onPickProcedure: (ProcedureType, String) -> Unit,
+    onOpenExistingRecord: (ToothRecordEntity) -> Unit,
     onSaveDiagnosis: (toothNumber: Int, diagnosisName: String, procedure: ProcedureType) -> Unit,
     onAddDiagnosisToCatalog: (name: String) -> Unit,
     suggestedProcedureProvider: suspend (diagnosisName: String) -> ProcedureType?,
@@ -590,6 +592,7 @@ fun ToothProcedureSheet(
                         } else {
                             toothRecords.forEach { record ->
                                 Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable { onOpenExistingRecord(record) },
                                     shape = RoundedCornerShape(8.dp),
                                     color = LocalAppColors.current.surfaceAlt
                                 ) {
