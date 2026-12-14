@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -235,6 +236,73 @@ fun ClinicalTab(
                     }
                 }
             } else {
+                // Open treatments carried over from earlier visits
+                val openVisitId = uiState.activeEncounter.activeVisitWithFinance?.visit?.id
+                val carriedOver = if (openVisitId == null) emptyList<ToothRecordEntity>() else allRecords.filter {
+                    it.visitId != openVisitId && !it.isDeleted && it.status == RecordStatus.ACTIVE && !it.isClosed
+                }
+
+                if (openVisitId != null && carriedOver.isNotEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
+                            Text(
+                                text = "OPEN FROM EARLIER VISITS",
+                                color = LocalAppColors.current.textMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                text = "${carriedOver.size} still open · tap to continue in this visit",
+                                color = LocalAppColors.current.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    items(carriedOver, key = { "carry_" + it.id }) { record ->
+                        Surface(
+                            onClick = { onOpenProcedure(openVisitId!!, record.toothNumber, record.procedureType.name) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = LocalAppColors.current.surface,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = record.toothNumber.toString(),
+                                    color = LocalAppColors.current.primary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.width(36.dp)
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = record.procedureType.name.replace("_", " "),
+                                        color = LocalAppColors.current.text,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "started " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(record.updatedAt)),
+                                        color = LocalAppColors.current.textMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Text(
+                                    text = "Continue ›",
+                                    color = LocalAppColors.current.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val recordsByVisit = allRecords.groupBy { it.visitId }
                 recordsByVisit.forEach { (visitId, records) ->
                     item {
