@@ -233,7 +233,8 @@ val EnglishStrings = AppStrings(
         carried_from = "carried from %s", today_label = "today", open_status = "OPEN",
         done_status = "DONE", nothing_in_visit = "Nothing in this visit yet",
         nothing_in_visit_sub = "Add the first procedure, or the open ones show here by themselves.",
-        open_chart_btn = "OPEN CHART", close_visit_btn = "CLOSE VISIT"
+        open_chart_btn = "OPEN CHART", close_visit_btn = "CLOSE VISIT",
+        open_procedures_from_earlier = "%d procedures still open from earlier visits"
     ),
     homeV2 = HomeV2Strings(
         collected_today = "Collected Today",

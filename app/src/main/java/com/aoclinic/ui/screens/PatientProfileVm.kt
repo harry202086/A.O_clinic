@@ -364,7 +364,20 @@ class PatientProfileVm @Inject constructor(
 
     fun upsertVisit(visit: VisitEntity) {
         viewModelScope.launch {
-            clinicalRepo.upsertVisit(visit)
+            _error.value = null
+            when (val res = clinicalRepo.upsertVisit(visit)) {
+                is AppResult.Success -> {
+                    _error.value = null
+                }
+                is AppResult.Error -> {
+                    val msg = res.error.message
+                    val customMsg = when {
+                        msg.contains("PERMISSION_DENIED") || msg.contains("SECURITY_VIOLATION") -> "مش مسموح لك تعدل الزيارة دي."
+                        else -> "الشكوى ماحفظتش. جرب تاني."
+                    }
+                    _error.value = AppError.DatabaseError(customMsg)
+                }
+            }
         }
     }
 

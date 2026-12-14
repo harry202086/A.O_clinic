@@ -174,6 +174,7 @@ fun ClinicalTab(
                     patientFinance = uiState.finance,
                     isDoctor = isDoctor,
                     allRecords = allRecords,
+                    visitsWithFinance = uiState.visitsWithFinance,
                     onEditComplaint = { newText ->
                         uiState.activeEncounter.activeVisitWithFinance?.visit?.let { visit ->
                             vm.upsertVisit(visit.copy(complaint = newText, updatedAt = System.currentTimeMillis()))
@@ -244,78 +245,10 @@ fun ClinicalTab(
                     }
                 }
             } else {
-                // Open treatments carried over from earlier visits
-                val openVisitId = uiState.activeEncounter.activeVisitWithFinance?.visit?.id
-                val carriedOver = if (openVisitId == null) emptyList<ToothRecordEntity>() else allRecords.filter {
-                    it.visitId != openVisitId && !it.isDeleted && it.status == RecordStatus.ACTIVE && !it.isClosed
-                }
-
-                if (openVisitId != null && carriedOver.isNotEmpty()) {
-                    item {
-                        Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
-                            Text(
-                                text = "OPEN FROM EARLIER VISITS",
-                                color = LocalAppColors.current.textMuted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                            Text(
-                                text = "${carriedOver.size} still open · tap to continue in this visit",
-                                color = LocalAppColors.current.textMuted,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                    items(carriedOver, key = { "carry_" + it.id }) { record ->
-                        Surface(
-                            onClick = { onOpenProcedure(openVisitId!!, record.toothNumber, record.procedureType.name) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = LocalAppColors.current.surface,
-                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = record.toothNumber.toString(),
-                                    color = LocalAppColors.current.primary,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.width(36.dp)
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = record.procedureType.name.replace("_", " "),
-                                        color = LocalAppColors.current.text,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "started " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(record.updatedAt)),
-                                        color = LocalAppColors.current.textMuted,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                Text(
-                                    text = "Continue ›",
-                                    color = LocalAppColors.current.primary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                val carriedIds = carriedOver.map { it.id }.toSet()
-                val recordsByVisit = allRecords.filterNot { it.id in carriedIds }.groupBy { it.visitId }
+                val recordsByVisit = allRecords.groupBy { it.visitId }
                 recordsByVisit.forEach { (visitId, records) ->
                     item {
-                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
                             Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                             Spacer(Modifier.width(8.dp))
@@ -736,6 +669,7 @@ fun ActiveEncounterCard(
     patientFinance: PatientFinance,
     isDoctor: Boolean,
     allRecords: List<ToothRecordEntity>,
+    visitsWithFinance: List<VisitWithCalculatedFinance>,
     onEditComplaint: (String) -> Unit,
     onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
     onFinalizeEncounter: (String) -> Unit
@@ -965,7 +899,7 @@ fun ActiveEncounterCard(
                                             )
                                             Spacer(Modifier.height(1.dp))
                                             val subLineText = if (isCarried) {
-                                                String.format(addL.carried_from, SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(record.updatedAt)))
+                                                String.format(addL.carried_from, SimpleDateFormat("d MMM", Locale.US).format(Date(record.updatedAt)))
                                             } else {
                                                 addL.today_label
                                             }

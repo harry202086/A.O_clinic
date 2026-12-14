@@ -78,6 +78,7 @@ fun PatientStatusTab(
                 patientFinance = uiState.finance,
                 isDoctor = isDoctor,
                 allRecords = uiState.records,
+                visitsWithFinance = uiState.visitsWithFinance,
                 onEditComplaint = onEditComplaint,
                 onOpenDetails = { onOpenChart() },
                 onFinalizeEncounter = onFinalizeVisit

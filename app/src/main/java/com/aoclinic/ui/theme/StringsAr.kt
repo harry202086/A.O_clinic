@@ -233,7 +233,8 @@ val ArabicStrings = AppStrings(
         carried_from = "مرحل من %s", today_label = "اليوم", open_status = "مفتوح",
         done_status = "تم", nothing_in_visit = "لسه مفيش حاجة في المقابلة",
         nothing_in_visit_sub = "ضيف أول إجراء، أو اللي مفتوح هيظهر هنا لوحده.",
-        open_chart_btn = "فتح الشارت", close_visit_btn = "إغلاق المقابلة"
+        open_chart_btn = "فتح الشارت", close_visit_btn = "إغلاق المقابلة",
+        open_procedures_from_earlier = "فيه %d إجراء لسه مفتوح من زيارات سابقة"
     ),
     homeV2 = HomeV2Strings(
         collected_today = "اتحصّل النهارده",
