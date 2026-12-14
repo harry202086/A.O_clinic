@@ -345,6 +345,9 @@ class AssistantAppointmentsVm @Inject constructor(
             }
             val existing = candidates.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
             if (existing != null) {
+                if (existing.contactStatus == "SEATED") {
+                    return@launch
+                }
                 appointmentRepo.upsertAppointment(
                     existing.copy(
                         contactStatus = "ARRIVED",

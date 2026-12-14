@@ -16,7 +16,8 @@ fun comingNext(appts: List<AppointmentEntity>): List<AppointmentEntity> {
         it.contactStatus != "CANCELLED" &&
         it.contactStatus != "NO_SHOW" &&
         !it.isCompleted &&
-        it.contactStatus != "COMPLETED"
+        it.contactStatus != "COMPLETED" &&
+        it.contactStatus != "SEATED"
     }
     .distinctBy { it.patientId to it.date }
     .sortedBy { it.date }
