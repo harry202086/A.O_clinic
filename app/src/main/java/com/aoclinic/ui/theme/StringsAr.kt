@@ -277,5 +277,20 @@ val ArabicStrings = AppStrings(
         sync_status = "حالة المزامنة",
         settings = "الإعدادات",
         backup = "النسخ الاحتياطي"
+    ),
+    medicalHistoryGroup = MedicalHistoryStrings(
+        title = "التاريخ الطبي",
+        allergies_section = "الحساسية والأدوية الممنوعة",
+        conditions_section = "الأمراض المزمنة والحالات",
+        medications_section = "الأدوية الحالية",
+        added_pill = "مضاف",
+        add_other = "+ إضافة أخرى",
+        old_record_title = "من السجل القديم",
+        heart_disease = "أمراض القلب",
+        diabetes = "سكري",
+        allergies = "حساسية",
+        bleeding_disorders = "أمراض نزيف / سيولة",
+        hepatitis = "التهاب كبدي",
+        pregnancy = "حمل"
     )
 )

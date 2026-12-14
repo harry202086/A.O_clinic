@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.ui.components.v2.*
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.*
 
 @Composable
@@ -21,7 +22,8 @@ fun PatientCommandCenterHeader(
     patient: PatientEntity,
     onOpenChart: () -> Unit,
     onScheduleVisit: () -> Unit,
-    onAddPayment: () -> Unit
+    onAddPayment: () -> Unit,
+    onOpenMedicalHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalAppColors.current
@@ -118,6 +120,12 @@ fun PatientCommandCenterHeader(
                 AoButton(
                     text = "Chart",
                     onClick = onOpenChart,
+                    style = AoButtonStyle.Secondary,
+                    modifier = Modifier.height(36.dp)
+                )
+                AoButton(
+                    text = LocalStrings.current.profileGroup.history,
+                    onClick = onOpenMedicalHistory,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)
                 )

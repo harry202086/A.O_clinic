@@ -64,6 +64,7 @@ fun PatientProfileScreen(
     onOpenLabOrders: ((String) -> Unit)? = null,
     onOpenAppointment: (() -> Unit)? = null,
     onAddFamilyMember: ((String, String) -> Unit)? = null,
+    onOpenMedicalHistory: ((String) -> Unit)? = null,
     vm: PatientProfileVm = hiltViewModel(),
 ) {
     val uiState by vm.uiState.collectAsState()
@@ -311,7 +312,8 @@ fun PatientProfileScreen(
                                 patient = p,
                                 onOpenChart = onOpenChart,
                                 onScheduleVisit = { showAppointmentDialog = true },
-                                onAddPayment = { showQuickPayment = true }
+                                onAddPayment = { showQuickPayment = true },
+                                onOpenMedicalHistory = { onOpenMedicalHistory?.invoke(p.id) }
                             )
                         }
 

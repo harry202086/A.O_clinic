@@ -21,6 +21,8 @@ object Routes {
     }
     const val EDIT_PATIENT = "edit_patient"
     const val PATIENT_PROFILE = "patient_profile"
+    const val MEDICAL_HISTORY = "medical_history"
+    fun medicalHistory(patientId: String): String = "$MEDICAL_HISTORY/$patientId"
     const val CHART = "chart"
     const val PROCEDURE_WORKSPACE = "procedure_workspace"
     const val SETTINGS = "settings"

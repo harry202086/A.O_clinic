@@ -277,5 +277,20 @@ val EnglishStrings = AppStrings(
         sync_status = "Sync Status",
         settings = "Settings",
         backup = "Backup"
+    ),
+    medicalHistoryGroup = MedicalHistoryStrings(
+        title = "Medical History",
+        allergies_section = "Allergies & Forbidden Drugs",
+        conditions_section = "Chronic Conditions & Problems",
+        medications_section = "Current Medications",
+        added_pill = "ADDED",
+        add_other = "+ Other",
+        old_record_title = "From the old record",
+        heart_disease = "Heart Disease",
+        diabetes = "Diabetes",
+        allergies = "Allergies",
+        bleeding_disorders = "Bleeding Disorders",
+        hepatitis = "Hepatitis",
+        pregnancy = "Pregnancy"
     )
 )

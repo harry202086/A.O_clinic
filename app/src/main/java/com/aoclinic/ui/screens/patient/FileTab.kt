@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,7 +33,8 @@ fun FileTab(
     onOpenPatient: (String) -> Unit,
     onLinkPatient: (String, String) -> Unit,
     onUnlinkPatient: (String) -> Unit,
-    onAddNewFamilyMember: (String, String) -> Unit
+    onAddNewFamilyMember: (String, String) -> Unit,
+    onOpenMedicalHistory: ((String) -> Unit)? = null
 ) {
     val strings = LocalStrings.current
     val L = strings.patientGroup
@@ -168,9 +170,30 @@ fun FileTab(
             }
         }
 
-        // 3. Four disabled rows marked "Coming soon"
+        // 3. Medical history row (active) + 3 disabled rows marked "Coming soon"
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ComingSoonRow(icon = Icons.Rounded.MedicalServices, title = L.medical_history_row)
+            AoCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenMedicalHistory?.invoke(patient.id) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.MedicalServices, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                        Text(text = L.medical_history_row, style = AoBodyStyle, fontWeight = FontWeight.Bold, color = colors.text)
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
+                }
+            }
             ComingSoonRow(icon = Icons.Rounded.Healing, title = L.dental_history_row)
             ComingSoonRow(icon = Icons.Rounded.Image, title = L.imaging_row)
             ComingSoonRow(icon = Icons.Rounded.Description, title = L.documents_row)

@@ -291,7 +291,23 @@ fun AppNavGraph(
                 },
                 onAddFamilyMember = { phone, address ->
                     navController.navigate(Routes.addPatient(phone = phone, address = address))
+                },
+                onOpenMedicalHistory = { id ->
+                    navController.navigate(Routes.medicalHistory(id))
                 }
+            )
+        }
+
+        composable(
+            route = "${Routes.MEDICAL_HISTORY}/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
+            val medHistVm: com.aoclinic.ui.screens.patient.MedicalHistoryVm = hiltViewModel(backStackEntry)
+            com.aoclinic.ui.screens.patient.MedicalHistoryScreen(
+                patientId = patientId,
+                vm = medHistVm,
+                onBack = { navController.popBackStack() }
             )
         }
 

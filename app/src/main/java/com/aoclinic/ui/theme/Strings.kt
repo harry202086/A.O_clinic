@@ -426,6 +426,22 @@ data class AdditionalStrings(
     val more_visits: String
 )
 
+data class MedicalHistoryStrings(
+    val title: String,
+    val allergies_section: String,
+    val conditions_section: String,
+    val medications_section: String,
+    val added_pill: String,
+    val add_other: String,
+    val old_record_title: String,
+    val heart_disease: String,
+    val diabetes: String,
+    val allergies: String,
+    val bleeding_disorders: String,
+    val hepatitis: String,
+    val pregnancy: String
+)
+
 data class HomeV2Strings(
     val collected_today: String,
     val still_owed: String,
@@ -488,7 +504,8 @@ class AppStrings(
     val whatsappGroup: WhatsAppStrings,
     val additionalGroup: AdditionalStrings,
     val homeV2: HomeV2Strings,
-    val moreV2: MoreV2Strings
+    val moreV2: MoreV2Strings,
+    val medicalHistoryGroup: MedicalHistoryStrings
 ) {
     // General
     val app_name: String get() = general.app_name
