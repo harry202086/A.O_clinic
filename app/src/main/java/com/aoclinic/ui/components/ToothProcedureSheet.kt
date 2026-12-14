@@ -50,6 +50,8 @@ fun ToothProcedureSheet(
     onDismiss: () -> Unit,
     onPickProcedure: (ProcedureType, String) -> Unit,
     onOpenExistingRecord: (ToothRecordEntity) -> Unit,
+    initialDiagnosisName: String? = null,
+    onDiagnosisSelected: (String?) -> Unit = {},
     onSaveDiagnosis: (toothNumber: Int, diagnosisName: String, procedure: ProcedureType) -> Unit,
     onAddDiagnosisToCatalog: (name: String) -> Unit,
     suggestedProcedureProvider: suspend (diagnosisName: String) -> ProcedureType?,
@@ -60,7 +62,7 @@ fun ToothProcedureSheet(
     onChartExistingResto: (Int, FillingMaterial, List<String>, String) -> Unit,
     onChartMissing: (Int) -> Unit
 ) {
-    var selectedDiagnosisName by remember { mutableStateOf<String?>(null) }
+    var selectedDiagnosisName by remember(initialDiagnosisName) { mutableStateOf(initialDiagnosisName) }
     var complaint by remember { mutableStateOf("") }
     var selectedSheetTab by remember { mutableStateOf(0) }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
@@ -393,7 +395,9 @@ fun ToothProcedureSheet(
 
                                 Surface(
                                     onClick = {
-                                        selectedDiagnosisName = if (isSelected) null else item.name
+                                        val next = if (isSelected) null else item.name
+                                        selectedDiagnosisName = next
+                                        onDiagnosisSelected(next)
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.08f) else LocalAppColors.current.surfaceAlt,

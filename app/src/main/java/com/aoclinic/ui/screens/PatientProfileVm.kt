@@ -738,12 +738,28 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun saveToothDiagnosis(toothNumber: Int, diagnosisName: String, procedure: ProcedureType) {
+    suspend fun toothDiagnosisName(toothNumber: Int): String? {
+        val cid = sessionManager.session.value.activeClinicId
+        val pid = _patientId.value ?: return null
+        if (cid.isBlank()) return null
+        return diagRepo.observeToothDiagnoses(cid, pid, toothNumber).first()
+            .maxByOrNull { it.timestamp }?.diagnosisName
+    }
+
+    fun saveToothDiagnosis(toothNumber: Int, diagnosisName: String, procedure: ProcedureType = ProcedureType.FILLING) {
         val cid = sessionManager.session.value.activeClinicId
         val pid = _patientId.value ?: return
-        if (cid.isBlank() || diagnosisName.isBlank()) return
+        if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            diagRepo.saveDiagnosis(cid, pid, toothNumber, diagnosisName, procedure)
+            _error.value = null
+            try {
+                diagRepo.saveDiagnosis(cid, pid, toothNumber, diagnosisName, procedure)
+                _error.value = null
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _error.value = AppError.DatabaseError(e.message ?: "Failed to save diagnosis", e)
+                }
+            }
         }
     }
 
