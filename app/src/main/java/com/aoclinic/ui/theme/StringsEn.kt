@@ -226,7 +226,14 @@ val EnglishStrings = AppStrings(
     ),
     additionalGroup = AdditionalStrings(
         timeline = "Timeline", time = "Time", reason = "Reason", next_patient = "NEXT PATIENT",
-        plan_next_visit = "Plan for Next Visit", save_open = "Save (Open)"
+        plan_next_visit = "Plan for Next Visit", save_open = "Save (Open)",
+        visit_open = "VISIT OPEN", since = "since", from_appointment = "from the %s appointment",
+        no_appointment = "no appointment", chief_complaint_header = "CHIEF COMPLAINT",
+        add_complaint_prompt = "Add what the patient came in with", in_this_visit = "IN THIS VISIT",
+        carried_from = "carried from %s", today_label = "today", open_status = "OPEN",
+        done_status = "DONE", nothing_in_visit = "Nothing in this visit yet",
+        nothing_in_visit_sub = "Add the first procedure, or the open ones show here by themselves.",
+        open_chart_btn = "OPEN CHART", close_visit_btn = "CLOSE VISIT"
     ),
     homeV2 = HomeV2Strings(
         collected_today = "Collected Today",

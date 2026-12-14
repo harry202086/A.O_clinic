@@ -226,7 +226,14 @@ val ArabicStrings = AppStrings(
     ),
     additionalGroup = AdditionalStrings(
         timeline = "سجل الزيارات", time = "الوقت", reason = "السبب", next_patient = "المريض التالي",
-        plan_next_visit = "خطة للزيارة القادمة", save_open = "حفظ (مفتوح)"
+        plan_next_visit = "خطة للزيارة القادمة", save_open = "حفظ (مفتوح)",
+        visit_open = "المقابلة مفتوحة", since = "منذ", from_appointment = "من موعد %s",
+        no_appointment = "بدون موعد", chief_complaint_header = "الشكوى الرئيسية",
+        add_complaint_prompt = "اكتب اللي المريض جاي بسببه", in_this_visit = "في المقابلة",
+        carried_from = "مرحل من %s", today_label = "اليوم", open_status = "مفتوح",
+        done_status = "تم", nothing_in_visit = "لسه مفيش حاجة في المقابلة",
+        nothing_in_visit_sub = "ضيف أول إجراء، أو اللي مفتوح هيظهر هنا لوحده.",
+        open_chart_btn = "فتح الشارت", close_visit_btn = "إغلاق المقابلة"
     ),
     homeV2 = HomeV2Strings(
         collected_today = "اتحصّل النهارده",

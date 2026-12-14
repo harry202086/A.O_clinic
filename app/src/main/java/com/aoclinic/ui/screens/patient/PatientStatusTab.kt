@@ -36,6 +36,7 @@ import java.util.Locale
 fun PatientStatusTab(
     uiState: PatientProfileUiState,
     isDoctor: Boolean,
+    onEditComplaint: (String) -> Unit,
     onOpenChart: () -> Unit,
     onOpenProcedure: (String, Int, String) -> Unit,
     onFinalizeVisit: (String) -> Unit
@@ -76,6 +77,8 @@ fun PatientStatusTab(
                 activeEncounter = uiState.activeEncounter,
                 patientFinance = uiState.finance,
                 isDoctor = isDoctor,
+                allRecords = uiState.records,
+                onEditComplaint = onEditComplaint,
                 onOpenDetails = { onOpenChart() },
                 onFinalizeEncounter = onFinalizeVisit
             )

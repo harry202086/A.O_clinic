@@ -331,6 +331,11 @@ fun PatientProfileScreen(
                                 0 -> PatientStatusTab(
                                     uiState = uiState,
                                     isDoctor = isDoctor,
+                                    onEditComplaint = { newText ->
+                                        uiState.activeEncounter.activeVisitWithFinance?.visit?.let { visit ->
+                                            vm.upsertVisit(visit.copy(complaint = newText, updatedAt = System.currentTimeMillis()))
+                                        }
+                                    },
                                     onOpenChart = onOpenChart,
                                     onOpenProcedure = onOpenProcedure,
                                     onFinalizeVisit = { visitId -> vm.finalizeVisit(visitId) }

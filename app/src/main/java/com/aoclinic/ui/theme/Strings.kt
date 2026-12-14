@@ -405,7 +405,22 @@ data class AdditionalStrings(
     val reason: String,
     val next_patient: String,
     val plan_next_visit: String,
-    val save_open: String
+    val save_open: String,
+    val visit_open: String,
+    val since: String,
+    val from_appointment: String,
+    val no_appointment: String,
+    val chief_complaint_header: String,
+    val add_complaint_prompt: String,
+    val in_this_visit: String,
+    val carried_from: String,
+    val today_label: String,
+    val open_status: String,
+    val done_status: String,
+    val nothing_in_visit: String,
+    val nothing_in_visit_sub: String,
+    val open_chart_btn: String,
+    val close_visit_btn: String
 )
 
 data class HomeV2Strings(

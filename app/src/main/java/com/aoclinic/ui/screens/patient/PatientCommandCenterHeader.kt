@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PatientEntity
-import com.aoclinic.domain.model.v2.PatientGender
 import com.aoclinic.ui.components.v2.*
 import com.aoclinic.ui.theme.v2.*
 
@@ -31,32 +30,22 @@ fun PatientCommandCenterHeader(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PatientAvatar(
-                    gender = if (patient.gender.equals("FEMALE", true)) PatientGender.FEMALE else PatientGender.MALE,
-                    ageYears = patient.age,
-                    size = 48.dp
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = patient.name,
+                    style = AoSectionStyle,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text
                 )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = patient.name,
-                        style = AoSectionStyle,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.text
-                    )
-                    Text(
-                        text = "${patient.age}y · ${patient.gender}",
-                        style = AoCaptionStyle,
-                        color = colors.textMuted
-                    )
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${patient.age}y · ${patient.gender}",
+                    style = AoCaptionStyle,
+                    color = colors.textMuted
+                )
             }
 
             HorizontalDivider(color = colors.outline)

@@ -44,7 +44,9 @@ import com.aoclinic.ui.screens.patient.components.LegacyIntakeCard
 import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.ui.components.*
+import com.aoclinic.ui.components.v2.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.*
 import kotlinx.serialization.json.Json
 import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
@@ -171,6 +173,12 @@ fun ClinicalTab(
                     activeEncounter = uiState.activeEncounter,
                     patientFinance = uiState.finance,
                     isDoctor = isDoctor,
+                    allRecords = allRecords,
+                    onEditComplaint = { newText ->
+                        uiState.activeEncounter.activeVisitWithFinance?.visit?.let { visit ->
+                            vm.upsertVisit(visit.copy(complaint = newText, updatedAt = System.currentTimeMillis()))
+                        }
+                    },
                     onOpenDetails = { encounter ->
                         selectedEncounterForDetails = encounter
                         encounterDetailsSheetOpen = true
@@ -713,21 +721,68 @@ fun ToothActionRow(
     }
 }
 
+private fun encounterRows(records: List<ToothRecordEntity>, openVisitId: String): List<Pair<ToothRecordEntity, Boolean>> {
+    val own = records.filter { it.visitId == openVisitId && !it.isDeleted }.map { it to false }
+    val carried = records.filter { it.visitId != openVisitId && !it.isDeleted && !it.isClosed && it.status == RecordStatus.ACTIVE }.map { it to true }
+    return (carried + own).sortedWith(
+        compareByDescending<Pair<ToothRecordEntity, Boolean>> { it.second }
+            .thenByDescending { it.first.updatedAt }
+    )
+}
+
 @Composable
 fun ActiveEncounterCard(
     activeEncounter: ActiveEncounterUiModel,
     patientFinance: PatientFinance,
     isDoctor: Boolean,
+    allRecords: List<ToothRecordEntity>,
+    onEditComplaint: (String) -> Unit,
     onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
     onFinalizeEncounter: (String) -> Unit
 ) {
-    val isArabic = (LocalStrings.current == ArabicStrings) || (LocalStrings.current.save == "حفظ")
+    val strings = LocalStrings.current
+    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val addL = strings.additionalGroup
     val sdf = remember { SimpleDateFormat("hh:mm a", Locale.ENGLISH) }
 
     when (activeEncounter.status) {
         EncounterResolutionStatus.ACTIVE -> {
             val encounter = activeEncounter.activeVisitWithFinance ?: return
             val visit = encounter.visit
+            val rows = encounterRows(allRecords, visit.id)
+
+            var showComplaintDialog by remember { mutableStateOf(false) }
+            var complaintInput by remember(visit.id, visit.complaint) { mutableStateOf(visit.complaint) }
+
+            if (showComplaintDialog) {
+                AlertDialog(
+                    onDismissRequest = { showComplaintDialog = false },
+                    title = { Text(addL.chief_complaint_header, color = LocalAppColors.current.text) },
+                    text = {
+                        SmartTextField(
+                            value = complaintInput,
+                            onValueChange = { complaintInput = it },
+                            label = addL.chief_complaint_header,
+                            minLines = 2
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            onEditComplaint(complaintInput)
+                            showComplaintDialog = false
+                        }) {
+                            Text(strings.general.save, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showComplaintDialog = false }) {
+                            Text(strings.general.cancel, color = LocalAppColors.current.textMuted)
+                        }
+                    },
+                    containerColor = LocalAppColors.current.surface
+                )
+            }
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -736,254 +791,241 @@ fun ActiveEncounterCard(
                     .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(20.dp)),
                 color = Color.Transparent
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    // Header Row
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // a. Status row
                     Row(
-                        Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f, fill = false)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(LocalAppColors.current.primary.copy(0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MedicalServices,
-                                    contentDescription = null,
-                                    tint = LocalAppColors.current.primary,
-                                    modifier = Modifier.size(18.dp)
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(LocalAppColors.current.primary)
+                            )
+                            Text(
+                                text = addL.visit_open,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = LocalAppColors.current.primary
+                            )
+                        }
+                        Text(
+                            text = "${addL.since} ${sdf.format(Date(visit.visitDate))}",
+                            fontSize = 11.sp,
+                            color = LocalAppColors.current.textMuted
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    // b. Sub line, muted
+                    val subText = if (activeEncounter.matchedAppointment != null) {
+                        String.format(addL.from_appointment, sdf.format(Date(activeEncounter.matchedAppointment.date)))
+                    } else {
+                        addL.no_appointment
+                    }
+                    Text(
+                        text = subText,
+                        fontSize = 11.sp,
+                        color = LocalAppColors.current.textMuted
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // c. Chief complaint block
+                    Surface(
+                        onClick = { showComplaintDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = LocalAppColors.current.surfaceAlt,
+                        border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Notes,
+                                contentDescription = null,
+                                tint = LocalAppColors.current.textMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = addL.chief_complaint_header,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.textMuted,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = if (visit.complaint.isNotBlank()) visit.complaint else addL.add_complaint_prompt,
+                                    fontSize = 13.sp,
+                                    color = if (visit.complaint.isNotBlank()) LocalAppColors.current.text else LocalAppColors.current.textMuted,
+                                    fontWeight = if (visit.complaint.isNotBlank()) FontWeight.Medium else FontWeight.Normal
                                 )
                             }
-                            Column {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = LocalAppColors.current.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // d. "IN THIS VISIT" / "في المقابلة" label with row count on the right, then one row per procedure, then actions
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = addL.in_this_visit,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.textMuted,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = rows.size.toString(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.text,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    if (rows.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = LocalAppColors.current.surfaceAlt,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = if (isArabic) "المقابلة السريرية لليوم" else "Today's Active Encounter",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    text = addL.nothing_in_visit,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = LocalAppColors.current.text
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = if (isArabic) "مقابلة نشطة لليوم" else "Clinical Encounter",
+                                    text = addL.nothing_in_visit_sub,
                                     fontSize = 11.sp,
                                     color = LocalAppColors.current.textMuted
                                 )
                             }
                         }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            // Details Action Button
-                            TextButton(
-                                onClick = { onOpenDetails(encounter) },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Notes,
-                                    contentDescription = null,
-                                    tint = LocalAppColors.current.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(2.dp))
-                                Text(
-                                    text = if (isArabic) "التفاصيل" else "Details",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.primary
-                                )
-                            }
-
-                            // Compact Indicator Badge
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = LocalAppColors.current.success.copy(0.12f),
-                                border = BorderStroke(0.5.dp, LocalAppColors.current.success.copy(0.3f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rows.forEach { (record, isCarried) ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(LocalAppColors.current.success)
-                                    )
-                                    Text(
-                                        text = if (isArabic) "نشطة" else "ACTIVE",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = LocalAppColors.current.success,
-                                        maxLines = 1
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = record.toothNumber.toString(),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = LocalAppColors.current.primary,
+                                            modifier = Modifier.width(32.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = record.procedureType.name.replace("_", " ").lowercase(),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Spacer(Modifier.height(1.dp))
+                                            val subLineText = if (isCarried) {
+                                                String.format(addL.carried_from, SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(record.updatedAt)))
+                                            } else {
+                                                addL.today_label
+                                            }
+                                            Text(
+                                                text = subLineText,
+                                                fontSize = 11.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+
+                                        // Pill on the right
+                                        val (pillText, pillColor) = when (record.status) {
+                                            RecordStatus.ACTIVE -> addL.open_status to LocalAppColors.current.warning
+                                            RecordStatus.COMPLETED -> addL.done_status to LocalAppColors.current.primary
+                                            else -> record.status.name to LocalAppColors.current.textMuted
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = pillColor.copy(0.12f),
+                                            border = BorderStroke(0.5.dp, pillColor.copy(0.3f))
+                                        ) {
+                                            Text(
+                                                text = pillText,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = pillColor,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                    // Context & Start Time Row
+                    // e. Action row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (activeEncounter.matchedAppointment != null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.EventNote,
-                                    contentDescription = null,
-                                    tint = LocalAppColors.current.warning,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = if (isArabic) "موعد اليوم: ${sdf.format(Date(activeEncounter.matchedAppointment.date))}" else "Today @ ${sdf.format(Date(activeEncounter.matchedAppointment.date))}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = LocalAppColors.current.warning
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = LocalAppColors.current.textMuted,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = if (isArabic) "بدأت ${sdf.format(Date(visit.visitDate))}" else "Started @ ${sdf.format(Date(visit.visitDate))}",
-                                fontSize = 11.sp,
-                                color = LocalAppColors.current.textMuted
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    // Chief Complaint Section
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(LocalAppColors.current.surfaceAlt)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Notes,
-                            contentDescription = null,
-                            tint = LocalAppColors.current.textMuted,
-                            modifier = Modifier.size(14.dp)
+                        AoButton(
+                            text = addL.open_chart_btn,
+                            onClick = { onOpenDetails(encounter) },
+                            style = AoButtonStyle.Primary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
                         )
-                        Text(
-                            text = if (visit.complaint.isNotBlank()) visit.complaint else (if (isArabic) "لم تُسجل شكوى رئيسية بعد" else "No chief complaint recorded yet"),
-                            fontSize = 12.sp,
-                            color = if (visit.complaint.isNotBlank()) LocalAppColors.current.text else LocalAppColors.current.textMuted,
-                            fontWeight = if (visit.complaint.isNotBlank()) FontWeight.Medium else FontWeight.Normal
-                        )
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // Activity Summary & Action Row
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Healing,
-                                    contentDescription = null,
-                                    tint = LocalAppColors.current.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = if (isArabic) "${activeEncounter.totalProceduresCount} إجراءات" else "${activeEncounter.totalProceduresCount} procedures",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.text
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Payments,
-                                    contentDescription = null,
-                                    tint = if (patientFinance.debt <= 0.01) LocalAppColors.current.success else LocalAppColors.current.warning,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                val financeText = if (patientFinance.debt <= 0.01) {
-                                    if (isArabic) "الحساب: مسدد بالكامل ✓" else "Account: Settled ✓"
-                                } else {
-                                    if (isArabic) "مديونية المريض: ${patientFinance.debt.toInt()} ج.م" else "Patient Debt: ${patientFinance.debt.toInt()} EGP"
-                                }
-                                Text(
-                                    text = financeText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.text
-                                )
-                            }
-                        }
-
                         if (isDoctor) {
-                            Surface(
+                            AoButton(
+                                text = addL.close_visit_btn,
                                 onClick = { onFinalizeEncounter(visit.id) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = LocalAppColors.current.danger.copy(0.15f),
-                                border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(0.35f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = LocalAppColors.current.danger,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = if (isArabic) "إغلاق المقابلة" else "Close Encounter",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = LocalAppColors.current.danger,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                                style = AoButtonStyle.Secondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                            )
                         }
                     }
                 }
@@ -1215,14 +1257,28 @@ fun EncounterDetailsBottomSheet(
                 }
             }
 
-            // Chief Complaint
-            SmartTextField(
-                value = complaint,
-                onValueChange = { complaint = it },
-                label = if (isArabic) "الشكوى الرئيسية (Chief Complaint)" else "Chief Complaint",
-                readOnly = isReadOnly,
-                minLines = 2
-            )
+            // Chief Complaint (Read-only)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LocalAppColors.current.surfaceAlt)
+                    .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (isArabic) "الشكوى الرئيسية (Chief Complaint)" else "Chief Complaint",
+                    fontSize = 11.sp,
+                    color = LocalAppColors.current.textMuted,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = complaint.ifBlank { "—" },
+                    fontSize = 14.sp,
+                    color = LocalAppColors.current.text
+                )
+            }
 
             // Clinical Notes
             SmartTextField(
