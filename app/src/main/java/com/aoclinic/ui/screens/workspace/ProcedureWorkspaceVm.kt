@@ -10,6 +10,7 @@ import com.aoclinic.data.coordination.CoordinationResult
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
+import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 import com.aoclinic.domain.workspace.ProcedureModuleRegistry
 import com.aoclinic.system.*
@@ -119,14 +120,9 @@ class ProcedureWorkspaceVm @Inject constructor(
             return currentRecord.cost
         }
         if (override != null) return override
-        return when (details) {
-            is ProcedureDetails.ProsthodonticDetails -> {
-                val price = variant?.price ?: currentRecord?.cost ?: 0.0
-                val units = details.units.size.coerceAtLeast(1)
-                price * units
-            }
-            else -> variant?.price ?: currentRecord?.cost ?: 0.0
-        }
+        val unitPrice = variant?.price ?: 0.0
+        if (unitPrice <= 0.0) return currentRecord?.cost ?: 0.0
+        return unitPrice * PriceVariantResolver.unitsForDetails(details)
     }
 
     fun initWorkspace(
@@ -302,12 +298,29 @@ class ProcedureWorkspaceVm @Inject constructor(
                 
                 // Match persisted or default material against available price variants without arbitrary first variant fallback
                 val matchedVariant = when (initialDetails) {
-                    is ProcedureDetails.FillingDetails -> variants.find { it.variant.equals(initialDetails.material.variant, true) || it.variant.equals(initialDetails.material.label, true) }
-                    is ProcedureDetails.ProsthodonticDetails -> variants.find { it.variant.equals(initialDetails.material.name, true) || it.variant.equals(initialDetails.material.label, true) }
-                    else -> null
+                    is ProcedureDetails.FillingDetails ->
+                        variants.find { it.variant.equals(initialDetails.material.variant, true) }
+                    is ProcedureDetails.ProsthodonticDetails ->
+                        variants.find { it.variant.equals(initialDetails.material.name, true) }
+                    is ProcedureDetails.RestorativeIndirectDetails ->
+                        variants.find { it.variant.equals(initialDetails.material.name, true) }
+                    is ProcedureDetails.RpdDetails ->
+                        variants.find {
+                            it.variant.equals(
+                                initialDetails.frameworkMaterial.uppercase().filter { c -> c.isLetterOrDigit() },
+                                true
+                            )
+                        }
+                    else ->
+                        variants.find {
+                            it.variant.equals(
+                                PriceVariantResolver.forTooth(procedureType, resolvedToothNumber),
+                                true
+                            )
+                        }
                 }
 
-                val resolvedVariant = matchedVariant 
+                val resolvedVariant = matchedVariant
                     ?: variants.find { it.variant.equals("DEFAULT", true) }
 
                 val initialCost = if (existingRecord != null) {
@@ -383,19 +396,19 @@ class ProcedureWorkspaceVm @Inject constructor(
 
         val variants = _uiState.value.availableVariants
         val matchedVariant = when (newDetails) {
-            is ProcedureDetails.FillingDetails -> {
-                variants.find { 
-                    it.variant.equals(newDetails.material.name, true) ||
-                    it.variant.equals(newDetails.material.variant, true) || 
-                    it.variant.equals(newDetails.material.label, true) 
+            is ProcedureDetails.FillingDetails ->
+                variants.find { it.variant.equals(newDetails.material.variant, true) }
+            is ProcedureDetails.ProsthodonticDetails ->
+                variants.find { it.variant.equals(newDetails.material.name, true) }
+            is ProcedureDetails.RestorativeIndirectDetails ->
+                variants.find { it.variant.equals(newDetails.material.name, true) }
+            is ProcedureDetails.RpdDetails ->
+                variants.find {
+                    it.variant.equals(
+                        newDetails.frameworkMaterial.uppercase().filter { c -> c.isLetterOrDigit() },
+                        true
+                    )
                 }
-            }
-            is ProcedureDetails.ProsthodonticDetails -> {
-                variants.find { 
-                    it.variant.equals(newDetails.material.name, true) || 
-                    it.variant.equals(newDetails.material.label, true) 
-                }
-            }
             else -> _uiState.value.selectedVariant
         }
 

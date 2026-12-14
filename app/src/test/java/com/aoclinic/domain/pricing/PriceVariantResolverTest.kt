@@ -1,6 +1,8 @@
 package com.aoclinic.domain.pricing
 
+import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.ProsthoMaterial
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -60,5 +62,32 @@ class PriceVariantResolverTest {
         assertEquals(6, keys.size)
         assertEquals(true, keys.contains("METAL"))
         assertEquals(true, keys.contains("ACRYLIC"))
+    }
+
+    @Test
+    fun endoRetreatmentResolvesByTooth() {
+        assertEquals("ANTERIOR", PriceVariantResolver.forTooth(ProcedureType.ENDO_REtreatment, 11))
+        assertEquals("PREMOLAR", PriceVariantResolver.forTooth(ProcedureType.ENDO_REtreatment, 24))
+        assertEquals("MOLAR", PriceVariantResolver.forTooth(ProcedureType.ENDO_REtreatment, 36))
+    }
+
+    @Test
+    fun indirectRestorationUsesItsMaterial() {
+        val details = ProcedureDetails.RestorativeIndirectDetails(material = ProsthoMaterial.EMAX)
+        assertEquals("EMAX", PriceVariantResolver.forDetails(ProcedureType.INLAY, 26, details))
+        assertEquals(1, PriceVariantResolver.unitsForDetails(details))
+    }
+
+    @Test
+    fun unitsFollowTheDetails() {
+        val bridge = ProcedureDetails.ProsthodonticDetails(
+            units = listOf(
+                com.aoclinic.domain.ProsthoUnit(toothNumber = 14),
+                com.aoclinic.domain.ProsthoUnit(toothNumber = 15),
+                com.aoclinic.domain.ProsthoUnit(toothNumber = 16)
+            )
+        )
+        assertEquals(3, PriceVariantResolver.unitsForDetails(bridge))
+        assertEquals(1, PriceVariantResolver.unitsForDetails(ProcedureDetails.FillingDetails()))
     }
 }
