@@ -158,11 +158,11 @@ class PatientProfileVm @Inject constructor(
                 surgicalHistoryRepo.getSurgicalHistoryForPatient(clinicId, patientId)
             ) { algs, meds, conds, risks, surgs ->
                 PatientLongitudinalSummary(
-                    allergies = algs.filter { !it.isDeleted && it.lifecycleState == "ACTIVE" },
-                    medications = meds.filter { !it.isDeleted && it.status != "STOPPED" && it.status != "INACTIVE" },
-                    conditions = conds.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" },
-                    risks = risks.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" && !it.isSuppressed },
-                    surgicalHistories = surgs.filter { !it.isDeleted && it.verificationStatus != "ENTERED_IN_ERROR" && it.verificationStatus != "ERROR" }
+                    allergies = algs.filter { !it.isDeleted },
+                    medications = meds.filter { !it.isDeleted },
+                    conditions = conds.filter { !it.isDeleted },
+                    risks = risks.filter { !it.isDeleted },
+                    surgicalHistories = surgs.filter { !it.isDeleted }
                 )
             }.onStart { emit(PatientLongitudinalSummary()) }
         }

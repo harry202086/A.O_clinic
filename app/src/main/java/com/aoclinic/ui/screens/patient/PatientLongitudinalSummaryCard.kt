@@ -19,9 +19,11 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.domain.PatientLongitudinalSummary
+import com.aoclinic.domain.isMedicationCurrent
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import java.util.Locale
 
 @Composable
 fun PatientLongitudinalSummaryCard(
@@ -46,14 +48,14 @@ fun PatientLongitudinalSummaryCard(
 ) {
     var expanded by remember { mutableStateOf(true) }
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val medHistL = strings.medicalHistoryGroup
 
     val totalAllergies = summary.allergies.filter { !it.isDeleted }
     val activeAllergies = totalAllergies.filter { it.lifecycleState == "ACTIVE" }
     val hiddenAllergies = totalAllergies.size - activeAllergies.size
 
     val totalMeds = summary.medications.filter { !it.isDeleted }
-    val activeMeds = totalMeds.filter { it.status != "STOPPED" && it.status != "INACTIVE" }
+    val activeMeds = totalMeds.filter { isMedicationCurrent(it) }
     val hiddenMeds = totalMeds.size - activeMeds.size
 
     val totalConditions = summary.conditions.filter { !it.isDeleted }
@@ -117,6 +119,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Allergies",
                         items = activeAllergies,
                         hiddenCount = hiddenAllergies,
+                        hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddAllergy,
@@ -192,6 +195,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Medications",
                         items = activeMeds,
                         hiddenCount = hiddenMeds,
+                        hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddMedication,
@@ -226,6 +230,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Conditions / Problems",
                         items = activeConditions,
                         hiddenCount = hiddenConditions,
+                        hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddCondition,
@@ -308,6 +313,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Risks & Derived Alerts",
                         items = activeRisks,
                         hiddenCount = hiddenRisks,
+                        hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddRisk,
@@ -358,6 +364,7 @@ fun PatientLongitudinalSummaryCard(
                         title = "Surgical History",
                         items = activeSurgs,
                         hiddenCount = hiddenSurgs,
+                        hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddSurgery,
@@ -398,14 +405,12 @@ fun <T> LongitudinalDomainSection(
     title: String,
     items: List<T>,
     hiddenCount: Int = 0,
+    hiddenFormat: String,
     canEdit: Boolean,
     available: Boolean = true,
     onAdd: () -> Unit,
     itemContent: @Composable (T) -> Unit
 ) {
-    val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -416,7 +421,9 @@ fun <T> LongitudinalDomainSection(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Alignment.CenterVertically.let { SpaceBetween ->
+                androidx.compose.foundation.layout.Arrangement.SpaceBetween
+            },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -462,7 +469,7 @@ fun <T> LongitudinalDomainSection(
         if (hiddenCount > 0) {
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isArabic) "$hiddenCount سجل قديم مخفي" else "$hiddenCount older records hidden",
+                text = String.format(Locale.getDefault(), hiddenFormat, hiddenCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalAppColors.current.textMuted,
                 fontSize = 10.sp

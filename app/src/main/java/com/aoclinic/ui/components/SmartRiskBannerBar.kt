@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aoclinic.data.db.PatientRiskEntity
 import com.aoclinic.domain.*
 import com.aoclinic.system.CommunicationManager
 import com.aoclinic.ui.theme.*
@@ -39,7 +38,7 @@ fun SmartRiskBannerBar(
     val evalResults = remember(summary) {
         evaluator.evaluate(
             conditions = summary.conditions.filter { it.clinicalStatus == "ACTIVE" },
-            medications = summary.medications.filter { it.status != "STOPPED" && it.status != "INACTIVE" },
+            medications = summary.medications.filter { isMedicationCurrent(it) },
             allergies = summary.allergies.filter { it.lifecycleState == "ACTIVE" }
         )
     }
@@ -56,14 +55,17 @@ fun SmartRiskBannerBar(
     val context = LocalContext.current
     val commManager = remember(context) { CommunicationManager(context) }
     val strings = LocalStrings.current
+    val medHistL = strings.medicalHistoryGroup
     val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
 
-    val alertCount = evalResults.size + activeRisksFromDb.size
-    val primaryAlertText = evalResults.firstOrNull()?.first?.riskName
-        ?: activeRisksFromDb.firstOrNull()?.riskName
+    val primaryEval = evalResults.firstOrNull()
+    val primaryRisk = activeRisksFromDb.firstOrNull()
+
+    val primaryAlertText = primaryEval?.first?.riskName
+        ?: primaryRisk?.riskName
         ?: if (isArabic) "تنبيه مخاطر صحية" else "Medical Risk Alert"
 
-    val forbiddenSummary = evalResults.firstOrNull()?.first?.let { rule ->
+    val forbiddenSummary = primaryEval?.first?.let { rule ->
         when (rule.ruleId) {
             "RULE_BLEEDING_ANTICOAGULANT" -> if (isArabic) "أدوية السيولة · تجنب الأسبيرين والكتافلام" else "Anticoagulants · Avoid aspirin & NSAIDs"
             "RULE_PENICILLIN_ALLERGY" -> if (isArabic) "ممنوع الأوجمنتين والهيبايوتك" else "Forbidden: Augmentin & Hibiotic"
@@ -73,7 +75,21 @@ fun SmartRiskBannerBar(
             "RULE_HEPATITIS_LIVER" -> if (isArabic) "كبد / فيروس C · ضبط الجرعات" else "Liver / Hepatitis C · Adjust doses"
             else -> rule.riskName
         }
-    } ?: activeRisksFromDb.firstOrNull()?.notes?.takeIf { it.isNotBlank() } ?: (if (isArabic) "مخاطر صحية تتطلب الحذر" else "Health risks requiring caution")
+    } ?: primaryRisk?.notes?.takeIf { it.isNotBlank() } ?: (if (isArabic) "مخاطر صحية تتطلب الحذر" else "Health risks requiring caution")
+
+    val adviceText = primaryEval?.first?.let { rule ->
+        when (rule.ruleId) {
+            "RULE_BLEEDING_ANTICOAGULANT" -> if (isArabic) "مريض سيولة: استخدم بنج Scandonest بدون أدرينالين، تجنب الأسبيرين والكتافلام." else "Anticoagulant: Use Scandonest without epinephrine, avoid aspirin & NSAIDs."
+            "RULE_PENICILLIN_ALLERGY" -> if (isArabic) "حساسية بنسلين: ممنوع الأوجمنتين! البديل الآمن: Dalacin C (Clindamycin) أو Spiramycine." else "Penicillin allergy: Augmentin forbidden! Safe alternative: Dalacin C (Clindamycin) or Spiramycine."
+            "RULE_UNCONTROLLED_DIABETES" -> if (isArabic) "مريض سكر: بطء التئام الجروح، يوصى بوقاية بمضاد حيوي واستخدام بنج Scandonest." else "Diabetes: Delayed wound healing, antibiotic prophylaxis and Scandonest recommended."
+            "RULE_HYPERTENSION_CARDIAC" -> if (isArabic) "ضغط / قلب: تجنب تخدير بأدرينالين عالي، استخدم Scandonest بدون أدرينالين." else "Hypertension/Cardiac: Avoid high epinephrine, use Scandonest without epinephrine."
+            "RULE_PREGNANCY_SAFETY" -> if (isArabic) "مريضة حامل: أدوية آمنة فقط (Paracetamol / Amoxicillin)، تجنب الكتافلام." else "Pregnancy: Safe meds only (Paracetamol / Amoxicillin), avoid NSAIDs."
+            "RULE_HEPATITIS_LIVER" -> if (isArabic) "كبد / فيروس C: ضبط جرعات الباراسيتامول والتخدير المحلي." else "Liver / Hepatitis C: Adjust paracetamol and local anesthesia doses."
+            else -> null
+        }
+    } ?: primaryRisk?.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+        "${primaryRisk?.riskName}: $notes"
+    }
 
     Card(
         shape = RoundedCornerShape(26.dp),
@@ -101,7 +117,7 @@ fun SmartRiskBannerBar(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Top Row
+                // Top Row (Clickable for expanding remaining details)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,56 +165,124 @@ fun SmartRiskBannerBar(
                         }
                     }
 
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = LocalAppColors.current.textMuted
-                    )
+                    // Chevron only if there are additional items or details to expand
+                    if (evalResults.size > 1 || activeRisksFromDb.size > 1) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = LocalAppColors.current.textMuted
+                        )
+                    }
                 }
 
-                // Expanded Details Section
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                // Safe Alternative Box (Always visible as part of the card when it first appears)
+                if (!adviceText.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFFEBEE),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
-
-                        evalResults.forEach { (rule, eval) ->
-                            RiskAdviceBox(rule = rule, eval = eval, isArabic = isArabic)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = medHistL.safe_alternative,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFC62828)
+                            )
+                            Text(
+                                text = adviceText,
+                                color = Color(0xFFB71C1C),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 16.sp
+                            )
                         }
+                    }
+                }
 
-                        activeRisksFromDb.forEach { risk ->
-                            CustomRiskAdviceBox(risk = risk)
+                // Expanded Additional Details Section (if more than 1 risk)
+                if (evalResults.size > 1 || activeRisksFromDb.size > 1) {
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
+
+                            evalResults.drop(1).forEach { (rule, eval) ->
+                                val secondaryAdvice = when (rule.ruleId) {
+                                    "RULE_BLEEDING_ANTICOAGULANT" -> if (isArabic) "مريض سيولة: استخدم بنج Scandonest بدون أدرينالين، تجنب الأسبيرين والكتافلام." else "Anticoagulant: Use Scandonest without epinephrine, avoid aspirin & NSAIDs."
+                                    "RULE_PENICILLIN_ALLERGY" -> if (isArabic) "حساسية بنسلين: ممنوع الأوجمنتين! البديل الآمن: Dalacin C (Clindamycin) أو Spiramycine." else "Penicillin allergy: Augmentin forbidden! Safe alternative: Dalacin C (Clindamycin) or Spiramycine."
+                                    "RULE_UNCONTROLLED_DIABETES" -> if (isArabic) "مريض سكر: بطء التئام الجروح، يوصى بوقاية بمضاد حيوي واستخدام بنج Scandonest." else "Diabetes: Delayed wound healing, antibiotic prophylaxis and Scandonest recommended."
+                                    "RULE_HYPERTENSION_CARDIAC" -> if (isArabic) "ضغط / قلب: تجنب تخدير بأدرينالين عالي، استخدم Scandonest بدون أدرينالين." else "Hypertension/Cardiac: Avoid high epinephrine, use Scandonest without epinephrine."
+                                    "RULE_PREGNANCY_SAFETY" -> if (isArabic) "مريضة حامل: أدوية آمنة فقط (Paracetamol / Amoxicillin)، تجنب الكتافلام." else "Pregnancy: Safe meds only (Paracetamol / Amoxicillin), avoid NSAIDs."
+                                    "RULE_HEPATITIS_LIVER" -> if (isArabic) "كبد / فيروس C: ضبط جرعات الباراسيتامول والتخدير المحلي." else "Liver / Hepatitis C: Adjust paracetamol and local anesthesia doses."
+                                    else -> rule.riskName
+                                }
+                                Surface(
+                                    color = Color(0xFFFFEBEE),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(text = medHistL.safe_alternative, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                        Text(text = secondaryAdvice, color = Color(0xFFB71C1C), fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
+
+                            activeRisksFromDb.drop(1).forEach { risk ->
+                                Surface(
+                                    color = Color(0xFFFFEBEE),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(text = medHistL.safe_alternative, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                        Text(text = "${risk.riskName}: ${risk.notes.ifBlank { if (isArabic) "انتبه أثناء التخدير والإجراءات الطبية / Exercise caution during local anesthesia and clinical procedures." else "Exercise caution during local anesthesia and clinical procedures / انتبه أثناء التخدير والإجراءات الطبية." }}", color = Color(0xFFB71C1C), fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.3f))
 
-                // Bottom Row: Two quiet text actions ("Send to patient" / "إرسال للمريض" and "Hide" / "إخفاء")
+                // Bottom Row: Two quiet text actions (Send to patient and Hide) using string resources
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val sendText = if (isArabic) "إرسال للمريض 📲" else "Send to patient 📲"
-                    val hideText = if (isArabic) "إخفاء" else "Hide"
+                    val sendText = medHistL.send_to_patient
+                    val hideText = medHistL.hide
 
                     TextButton(
                         onClick = {
                             if (patientPhone.isNotBlank()) {
                                 val msg = """
-                                    🩺 *${if (isArabic) "طلب تقرير استشارة طبية" else "Medical Clearance Request"}*
+                                    Medical Clearance Request
                                     
-                                    ${if (isArabic) "إلى الطبيب المعالج للمريض:" else "To the treating physician of patient:"} *$patientName*
-                                    ${if (isArabic) "نحيطكم علماً بأن المريض يستعد لتلقي علاج لأسنان بالعيادة ونرجو الإفادة بموقفه الطبي." else "We inform you that the patient is preparing for dental treatment and request medical clearance."}
+                                    To the treating physician of patient: $patientName
+                                    We inform you that the patient is preparing for dental treatment and request medical clearance.
                                     
-                                    *AO Clinic*
+                                    AO Clinic
                                 """.trimIndent()
                                 commManager.sendCustomMessage(patientPhone, msg)
                             }
@@ -236,76 +320,6 @@ fun SmartRiskBannerBar(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RiskAdviceBox(rule: RiskRule, eval: RuleEvaluationResult, isArabic: Boolean) {
-    val adviceText = when (rule.ruleId) {
-        "RULE_BLEEDING_ANTICOAGULANT" -> if (isArabic) "مريض سيولة: استخدم بنج Scandonest بدون أدرينالين، تجنب الأسبيرين والكتافلام." else "Anticoagulant: Use Scandonest without epinephrine, avoid aspirin & NSAIDs."
-        "RULE_PENICILLIN_ALLERGY" -> if (isArabic) "حساسية بنسلين: ممنوع الأوجمنتين! البديل الآمن: Dalacin C (Clindamycin) أو Spiramycine." else "Penicillin allergy: Augmentin forbidden! Safe alternative: Dalacin C (Clindamycin) or Spiramycine."
-        "RULE_UNCONTROLLED_DIABETES" -> if (isArabic) "مريض سكر: بطء التئام الجروح، يوصى بوقاية بمضاد حيوي واستخدام بنج Scandonest." else "Diabetes: Delayed wound healing, antibiotic prophylaxis and Scandonest recommended."
-        "RULE_HYPERTENSION_CARDIAC" -> if (isArabic) "ضغط / قلب: تجنب تخدير بأدرينالين عالي، استخدم Scandonest بدون أدرينالين." else "Hypertension/Cardiac: Avoid high epinephrine, use Scandonest without epinephrine."
-        "RULE_PREGNANCY_SAFETY" -> if (isArabic) "مريضة حامل: أدوية آمنة فقط (Paracetamol / Amoxicillin)، تجنب الكتافلام." else "Pregnancy: Safe meds only (Paracetamol / Amoxicillin), avoid NSAIDs."
-        "RULE_HEPATITIS_LIVER" -> if (isArabic) "كبد / فيروس C: ضبط جرعات الباراسيتامول والتخدير المحلي." else "Liver / Hepatitis C: Adjust paracetamol and local anesthesia doses."
-        else -> rule.riskName
-    }
-
-    Surface(
-        color = Color(0xFFFFEBEE),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = if (isArabic) "البديل الآمن" else "Safe Alternative",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFC62828)
-            )
-            Text(
-                text = adviceText,
-                color = Color(0xFFB71C1C),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 16.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun CustomRiskAdviceBox(risk: PatientRiskEntity) {
-    Surface(
-        color = Color(0xFFFFEBEE),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "Safe Alternative",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFC62828)
-            )
-            Text(
-                text = "${risk.riskName}: ${risk.notes.ifBlank { "انتبه أثناء التخدير والإجراءات الطبية." }}",
-                color = Color(0xFFB71C1C),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 16.sp
-            )
         }
     }
 }
