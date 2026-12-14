@@ -80,6 +80,7 @@ fun PatientStatusTab(
                 allRecords = uiState.records,
                 visitsWithFinance = uiState.visitsWithFinance,
                 onEditComplaint = onEditComplaint,
+                onOpenProcedure = onOpenProcedure,
                 onOpenDetails = { onOpenChart() },
                 onFinalizeEncounter = onFinalizeVisit
             )

@@ -180,6 +180,7 @@ fun ClinicalTab(
                             vm.upsertVisit(visit.copy(complaint = newText, updatedAt = System.currentTimeMillis()))
                         }
                     },
+                    onOpenProcedure = onOpenProcedure,
                     onOpenDetails = { encounter ->
                         selectedEncounterForDetails = encounter
                         encounterDetailsSheetOpen = true
@@ -248,7 +249,7 @@ fun ClinicalTab(
                 val recordsByVisit = allRecords.groupBy { it.visitId }
                 recordsByVisit.forEach { (visitId, records) ->
                     item {
-                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
                             Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                             Spacer(Modifier.width(8.dp))
@@ -671,6 +672,7 @@ fun ActiveEncounterCard(
     allRecords: List<ToothRecordEntity>,
     visitsWithFinance: List<VisitWithCalculatedFinance>,
     onEditComplaint: (String) -> Unit,
+    onOpenProcedure: (String, Int, String) -> Unit,
     onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
     onFinalizeEncounter: (String) -> Unit
 ) {
@@ -678,6 +680,7 @@ fun ActiveEncounterCard(
     val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
     val addL = strings.additionalGroup
     val sdf = remember { SimpleDateFormat("hh:mm a", Locale.ENGLISH) }
+    val carriedDateFormat = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
 
     when (activeEncounter.status) {
         EncounterResolutionStatus.ACTIVE -> {
@@ -870,6 +873,7 @@ fun ActiveEncounterCard(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             rows.forEach { (record, isCarried) ->
                                 Surface(
+                                    onClick = { if (isDoctor) { onOpenProcedure(visit.id, record.toothNumber, record.procedureType.name) } },
                                     shape = RoundedCornerShape(10.dp),
                                     color = LocalAppColors.current.surfaceAlt,
                                     border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
@@ -899,7 +903,7 @@ fun ActiveEncounterCard(
                                             )
                                             Spacer(Modifier.height(1.dp))
                                             val subLineText = if (isCarried) {
-                                                String.format(addL.carried_from, SimpleDateFormat("d MMM", Locale.US).format(Date(record.updatedAt)))
+                                                String.format(addL.carried_from, carriedDateFormat.format(Date(record.updatedAt)))
                                             } else {
                                                 addL.today_label
                                             }

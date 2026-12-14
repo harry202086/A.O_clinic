@@ -366,14 +366,12 @@ class PatientProfileVm @Inject constructor(
         viewModelScope.launch {
             _error.value = null
             when (val res = clinicalRepo.upsertVisit(visit)) {
-                is AppResult.Success -> {
-                    _error.value = null
-                }
+                is AppResult.Success -> {}
                 is AppResult.Error -> {
                     val msg = res.error.message
                     val customMsg = when {
                         msg.contains("PERMISSION_DENIED") || msg.contains("SECURITY_VIOLATION") -> "مش مسموح لك تعدل الزيارة دي."
-                        else -> "الشكوى ماحفظتش. جرب تاني."
+                        else -> "ماحفظتش. جرب تاني."
                     }
                     _error.value = AppError.DatabaseError(customMsg)
                 }
