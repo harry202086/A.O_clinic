@@ -328,27 +328,34 @@ fun PatientProfileScreen(
                         // CONTENT based on TAB
                         Box(Modifier.weight(1f)) {
                             when (selectedTab) {
-                                0 -> ClinicalTab(
+                                0 -> PatientStatusTab(
+                                    uiState = uiState,
+                                    isDoctor = isDoctor,
+                                    onOpenChart = onOpenChart,
+                                    onOpenProcedure = onOpenProcedure,
+                                    onFinalizeVisit = { visitId -> vm.finalizeVisit(visitId) }
+                                )
+                                1 -> ClinicalTab(
                                     vm = vm,
                                     isDoctor = isDoctor,
                                     onOpenChart = onOpenChart,
                                     onOpenProcedure = onOpenProcedure,
                                     onAddPayment = { showQuickPayment = true }
                                 )
-                                1 -> PatientHistoryTab(
+                                2 -> PatientHistoryTab(
                                     timeline = uiState.timeline,
                                     onOpenProcedure = onOpenProcedure,
                                     onOpenWalletStatement = { id -> onOpenWalletStatement(id) },
                                     onOpenLabOrders = { id -> onOpenLabOrders?.invoke(id) },
                                     onOpenAppointment = { onOpenAppointment?.invoke() }
                                 )
-                                2 -> PatientFinancialTab(
+                                3 -> PatientFinancialTab(
                                     finance = finance,
                                     ledgerEntries = uiState.timeline.filterIsInstance<com.aoclinic.domain.TimelineEntry.LedgerEntry>().map { it.entry },
                                     onAddPayment = { showQuickPayment = true },
                                     onOpenWalletStatement = { onOpenWalletStatement(patientId) }
                                 )
-                                3 -> {
+                                4 -> {
                                     if (patient != null) {
                                         FileTab(
                                             patient = patient!!,
@@ -840,7 +847,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val tabs = listOf("Today", "Plan", "Account", "File")
+        val tabs = listOf("Status", "Today", "Plan", "Account", "File")
 
         tabs.forEachIndexed { index, label ->
             val isActive = selectedTab == index
