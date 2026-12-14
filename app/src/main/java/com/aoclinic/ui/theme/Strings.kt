@@ -421,7 +421,9 @@ data class AdditionalStrings(
     val nothing_in_visit_sub: String,
     val open_chart_btn: String,
     val close_visit_btn: String,
-    val open_procedures_from_earlier: String
+    val still_open_from_earlier: String,
+    val procedures_count: String,
+    val more_visits: String
 )
 
 data class HomeV2Strings(

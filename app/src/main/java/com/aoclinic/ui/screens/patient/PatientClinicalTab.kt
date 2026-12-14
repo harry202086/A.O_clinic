@@ -1047,37 +1047,116 @@ fun ActiveEncounterCard(
 
         EncounterResolutionStatus.NO_ACTIVE_ENCOUNTER -> {
             val stillOpen = allRecords.filter { !it.isDeleted && !it.isClosed && it.status == RecordStatus.ACTIVE }
+            val groupedVisits = stillOpen.groupBy { it.visitId }.entries.sortedByDescending { (_, records) ->
+                records.maxOfOrNull { it.updatedAt } ?: 0L
+            }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (stillOpen.isNotEmpty()) {
-                    val N = stillOpen.size
-                    val mostRecent = stillOpen.maxByOrNull { it.updatedAt }
-                    val targetVisit = mostRecent?.let { r -> visitsWithFinance.firstOrNull { it.visit.id == r.visitId } }
-                    val text = String.format(Locale.getDefault(), addL.open_procedures_from_earlier, N)
-                    if (targetVisit != null) {
-                        Text(
-                            text = text,
-                            fontSize = 12.sp,
-                            color = LocalAppColors.current.textMuted,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenDetails(targetVisit) }
-                                .padding(bottom = 2.dp)
-                        )
-                    } else {
-                        Text(
-                            text = text,
-                            fontSize = 12.sp,
-                            color = LocalAppColors.current.textMuted,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 2.dp)
-                        )
+                if (groupedVisits.isNotEmpty()) {
+                    Text(
+                        text = addL.still_open_from_earlier,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalAppColors.current.textMuted,
+                        letterSpacing = 1.sp
+                    )
+
+                    Spacer(Modifier.height(2.dp))
+
+                    val visibleVisits = groupedVisits.take(3)
+                    val extraCount = groupedVisits.size - 3
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        visibleVisits.forEach { (visitId, records) ->
+                            val visitDateMs = records.maxOfOrNull { it.updatedAt } ?: records.firstOrNull()?.updatedAt ?: 0L
+                            val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(visitDateMs))
+                            val subLine = String.format(Locale.getDefault(), addL.procedures_count, records.size)
+                            val visitWithFinance = visitsWithFinance.firstOrNull { it.visit.id == visitId }
+
+                            if (visitWithFinance != null) {
+                                Surface(
+                                    onClick = { onOpenDetails(visitWithFinance) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = dateStr,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Spacer(Modifier.height(1.dp))
+                                            Text(
+                                                text = subLine,
+                                                fontSize = 11.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                        Text(
+                                            text = "›",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.textMuted
+                                        )
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalAppColors.current.surfaceAlt,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = dateStr,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Spacer(Modifier.height(1.dp))
+                                            Text(
+                                                text = subLine,
+                                                fontSize = 11.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (extraCount > 0) {
+                            Text(
+                                text = String.format(Locale.getDefault(), addL.more_visits, extraCount),
+                                fontSize = 11.sp,
+                                color = LocalAppColors.current.textMuted,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                        }
                     }
+
+                    Spacer(Modifier.height(4.dp))
                 }
 
                 Surface(
