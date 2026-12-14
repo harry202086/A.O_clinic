@@ -26,6 +26,7 @@ import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientMedicationEntity
+import com.aoclinic.domain.MedicalHistoryAllergyType
 import com.aoclinic.domain.MedicalHistoryCatalog
 import com.aoclinic.domain.MedicalHistoryItem
 import com.aoclinic.domain.MedicalHistorySection
@@ -50,9 +51,7 @@ fun MedicalHistoryScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showAddAllergyDialog by remember { mutableStateOf(false) }
-    var showAddConditionDialog by remember { mutableStateOf(false) }
-    var showAddMedicationDialog by remember { mutableStateOf(false) }
+    var showAddOtherSection by remember { mutableStateOf<MedicalHistorySection?>(null) }
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { err ->
@@ -62,8 +61,53 @@ fun MedicalHistoryScreen(
     }
 
     GlassBackground {
-        if (uiState.isLoading && uiState.patient == null) {
+        if (uiState.isLoading) {
             LoadingScreen()
+        } else if (uiState.patient == null) {
+            Scaffold(
+                containerColor = LocalAppColors.current.background,
+                topBar = {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = LocalAppColors.current.surface,
+                        tonalElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = strings.back,
+                                    tint = LocalAppColors.current.text
+                                )
+                            }
+                            Text(
+                                text = medHistL.title,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.text
+                            )
+                        }
+                    }
+                }
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ErrorState(
+                        message = medHistL.patient_not_found,
+                        onRetry = onBack
+                    )
+                }
+            }
         } else {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -128,10 +172,12 @@ fun MedicalHistoryScreen(
                             isArabic = isArabic,
                             addedPillText = medHistL.added_pill,
                             addOtherText = medHistL.add_other,
+                            showAllFormat = medHistL.show_all,
+                            showLessText = medHistL.show_less,
                             onToggleAllergy = { item, enable, existing -> vm.toggleAllergy(item, enable, existing) },
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { _, _, _ -> },
-                            onAddOther = { showAddAllergyDialog = true }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.ALLERGY }
                         )
                     }
 
@@ -148,10 +194,12 @@ fun MedicalHistoryScreen(
                             isArabic = isArabic,
                             addedPillText = medHistL.added_pill,
                             addOtherText = medHistL.add_other,
+                            showAllFormat = medHistL.show_all,
+                            showLessText = medHistL.show_less,
                             onToggleAllergy = { _, _, _ -> },
                             onToggleCondition = { item, enable, existing -> vm.toggleCondition(item, enable, existing) },
                             onToggleMedication = { _, _, _ -> },
-                            onAddOther = { showAddConditionDialog = true }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.CONDITION }
                         )
                     }
 
@@ -168,10 +216,12 @@ fun MedicalHistoryScreen(
                             isArabic = isArabic,
                             addedPillText = medHistL.added_pill,
                             addOtherText = medHistL.add_other,
+                            showAllFormat = medHistL.show_all,
+                            showLessText = medHistL.show_less,
                             onToggleAllergy = { _, _, _ -> },
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { item, enable, existing -> vm.toggleMedication(item, enable, existing) },
-                            onAddOther = { showAddMedicationDialog = true }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.MEDICATION }
                         )
                     }
 
@@ -192,35 +242,81 @@ fun MedicalHistoryScreen(
         }
     }
 
-    // Add Dialogs
-    if (showAddAllergyDialog) {
-        AddAllergyDialog(
-            onDismiss = { showAddAllergyDialog = false },
-            onConfirm = { allergen, type, severity, reaction ->
-                vm.addAllergy(allergen, type, severity, reaction)
-                showAddAllergyDialog = false
+    // Small "+ Other" Sheet
+    showAddOtherSection?.let { section ->
+        AddOtherItemSheet(
+            section = section,
+            isArabic = isArabic,
+            onDismiss = { showAddOtherSection = null },
+            onSave = { name ->
+                when (section) {
+                    MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "DRUG", "UNKNOWN", "")
+                    MedicalHistorySection.CONDITION -> vm.addCondition(name, "MODERATE", "")
+                    MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
+                }
+                showAddOtherSection = null
             }
         )
     }
+}
 
-    if (showAddConditionDialog) {
-        AddConditionDialog(
-            onDismiss = { showAddConditionDialog = false },
-            onConfirm = { name, severity, notes ->
-                vm.addCondition(name, severity, notes)
-                showAddConditionDialog = false
-            }
-        )
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddOtherItemSheet(
+    section: MedicalHistorySection,
+    isArabic: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    val title = when (section) {
+        MedicalHistorySection.ALLERGY -> if (isArabic) "+ حساسية أخرى" else "+ Other Allergy"
+        MedicalHistorySection.CONDITION -> if (isArabic) "+ حالة أخرى" else "+ Other Condition"
+        MedicalHistorySection.MEDICATION -> if (isArabic) "+ دواء آخر" else "+ Other Medication"
     }
 
-    if (showAddMedicationDialog) {
-        AddMedicationDialog(
-            onDismiss = { showAddMedicationDialog = false },
-            onConfirm = { name, dose, frequency, indication ->
-                vm.addMedication(name, dose, frequency, indication)
-                showAddMedicationDialog = false
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = LocalAppColors.current.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = LocalAppColors.current.text
+            )
+
+            AOClinicTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = if (isArabic) "الاسم *" else "Name *"
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AOClinicButton(
+                    onClick = onDismiss,
+                    text = if (isArabic) "إلغاء" else "Cancel",
+                    variant = ButtonVariant.GHOST,
+                    modifier = Modifier.weight(1f)
+                )
+                AOClinicButton(
+                    onClick = { if (name.isNotBlank()) onSave(name.trim()) },
+                    text = if (isArabic) "حفظ" else "Save",
+                    variant = ButtonVariant.PRIMARY,
+                    modifier = Modifier.weight(1f)
+                )
             }
-        )
+        }
     }
 }
 
@@ -236,11 +332,39 @@ private fun MedicalHistorySectionCard(
     isArabic: Boolean,
     addedPillText: String,
     addOtherText: String,
+    showAllFormat: String,
+    showLessText: String,
     onToggleAllergy: (MedicalHistoryItem, Boolean, PatientAllergyEntity?) -> Unit,
     onToggleCondition: (MedicalHistoryItem, Boolean, PatientConditionEntity?) -> Unit,
     onToggleMedication: (MedicalHistoryItem, Boolean, PatientMedicationEntity?) -> Unit,
     onAddOther: () -> Unit
 ) {
+    var expanded by remember { mutableStateOf(false) }
+
+    // Count active catalog items + custom active items for header count
+    val activeCatalogCount = catalogItems.count { item ->
+        when (section) {
+            MedicalHistorySection.ALLERGY -> allergies.any {
+                (it.allergen.equals(item.key, true) || it.allergen.equals(item.labelEn, true) || it.allergen.equals(item.labelAr, true)) && it.lifecycleState == "ACTIVE"
+            }
+            MedicalHistorySection.CONDITION -> conditions.any {
+                (it.conditionName.equals(item.key, true) || it.conditionName.equals(item.labelEn, true) || it.conditionName.equals(item.labelAr, true) || it.normalizedName.equals(item.key, true)) && it.clinicalStatus == "ACTIVE"
+            }
+            MedicalHistorySection.MEDICATION -> medications.any {
+                (it.medicationName.equals(item.key, true) || it.medicationName.equals(item.labelEn, true) || it.medicationName.equals(item.labelAr, true)) && it.status == "ACTIVE"
+            }
+        }
+    }
+
+    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
+    val customCount = when (section) {
+        MedicalHistorySection.ALLERGY -> allergies.count { it.lifecycleState == "ACTIVE" && it.allergen.lowercase() !in catalogKeys }
+        MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
+        MedicalHistorySection.MEDICATION -> medications.count { it.status == "ACTIVE" && it.medicationName.lowercase() !in catalogKeys }
+    }
+
+    val totalActiveCount = activeCatalogCount + customCount
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -252,7 +376,7 @@ private fun MedicalHistorySectionCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = title,
+                text = "$title ($totalActiveCount)",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = LocalAppColors.current.primary
@@ -260,7 +384,7 @@ private fun MedicalHistorySectionCard(
 
             HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
 
-            // Catalog Items
+            // Catalog Items (Filtered if collapsed)
             catalogItems.forEach { item ->
                 when (section) {
                     MedicalHistorySection.ALLERGY -> {
@@ -274,13 +398,15 @@ private fun MedicalHistorySectionCard(
                             listOfNotNull(it.severity.takeIf { s -> s != "UNKNOWN" }, it.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
                         }
 
-                        CatalogRow(
-                            label = if (isArabic) item.labelAr else item.labelEn,
-                            isChecked = isChecked,
-                            details = details,
-                            canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleAllergy(item, enable, existing) }
-                        )
+                        if (expanded || isChecked) {
+                            CatalogRow(
+                                label = if (isArabic) item.labelAr else item.labelEn,
+                                isChecked = isChecked,
+                                details = details,
+                                canEdit = canEdit,
+                                onCheckedChange = { enable -> onToggleAllergy(item, enable, existing) }
+                            )
+                        }
                     }
 
                     MedicalHistorySection.CONDITION -> {
@@ -296,13 +422,15 @@ private fun MedicalHistorySectionCard(
                             listOfNotNull(onsetStr, it.notes.takeIf { n -> n.isNotBlank() }).joinToString(" · ")
                         }
 
-                        CatalogRow(
-                            label = if (isArabic) item.labelAr else item.labelEn,
-                            isChecked = isChecked,
-                            details = details,
-                            canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleCondition(item, enable, existing) }
-                        )
+                        if (expanded || isChecked) {
+                            CatalogRow(
+                                label = if (isArabic) item.labelAr else item.labelEn,
+                                isChecked = isChecked,
+                                details = details,
+                                canEdit = canEdit,
+                                onCheckedChange = { enable -> onToggleCondition(item, enable, existing) }
+                            )
+                        }
                     }
 
                     MedicalHistorySection.MEDICATION -> {
@@ -317,13 +445,15 @@ private fun MedicalHistorySectionCard(
                             listOfNotNull(doseStr.takeIf { d -> d.isNotBlank() }, it.frequency.takeIf { f -> f.isNotBlank() }).joinToString(" · ")
                         }
 
-                        CatalogRow(
-                            label = if (isArabic) item.labelAr else item.labelEn,
-                            isChecked = isChecked,
-                            details = details,
-                            canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleMedication(item, enable, existing) }
-                        )
+                        if (expanded || isChecked) {
+                            CatalogRow(
+                                label = if (isArabic) item.labelAr else item.labelEn,
+                                isChecked = isChecked,
+                                details = details,
+                                canEdit = canEdit,
+                                onCheckedChange = { enable -> onToggleMedication(item, enable, existing) }
+                            )
+                        }
                     }
                 }
             }
@@ -331,7 +461,6 @@ private fun MedicalHistorySectionCard(
             // Custom Recorded Items (Not in Catalog)
             when (section) {
                 MedicalHistorySection.ALLERGY -> {
-                    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
                     val customAllergies = allergies.filter { it.lifecycleState == "ACTIVE" && it.allergen.lowercase() !in catalogKeys }
                     customAllergies.forEach { alg ->
                         val details = listOfNotNull(alg.severity.takeIf { s -> s != "UNKNOWN" }, alg.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
@@ -340,13 +469,12 @@ private fun MedicalHistorySectionCard(
                             addedPillText = addedPillText,
                             details = details,
                             canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleAllergy(MedicalHistoryItem(alg.allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY), enable, alg) }
+                            onCheckedChange = { enable -> onToggleAllergy(MedicalHistoryItem(alg.allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG), enable, alg) }
                         )
                     }
                 }
 
                 MedicalHistorySection.CONDITION -> {
-                    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
                     val customConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
                     customConditions.forEach { cond ->
                         val onsetStr = if (cond.onsetDate > 0L) "since ${SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(cond.onsetDate))}" else null
@@ -362,7 +490,6 @@ private fun MedicalHistorySectionCard(
                 }
 
                 MedicalHistorySection.MEDICATION -> {
-                    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
                     val customMedications = medications.filter { it.status == "ACTIVE" && it.medicationName.lowercase() !in catalogKeys }
                     customMedications.forEach { med ->
                         val doseStr = listOfNotNull(med.dose.takeIf { d -> d.isNotBlank() }, med.unit.takeIf { u -> u.isNotBlank() }).joinToString(" ")
@@ -408,6 +535,20 @@ private fun MedicalHistorySectionCard(
                         )
                     }
                 }
+            }
+
+            // Show all / Less Expander Button
+            val totalCatalogCount = catalogItems.size
+            TextButton(
+                onClick = { expanded = !expanded },
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(
+                    text = if (expanded) showLessText else String.format(Locale.getDefault(), showAllFormat, totalCatalogCount),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalAppColors.current.primary
+                )
             }
         }
     }

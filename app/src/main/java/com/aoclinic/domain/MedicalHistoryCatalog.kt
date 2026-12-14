@@ -2,29 +2,32 @@ package com.aoclinic.domain
 
 enum class MedicalHistorySection { ALLERGY, CONDITION, MEDICATION }
 
+enum class MedicalHistoryAllergyType { DRUG, FOOD, ENVIRONMENT, OTHER }
+
 data class MedicalHistoryItem(
     val key: String,
     val labelAr: String,
     val labelEn: String,
-    val section: MedicalHistorySection
+    val section: MedicalHistorySection,
+    val allergyType: MedicalHistoryAllergyType? = null
 )
 
 object MedicalHistoryCatalog {
     val items: List<MedicalHistoryItem> = listOf(
         // ALLERGY
-        MedicalHistoryItem("penicillin", "بنسلين", "Penicillin", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("amoxicillin", "أموكسيسيلين", "Amoxicillin", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("sulfa_drugs", "أدوية السلفا", "Sulfa drugs", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("aspirin", "أسبرين", "Aspirin", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("ibuprofen_nsaids", "إيبوبروفين ومسكنات NSAIDs", "Ibuprofen & NSAIDs", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("paracetamol", "باراسيتامول", "Paracetamol", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("codeine", "كودايين", "Codeine", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("anesthesia", "مخدر موضعي / تخدير", "Anesthesia", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("latex", "لاتكس", "Latex", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("iodine_contrast", "يود وصبغات الأشعة", "Iodine & Contrast", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("eggs", "بيض", "Eggs", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("nuts", "مكسرات", "Nuts", MedicalHistorySection.ALLERGY),
-        MedicalHistoryItem("shellfish", "مأكولات بحرية", "Shellfish", MedicalHistorySection.ALLERGY),
+        MedicalHistoryItem("penicillin", "بنسلين", "Penicillin", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("amoxicillin", "أموكسيسيلين", "Amoxicillin", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("sulfa_drugs", "أدوية السلفا", "Sulfa drugs", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("aspirin", "أسبرين", "Aspirin", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("ibuprofen_nsaids", "إيبوبروفين ومسكنات NSAIDs", "Ibuprofen & NSAIDs", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("paracetamol", "باراسيتامول", "Paracetamol", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("codeine", "كودايين", "Codeine", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("anesthesia", "مخدر موضعي / تخدير", "Anesthesia", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG),
+        MedicalHistoryItem("latex", "لاتكس", "Latex", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.ENVIRONMENT),
+        MedicalHistoryItem("iodine_contrast", "يود وصبغات الأشعة", "Iodine & Contrast", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.ENVIRONMENT),
+        MedicalHistoryItem("eggs", "بيض", "Eggs", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.FOOD),
+        MedicalHistoryItem("nuts", "مكسرات", "Nuts", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.FOOD),
+        MedicalHistoryItem("shellfish", "مأكولات بحرية", "Shellfish", MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.FOOD),
 
         // CONDITION
         MedicalHistoryItem("diabetes", "سكري", "Diabetes", MedicalHistorySection.CONDITION),

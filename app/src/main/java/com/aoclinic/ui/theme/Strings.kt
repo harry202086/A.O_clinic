@@ -439,7 +439,14 @@ data class MedicalHistoryStrings(
     val allergies: String,
     val bleeding_disorders: String,
     val hepatitis: String,
-    val pregnancy: String
+    val pregnancy: String,
+    val older_records_hidden: String,
+    val show_all: String,
+    val show_less: String,
+    val patient_not_found: String,
+    val safe_alternative: String,
+    val send_to_patient: String,
+    val hide: String
 )
 
 data class HomeV2Strings(

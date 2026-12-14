@@ -291,6 +291,13 @@ val ArabicStrings = AppStrings(
         allergies = "حساسية",
         bleeding_disorders = "أمراض نزيف / سيولة",
         hepatitis = "التهاب كبدي",
-        pregnancy = "حمل"
+        pregnancy = "حمل",
+        older_records_hidden = "%d سجل قديم مخفي",
+        show_all = "عرض الكل (%d) ▾",
+        show_less = "أقل ▴",
+        patient_not_found = "لم يتم العثور على المريض",
+        safe_alternative = "البديل الآمن",
+        send_to_patient = "إرسال للمريض",
+        hide = "إخفاء"
     )
 )

@@ -2,6 +2,7 @@
 
 package com.aoclinic.ui.screens.patient
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,7 @@ class MedicalHistoryVm @Inject constructor(
     private val allergyRepo: PatientAllergyRepository,
     private val conditionRepo: PatientConditionRepository,
     private val medicationRepo: PatientMedicationRepository,
+    private val riskRepo: PatientRiskRepository,
     private val sessionManager: SessionManager,
     private val accessPolicy: AccessPolicy
 ) : ViewModel() {
@@ -42,6 +44,21 @@ class MedicalHistoryVm @Inject constructor(
     val patientId: String = checkNotNull(savedStateHandle["patientId"])
 
     private val _error = MutableStateFlow<AppError?>(null)
+    private val _isLoaded = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            sessionManager.session.flatMapLatest { session ->
+                if (session.isAuthorized && session.activeClinicId.isNotBlank()) {
+                    db.patientDao().get(session.activeClinicId, patientId)
+                } else {
+                    flowOf(null)
+                }
+            }.collect {
+                _isLoaded.value = true
+            }
+        }
+    }
 
     val canEdit: StateFlow<Boolean> = sessionManager.session
         .map { session -> accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session) }
@@ -86,7 +103,8 @@ class MedicalHistoryVm @Inject constructor(
         conditionsFlow,
         medicationsFlow,
         canEdit,
-        _error
+        _error,
+        _isLoaded
     ) { array: Array<Any?> ->
         val patient = array[0] as? PatientEntity
         val allergies = (array[1] as? List<PatientAllergyEntity>) ?: emptyList()
@@ -94,6 +112,7 @@ class MedicalHistoryVm @Inject constructor(
         val medications = (array[3] as? List<PatientMedicationEntity>) ?: emptyList()
         val canEditVal = (array[4] as? Boolean) ?: false
         val err = array[5] as? AppError
+        val loaded = (array[6] as? Boolean) ?: false
 
         MedicalHistoryUiState(
             patient = patient,
@@ -101,7 +120,7 @@ class MedicalHistoryVm @Inject constructor(
             conditions = conditions.filter { !it.isDeleted },
             medications = medications.filter { !it.isDeleted },
             canEdit = canEditVal,
-            isLoading = patient == null,
+            isLoading = !loaded,
             error = err
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MedicalHistoryUiState())
@@ -110,26 +129,29 @@ class MedicalHistoryVm @Inject constructor(
         _error.value = null
     }
 
+    private suspend fun reevaluateRisksQuietly() {
+        try {
+            riskRepo.reevaluateRisksForPatient(patientId)
+        } catch (e: Exception) {
+            Log.e("MedicalHistoryVm", "Failed to reevaluate risks: ${e.message}", e)
+        }
+    }
+
     fun toggleAllergy(item: MedicalHistoryItem, enable: Boolean, existing: PatientAllergyEntity?) {
         viewModelScope.launch {
             _error.value = null
             if (enable) {
                 if (existing != null) {
                     if (existing.lifecycleState != "ACTIVE") {
-                        val res = allergyRepo.createAllergy(
-                            patientId = patientId,
-                            allergen = existing.allergen,
-                            allergyType = existing.allergyType,
-                            severity = existing.severity,
-                            reactionDescription = existing.reactionDescription
-                        )
+                        val res = allergyRepo.reactivateAllergy(existing.id)
                         if (res is AppResult.Error) _error.value = res.error
                     }
                 } else {
+                    val allergyTypeStr = (item.allergyType ?: MedicalHistoryAllergyType.DRUG).name
                     val res = allergyRepo.createAllergy(
                         patientId = patientId,
                         allergen = item.labelEn,
-                        allergyType = "DRUG",
+                        allergyType = allergyTypeStr,
                         severity = "UNKNOWN",
                         reactionDescription = ""
                     )
@@ -141,6 +163,7 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
+            reevaluateRisksQuietly()
         }
     }
 
@@ -168,6 +191,7 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
+            reevaluateRisksQuietly()
         }
     }
 
@@ -193,6 +217,7 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
+            reevaluateRisksQuietly()
         }
     }
 
@@ -207,6 +232,7 @@ class MedicalHistoryVm @Inject constructor(
                 reactionDescription = reaction
             )
             if (res is AppResult.Error) _error.value = res.error
+            reevaluateRisksQuietly()
         }
     }
 
@@ -220,6 +246,7 @@ class MedicalHistoryVm @Inject constructor(
                 notes = notes
             )
             if (res is AppResult.Error) _error.value = res.error
+            reevaluateRisksQuietly()
         }
     }
 
@@ -234,6 +261,7 @@ class MedicalHistoryVm @Inject constructor(
                 indication = indication
             )
             if (res is AppResult.Error) _error.value = res.error
+            reevaluateRisksQuietly()
         }
     }
 }

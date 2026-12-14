@@ -124,7 +124,7 @@ fun PatientCommandCenterHeader(
                     modifier = Modifier.height(36.dp)
                 )
                 AoButton(
-                    text = LocalStrings.current.profileGroup.history,
+                    text = LocalStrings.current.patientGroup.medical_history_row,
                     onClick = onOpenMedicalHistory,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)

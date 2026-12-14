@@ -372,7 +372,8 @@ fun PatientProfileScreen(
                                             onOpenPatient = onOpenPatient,
                                             onLinkPatient = { targetId, relation -> vm.linkFamilyMember(targetId, relation) },
                                             onUnlinkPatient = { targetId -> vm.unlinkFamilyMember(targetId) },
-                                            onAddNewFamilyMember = { phone, address -> onAddFamilyMember?.invoke(phone, address) }
+                                            onAddNewFamilyMember = { phone, address -> onAddFamilyMember?.invoke(phone, address) },
+                                            onOpenMedicalHistory = { id -> onOpenMedicalHistory?.invoke(id) }
                                         )
                                     }
                                 }

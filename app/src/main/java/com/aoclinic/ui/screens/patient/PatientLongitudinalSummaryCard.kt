@@ -45,12 +45,28 @@ fun PatientLongitudinalSummaryCard(
     onEditCondition: ((PatientConditionEntity) -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(true) }
+    val strings = LocalStrings.current
+    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
 
-    val activeAllergies = summary.allergies.filter { !it.isDeleted && it.lifecycleState == "ACTIVE" }
-    val activeMeds = summary.medications.filter { !it.isDeleted && it.status == "ACTIVE" }
-    val activeConditions = summary.conditions.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" }
-    val activeRisks = summary.risks.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
-    val surgs = summary.surgicalHistories.filter { !it.isDeleted }
+    val totalAllergies = summary.allergies.filter { !it.isDeleted }
+    val activeAllergies = totalAllergies.filter { it.lifecycleState == "ACTIVE" }
+    val hiddenAllergies = totalAllergies.size - activeAllergies.size
+
+    val totalMeds = summary.medications.filter { !it.isDeleted }
+    val activeMeds = totalMeds.filter { it.status != "STOPPED" && it.status != "INACTIVE" }
+    val hiddenMeds = totalMeds.size - activeMeds.size
+
+    val totalConditions = summary.conditions.filter { !it.isDeleted }
+    val activeConditions = totalConditions.filter { it.clinicalStatus == "ACTIVE" }
+    val hiddenConditions = totalConditions.size - activeConditions.size
+
+    val totalRisks = summary.risks.filter { !it.isDeleted }
+    val activeRisks = totalRisks.filter { it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
+    val hiddenRisks = totalRisks.size - activeRisks.size
+
+    val totalSurgs = summary.surgicalHistories.filter { !it.isDeleted }
+    val activeSurgs = totalSurgs.filter { it.verificationStatus != "ENTERED_IN_ERROR" && it.verificationStatus != "ERROR" }
+    val hiddenSurgs = totalSurgs.size - activeSurgs.size
 
     AOClinicCard {
         Column(
@@ -77,7 +93,7 @@ fun PatientLongitudinalSummaryCard(
                         color = LocalAppColors.current.text
                     )
                     // Summary badge counts
-                    val totalActive = activeAllergies.size + activeMeds.size + activeConditions.size + activeRisks.size + surgs.size
+                    val totalActive = activeAllergies.size + activeMeds.size + activeConditions.size + activeRisks.size + activeSurgs.size
                     if (totalActive > 0) {
                         StatusBadge(BadgeStyle.IN_PROGRESS, "$totalActive Active")
                     }
@@ -99,7 +115,8 @@ fun PatientLongitudinalSummaryCard(
                     // 1. ALLERGIES SECTION
                     LongitudinalDomainSection(
                         title = "Allergies",
-                        items = summary.allergies,
+                        items = activeAllergies,
+                        hiddenCount = hiddenAllergies,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddAllergy,
@@ -173,7 +190,8 @@ fun PatientLongitudinalSummaryCard(
                     // 2. MEDICATIONS SECTION
                     LongitudinalDomainSection(
                         title = "Medications",
-                        items = summary.medications,
+                        items = activeMeds,
+                        hiddenCount = hiddenMeds,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddMedication,
@@ -206,7 +224,8 @@ fun PatientLongitudinalSummaryCard(
                     // 3. CONDITIONS SECTION
                     LongitudinalDomainSection(
                         title = "Conditions / Problems",
-                        items = summary.conditions,
+                        items = activeConditions,
+                        hiddenCount = hiddenConditions,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddCondition,
@@ -287,7 +306,8 @@ fun PatientLongitudinalSummaryCard(
                     // 4. RISKS & DERIVED ALERTS SECTION
                     LongitudinalDomainSection(
                         title = "Risks & Derived Alerts",
-                        items = summary.risks,
+                        items = activeRisks,
+                        hiddenCount = hiddenRisks,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddRisk,
@@ -336,7 +356,8 @@ fun PatientLongitudinalSummaryCard(
                     // 5. SURGICAL HISTORY SECTION
                     LongitudinalDomainSection(
                         title = "Surgical History",
-                        items = summary.surgicalHistories,
+                        items = activeSurgs,
+                        hiddenCount = hiddenSurgs,
                         canEdit = canEdit,
                         available = available,
                         onAdd = onAddSurgery,
@@ -376,11 +397,15 @@ fun PatientLongitudinalSummaryCard(
 fun <T> LongitudinalDomainSection(
     title: String,
     items: List<T>,
+    hiddenCount: Int = 0,
     canEdit: Boolean,
     available: Boolean = true,
     onAdd: () -> Unit,
     itemContent: @Composable (T) -> Unit
 ) {
+    val strings = LocalStrings.current
+    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -432,6 +457,16 @@ fun <T> LongitudinalDomainSection(
                     fontSize = 10.sp
                 )
             }
+        }
+
+        if (hiddenCount > 0) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (isArabic) "$hiddenCount سجل قديم مخفي" else "$hiddenCount older records hidden",
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.textMuted,
+                fontSize = 10.sp
+            )
         }
     }
 }

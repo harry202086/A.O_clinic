@@ -296,6 +296,10 @@ class PatientAllergyRepository @Inject constructor(
         return transitionAllergyState(allergyId, newLifecycleState = "INACTIVE", eventType = "DEACTIVATED", notes = "Allergy deactivated: $reason")
     }
 
+    suspend fun reactivateAllergy(allergyId: String): AppResult<PatientAllergyEntity> {
+        return transitionAllergyState(allergyId, newLifecycleState = "ACTIVE", eventType = "REACTIVATED", notes = "Allergy reactivated")
+    }
+
     suspend fun resolveConflict(allergyId: String, conflictId: String, chosenAllergen: String, chosenReaction: String): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value

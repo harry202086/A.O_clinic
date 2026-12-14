@@ -291,6 +291,13 @@ val EnglishStrings = AppStrings(
         allergies = "Allergies",
         bleeding_disorders = "Bleeding Disorders",
         hepatitis = "Hepatitis",
-        pregnancy = "Pregnancy"
+        pregnancy = "Pregnancy",
+        older_records_hidden = "%d older records hidden",
+        show_all = "Show all (%d) ▾",
+        show_less = "Less ▴",
+        patient_not_found = "Patient not found",
+        safe_alternative = "Safe alternative",
+        send_to_patient = "Send to patient",
+        hide = "Hide"
     )
 )
