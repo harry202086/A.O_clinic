@@ -1047,15 +1047,18 @@ fun ActiveEncounterCard(
 
         EncounterResolutionStatus.NO_ACTIVE_ENCOUNTER -> {
             val stillOpen = allRecords.filter { !it.isDeleted && !it.isClosed && it.status == RecordStatus.ACTIVE }
-            val groupedVisits = stillOpen.groupBy { it.visitId }.entries.sortedByDescending { (_, records) ->
-                records.maxOfOrNull { it.updatedAt } ?: 0L
+            val visitPairs = stillOpen.groupBy { it.visitId }.map { (visitId, records) ->
+                val visitWithFinance = visitsWithFinance.firstOrNull { it.visit.id == visitId }
+                Triple(visitId, records, visitWithFinance)
+            }.sortedByDescending { (_, records, visitWithFinance) ->
+                visitWithFinance?.visit?.visitDate ?: records.maxOfOrNull { it.updatedAt } ?: 0L
             }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (groupedVisits.isNotEmpty()) {
+                if (visitPairs.isNotEmpty()) {
                     Text(
                         text = addL.still_open_from_earlier,
                         fontSize = 10.sp,
@@ -1066,15 +1069,17 @@ fun ActiveEncounterCard(
 
                     Spacer(Modifier.height(2.dp))
 
-                    val visibleVisits = groupedVisits.take(3)
-                    val extraCount = groupedVisits.size - 3
+                    val visibleVisits = visitPairs.take(3)
+                    val extraCount = visitPairs.size - 3
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        visibleVisits.forEach { (visitId, records) ->
-                            val visitDateMs = records.maxOfOrNull { it.updatedAt } ?: records.firstOrNull()?.updatedAt ?: 0L
+                        visibleVisits.forEach { (visitId, records, visitWithFinance) ->
+                            val visitDateMs = visitWithFinance?.visit?.visitDate
+                                ?: records.maxOfOrNull { it.updatedAt }
+                                ?: records.firstOrNull()?.updatedAt
+                                ?: 0L
                             val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(visitDateMs))
                             val subLine = String.format(Locale.getDefault(), addL.procedures_count, records.size)
-                            val visitWithFinance = visitsWithFinance.firstOrNull { it.visit.id == visitId }
 
                             if (visitWithFinance != null) {
                                 Surface(
