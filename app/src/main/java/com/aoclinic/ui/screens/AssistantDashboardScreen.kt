@@ -342,12 +342,19 @@ fun AssistantAppointmentRowNew(
                 }
             }
         } else {
-            // Logic to determine if "Inside"
-            val now = System.currentTimeMillis()
-            val isInside = now in (appt.date - 15 * 60000)..(appt.date + 30 * 60000)
-            StatusBadge(
-                style = if (isInside) BadgeStyle.INSIDE else BadgeStyle.UPCOMING
-            )
+            if (appt.contactStatus == "SEATED") {
+                StatusBadge(
+                    style = BadgeStyle.INSIDE,
+                    label = "IN CHAIR"
+                )
+            } else {
+                // Logic to determine if "Inside"
+                val now = System.currentTimeMillis()
+                val isInside = now in (appt.date - 15 * 60000)..(appt.date + 30 * 60000)
+                StatusBadge(
+                    style = if (isInside) BadgeStyle.INSIDE else BadgeStyle.UPCOMING
+                )
+            }
         }
     }
 }

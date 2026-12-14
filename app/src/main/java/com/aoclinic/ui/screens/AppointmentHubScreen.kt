@@ -43,6 +43,7 @@ import java.util.*
 fun AppointmentHubScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (String, String?) -> Unit,
+    onOpenChart: (String, String?) -> Unit,
     vm: AssistantAppointmentsVm = hiltViewModel()
 ) {
     val userProfile by vm.userProfile.collectAsState()
@@ -94,7 +95,7 @@ fun AppointmentHubScreen(
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (selectedTab) {
-                0 -> TodayModeContent(todayApps, vm, onOpenPatientProfile, isAssistant)
+                0 -> TodayModeContent(todayApps, vm, onOpenPatientProfile, onOpenChart, isAssistant)
                 1 -> UpcomingModeContent(upcomingApps, vm, onOpenPatientProfile)
                 2 -> CalendarModeContent(upcomingApps, vm, onOpenPatientProfile)
                 3 -> HistoryModeContent(vm, onOpenPatientProfile)
@@ -122,6 +123,7 @@ fun TodayModeContent(
     todayApps: List<AppointmentWithPatient>,
     vm: AssistantAppointmentsVm,
     onOpenPatientProfile: (String, String?) -> Unit,
+    onOpenChart: (String, String?) -> Unit,
     isAssistant: Boolean
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -136,6 +138,7 @@ fun TodayModeContent(
                         item = item,
                         vm = vm,
                         isAssistant = isAssistant,
+                        onOpenChart = onOpenChart,
                         onClick = { onOpenPatientProfile(item.appointment.patientId, item.appointment.id) }
                     )
                 }
@@ -241,6 +244,7 @@ fun HubAppointmentCard(
     item: AppointmentWithPatient,
     vm: AssistantAppointmentsVm,
     isAssistant: Boolean,
+    onOpenChart: (String, String?) -> Unit,
     onClick: () -> Unit
 ) {
     val appt = item.appointment
@@ -270,12 +274,14 @@ fun HubAppointmentCard(
 
                 StatusBadge(
                     style = when (appt.contactStatus) {
+                        "SEATED" -> BadgeStyle.INSIDE
                         "ARRIVED" -> BadgeStyle.PRESENT
                         "COMPLETED" -> BadgeStyle.DONE
                         "CANCELLED" -> BadgeStyle.CANCELLED
                         "NO_SHOW" -> BadgeStyle.WARNING
                         else -> BadgeStyle.UPCOMING
-                    }
+                    },
+                    label = if (appt.contactStatus == "SEATED") "IN CHAIR" else null
                 )
             }
 
@@ -285,7 +291,25 @@ fun HubAppointmentCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (appt.contactStatus != "ARRIVED" && appt.contactStatus != "COMPLETED") {
+                if (appt.contactStatus == "SEATED") {
+                    OutlinedButton(
+                        onClick = { onOpenChart(appt.patientId, appt.id) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        Text("Open Visit", fontSize = 11.sp, color = LocalAppColors.current.primary)
+                    }
+                } else if (appt.contactStatus == "ARRIVED") {
+                    OutlinedButton(
+                        onClick = { vm.markSeated(appt.id) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        Text("Seated", fontSize = 11.sp, color = LocalAppColors.current.primary)
+                    }
+                } else if (appt.contactStatus != "COMPLETED") {
                     OutlinedButton(
                         onClick = { vm.markAppointmentStatus(appt.id, "ARRIVED") },
                         modifier = Modifier.weight(1f),

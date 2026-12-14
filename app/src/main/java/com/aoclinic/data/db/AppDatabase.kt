@@ -66,7 +66,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ToothDiagnosisEntity::class,
         DiagnosisProcedureLinkEntity::class
     ],
-    version = 138,
+    version = 139,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1621,6 +1621,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_138_139 = object : Migration(138, 139) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 138->139: Add seatedAt column to appointments table")
+                database.execSQL("ALTER TABLE `appointments` ADD COLUMN `seatedAt` INTEGER")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1642,7 +1649,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_116_117, MIGRATION_117_118, MIGRATION_118_119, MIGRATION_119_120, MIGRATION_120_121,
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
             MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136, MIGRATION_136_137,
-            MIGRATION_137_138
+            MIGRATION_137_138,
+            MIGRATION_138_139
         )
     }
 }

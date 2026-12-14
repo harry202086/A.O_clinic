@@ -120,7 +120,7 @@ class EncounterRepository @Inject constructor(
                         explicitAppointmentId
                     } else {
                         val arrivedAppts = appointmentDao.forPatientOnce(clinicId, patientId).filter {
-                            it.contactStatus == "ARRIVED" && !it.isDeleted && !it.isCompleted
+                            (it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED") && !it.isDeleted && !it.isCompleted
                         }
                         when {
                             arrivedAppts.size == 1 -> arrivedAppts.first().id

@@ -458,7 +458,7 @@ private fun ComingNextRowV2(
             )
         }
 
-        val isArrived = appt.contactStatus == "ARRIVED"
+        val isArrived = appt.contactStatus == "ARRIVED" || appt.contactStatus == "SEATED"
         AoPill(
             text = if (isArrived) h2.arrived else h2.coming,
             tone = if (isArrived) AoPillTone.Success else AoPillTone.Neutral

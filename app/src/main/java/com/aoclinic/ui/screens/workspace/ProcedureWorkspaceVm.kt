@@ -174,9 +174,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                         }
                     }
                     else -> {
-                        // Check ARRIVED appointments for patient
+                        // Check ARRIVED/SEATED appointments for patient
                         val appointments = appointmentDao.forPatientOnce(clinicId, patientId)
-                            .filter { it.contactStatus == "ARRIVED" }
+                            .filter { it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED" }
                         
                         when {
                             appointments.size == 1 -> {

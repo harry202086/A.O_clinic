@@ -57,7 +57,7 @@ interface PatientDao {
 
 @Dao
 interface AppointmentDao {
-    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND date >= :startOfDay AND date < :endOfDay AND contactStatus = 'ARRIVED' AND isDeleted = 0 ORDER BY COALESCE(arrivedAt, date) ASC")
+    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND date >= :startOfDay AND date < :endOfDay AND contactStatus IN ('ARRIVED', 'SEATED') AND isDeleted = 0 ORDER BY COALESCE(arrivedAt, date) ASC")
     fun waitingRoomQueue(clinicId: String, startOfDay: Long, endOfDay: Long): Flow<List<AppointmentEntity>>
 
     @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND isDeleted = 0 ORDER BY date ASC")

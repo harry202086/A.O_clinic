@@ -50,7 +50,8 @@ class AssistantAppointmentsVm @Inject constructor(
     private val memoRepo: MemoRepository,
     private val ledgerEngine: LedgerEngine,
     private val communicationManager: CommunicationManager,
-    private val recordPaymentUseCase: RecordPaymentUseCase
+    private val recordPaymentUseCase: RecordPaymentUseCase,
+    private val encounterRepo: EncounterRepository
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
 
@@ -292,6 +293,40 @@ class AssistantAppointmentsVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AssistantAppointmentsVm", "Failed to mark arrived: ${e.message}", e)
                 _errorMessage.value = e.message ?: "فشل في تسجيل الوصول"
+            }
+        }
+    }
+
+    fun markSeated(appointmentId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val now = System.currentTimeMillis()
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                appointmentRepo.upsertAppointment(
+                    appt.copy(
+                        contactStatus = "SEATED",
+                        arrivedAt = appt.arrivedAt ?: now,
+                        seatedAt = now,
+                        updatedAt = now
+                    )
+                )
+                when (val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)) {
+                    is AppResult.Success -> {
+                        // Success: nothing further.
+                    }
+                    is AppResult.Error -> {
+                        val msg = res.error.message
+                        _errorMessage.value = when {
+                            msg.contains("MULTIPLE_OPEN_VISITS") -> "المريض عنده أكتر من زيارة مفتوحة. اقفل واحدة الأول وجرب تاني."
+                            msg.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> "فيه أكتر من موعد محضور للمريض النهاردة. حدد الموعد الأول."
+                            msg.contains("PERMISSION_DENIED") -> "مش مسموح لك تفتح زيارة."
+                            else -> "اتسجل إنه دخل الكرسي، بس الزيارة مافتتحتش. افتحها من ملف المريض."
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("AssistantAppointmentsVm", "Failed to mark seated: ${e.message}", e)
+                _errorMessage.value = "فشل في تسجيل الجلوس"
             }
         }
     }

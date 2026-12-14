@@ -396,6 +396,9 @@ fun AppNavGraph(
                     navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
                         launchSingleTop = true
                     }
+                },
+                onOpenChart = { patientId, appointmentId ->
+                    navController.navigate(Routes.chart(patientId, "none", appointmentId))
                 }
             )
         }

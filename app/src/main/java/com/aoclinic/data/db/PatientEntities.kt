@@ -102,6 +102,7 @@ data class AppointmentEntity(
     var patientName: String = "",
     var date: Long = 0,
     var arrivedAt: Long? = null,
+    var seatedAt: Long? = null,
     var nextStep: String = "",
     var notes: String = "",
     var contactStatus: String = "PENDING",

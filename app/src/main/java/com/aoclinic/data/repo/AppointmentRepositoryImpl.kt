@@ -87,7 +87,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
 
         val resolvedArrivedAt = when {
-            a.contactStatus == "ARRIVED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
+            a.contactStatus == "ARRIVED" || a.contactStatus == "SEATED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
             else -> a.arrivedAt
         }
 
@@ -126,7 +126,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         val clinicId = resolveActiveClinicId()
         val existing = appointmentDao.getByIdOnce(clinicId, a.id)
         val resolvedArrivedAt = when {
-            a.contactStatus == "ARRIVED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
+            a.contactStatus == "ARRIVED" || a.contactStatus == "SEATED" -> existing?.arrivedAt ?: a.arrivedAt ?: System.currentTimeMillis()
             else -> a.arrivedAt
         }
         val entityToSave = if (a.clinicId.isBlank() || a.clinicId == "DEFAULT_CLINIC") {
