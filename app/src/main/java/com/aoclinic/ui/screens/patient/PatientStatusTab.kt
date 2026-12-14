@@ -41,15 +41,14 @@ fun PatientStatusTab(
     onFinalizeVisit: (String) -> Unit
 ) {
     val c = LocalAppColors.current
-    val live = uiState.visitsWithFinance.filter { !it.visit.isDeleted }
-    val charged = live.sumOf { it.calculatedCost }
-    val paid = live.sumOf { it.calculatedPaid }
-    val due = live.sumOf { it.calculatedDue }
+    val charged = uiState.finance.totalCharged
+    val paid = uiState.finance.totalPaid
+    val due = uiState.finance.debt
     val unfinished = uiState.records.filter { !it.isDeleted && isUnfinished(it) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 200.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
