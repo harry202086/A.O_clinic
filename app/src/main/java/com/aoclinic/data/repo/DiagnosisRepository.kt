@@ -36,6 +36,11 @@ class DiagnosisRepository @Inject constructor(
         diagnosisName: String,
         procedure: ProcedureType
     ) {
+        if (diagnosisName.isBlank()) {
+            toothDiagnosisDao.deleteToothDiagnoses(clinicId, patientId, toothNumber)
+            return
+        }
+        toothDiagnosisDao.deleteToothDiagnoses(clinicId, patientId, toothNumber)
         val entity = ToothDiagnosisEntity(
             id = UUID.randomUUID().toString(),
             clinicId = clinicId,

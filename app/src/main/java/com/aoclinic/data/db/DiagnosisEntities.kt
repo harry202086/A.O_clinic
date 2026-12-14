@@ -73,6 +73,9 @@ interface ToothDiagnosisDao {
     @Query("SELECT * FROM tooth_diagnoses WHERE clinicId = :clinicId AND patientId = :patientId AND toothNumber = :toothNumber AND isDeleted = 0")
     fun observeToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int): Flow<List<ToothDiagnosisEntity>>
 
+    @Query("DELETE FROM tooth_diagnoses WHERE clinicId = :clinicId AND patientId = :patientId AND toothNumber = :toothNumber")
+    suspend fun deleteToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int)
+
     @Query("SELECT * FROM tooth_diagnoses WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0")
     suspend fun getPatientDiagnosesOnce(clinicId: String, patientId: String): List<ToothDiagnosisEntity>
 
