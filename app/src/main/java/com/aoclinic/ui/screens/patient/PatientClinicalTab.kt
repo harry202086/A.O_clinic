@@ -1046,45 +1046,80 @@ fun ActiveEncounterCard(
         }
 
         EncounterResolutionStatus.NO_ACTIVE_ENCOUNTER -> {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(LocalAppColors.current.surfaceAlt)
-                    .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp)),
-                color = Color.Transparent
+            val stillOpen = allRecords.filter { !it.isDeleted && !it.isClosed && it.status == RecordStatus.ACTIVE }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(LocalAppColors.current.surfaceAlt),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = LocalAppColors.current.textMuted,
-                            modifier = Modifier.size(16.dp)
+                if (stillOpen.isNotEmpty()) {
+                    val N = stillOpen.size
+                    val mostRecent = stillOpen.maxByOrNull { it.updatedAt }
+                    val targetVisit = mostRecent?.let { r -> visitsWithFinance.firstOrNull { it.visit.id == r.visitId } }
+                    val text = String.format(Locale.getDefault(), addL.open_procedures_from_earlier, N)
+                    if (targetVisit != null) {
+                        Text(
+                            text = text,
+                            fontSize = 12.sp,
+                            color = LocalAppColors.current.textMuted,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenDetails(targetVisit) }
+                                .padding(bottom = 2.dp)
+                        )
+                    } else {
+                        Text(
+                            text = text,
+                            fontSize = 12.sp,
+                            color = LocalAppColors.current.textMuted,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 2.dp)
                         )
                     }
-                    Column {
-                        Text(
-                            text = if (isArabic) "لا توجد مقابلة نشطة" else "No Active Encounter",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = LocalAppColors.current.text
-                        )
-                        Text(
-                            text = if (isArabic) "سيتم إنشاء مقابلة تلقائيًا عند بدء أول إجراء سريري." else "An encounter will be created automatically upon starting the first clinical procedure.",
-                            fontSize = 11.sp,
-                            color = LocalAppColors.current.textMuted
-                        )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(LocalAppColors.current.surfaceAlt)
+                        .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp)),
+                    color = Color.Transparent
+                ) {
+                    Row(
+                        Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(LocalAppColors.current.surfaceAlt),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = LocalAppColors.current.textMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = if (isArabic) "لا توجد مقابلة نشطة" else "No Active Encounter",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.text
+                            )
+                            Text(
+                                text = if (isArabic) "سيتم إنشاء مقابلة تلقائيًا عند بدء أول إجراء سريري." else "An encounter will be created automatically upon starting the first clinical procedure.",
+                                fontSize = 11.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
                     }
                 }
             }
