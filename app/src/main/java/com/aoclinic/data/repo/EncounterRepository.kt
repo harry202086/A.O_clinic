@@ -132,25 +132,31 @@ class EncounterRepository @Inject constructor(
                         }
                     }
 
-                    val visit = if (targetAppointmentId != null) {
-                        activeVisits.find { it.objectiveId == targetAppointmentId } 
-                            ?: VisitEntity(
-                                patientId = patientId,
-                                clinicId = clinicId,
-                                objectiveId = targetAppointmentId,
-                                visitDate = now,
-                                status = EncounterStatus.OPEN,
-                                attendingProviderId = null
-                            )
-                    } else {
-                        activeVisits.find { it.objectiveId == null } 
-                            ?: VisitEntity(
-                                patientId = patientId,
-                                clinicId = clinicId,
-                                visitDate = now,
-                                status = EncounterStatus.OPEN,
-                                attendingProviderId = null
-                            )
+                    val visit = when {
+                        activeVisits.size == 1 -> {
+                            val open = activeVisits.first()
+                            if (open.objectiveId == null && targetAppointmentId != null) {
+                                open.copy(objectiveId = targetAppointmentId)
+                            } else {
+                                open
+                            }
+                        }
+                        activeVisits.size > 1 -> {
+                            activeVisits.find { it.objectiveId == targetAppointmentId }
+                                ?: throw IllegalStateException(
+                                    "MULTIPLE_OPEN_VISITS: Patient $patientId already has " +
+                                        activeVisits.size + " open visits: " + activeVisits.map { it.id } +
+                                        ". Close one before starting another."
+                                )
+                        }
+                        else -> VisitEntity(
+                            patientId = patientId,
+                            clinicId = clinicId,
+                            objectiveId = targetAppointmentId,
+                            visitDate = now,
+                            status = EncounterStatus.OPEN,
+                            attendingProviderId = null
+                        )
                     }
                     
                     visitDao.upsert(visit)
@@ -161,7 +167,7 @@ class EncounterRepository @Inject constructor(
             val msg = e.message ?: ""
             if (msg.startsWith("PERMISSION_DENIED")) {
                 AppResult.Error(AppError.AuthError(msg))
-            } else if (msg.startsWith("AMBIGUOUS_ARRIVED_APPOINTMENTS")) {
+            } else if (msg.startsWith("MULTIPLE_OPEN_VISITS") || msg.startsWith("AMBIGUOUS_ARRIVED_APPOINTMENTS")) {
                 AppResult.Error(AppError.ConflictError(msg))
             } else {
                 AppResult.Error(AppError.DatabaseError("Failed to resolve active visit: $msg", e))

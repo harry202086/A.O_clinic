@@ -183,6 +183,32 @@ class EncounterSemanticsRemediationTest {
     }
 
     @Test
+    fun testMultipleOpenVisitsResolutionAndConflict() = runBlocking {
+        val pat = "PAT_MULTI"
+        val clinicId = "clinic-A"
+        val appt1 = AppointmentEntity(id = "APPT_1", clinicId = clinicId, patientId = pat, contactStatus = "PENDING", date = 1000L)
+        val appt2 = AppointmentEntity(id = "APPT_2", clinicId = clinicId, patientId = pat, contactStatus = "PENDING", date = 2000L)
+        db.appointmentDao().upsert(appt1)
+        db.appointmentDao().upsert(appt2)
+
+        val visit1 = VisitEntity(id = "VIS_1", clinicId = clinicId, patientId = pat, objectiveId = "APPT_1", visitDate = 1000L, status = EncounterStatus.OPEN)
+        val visit2 = VisitEntity(id = "VIS_2", clinicId = clinicId, patientId = pat, objectiveId = "APPT_2", visitDate = 2000L, status = EncounterStatus.OPEN)
+        db.visitDao().upsert(visit1)
+        db.visitDao().upsert(visit2)
+
+        // Resolving with second appointment returns visit2
+        val resAppt2 = encounterRepo.resolveOrCreateActiveVisit(pat, explicitAppointmentId = "APPT_2")
+        assertTrue(resAppt2 is AppResult.Success)
+        assertEquals("VIS_2", (resAppt2 as AppResult.Success).data.id)
+
+        // Resolving with no appointment fails with MULTIPLE_OPEN_VISITS (ConflictError)
+        val resNone = encounterRepo.resolveOrCreateActiveVisit(pat)
+        assertTrue(resNone is AppResult.Error)
+        assertTrue((resNone as AppResult.Error).error is AppError.ConflictError)
+        assertTrue(resNone.error.message.contains("MULTIPLE_OPEN_VISITS"))
+    }
+
+    @Test
     fun testClosedVisitTriggersNewVisitCreation() = runBlocking {
         val pat = "PAT_CLOSED"
         val res1 = encounterRepo.resolveOrCreateActiveVisit(pat)
