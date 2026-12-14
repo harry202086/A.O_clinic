@@ -41,4 +41,7 @@ class ToothRecordRepository @Inject constructor(
 
     suspend fun getToothRecordByVisitToothAndType(visitId: String, toothNumber: Int, type: ProcedureType): ToothRecordEntity? =
         toothDao.getByVisitToothAndType(visitId, toothNumber, type)
+
+    suspend fun getOngoingToothRecord(patientId: String, clinicId: String, toothNumber: Int, type: ProcedureType): ToothRecordEntity? =
+        toothDao.getOngoingByPatientToothAndType(patientId, clinicId, toothNumber, type)
 }

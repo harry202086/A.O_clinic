@@ -139,7 +139,7 @@ class TreatmentProgressEvolutionTest {
     }
 
     @Test
-    fun test2_ExistingProcedureCannotBeMovedToDifferentVisit() = runBlocking {
+    fun test2_ExistingProcedureCanBeContinuedInLaterVisit() = runBlocking {
         val patientId = "PAT_1"
         val visitId1 = "VIS_1"
         val visitId2 = "VIS_2"
@@ -182,7 +182,10 @@ class TreatmentProgressEvolutionTest {
         // Save with Visit 2
         val detailsV2 = ProcedureDetails.RctDetails(
             notes = "Visit 2 session",
-            sessions = listOf(TreatmentSession(id = "S_V1", visitId = visitId1, date = 1000L, notes = "V1"))
+            sessions = listOf(
+                TreatmentSession(id = "S_V1", visitId = visitId1, date = 1000L, notes = "V1"),
+                TreatmentSession(id = "S_V2", visitId = visitId2, date = 2000L, notes = "V2")
+            )
         )
         val res2 = clinicalRepo.saveProcedureWithFinancialConsequence(
             patientId = patientId,
@@ -195,10 +198,9 @@ class TreatmentProgressEvolutionTest {
             existingRecordId = procId
         )
 
-        assertTrue("A stored procedure cannot be reassigned to another visit", res2 is AppResult.Error)
-        assertTrue((res2 as AppResult.Error).error.message.contains("visitId mismatch"))
+        assertTrue(res2 is AppResult.Success)
         assertEquals(visitId1, db.toothRecordDao().getByIdOnce(procId)!!.visitId)
-        assertEquals(listOf(visitId1), db.treatmentSessionDao().getForProcedure(procId).map { it.visitId })
+        assertEquals(2, db.treatmentSessionDao().getForProcedure(procId).size)
     }
 
     @Test
@@ -473,7 +475,7 @@ class TreatmentProgressEvolutionTest {
     }
 
     @Test
-    fun test8_and_9_HistoricalSnapshotSurvivesRejectedCrossVisitEdit() = runBlocking {
+    fun test8_and_9_HistoricalSnapshotSurvivesCrossVisitEdit() = runBlocking {
         val patientId = "PAT_1"
         val visitIdA = "VIS_A"
         val visitIdB = "VIS_B"
@@ -522,7 +524,7 @@ class TreatmentProgressEvolutionTest {
         val detailsB = ProcedureDetails.RctDetails(
             notes = "Encounter B",
             canals = listOf(ProcedureDetails.RctDetails.Canal(name = "MB1", workingLengthMm = "21.0", obturated = true)),
-            sessions = listOf(sessionA)
+            sessions = listOf(sessionA, TreatmentSession(id = "S_B", visitId = visitIdB, date = 2000L, notes = "B"))
         )
 
         val crossVisitEdit = clinicalRepo.saveProcedureWithFinancialConsequence(
@@ -537,8 +539,7 @@ class TreatmentProgressEvolutionTest {
         )
 
         val recordB = db.toothRecordDao().getByIdOnce(procId)!!
-        assertTrue(crossVisitEdit is AppResult.Error)
-        assertTrue((crossVisitEdit as AppResult.Error).error.message.contains("visitId mismatch"))
+        assertTrue(crossVisitEdit is AppResult.Success)
         val parsedB = ProcedureDetails.parse(recordB.detailsJson, ProcedureType.RCT) as ProcedureDetails.RctDetails
         val progressA = parsedB.sessions.first { it.visitId == visitIdA }
         assertTrue("Historical progress must retain its original snapshot", progressA.clinicalSnapshotJson!!.contains("20.0"))

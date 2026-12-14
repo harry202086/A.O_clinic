@@ -225,10 +225,13 @@ class SessionTransactionOrderRepairTest {
         assertEquals(1, sessionsSameVisit.size)
         assertEquals("SESS_V1", sessionsSameVisit.single().id)
 
-        // 2. Different Visit edit -> matchedSessionIndex < 0, adds a new session
+        // 2. Different Visit edit -> adds a new session on the same record
         val detailsV2 = ProcedureDetails.RctDetails(
             notes = "V2 edit",
-            sessions = listOf(TreatmentSession(id = "SESS_V1", visitId = visitId1, date = 1000L, notes = "Original"))
+            sessions = listOf(
+                TreatmentSession(id = "SESS_V1", visitId = visitId1, date = 1000L, notes = "Original"),
+                TreatmentSession(id = "SESS_V2", visitId = visitId2, date = 2000L, notes = "New session")
+            )
         )
 
         val resDiffVisit = clinicalRepo.saveProcedureWithFinancialConsequence(
@@ -241,10 +244,9 @@ class SessionTransactionOrderRepairTest {
             cost = 300.0,
             existingRecordId = procId
         )
-        assertTrue(resDiffVisit is AppResult.Error)
-        assertTrue((resDiffVisit as AppResult.Error).error.message.contains("visitId mismatch"))
+        assertTrue(resDiffVisit is AppResult.Success)
         assertEquals(visitId1, db.toothRecordDao().getByIdOnce(procId)!!.visitId)
-        assertEquals(1, db.treatmentSessionDao().getForProcedure(procId).size)
+        assertEquals(2, db.treatmentSessionDao().getForProcedure(procId).size)
     }
 
     @Test

@@ -112,6 +112,27 @@ interface ToothRecordDao {
     @Query("SELECT * FROM tooth_records WHERE visitId = :visitId AND toothNumber = :toothNumber AND procedureType = :type AND isDeleted = 0 LIMIT 1")
     suspend fun getByVisitToothAndType(visitId: String, toothNumber: Int, type: ProcedureType): ToothRecordEntity?
 
+    @Query("""
+        SELECT tr.* FROM tooth_records tr
+        INNER JOIN visits v ON tr.visitId = v.id
+        INNER JOIN treatment_cases tc ON tr.caseId = tc.id
+        WHERE v.patientId = :patientId
+          AND v.clinicId = :clinicId
+          AND tr.toothNumber = :toothNumber
+          AND tr.procedureType = :type
+          AND tr.isDeleted = 0
+          AND tc.isDeleted = 0
+          AND tc.status = 'IN_PROGRESS'
+        ORDER BY tr.updatedAt DESC
+        LIMIT 1
+    """)
+    suspend fun getOngoingByPatientToothAndType(
+        patientId: String,
+        clinicId: String,
+        toothNumber: Int,
+        type: ProcedureType
+    ): ToothRecordEntity?
+
     @Query("SELECT tr.* FROM tooth_records tr INNER JOIN visits v ON tr.visitId = v.id WHERE v.patientId = :patientId AND tr.isDeleted = 0 AND v.isDeleted = 0 ORDER BY tr.updatedAt DESC")
     fun allRecordsForPatient(patientId: String): Flow<List<ToothRecordEntity>>
 

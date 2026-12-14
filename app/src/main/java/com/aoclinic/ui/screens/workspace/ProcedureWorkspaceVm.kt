@@ -240,6 +240,12 @@ class ProcedureWorkspaceVm @Inject constructor(
                     toothRecordRepo.getToothRecordByIdOnce(existingRecordId)
                 } else {
                     toothRecordRepo.getToothRecordByVisitToothAndType(resolvedVisit.id, resolvedToothNumber, procedureType)
+                        ?: toothRecordRepo.getOngoingToothRecord(
+                            patientId = resolvedVisit.patientId,
+                            clinicId = resolvedVisit.clinicId,
+                            toothNumber = resolvedToothNumber,
+                            type = procedureType
+                        )
                 }
                 if (existingRecord != null) {
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_FOUND | id=${existingRecord.id}")

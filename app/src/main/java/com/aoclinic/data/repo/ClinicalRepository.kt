@@ -308,13 +308,9 @@ class ClinicalRepository @Inject constructor(
                             if (found.procedureType != procedureType) {
                                 throw IllegalStateException("SECURITY_VIOLATION: Context mismatch on existing record edit (procedureType mismatch)")
                             }
-                            // Verify visitId matches canonical record visit
-                            val visitObjForCheck = if (!explicitVisitId.isNullOrBlank() && explicitVisitId != "current") {
-                                visitDao.getByIdOnce(explicitVisitId)
-                            } else {
-                                visitDao.getByIdOnce(found.visitId)
-                            }
-                            if (visitObjForCheck == null || visitObjForCheck.id != found.visitId) {
+                            // The record keeps the visit that started the treatment. Continuing it in a
+                            // later visit is allowed; the session records the visit it was worked in.
+                            if (recordVisit.clinicId != clinicId) {
                                 throw IllegalStateException("SECURITY_VIOLATION: Context mismatch on existing record edit (visitId mismatch)")
                             }
                             // Financial Cost Immutability Check after posting
@@ -589,7 +585,7 @@ class ClinicalRepository @Inject constructor(
 
                     val toothRecord = ToothRecordEntity(
                         id = recordId,
-                        visitId = visitObj.id,
+                        visitId = existingRecord?.visitId ?: visitObj.id,
                         caseId = existingRecord?.caseId ?: resolvedCaseId,
                         clinicId = clinicId,
                         toothNumber = toothNumber,

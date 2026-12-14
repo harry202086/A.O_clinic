@@ -356,6 +356,7 @@ class ProcedureWorkspaceContractTest {
         coEvery { encounterRepo.getVisitById(visitId) } returns VisitEntity(id = visitId, patientId = patientId, clinicId = "clinic-A")
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { priceRepo.getPricesForProcedure("clinic-A", ProcedureType.FILLING) } returns listOf(
             PriceListEntity(id = "p-1", clinicId = "clinic-A", procedureType = ProcedureType.FILLING, variant = "COMPOSITE", price = 120.0),
@@ -535,6 +536,7 @@ class ProcedureWorkspaceContractTest {
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
         
         val variants = listOf(
             PriceListEntity(id = "p1", clinicId = "clinic-A", procedureType = ProcedureType.FILLING, variant = "AMALGAM", price = 50.0),
@@ -589,6 +591,7 @@ class ProcedureWorkspaceContractTest {
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
         
         // Price list has ONLY Amalgam, but default material is COMPOSITE (no match for COMPOSITE)
         val variants = listOf(
@@ -644,6 +647,7 @@ class ProcedureWorkspaceContractTest {
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { toothRecordRepo.getToothRecordByIdOnce(recordId) } returns ToothRecordEntity(id = recordId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.CROWN)
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns ToothRecordEntity(id = recordId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.CROWN)
+        coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
         
         coEvery { saveProcedureUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns AppResult.Success(
             Pair(VisitEntity(id = visitId, patientId = patientId, clinicId = "clinic-A"), ToothRecordEntity(id = recordId, visitId = visitId, clinicId = "clinic-A", toothNumber = 16, procedureType = ProcedureType.CROWN))
