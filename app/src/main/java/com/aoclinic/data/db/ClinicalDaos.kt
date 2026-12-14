@@ -115,14 +115,12 @@ interface ToothRecordDao {
     @Query("""
         SELECT tr.* FROM tooth_records tr
         INNER JOIN visits v ON tr.visitId = v.id
-        INNER JOIN treatment_cases tc ON tr.caseId = tc.id
         WHERE v.patientId = :patientId
           AND v.clinicId = :clinicId
           AND tr.toothNumber = :toothNumber
           AND tr.procedureType = :type
           AND tr.isDeleted = 0
-          AND tc.isDeleted = 0
-          AND tc.status = 'IN_PROGRESS'
+          AND tr.status = 'ACTIVE'
         ORDER BY tr.updatedAt DESC
         LIMIT 1
     """)

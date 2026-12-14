@@ -303,7 +303,8 @@ fun ClinicalTab(
                     }
                 }
 
-                val recordsByVisit = allRecords.groupBy { it.visitId }
+                val carriedIds = carriedOver.map { it.id }.toSet()
+                val recordsByVisit = allRecords.filterNot { it.id in carriedIds }.groupBy { it.visitId }
                 recordsByVisit.forEach { (visitId, records) ->
                     item {
                         val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
