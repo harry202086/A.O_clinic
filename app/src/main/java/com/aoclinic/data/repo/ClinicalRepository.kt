@@ -580,24 +580,12 @@ class ClinicalRepository @Inject constructor(
                         )
                         existingSessions.add(newSess)
                     }
-                    val updatedDetails = ProcedureSerializer.copyWithSessions(details, existingSessions)
-                    val incomingDetailsJson = ProcedureDetails.encode(updatedDetails)
-                    val defaultDetailsJson = ProcedureDetails.encode(ProcedureDetails.default(procedureType))
-
-                    val finalDetailsJson = if (!existingRecord?.detailsJson.isNullOrBlank() && existingRecord?.detailsJson != "{}" && incomingDetailsJson == defaultDetailsJson) {
-                        Log.w("ClinicalRepository", "GUARD: Incoming detailsJson is default while stored detailsJson has real content. Preserving stored detailsJson.")
-                        existingRecord!!.detailsJson
-                    } else {
-                        incomingDetailsJson
-                    }
-
-                    val incomingSymptomsJson = existingRecord?.symptomsJson ?: "{}"
-                    val finalSymptomsJson = if (!existingRecord?.symptomsJson.isNullOrBlank() && existingRecord?.symptomsJson != "{}" && incomingSymptomsJson == "{}") {
-                        Log.w("ClinicalRepository", "GUARD: Incoming symptomsJson is default while stored symptomsJson has real content. Preserving stored symptomsJson.")
-                        existingRecord!!.symptomsJson
-                    } else {
-                        incomingSymptomsJson
-                    }
+                    val finalDetailsJson = ProcedureDetailsGuard.resolveFinalDetailsJson(
+                        storedDetailsJson = existingRecord?.detailsJson,
+                        incomingDetails = details,
+                        existingSessions = existingSessions,
+                        procedureType = procedureType
+                    )
 
                     val toothRecord = ToothRecordEntity(
                         id = recordId,
@@ -614,7 +602,7 @@ class ClinicalRepository @Inject constructor(
                         discountPiastres = Piastres.fromPounds(discount),
                         refund = 0.0,
                         refundPiastres = 0L,
-                        symptomsJson = finalSymptomsJson,
+                        symptomsJson = existingRecord?.symptomsJson ?: "{}",
                         snapshotPrice = cost,
                         snapshotPricePiastres = Piastres.fromPounds(cost),
                         snapshotVariant = snapshotVariant,

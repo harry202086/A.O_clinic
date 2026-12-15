@@ -116,9 +116,8 @@ fun ProcedureWorkspaceShell(
             ) {
                 if (uiState.isFromHistoricalLookup) {
                     val strings = LocalStrings.current
-                    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
                     val dateStr = uiState.historicalVisitDate?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: ""
-                    val msg = if (isArabic) "مسجل بتاريخ $dateStr · الزيارة دي مقفولة" else "Recorded on $dateStr · this visit is closed"
+                    val msg = String.format(Locale.US, strings.recorded_on_closed_visit, dateStr)
                     Surface(
                         color = LocalAppColors.current.surfaceAlt,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

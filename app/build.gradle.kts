@@ -248,6 +248,7 @@ dependencies {
     // DataStore & Serialization
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     // Media
     implementation(libs.exifinterface)

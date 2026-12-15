@@ -5,6 +5,8 @@ import com.aoclinic.domain.FillingMaterial
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.ProcedureSerializer
+import com.aoclinic.domain.ProcedureDetailsGuard
+import com.aoclinic.domain.TreatmentSession
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 import com.aoclinic.domain.workspace.ProcedureModuleRegistry
 import com.aoclinic.system.Capability
@@ -192,19 +194,37 @@ class ProcedureWorkspaceFoundationTest {
     }
 
     @Test
-    fun testM_saveCarryingDefaultDetailsAgainstRealContentPreservesRealContent() {
-        val storedJson = ProcedureSerializer.encode(ProcedureDetails.FillingDetails(material = FillingMaterial.AMALGAM, shade = "B1"))
-        val incomingDefaultJson = ProcedureSerializer.encode(ProcedureDetails.default(ProcedureType.FILLING))
-        
-        val preserved = if (!storedJson.isNullOrBlank() && storedJson != "{}" && incomingDefaultJson == ProcedureSerializer.encode(ProcedureDetails.default(ProcedureType.FILLING))) {
-            storedJson
-        } else {
-            incomingDefaultJson
-        }
+    fun testM_procedureDetailsGuardResolvesCorrectlyAcrossThreeCases() {
+        val storedDetails = ProcedureDetails.FillingDetails(material = FillingMaterial.AMALGAM, shade = "B1")
+        val storedJson = ProcedureSerializer.encode(storedDetails)
+        val defaultDetails = ProcedureDetails.default(ProcedureType.FILLING)
+        val realIncomingDetails = ProcedureDetails.FillingDetails(material = FillingMaterial.COMPOSITE, shade = "A2")
 
-        assertEquals(storedJson, preserved)
-        val parsed = ProcedureSerializer.parse(preserved, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
-        assertEquals(FillingMaterial.AMALGAM, parsed.material)
-        assertEquals("B1", parsed.shade)
+        // Case 1: Real stored payload and default incoming one -> stored must survive
+        val resolvedCase1 = ProcedureDetailsGuard.resolveFinalDetailsJson(
+            storedDetailsJson = storedJson,
+            incomingDetails = defaultDetails,
+            existingSessions = emptyList(),
+            procedureType = ProcedureType.FILLING
+        )
+        assertEquals(storedJson, resolvedCase1)
+
+        // Case 2: Real stored payload and real incoming one -> incoming must win
+        val resolvedCase2 = ProcedureDetailsGuard.resolveFinalDetailsJson(
+            storedDetailsJson = storedJson,
+            incomingDetails = realIncomingDetails,
+            existingSessions = emptyList(),
+            procedureType = ProcedureType.FILLING
+        )
+        assertEquals(ProcedureSerializer.encode(realIncomingDetails), resolvedCase2)
+
+        // Case 3: Empty stored payload -> incoming must be written
+        val resolvedCase3 = ProcedureDetailsGuard.resolveFinalDetailsJson(
+            storedDetailsJson = "",
+            incomingDetails = realIncomingDetails,
+            existingSessions = emptyList(),
+            procedureType = ProcedureType.FILLING
+        )
+        assertEquals(ProcedureSerializer.encode(realIncomingDetails), resolvedCase3)
     }
 }

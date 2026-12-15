@@ -21,6 +21,7 @@ import com.aoclinic.usecase.clinical.UpsertLabOrderUseCase
 import com.aoclinic.usecase.clinical.UpsertMediaUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -236,19 +237,51 @@ class ProcedureWorkspaceVm @Inject constructor(
 
                 // Load Existing Record if provided or search by visit/tooth/type
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_START | existingRecordId=$existingRecordId")
+                var isFromHistoricalLookup = false
+                var historicalVisitDate: Long? = null
+
                 val existingRecord = if (!existingRecordId.isNullOrBlank()) {
                     toothRecordRepo.getToothRecordByIdOnce(existingRecordId)
                 } else {
-                    toothRecordRepo.getToothRecordByVisitToothAndType(resolvedVisit.id, resolvedToothNumber, procedureType)
-                        ?: toothRecordRepo.getOngoingToothRecord(
+                    val inVisit = toothRecordRepo.getToothRecordByVisitToothAndType(resolvedVisit.id, resolvedToothNumber, procedureType)
+                    if (inVisit != null) {
+                        inVisit
+                    } else {
+                        val ongoing = toothRecordRepo.getOngoingToothRecord(
                             patientId = resolvedVisit.patientId,
                             clinicId = resolvedVisit.clinicId,
                             toothNumber = resolvedToothNumber,
                             type = procedureType
                         )
+                        if (ongoing != null) {
+                            ongoing
+                        } else {
+                            val historical = toothRecordRepo.getLatestForPatientToothAndType(
+                                patientId = patientId,
+                                toothNumber = resolvedToothNumber,
+                                procedureType = procedureType
+                            )
+                            if (historical != null) {
+                                isFromHistoricalLookup = true
+                                historical
+                            } else {
+                                null
+                            }
+                        }
+                    }
                 }
+
+                val targetVisit = if (isFromHistoricalLookup && existingRecord != null) {
+                    encounterRepo.getVisitById(existingRecord.visitId) ?: resolvedVisit
+                } else {
+                    resolvedVisit
+                }
+                if (isFromHistoricalLookup) {
+                    historicalVisitDate = targetVisit.visitDate
+                }
+
                 if (existingRecord != null) {
-                    Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_FOUND | id=${existingRecord.id}")
+                    Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_FOUND | id=${existingRecord.id}, historical=$isFromHistoricalLookup")
                 } else {
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_NOT_FOUND")
                 }
@@ -267,7 +300,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_SUCCESS")
                         parsed
                     } catch (e: Exception) {
-                        Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_ERROR: ${e.message}")
+                        Log.e("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_ERROR: ${e.message}", e)
+                        _uiState.update { it.copy(validationError = "Failed to parse saved procedure details: ${e.message}") }
                         ProcedureDetails.default(procedureType)
                     }
                 } else {
@@ -356,7 +390,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                 _uiState.update { 
                     it.copy(
                         patient = patient,
-                        visit = resolvedVisit,
+                        visit = targetVisit,
                         currentRecord = existingRecord,
                         canonicalContext = context,
                         procedureDetails = initialDetails,
@@ -367,6 +401,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                         patientLabOrders = labOrders,
                         selectedLabOrderId = resolvedLabOrderId,
                         encounterConflict = null,
+                        isFromHistoricalLookup = isFromHistoricalLookup,
+                        historicalVisitDate = historicalVisitDate,
                         isLoading = false
                     )
                 }

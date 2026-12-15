@@ -683,6 +683,7 @@ class AppStrings(
     val clinical_entry: String get() = procedureGroup.clinical_entry
     val forbidden_drugs_label: String get() = procedureGroup.forbidden_drugs_label
     val quick_session: String get() = procedureGroup.quick_session
+    val recorded_on_closed_visit: String get() = procedureGroup.recorded_on_closed_visit
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart
