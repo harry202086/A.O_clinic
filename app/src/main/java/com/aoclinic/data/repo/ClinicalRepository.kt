@@ -313,12 +313,14 @@ class ClinicalRepository @Inject constructor(
                             if (recordVisit.clinicId != clinicId) {
                                 throw IllegalStateException("SECURITY_VIOLATION: Context mismatch on existing record edit (visitId mismatch)")
                             }
-                            // Financial Cost Immutability Check after posting
-                            val existingCharge = db.ledgerDao().getById("CHG_${found.id}")
-                            if (existingCharge != null && Math.abs(cost - found.cost) > 0.01) {
-                                throw IllegalStateException("FINANCIAL_IMMUTABILITY_VIOLATION: Procedure cost cannot be modified after financial posting")
-                            }
+                            // Financial Cost Immutability Check: removed restriction blocking price edits after financial posting (prices remain editable at any time).
                             found
+                        } else {
+                            null
+                        }
+
+                        val existingChargeBeforeSave = if (existingRecord != null) {
+                            db.ledgerDao().getById("CHG_${existingRecord.id}")
                         } else {
                             null
                         }
@@ -505,6 +507,14 @@ class ClinicalRepository @Inject constructor(
 
                     // 2. ToothRecord Mutation
                     val recordId = existingRecordId ?: IdGenerator.record()
+
+                    // Guard: if no existing record is being edited, but a charge with this record ID already exists, it's a data inconsistency (charge exists without procedure row).
+                    if (existingRecord == null) {
+                        val conflictingCharge = db.ledgerDao().getById("CHG_$recordId")
+                        if (conflictingCharge != null) {
+                            throw IllegalStateException("FINANCIAL_IMMUTABILITY_VIOLATION: Procedure charge already exists for non-existent procedure record $recordId")
+                        }
+                    }
                     
                     val procedureNotes = when (details) {
                         is ProcedureDetails.FillingDetails -> details.notes
@@ -768,23 +778,40 @@ class ClinicalRepository @Inject constructor(
                                 doctorId = doctorId,
                                 labFee = labFee,
                                 labOrderId = labOrderId,
-                                date = now
+                                date = visitObj.visitDate.takeIf { it > 0 } ?: now
                             )
                         }
                     }
 
                     // 4. Audit Log Insertion
+                    val costChanged = existingRecord != null && existingChargeBeforeSave != null && Math.abs(cost - existingRecord.cost) > 0.01
+                    val auditAction = when {
+                        costChanged -> AuditActions.EDIT_PROCEDURE_PRICE
+                        visitObj.isClosed -> AuditActions.EDIT_PROCEDURE_AFTER_CLOSE
+                        status == RecordStatus.COMPLETED -> AuditActions.COMPLETE_PROCEDURE
+                        else -> AuditActions.SAVE_PROCEDURE
+                    }
+                    val auditOldValue = when {
+                        costChanged -> existingRecord.cost.toString()
+                        visitObj.isClosed -> visitObj.id
+                        else -> null
+                    }
+                    val auditNewValue = when {
+                        costChanged -> cost.toString()
+                        else -> status.name
+                    }
+
                     val auditLog = AuditLogEntity(
                         id = "AUD_${now}_${toothRecord.id}",
                         clinicId = clinicId,
                         doctorId = session.uid.ifBlank { doctorId },
                         doctorName = "System Doctor",
                         patientId = patientId,
-                        action = if (visitObj.isClosed) AuditActions.EDIT_PROCEDURE_AFTER_CLOSE else if (status == RecordStatus.COMPLETED) AuditActions.COMPLETE_PROCEDURE else AuditActions.SAVE_PROCEDURE,
+                        action = auditAction,
                         entityType = "ToothRecord",
                         entityId = toothRecord.id,
-                        oldValue = if (visitObj.isClosed) visitObj.id else null,
-                        newValue = status.name,
+                        oldValue = auditOldValue,
+                        newValue = auditNewValue,
                         timestamp = now
                     )
                     db.auditLogDao().insert(auditLog)

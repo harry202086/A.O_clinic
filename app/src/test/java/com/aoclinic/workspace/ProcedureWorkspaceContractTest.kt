@@ -294,7 +294,7 @@ class ProcedureWorkspaceContractTest {
         )
 
         val state = vm.uiState.value
-        assertTrue(state.isCostLocked)
+        assertFalse(state.isCostLocked)
     }
 
     @Test
@@ -469,7 +469,7 @@ class ProcedureWorkspaceContractTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertTrue("Cost must remain locked", state.isCostLocked)
+        assertFalse("Cost is now editable post-posting", state.isCostLocked)
         assertEquals("Resolved cost MUST remain equal to historical posted cost (100.0)", 100.0, state.resolvedCost, 0.01)
     }
 

@@ -180,13 +180,14 @@ class LedgerEngine @Inject constructor(
                 }
 
                 val existingChg = db.ledgerDao().getById("CHG_$recordId")
+                val entryDate = existingChg?.date ?: date
                 val entry = LedgerEntry(
                     id = "CHG_$recordId",
                     clinicId = targetClinicId, patientId = patientId,
                     visitId = visitId, recordId = recordId,
                     type = LedgerEntryType.CHARGE, amount = cost,
                     amountPiastres = p(cost),
-                    note = "Procedure charge", date = date,
+                    note = "Procedure charge", date = entryDate,
                     doctorId = doctorId, doctorShare = 0.0,
                     labFee = labFee, labFeePiastres = p(labFee),
                     updatedAt = System.currentTimeMillis(),
@@ -201,7 +202,7 @@ class LedgerEngine @Inject constructor(
                         documentId = entry.id,
                         clinicId = targetClinicId,
                         dataJson = "",
-                        createdAt = date,
+                        createdAt = entryDate,
                         isDelete = false
                     )
                 )

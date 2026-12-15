@@ -117,10 +117,10 @@ class ProcedureWorkspaceVm @Inject constructor(
         variant: PriceListEntity?,
         override: Double?
     ): Double {
-        if (isCostLocked && currentRecord != null) {
+        if (override != null) return override
+        if (currentRecord != null && variant == _uiState.value.selectedVariant) {
             return currentRecord.cost
         }
-        if (override != null) return override
         val unitPrice = variant?.price ?: 0.0
         if (unitPrice <= 0.0) return currentRecord?.cost ?: 0.0
         return unitPrice * PriceVariantResolver.unitsForDetails(details)
@@ -286,11 +286,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_NOT_FOUND")
                 }
 
-                // Check Financial Posting Lock
-                val isCostLocked = if (existingRecord != null) {
-                    val charge = db.ledgerDao().getById("CHG_${existingRecord.id}")
-                    charge != null
-                } else false
+                // Check Financial Posting Lock (Unlocked per workflow: prices remain editable at any time)
+                val isCostLocked = false
 
                 // Parse or create default ProcedureDetails
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_START")
@@ -431,11 +428,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun updateProcedureDetails(newDetails: ProcedureDetails) {
-        if (_uiState.value.isCostLocked) {
-            _uiState.update { it.copy(procedureDetails = newDetails) }
-            return
-        }
-
         val variants = _uiState.value.availableVariants
         val matchedVariant = when (newDetails) {
             is ProcedureDetails.FillingDetails ->
@@ -456,7 +448,7 @@ class ProcedureWorkspaceVm @Inject constructor(
 
         val newVariant = matchedVariant ?: _uiState.value.selectedVariant
         val newCost = resolveCostLogic(
-            isCostLocked = _uiState.value.isCostLocked,
+            isCostLocked = false,
             currentRecord = _uiState.value.currentRecord,
             details = newDetails,
             variant = newVariant,
@@ -473,7 +465,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun updateRestorativeMaterial(material: FillingMaterial) {
-        if (_uiState.value.isCostLocked) return
         val current = _uiState.value.procedureDetails
         val updatedDetails = if (current is ProcedureDetails.FillingDetails) {
             current.copy(material = material)
@@ -483,7 +474,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun updateProsthoMaterial(material: ProsthoMaterial) {
-        if (_uiState.value.isCostLocked) return
         val current = _uiState.value.procedureDetails
         val updatedDetails = if (current is ProcedureDetails.ProsthodonticDetails) {
             current.copy(material = material)
@@ -493,12 +483,10 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun selectPriceVariant(variant: PriceListEntity) {
-        if (_uiState.value.isCostLocked) return
         _uiState.update { it.copy(selectedVariant = variant, manualCostOverride = null) }
     }
 
     fun overrideCost(cost: Double) {
-        if (_uiState.value.isCostLocked) return
         _uiState.update { it.copy(manualCostOverride = cost) }
     }
 

@@ -161,7 +161,7 @@ class ClosedVisitLateEditTest {
     }
 
     @Test
-    fun testClosedVisitChangedCostThrowsFinancialImmutabilityViolation() = runBlocking {
+    fun testClosedVisitChangedCostSucceeds() = runBlocking {
         val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_1", null)
         val visit = (visitRes as AppResult.Success).data
 
@@ -189,9 +189,9 @@ class ClosedVisitLateEditTest {
             existingRecordId = record.id
         )
 
-        assertTrue("Cost change on closed visit must return AppResult.Error", result is AppResult.Error)
-        val errorMsg = (result as AppResult.Error).error.message
-        assertTrue("Error message must contain FINANCIAL_IMMUTABILITY_VIOLATION", errorMsg.contains("FINANCIAL_IMMUTABILITY_VIOLATION"))
+        assertTrue("Cost change on closed visit must succeed", result is AppResult.Success)
+        val (_, updatedRecord) = (result as AppResult.Success).data
+        assertEquals(150.0, updatedRecord.cost, 0.01)
     }
 
     @Test
