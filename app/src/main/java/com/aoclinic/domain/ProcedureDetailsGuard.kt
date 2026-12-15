@@ -1,7 +1,5 @@
 package com.aoclinic.domain
 
-import android.util.Log
-
 object ProcedureDetailsGuard {
     /**
      * Determines whether the incoming procedure details model is default (excluding sessions)
@@ -32,7 +30,6 @@ object ProcedureDetailsGuard {
         }
 
         if (isIncomingDefault(incomingDetails, procedureType)) {
-            Log.w("ProcedureDetailsGuard", "GUARD: Incoming details model is default while stored detailsJson has real content. Preserving stored details.")
             val parsedStored = try {
                 ProcedureDetails.parse(storedDetailsJson, procedureType)
             } catch (_: Exception) {

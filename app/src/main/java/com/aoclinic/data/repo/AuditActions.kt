@@ -87,6 +87,7 @@ object AuditActions {
     const val DELETE_VISIT = "DELETE_VISIT"
     const val REOPEN_PROCEDURE = "REOPEN_PROCEDURE"
     const val DELETE_MEDIA = "DELETE_MEDIA"
+    const val EDIT_PROCEDURE_AFTER_CLOSE = "EDIT_PROCEDURE_AFTER_CLOSE"
 
     val ALL_ACTIONS = setOf(
         PATIENT_VIEWED,
@@ -95,6 +96,7 @@ object AuditActions {
         CANCEL_PROCEDURE,
         REACTIVATE_PROCEDURE,
         SAVE_PROCEDURE,
+        EDIT_PROCEDURE_AFTER_CLOSE,
         SOFT_DELETE_VISIT,
         CHARTED_FINDING,
         CHARTED_CONDITION,

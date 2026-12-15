@@ -76,6 +76,7 @@ class ProcedureWorkspaceContractTest {
         every { db.ledgerDao() } returns ledgerDao
         coEvery { templateRepo.allNoteTemplatesFlow() } returns flowOf(emptyList())
         coEvery { labOrderRepository.labOrdersForPatient(any(), any()) } returns flowOf(emptyList())
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
     }
 
     @After
@@ -357,6 +358,8 @@ class ProcedureWorkspaceContractTest {
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
         coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = "clinic-A"))
         coEvery { priceRepo.getPricesForProcedure("clinic-A", ProcedureType.FILLING) } returns listOf(
             PriceListEntity(id = "p-1", clinicId = "clinic-A", procedureType = ProcedureType.FILLING, variant = "COMPOSITE", price = 120.0),
@@ -537,6 +540,8 @@ class ProcedureWorkspaceContractTest {
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
         coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
         
         val variants = listOf(
             PriceListEntity(id = "p1", clinicId = "clinic-A", procedureType = ProcedureType.FILLING, variant = "AMALGAM", price = 50.0),
@@ -592,6 +597,7 @@ class ProcedureWorkspaceContractTest {
         coEvery { toothRecordRepo.getToothRecordByIdOnce(any()) } returns null
         coEvery { toothRecordRepo.getToothRecordByVisitToothAndType(any(), any(), any()) } returns null
         coEvery { toothRecordRepo.getOngoingToothRecord(any(), any(), any(), any()) } returns null
+        coEvery { toothRecordRepo.getLatestForPatientToothAndType(any(), any(), any()) } returns null
         
         // Price list has ONLY Amalgam, but default material is COMPOSITE (no match for COMPOSITE)
         val variants = listOf(

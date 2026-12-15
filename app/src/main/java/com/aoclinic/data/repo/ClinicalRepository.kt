@@ -539,19 +539,18 @@ class ClinicalRepository @Inject constructor(
 
                     // Encounter-Scoped Session Create/Update Semantics
                     val snapshotJson = ProcedureSerializer.serializeClinicalSnapshot(details)
-                    val existingSessions = details.sessions.toMutableList()
+                    val storedDetails = existingRecord?.detailsJson?.takeIf { it.isNotBlank() && it != "{}" }?.let {
+                        try { ProcedureDetails.parse(it, procedureType) } catch (_: Exception) { null }
+                    }
+                    val existingSessions = (storedDetails?.sessions?.takeIf { it.isNotEmpty() } ?: details.sessions).toMutableList()
                     val existingSession = existingSessions.firstOrNull { it.visitId == visitObj.id }
                     val currentDocName = session.actorName
                     val effectiveDoctorId = doctorId.ifBlank { session.uid }
                     val incomingNotes = procedureNotes.ifBlank { "Clinical work performed" }
 
                     if (visitObj.isClosed) {
-                        if (existingSession != null) {
-                            val notesChanged = existingSession.notes != incomingNotes
-                            val snapshotChanged = existingSession.clinicalSnapshotJson != null && existingSession.clinicalSnapshotJson != snapshotJson
-                            if (notesChanged || snapshotChanged) {
-                                throw IllegalStateException("CLOSED_ENCOUNTER_IMMUTABILITY_VIOLATION: Historical treatment progress for a closed encounter cannot be modified.")
-                            }
+                        if (existingSession == null) {
+                            throw IllegalStateException("CLOSED_ENCOUNTER_IMMUTABILITY_VIOLATION: Historical treatment progress for a closed encounter cannot be modified.")
                         }
                     }
 
@@ -565,8 +564,8 @@ class ClinicalRepository @Inject constructor(
                             date = existing.date,
                             doctorId = if (visitObj.isClosed) existing.doctorId else effectiveDoctorId.ifBlank { existing.doctorId },
                             doctorName = if (visitObj.isClosed) existing.doctorName else currentDocName.ifBlank { existing.doctorName },
-                            notes = if (visitObj.isClosed) existing.notes else incomingNotes,
-                            clinicalSnapshotJson = if (visitObj.isClosed) existing.clinicalSnapshotJson else snapshotJson
+                            notes = incomingNotes,
+                            clinicalSnapshotJson = snapshotJson
                         )
                     } else {
                         val newSess = TreatmentSession(
@@ -781,9 +780,10 @@ class ClinicalRepository @Inject constructor(
                         doctorId = session.uid.ifBlank { doctorId },
                         doctorName = "System Doctor",
                         patientId = patientId,
-                        action = if (status == RecordStatus.COMPLETED) AuditActions.COMPLETE_PROCEDURE else AuditActions.SAVE_PROCEDURE,
+                        action = if (visitObj.isClosed) AuditActions.EDIT_PROCEDURE_AFTER_CLOSE else if (status == RecordStatus.COMPLETED) AuditActions.COMPLETE_PROCEDURE else AuditActions.SAVE_PROCEDURE,
                         entityType = "ToothRecord",
                         entityId = toothRecord.id,
+                        oldValue = if (visitObj.isClosed) visitObj.id else null,
                         newValue = status.name,
                         timestamp = now
                     )

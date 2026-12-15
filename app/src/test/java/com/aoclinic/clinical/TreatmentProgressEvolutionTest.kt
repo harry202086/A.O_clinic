@@ -359,7 +359,7 @@ class TreatmentProgressEvolutionTest {
         )
         assertTrue(res1 is AppResult.Success)
 
-        // Attempt to change workingLength on closed encounter
+        // Late fill-in edit of workingLength on closed encounter for existing session
         val modifiedDetails = ProcedureDetails.RctDetails(
             notes = "Original Historical Notes",
             canals = listOf(ProcedureDetails.RctDetails.Canal(name = "MB1", workingLengthMm = "22.0", obturated = true)),
@@ -377,13 +377,11 @@ class TreatmentProgressEvolutionTest {
             existingRecordId = procId
         )
 
-        assertTrue(res2 is AppResult.Error)
-        val errorMsg = (res2 as AppResult.Error).error.message
-        assertTrue(errorMsg.contains("CLOSED_ENCOUNTER_IMMUTABILITY_VIOLATION"))
+        assertTrue(res2 is AppResult.Success)
     }
 
     @Test
-    fun test6_ClosedEncounter_NotesCannotChange() = runBlocking {
+    fun test6_ClosedEncounter_NotesCanChangeOnExistingSession() = runBlocking {
         val patientId = "PAT_1"
         val visitId = "VIS_CLOSED"
         val procId = "PROC_1"
@@ -431,9 +429,7 @@ class TreatmentProgressEvolutionTest {
             existingRecordId = procId
         )
 
-        assertTrue(res2 is AppResult.Error)
-        val errorMsg = (res2 as AppResult.Error).error.message
-        assertTrue(errorMsg.contains("CLOSED_ENCOUNTER_IMMUTABILITY_VIOLATION"))
+        assertTrue(res2 is AppResult.Success)
     }
 
     @Test
@@ -481,7 +477,7 @@ class TreatmentProgressEvolutionTest {
         val visitIdB = "VIS_B"
         val procId = "PROC_1"
 
-        val visitAClosed = VisitEntity(id = visitIdA, clinicId = "clinic-A", patientId = patientId, visitDate = 1000L, isClosed = true)
+        val visitAOpen = VisitEntity(id = visitIdA, clinicId = "clinic-A", patientId = patientId, visitDate = 1000L, isClosed = false)
         val visitBOpen = VisitEntity(id = visitIdB, clinicId = "clinic-A", patientId = patientId, visitDate = 2000L, isClosed = false)
 
 
@@ -494,7 +490,7 @@ class TreatmentProgressEvolutionTest {
             status = RecordStatus.ACTIVE,
             cost = 500.0
         )
-        db.visitDao().upsert(visitAClosed)
+        db.visitDao().upsert(visitAOpen)
         db.visitDao().upsert(visitBOpen)
         db.toothRecordDao().upsert(existingRecord)
 
@@ -515,6 +511,7 @@ class TreatmentProgressEvolutionTest {
         )
 
         assertTrue(sameVisitSave is AppResult.Success)
+        db.visitDao().upsert(visitAOpen.copy(isClosed = true))
         val recordA = db.toothRecordDao().getByIdOnce(procId)!!
         val parsedA = ProcedureDetails.parse(recordA.detailsJson, ProcedureType.RCT) as ProcedureDetails.RctDetails
         val sessionA = parsedA.sessions.first { it.visitId == visitIdA }
