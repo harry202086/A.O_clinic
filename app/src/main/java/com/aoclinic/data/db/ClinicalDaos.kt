@@ -120,7 +120,7 @@ interface ToothRecordDao {
           AND tr.toothNumber = :toothNumber
           AND tr.procedureType = :type
           AND tr.isDeleted = 0
-          AND tr.status = 'ACTIVE'
+          AND tr.status IN ('ACTIVE', 'COMPLETED')
         ORDER BY tr.updatedAt DESC
         LIMIT 1
     """)

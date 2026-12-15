@@ -294,7 +294,8 @@ class ProcedureWorkspaceContractTest {
         )
 
         val state = vm.uiState.value
-        assertNotNull(state)
+        assertEquals(150.0, state.resolvedCost, 0.01)
+        assertNull(state.manualCostOverride)
     }
 
     @Test
@@ -718,5 +719,97 @@ class ProcedureWorkspaceContractTest {
         vm.requestLabOrderRemake("lab-1", createdOrder.version)
         testDispatcher.scheduler.advanceUntilIdle()
         coVerify { labOrderRepository.resendRemake("lab-1", 0L, createdOrder.version) }
+    }
+
+    @Test
+    fun testProcedureTypeRoundTripAcrossAllEntries() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "pat-roundtrip"
+        val visitId = "visit-roundtrip"
+        
+        db.visitDao().upsert(VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId))
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+
+        for (type in ProcedureType.entries) {
+            val defaultDetails = ProcedureSerializer.default(type)
+            val encoded = ProcedureSerializer.encode(defaultDetails)
+            val recordId = "rec_${type.name.lowercase()}"
+            val record = ToothRecordEntity(
+                id = recordId,
+                visitId = visitId,
+                clinicId = clinicId,
+                toothNumber = 16,
+                procedureType = type,
+                status = RecordStatus.ACTIVE,
+                detailsJson = encoded
+            )
+            db.toothRecordDao().upsert(record)
+
+            val readBack = db.toothRecordDao().getByIdOnce(recordId)
+            assertNotNull(readBack)
+            val parsed = ProcedureSerializer.parse(readBack!!.detailsJson, readBack.procedureType)
+            assertNotNull(parsed)
+            assertEquals(defaultDetails::class, parsed::class)
+        }
+    }
+
+    @Test
+    fun testCorruptDetailsJsonProducesVisibleError() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "pat-corrupt"
+        val visitId = "visit-corrupt"
+        val recordId = "rec-corrupt"
+
+        db.visitDao().upsert(VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId))
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+
+        val corruptRecord = ToothRecordEntity(
+            id = recordId,
+            visitId = visitId,
+            clinicId = clinicId,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            detailsJson = "{corrupt_json_syntax"
+        )
+        db.toothRecordDao().upsert(corruptRecord)
+
+        coEvery { encounterRepo.getVisitById(visitId) } returns VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId)
+        coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = clinicId))
+
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = patientRepo,
+            clinicalRepo = clinicalRepo,
+            toothRecordRepo = toothRecordRepo,
+            templateRepo = templateRepo,
+            priceRepo = priceRepo,
+            ledgerEngine = ledgerEngine,
+            saveProcedureUseCase = saveProcedureUseCase,
+            deleteToothRecordUseCase = deleteToothRecordUseCase,
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = labOrderRepository,
+            encounterRepo = encounterRepo,
+            appointmentDao = appointmentDao,
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy,
+            db = db,
+            transactionCoordinator = transactionCoordinator
+        )
+
+        vm.initWorkspace(
+            patientId = patientId,
+            explicitVisitId = visitId,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            existingRecordId = recordId
+        )
+
+        val state = vm.uiState.value
+        assertNotNull(state.validationError)
+        assertTrue(state.validationError!!.contains("Saved details could not be read"))
     }
 }

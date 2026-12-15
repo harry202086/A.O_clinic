@@ -64,7 +64,7 @@ fun ClinicalTab(
     vm: PatientProfileVm,
     isDoctor: Boolean = true,
     onOpenChart: () -> Unit,
-    onOpenProcedure: (String, Int, String) -> Unit,
+    onOpenProcedure: (String, Int, String, String?) -> Unit,
     onAddPayment: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -480,7 +480,7 @@ fun ClinicalTab(
             },
             onOpenExistingRecord = { record ->
                 procedureSheetTooth = null
-                onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name)
+                onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name, record.id)
             },
             onSaveDiagnosis = { tNum, diagName, proc ->
                 vm.saveToothDiagnosis(tNum, diagName, proc)

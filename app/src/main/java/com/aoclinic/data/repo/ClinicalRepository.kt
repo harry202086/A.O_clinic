@@ -626,7 +626,8 @@ class ClinicalRepository @Inject constructor(
                         doctorName = if (existingRecord?.doctorName.orEmpty().isNotBlank()) existingRecord!!.doctorName else session.actorName,
                         doctorShareAmount = 0.0,
                         logicalClock = logicalClockProvider.nextClock(),
-                        sourceDeviceId = syncManager.deviceId
+                        sourceDeviceId = syncManager.deviceId,
+                        version = (existingRecord?.version ?: 0) + 1
                     )
 
                     // Parent ToothRecordEntity must be persisted in tooth_records BEFORE child treatment_sessions

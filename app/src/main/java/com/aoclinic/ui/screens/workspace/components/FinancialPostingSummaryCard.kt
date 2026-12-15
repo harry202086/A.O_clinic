@@ -112,7 +112,9 @@ fun FinancialPostingSummaryCard(
                 onValueChange = { newVal ->
                     textValue = newVal
                     val parsed = newVal.toDoubleOrNull()
-                    if (parsed != null && parsed >= 0.0) {
+                    if (newVal.isEmpty() || parsed == null) {
+                        onOverrideCost(null)
+                    } else if (parsed >= 0.0) {
                         onOverrideCost(parsed)
                     }
                 },

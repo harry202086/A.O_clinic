@@ -29,7 +29,7 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 @Composable
 fun PatientHistoryTabShared(
     timelineList: List<TimelineEntry>,
-    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String) -> Unit = { _, _, _ -> },
+    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String, recordId: String?) -> Unit = { _, _, _, _ -> },
     onOpenLab: (patientId: String) -> Unit = {},
     onOpenFinance: (patientId: String) -> Unit = {},
     onOpenAppointment: () -> Unit = {}
@@ -69,7 +69,7 @@ fun PatientHistoryTabShared(
 @Composable
 fun HistoryTabTimelineRow(
     entry: TimelineEntry,
-    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String) -> Unit = { _, _, _ -> },
+    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String, recordId: String?) -> Unit = { _, _, _, _ -> },
     onOpenLab: (patientId: String) -> Unit = {},
     onOpenFinance: (patientId: String) -> Unit = {},
     onOpenAppointment: () -> Unit = {}
@@ -83,7 +83,7 @@ fun HistoryTabTimelineRow(
                 rec.procedureType.toChartCategory().resolvedColor(),
                 "PROCEDURE: ${rec.procedureType.name.replace("_", " ")}",
                 "Tooth #${rec.toothNumber} • Visit #${rec.visitId.take(4)} • ${rec.status}",
-                { onOpenProcedure(rec.visitId, rec.toothNumber, rec.procedureType.name) }
+                { onOpenProcedure(rec.visitId, rec.toothNumber, rec.procedureType.name, rec.id) }
             )
         }
         is TimelineEntry.FindingEntry -> {
@@ -191,7 +191,7 @@ fun HistoryTabTimelineRow(
                 primary,
                 "VISIT: Encounter #${vis.id.take(4)}",
                 "Date: ${AOFormatter.formatDate(vis.visitDate)}",
-                { onOpenProcedure(vis.id, 0, "GENERAL") }
+                { onOpenProcedure(vis.id, 0, "GENERAL", null) }
             )
         }
         else -> Tuple4(textMuted, "EVENT", "", {})

@@ -268,9 +268,9 @@ fun AppNavGraph(
                 onOpenPrescription = {
                     navController.navigate(Routes.procedureWorkspace("current", 0, "DRUG_PRESCRIPTION", patientId = patientId, appointmentId = appointmentId))
                 },
-                onOpenProcedure = { visitId, tooth, type -> 
-                    Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId) timestamp=${System.currentTimeMillis()}")
-                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId, appointmentId = appointmentId)) 
+                onOpenProcedure = { visitId, tooth, type, recId -> 
+                    Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId, recordId=$recId) timestamp=${System.currentTimeMillis()}")
+                    handleProcedureNavigation(Routes.resolveProcedureNavigation(visitId, tooth, type, patientId = patientId, appointmentId = appointmentId, recordId = recId)) 
                 },
                 onOpenFiles = { id -> navController.navigate("${Routes.PATIENT_GALLERY_FULL}/$id") },
                 onEditPatient = { id -> navController.navigate("${Routes.EDIT_PATIENT}/$id") },

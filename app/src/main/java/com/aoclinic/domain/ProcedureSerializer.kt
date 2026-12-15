@@ -6,7 +6,10 @@ object ProcedureSerializer {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun parse(detailsJson: String, type: ProcedureType): ProcedureDetails {
-        if (detailsJson.isBlank() || detailsJson == "{}") return default(type)
+        if (detailsJson.isBlank() || detailsJson == "{}") {
+            // Stored detailsJson is genuinely empty. Return type default.
+            return default(type)
+        }
         return try {
             when (type) {
                 ProcedureType.FILLING -> json.decodeFromString<ProcedureDetails.FillingDetails>(detailsJson)
@@ -25,17 +28,17 @@ object ProcedureSerializer {
                 ProcedureType.PULPECTOMY -> json.decodeFromString<ProcedureDetails.PulpectomyDetails>(detailsJson)
                 ProcedureType.VITAL_PULP_THERAPY -> {
                     try {
-                        json.decodeFromString<ProcedureDetails.RctDetails>(detailsJson)
+                        json.decodeFromString<ProcedureDetails.VitalPulpDetails>(detailsJson)
                     } catch (e: Exception) {
                         try {
-                            val old = json.decodeFromString<ProcedureDetails.VitalPulpDetails>(detailsJson)
-                            ProcedureDetails.RctDetails(notes = old.notes, sessions = old.sessions, xRayImages = old.xRayImages)
+                            val old = json.decodeFromString<ProcedureDetails.RctDetails>(detailsJson)
+                            ProcedureDetails.VitalPulpDetails(notes = old.notes, sessions = old.sessions, xRayImages = old.xRayImages)
                         } catch (e2: Exception) {
-                            ProcedureDetails.RctDetails()
+                            ProcedureDetails.VitalPulpDetails()
                         }
                     }
                 }
-                ProcedureType.CROWN, ProcedureType.BRIDGE, ProcedureType.COMPLETE_DENTURE, ProcedureType.VENEER ->
+                ProcedureType.CROWN, ProcedureType.BRIDGE, ProcedureType.COMPLETE_DENTURE, ProcedureType.VENEER, ProcedureType.BITE_RAISING ->
                     json.decodeFromString<ProcedureDetails.ProsthodonticDetails>(detailsJson)
                 ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.OVERLAY, ProcedureType.ENDOCROWN -> {
                     try {
@@ -67,7 +70,7 @@ object ProcedureSerializer {
                         } catch (_: Exception) { ProcedureDetails.DeepScalingDetails() }
                     }
                 }
-                ProcedureType.PERIODONTAL_CHART -> json.decodeFromString<ProcedureDetails.PeriodontalDetails>(detailsJson)
+                ProcedureType.PERIODONTAL_CHART, ProcedureType.PERIODONTAL_POCKET -> json.decodeFromString<ProcedureDetails.PeriodontalDetails>(detailsJson)
                 ProcedureType.GUM_GRAFT -> {
                     try { json.decodeFromString<ProcedureDetails.GumGraftDetails>(detailsJson) }
                     catch (_: Exception) {
@@ -89,13 +92,14 @@ object ProcedureSerializer {
                 ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX -> json.decodeFromString<ProcedureDetails.BiopsyDetails>(detailsJson)
                 ProcedureType.DRUG_PRESCRIPTION -> json.decodeFromString<ProcedureDetails.PrescriptionDetails>(detailsJson)
                 ProcedureType.HOSPITAL_REFERRAL -> json.decodeFromString<ProcedureDetails.ReferralDetails>(detailsJson)
+                ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> json.decodeFromString<ProcedureDetails.PedoDetails>(detailsJson)
                 ProcedureType.MISSING, ProcedureType.EXISTING_PROSTHO -> json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
-                ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT -> json.decodeFromString<ProcedureDetails.TmdDetails>(detailsJson)
+                ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.NIGHT_GUARD -> json.decodeFromString<ProcedureDetails.TmdDetails>(detailsJson)
                 ProcedureType.SPACE_MAINTAINER -> json.decodeFromString<ProcedureDetails.ApplianceDetails>(detailsJson)
                 else -> json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
             }
         } catch (e: Exception) {
-            default(type)
+            throw IllegalArgumentException("Failed to parse $type details from detailsJson='$detailsJson'", e)
         }
     }
 
@@ -161,14 +165,15 @@ object ProcedureSerializer {
             ProcedureType.RPD -> ProcedureDetails.RpdDetails()
             ProcedureType.SCALING -> ProcedureDetails.ScalingDetails()
             ProcedureType.DEEP_SCALING -> ProcedureDetails.DeepScalingDetails()
-            ProcedureType.PERIODONTAL_CHART -> ProcedureDetails.PeriodontalDetails()
+            ProcedureType.PERIODONTAL_CHART, ProcedureType.PERIODONTAL_POCKET -> ProcedureDetails.PeriodontalDetails()
             ProcedureType.GUM_GRAFT -> ProcedureDetails.GumGraftDetails()
             ProcedureType.GINGIVECTOMY -> ProcedureDetails.GingivectomyDetails()
             ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX -> ProcedureDetails.BiopsyDetails()
             ProcedureType.DRUG_PRESCRIPTION -> ProcedureDetails.PrescriptionDetails()
             ProcedureType.HOSPITAL_REFERRAL -> ProcedureDetails.ReferralDetails()
+            ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> ProcedureDetails.PedoDetails()
             ProcedureType.MISSING, ProcedureType.EXISTING_PROSTHO -> ProcedureDetails.GeneralProcedureDetails()
-            ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT -> ProcedureDetails.TmdDetails()
+            ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.NIGHT_GUARD -> ProcedureDetails.TmdDetails()
             ProcedureType.SPACE_MAINTAINER -> ProcedureDetails.ApplianceDetails()
             else -> ProcedureDetails.GeneralProcedureDetails()
         }

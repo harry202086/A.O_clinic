@@ -239,7 +239,12 @@ class ProcedureWorkspaceVm @Inject constructor(
                 var historicalVisitDate: Long? = null
 
                 val existingRecord = if (!existingRecordId.isNullOrBlank()) {
-                    toothRecordRepo.getToothRecordByIdOnce(existingRecordId)
+                    val found = toothRecordRepo.getToothRecordByIdOnce(existingRecordId)
+                    if (found == null) {
+                        _uiState.update { it.copy(validationError = "Nothing was found for tooth $resolvedToothNumber", isLoading = false) }
+                        return@launch
+                    }
+                    found
                 } else {
                     val inVisit = toothRecordRepo.getToothRecordByVisitToothAndType(resolvedVisit.id, resolvedToothNumber, procedureType)
                     if (inVisit != null) {
@@ -295,7 +300,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         parsed
                     } catch (e: Exception) {
                         Log.e("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_ERROR: ${e.message}", e)
-                        _uiState.update { it.copy(validationError = "Failed to parse saved procedure details: ${e.message}") }
+                        _uiState.update { it.copy(validationError = "Saved details could not be read for record '${existingRecord.id}' (${existingRecord.procedureType}): ${e.message}") }
                         ProcedureDetails.default(procedureType)
                     }
                 } else {

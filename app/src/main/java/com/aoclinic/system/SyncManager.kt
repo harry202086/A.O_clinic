@@ -492,7 +492,22 @@ class SyncManager @Inject constructor(
     private suspend fun applyRemoteToothRecords(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = parseToothRecord(doc, docId, clinicId)
         val local = dbInstance.toothRecordDao().getByIdOnce(docId)
-        if (local == null || remote.version >= local.version) {
+        // Rule: Do not accept a remote document as newer on version alone when it carries no details and the local row has some.
+        val acceptRemote = when {
+            local == null -> true
+            remote.version > local.version -> {
+                val remoteHasDetails = remote.detailsJson.isNotBlank() && remote.detailsJson != "{}"
+                val localHasDetails = local.detailsJson.isNotBlank() && local.detailsJson != "{}"
+                if (!remoteHasDetails && localHasDetails) {
+                    false
+                } else {
+                    true
+                }
+            }
+            remote.version == local.version -> true
+            else -> false
+        }
+        if (acceptRemote) {
             dbInstance.toothRecordDao().upsert(remote)
         }
     }
@@ -988,7 +1003,7 @@ class SyncManager @Inject constructor(
         }
     }
 
-    private fun parseToothRecord(doc: DocumentSnapshot, docId: String, clinicId: String): ToothRecordEntity {
+    private suspend fun parseToothRecord(doc: DocumentSnapshot, docId: String, clinicId: String): ToothRecordEntity {
         val visitId = doc.getString("visitId") ?: ""
         val caseId = doc.getString("caseId")
         val objectiveId = doc.getString("objectiveId")
@@ -998,7 +1013,13 @@ class SyncManager @Inject constructor(
         val procType = try { ProcedureType.valueOf(procTypeStr) } catch (_: Exception) { ProcedureType.FILLING }
         val statusStr = doc.getString("status") ?: "ACTIVE"
         val status = try { RecordStatus.valueOf(statusStr) } catch (_: Exception) { RecordStatus.ACTIVE }
-        val detailsJson = doc.getString("detailsJson") ?: "{}"
+        val local = dbInstance.toothRecordDao().getByIdOnce(docId)
+        val rawDetails = doc.getString("detailsJson")
+        val detailsJson = if (rawDetails.isNullOrBlank() || rawDetails == "{}") {
+            local?.detailsJson?.takeIf { !it.isBlank() && it != "{}" } ?: "{}"
+        } else {
+            rawDetails
+        }
         val cost = doc.getDouble("cost") ?: 0.0
         val costPiastresLong = doc.getLong("costPiastres") ?: 0L
         val discount = doc.getDouble("discount") ?: 0.0

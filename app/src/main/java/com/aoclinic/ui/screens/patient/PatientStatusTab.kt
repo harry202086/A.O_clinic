@@ -38,7 +38,7 @@ fun PatientStatusTab(
     isDoctor: Boolean,
     onEditComplaint: (String) -> Unit,
     onOpenChart: () -> Unit,
-    onOpenProcedure: (String, Int, String) -> Unit,
+    onOpenProcedure: (String, Int, String, String?) -> Unit,
     onFinalizeVisit: (String) -> Unit
 ) {
     val c = LocalAppColors.current
@@ -142,7 +142,7 @@ private fun StatusListCard(label: String, lines: List<String>) {
 @Composable
 private fun StatusNeedsWorkCard(
     records: List<ToothRecordEntity>,
-    onOpenProcedure: (String, Int, String) -> Unit
+    onOpenProcedure: (String, Int, String, String?) -> Unit
 ) {
     val c = LocalAppColors.current
     Column(
@@ -173,7 +173,7 @@ private fun StatusNeedsWorkCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { onOpenProcedure(r.visitId, r.toothNumber, r.procedureType.name) }
+                    .clickable { onOpenProcedure(r.visitId, r.toothNumber, r.procedureType.name, r.id) }
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

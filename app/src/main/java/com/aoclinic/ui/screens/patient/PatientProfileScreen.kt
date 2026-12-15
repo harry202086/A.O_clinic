@@ -55,7 +55,7 @@ fun PatientProfileScreen(
     onBack: () -> Unit,
     onOpenChart: () -> Unit,
     onOpenPrescription: () -> Unit,
-    onOpenProcedure: (String, Int, String) -> Unit,
+    onOpenProcedure: (String, Int, String, String?) -> Unit,
     onOpenFiles: (String) -> Unit,
     onEditPatient: (String) -> Unit,
     onTransferPatient: (String) -> Unit,
