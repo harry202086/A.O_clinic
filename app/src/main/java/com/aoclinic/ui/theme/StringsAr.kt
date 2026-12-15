@@ -299,7 +299,6 @@ val ArabicStrings = AppStrings(
         safe_alternative = "البديل الآمن",
         send_to_patient = "إرسال للمريض",
         hide = "إخفاء",
-        whatsapp_clearance_title = "طلب تقرير استشارة طبية",
         whatsapp_clearance_body = "طلب تقرير استشارة طبية\n\nإلى الطبيب المعالج للمريض: %s\nتحية طيبة وبعد، نحيطكم علماً بأن المريض يستعد لتلقي علاج لأسنان بالعيادة ونرجو الإفادة بموقفه الطبي.\n\nمع الشكر،\nعيادة AO Clinic",
         risks_and_alerts = "المخاطر والتنبيهات",
         surgical_history = "سجل العمليات",

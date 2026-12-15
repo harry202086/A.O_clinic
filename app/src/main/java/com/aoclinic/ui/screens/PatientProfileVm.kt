@@ -17,6 +17,7 @@ import com.aoclinic.system.*
 import com.aoclinic.usecase.clinical.*
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import com.aoclinic.usecase.patient.DeletePatientUseCase
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
 import com.aoclinic.usecase.patient.UpsertPatientUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +117,8 @@ class PatientProfileVm @Inject constructor(
     private val riskRepo: PatientRiskRepository,
     private val surgicalHistoryRepo: PatientSurgicalHistoryRepository,
     private val accessPolicy: AccessPolicy,
-    private val diagRepo: DiagnosisRepository
+    private val diagRepo: DiagnosisRepository,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _patientId = MutableStateFlow<String?>(null)
@@ -124,6 +126,18 @@ class PatientProfileVm @Inject constructor(
     private val isRecordingPaymentAction = AtomicBoolean(false)
     val appointmentIdState: StateFlow<String?> = _appointmentId
     private val _isLoading = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            _patientId.filterNotNull().distinctUntilChanged().collect { patientId ->
+                try {
+                    reevaluatePatientRisks.invoke(patientId)
+                } catch (_: Exception) {
+                    // fail quietly
+                }
+            }
+        }
+    }
 
     val canEditClinical: StateFlow<Boolean> = sessionManager.session
         .map { session -> accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session) }
@@ -216,6 +230,12 @@ class PatientProfileVm @Inject constructor(
     fun deactivateAllergy(allergyId: String, reason: String = "Deactivated") {
         launchAllergyMutation {
             allergyRepo.deactivateAllergy(allergyId, reason)
+        }
+    }
+
+    fun reactivateAllergy(allergyId: String) {
+        launchAllergyMutation {
+            allergyRepo.reactivateAllergy(allergyId)
         }
     }
 

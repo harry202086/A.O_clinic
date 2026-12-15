@@ -151,7 +151,7 @@ fun PatientLongitudinalSummaryCard(
                                             color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = alg.severity, color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = translateState(alg.severity, isArabic), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (alg.reactionDescription.isNotBlank()) {
@@ -161,14 +161,14 @@ fun PatientLongitudinalSummaryCard(
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (alg.verificationState == "UNVERIFIED") {
-                                            StatusBadge(BadgeStyle.WARNING, if (isArabic) "غير مؤكد" else "Unverified")
+                                            StatusBadge(BadgeStyle.WARNING, translateState(alg.verificationState, isArabic))
                                         } else if (alg.verificationState == "CONFIRMED") {
-                                            StatusBadge(BadgeStyle.DONE, if (isArabic) "مؤكد" else "Confirmed")
+                                            StatusBadge(BadgeStyle.DONE, translateState(alg.verificationState, isArabic))
                                         }
                                         if (alg.verificationState == "REFUTED" || alg.lifecycleState == "REFUTED") {
-                                            StatusBadge(BadgeStyle.CANCELLED, if (isArabic) "مرفوض" else "Refuted")
+                                            StatusBadge(BadgeStyle.CANCELLED, translateState("REFUTED", isArabic))
                                         }
-                                        StatusBadge(if (alg.lifecycleState == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, if (isArabic) (if (alg.lifecycleState == "ACTIVE") "نشط" else alg.lifecycleState) else alg.lifecycleState)
+                                        StatusBadge(if (alg.lifecycleState == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(alg.lifecycleState, isArabic))
                                     }
                                     if (canEdit) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -227,12 +227,12 @@ fun PatientLongitudinalSummaryCard(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (med.verificationState == "UNVERIFIED") {
-                                        StatusBadge(BadgeStyle.WARNING, if (isArabic) "غير مؤكد" else "Unverified")
+                                        StatusBadge(BadgeStyle.WARNING, translateState(med.verificationState, isArabic))
                                     }
                                     if (med.verificationState == "REFUTED") {
-                                        StatusBadge(BadgeStyle.CANCELLED, if (isArabic) "مرفوض" else "Refuted")
+                                        StatusBadge(BadgeStyle.CANCELLED, translateState(med.verificationState, isArabic))
                                     }
-                                    StatusBadge(if (isMedicationCurrent(med)) BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, if (isArabic) (if (isMedicationCurrent(med)) "نشط" else med.status) else med.status)
+                                    StatusBadge(if (isMedicationCurrent(med)) BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(med.status, isArabic))
                                 }
                             }
                         }
@@ -260,7 +260,7 @@ fun PatientLongitudinalSummaryCard(
                                             color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = cond.severity, color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = translateState(cond.severity, isArabic), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (cond.notes.isNotBlank()) {
@@ -270,14 +270,14 @@ fun PatientLongitudinalSummaryCard(
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (cond.verificationStatus == "UNVERIFIED" || cond.verificationStatus == "PROVISIONAL") {
-                                            StatusBadge(BadgeStyle.WARNING, if (isArabic) "غير مؤكد" else cond.verificationStatus)
+                                            StatusBadge(BadgeStyle.WARNING, translateState(cond.verificationStatus, isArabic))
                                         } else if (cond.verificationStatus == "CONFIRMED") {
-                                            StatusBadge(BadgeStyle.DONE, if (isArabic) "مؤكد" else "Confirmed")
+                                            StatusBadge(BadgeStyle.DONE, translateState(cond.verificationStatus, isArabic))
                                         }
                                         if (cond.verificationStatus == "REFUTED") {
-                                            StatusBadge(BadgeStyle.CANCELLED, if (isArabic) "مرفوض" else "Refuted")
+                                            StatusBadge(BadgeStyle.CANCELLED, translateState(cond.verificationStatus, isArabic))
                                         }
-                                        StatusBadge(if (cond.clinicalStatus == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, if (isArabic) (if (cond.clinicalStatus == "ACTIVE") "نشط" else cond.clinicalStatus) else cond.clinicalStatus)
+                                        StatusBadge(if (cond.clinicalStatus == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(cond.clinicalStatus, isArabic))
                                     }
                                     if (canEdit) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -321,7 +321,7 @@ fun PatientLongitudinalSummaryCard(
                         }
                     )
 
-                    // 4. RISKS & DERIVED ALERTS SECTION (Stop printing rule id and SYSTEM DERIVED wording; show risk's title and suppress machine-generated notes)
+                    // 4. RISKS & DERIVED ALERTS SECTION (Render risk.notes for non-SYSTEM_DERIVED rows, suppress machine-generated notes)
                     LongitudinalDomainSection(
                         title = risksTitle,
                         items = activeRisks,
@@ -331,6 +331,7 @@ fun PatientLongitudinalSummaryCard(
                         available = available,
                         onAdd = onAddRisk,
                         itemContent = { risk ->
+                            val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived")
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -338,14 +339,17 @@ fun PatientLongitudinalSummaryCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = risk.riskName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
+                                    if (risk.provenanceSource != "SYSTEM_DERIVED" && risk.notes.isNotBlank() && !isMachineNotes) {
+                                        Text(text = risk.notes, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (risk.verificationStatus == "REFUTED") {
-                                        StatusBadge(BadgeStyle.CANCELLED, if (isArabic) "مرفوض" else "Refuted")
+                                        StatusBadge(BadgeStyle.CANCELLED, translateState(risk.verificationStatus, isArabic))
                                     } else if (risk.isSuppressed) {
                                         StatusBadge(BadgeStyle.DEBT, medHistL.suppressed)
                                     } else {
-                                        StatusBadge(if (risk.severity == "SEVERE") BadgeStyle.DEBT else BadgeStyle.WARNING, risk.severity)
+                                        StatusBadge(if (risk.severity == "SEVERE") BadgeStyle.DEBT else BadgeStyle.WARNING, translateState(risk.severity, isArabic))
                                     }
                                 }
                             }
@@ -378,11 +382,11 @@ fun PatientLongitudinalSummaryCard(
                                     Text(text = ageDesc, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                 }
                                 if (surg.verificationStatus == "CONFIRMED") {
-                                    StatusBadge(BadgeStyle.DONE, if (isArabic) "مؤكد" else "Confirmed")
+                                    StatusBadge(BadgeStyle.DONE, translateState(surg.verificationStatus, isArabic))
                                 } else if (surg.verificationStatus == "REFUTED") {
-                                    StatusBadge(BadgeStyle.CANCELLED, if (isArabic) "مرفوض" else "Refuted")
+                                    StatusBadge(BadgeStyle.CANCELLED, translateState(surg.verificationStatus, isArabic))
                                 } else {
-                                    StatusBadge(BadgeStyle.WARNING, if (isArabic) "غير مؤكد" else surg.verificationStatus)
+                                    StatusBadge(BadgeStyle.WARNING, translateState(surg.verificationStatus, isArabic))
                                 }
                             }
                         }
@@ -390,6 +394,28 @@ fun PatientLongitudinalSummaryCard(
                 }
             }
         }
+    }
+}
+
+private fun translateState(state: String, isArabic: Boolean): String {
+    return when (state.uppercase()) {
+        "ACTIVE" -> if (isArabic) "نشط" else "Active"
+        "INACTIVE" -> if (isArabic) "غير نشط" else "Inactive"
+        "REFUTED" -> if (isArabic) "مرفوض" else "Refuted"
+        "RESOLVED" -> if (isArabic) "تم الشفاء" else "Resolved"
+        "MITIGATED" -> if (isArabic) "مخفف" else "Mitigated"
+        "CLEARED" -> if (isArabic) "مستبعد" else "Cleared"
+        "UNVERIFIED" -> if (isArabic) "غير مؤكد" else "Unverified"
+        "CONFIRMED" -> if (isArabic) "مؤكد" else "Confirmed"
+        "PROVISIONAL" -> if (isArabic) "مبدئي" else "Provisional"
+        "ENTERED_IN_ERROR", "ERROR" -> if (isArabic) "خطأ في الإدخال" else "In Error"
+        "STOPPED" -> if (isArabic) "متوقف" else "Stopped"
+        "COMPLETED" -> if (isArabic) "مكتمل" else "Completed"
+        "ON_HOLD" -> if (isArabic) "معلق" else "On Hold"
+        "SEVERE" -> if (isArabic) "شديد" else "Severe"
+        "MODERATE" -> if (isArabic) "متوسط" else "Moderate"
+        "MILD" -> if (isArabic) "خفيف" else "Mild"
+        else -> state
     }
 }
 

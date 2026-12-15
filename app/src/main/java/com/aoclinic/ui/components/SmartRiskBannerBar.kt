@@ -47,27 +47,78 @@ fun SmartRiskBannerBar(
         summary.risks.filter { !it.isDeleted && it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
     }
 
-    var isHiddenBySession by remember { mutableStateOf(false) }
+    // Live evaluation fallback when persisted risks are empty (e.g. existing patients not yet re-evaluated)
+    val liveEvaluationResults = remember(summary.conditions, summary.medications, summary.allergies) {
+        try {
+            DeterministicRiskEvaluator().evaluate(summary.conditions, summary.medications, summary.allergies)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
-    if (activeRisks.isEmpty() || isHiddenBySession) {
+    var isHiddenBySession by remember { mutableStateOf(false) }
+    LaunchedEffect(summary.risks) {
+        isHiddenBySession = false
+    }
+
+    val strings = LocalStrings.current
+    val medHistL = strings.medicalHistoryGroup
+    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+
+    val bannerItems = remember(activeRisks, liveEvaluationResults, isArabic) {
+        if (activeRisks.isNotEmpty()) {
+            activeRisks.map { risk -> mapRiskToBannerItem(risk, isArabic, medHistL) }
+        } else {
+            liveEvaluationResults.filter { it.second.applies }.map { (_, eval) ->
+                mapRuleToBannerItem(eval, isArabic, medHistL)
+            }
+        }
+    }
+
+    if (bannerItems.isEmpty()) {
+        return
+    }
+
+    val primaryItem = bannerItems.first()
+    val count = bannerItems.size
+
+    if (isHiddenBySession) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = LocalAppColors.current.surface,
+            border = BorderStroke(1.5.dp, Color(0xFFEF9A9A)),
+            modifier = modifier.fillMaxWidth().clickable { isHiddenBySession = false }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFEBEE)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("!", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
+                }
+                Text(
+                    text = if (count > 1) "${primaryItem.title} ($count)" else primaryItem.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalAppColors.current.text,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Rounded.ExpandMore, null, tint = LocalAppColors.current.textMuted)
+            }
+        }
         return
     }
 
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val commManager = remember(context) { CommunicationManager(context) }
-    val strings = LocalStrings.current
-    val medHistL = strings.medicalHistoryGroup
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
-
-    val bannerItems = remember(activeRisks, isArabic) {
-        activeRisks.map { risk ->
-            mapRiskToBannerItem(risk, isArabic, medHistL)
-        }
-    }
-
-    val primaryItem = bannerItems.first()
-    val count = bannerItems.size
 
     Card(
         shape = RoundedCornerShape(26.dp),
@@ -287,45 +338,73 @@ private fun SafeAlternativeBox(
     }
 }
 
-private fun mapRiskToBannerItem(risk: PatientRiskEntity, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
-    return when (risk.ruleId) {
+private fun mapRuleIdToBannerItem(ruleId: String?, riskName: String, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
+    return when (ruleId) {
         "RULE_BLEEDING_ANTICOAGULANT" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "أدوية السيولة · تجنب الأسبيرين والكتافلام" else "Anticoagulants · Avoid aspirin & NSAIDs",
             safeAlternative = if (isArabic) "استخدم بنج Scandonest بدون أدرينالين، وافحص INR قبل الجراحة." else "Use Scandonest without epinephrine, check INR before surgery."
         )
         "RULE_PENICILLIN_ALLERGY" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "ممنوع الأوجمنتين والهيبايوتك" else "Forbidden: Augmentin & Hibiotic",
             safeAlternative = if (isArabic) "Dalacin C (Clindamycin) أو Spiramycine." else "Dalacin C (Clindamycin) or Spiramycine."
         )
         "RULE_UNCONTROLLED_DIABETES" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "سكري غير مضبوط · خطورة التئام الجروح" else "Uncontrolled diabetes · Wound healing risk",
             safeAlternative = if (isArabic) "وقاية بمضاد حيوي واستخدام بنج Scandonest." else "Antibiotic prophylaxis and Scandonest."
         )
         "RULE_HYPERTENSION_CARDIAC" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "ضغط / قلب · تجنب أدرينالين عالي" else "Hypertension/Cardiac · Avoid high epinephrine",
             safeAlternative = if (isArabic) "Scandonest بدون أدرينالين." else "Scandonest without epinephrine."
         )
         "RULE_PREGNANCY_SAFETY" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "حمل · تجنب الكتافلام والأشعة" else "Pregnancy · Avoid NSAIDs & X-rays",
-            safeAlternative = if (isArabic) "Category B (Paracetamol / Amoxicillin)." else "Category B (Paracetamol / Amoxicillin)."
+            safeAlternative = if (isArabic) "الفئة B (باراسيتامول / أموكسيسيلين)." else "Category B (Paracetamol / Amoxicillin)."
         )
         "RULE_HEPATITIS_LIVER" -> BannerRiskItem(
-            title = risk.riskName,
+            title = riskName,
             forbiddenLine = if (isArabic) "كبد / فيروس C · ضبط الجرعات" else "Liver / Hepatitis C · Adjust doses",
             safeAlternative = if (isArabic) "ضبط جرعات الباراسيتامول والتخدير المحلي." else "Adjust paracetamol and local anesthesia doses."
         )
         else -> {
-            val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived") || risk.ruleId != null
-            BannerRiskItem(
-                title = risk.riskName,
-                forbiddenLine = if (!isMachineNotes && risk.notes.isNotBlank()) risk.notes else medHistL.health_risks_caution,
-                safeAlternative = null
-            )
+            val inferredRuleId = when {
+                riskName.contains("نزيف", true) || riskName.contains("anticoagulant", true) -> "RULE_BLEEDING_ANTICOAGULANT"
+                riskName.contains("بنسلين", true) || riskName.contains("penicillin", true) -> "RULE_PENICILLIN_ALLERGY"
+                riskName.contains("سكر", true) || riskName.contains("diabetes", true) -> "RULE_UNCONTROLLED_DIABETES"
+                riskName.contains("ضغط", true) || riskName.contains("قلب", true) || riskName.contains("hypertension", true) || riskName.contains("cardiac", true) -> "RULE_HYPERTENSION_CARDIAC"
+                riskName.contains("حامل", true) || riskName.contains("حمل", true) || riskName.contains("pregnancy", true) -> "RULE_PREGNANCY_SAFETY"
+                riskName.contains("كبد", true) || riskName.contains("hepatitis", true) || riskName.contains("liver", true) -> "RULE_HEPATITIS_LIVER"
+                else -> null
+            }
+            if (inferredRuleId != null) {
+                mapRuleIdToBannerItem(inferredRuleId, riskName, isArabic, medHistL)
+            } else {
+                BannerRiskItem(
+                    title = riskName,
+                    forbiddenLine = medHistL.health_risks_caution,
+                    safeAlternative = null
+                )
+            }
         }
     }
+}
+
+private fun mapRuleToBannerItem(eval: RuleEvaluationResult, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
+    return mapRuleIdToBannerItem(null, eval.riskName, isArabic, medHistL)
+}
+
+private fun mapRiskToBannerItem(risk: PatientRiskEntity, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
+    if (risk.ruleId != null) {
+        return mapRuleIdToBannerItem(risk.ruleId, risk.riskName, isArabic, medHistL)
+    }
+    val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived")
+    return BannerRiskItem(
+        title = risk.riskName,
+        forbiddenLine = if (!isMachineNotes && risk.notes.isNotBlank()) risk.notes else medHistL.health_risks_caution,
+        safeAlternative = null
+    )
 }

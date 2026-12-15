@@ -299,7 +299,6 @@ val EnglishStrings = AppStrings(
         safe_alternative = "Safe alternative",
         send_to_patient = "Send to patient",
         hide = "Hide",
-        whatsapp_clearance_title = "Medical Clearance Request",
         whatsapp_clearance_body = "Medical Clearance Request\n\nTo the treating physician of patient: %s\nWe inform you that the patient is preparing for dental treatment and request medical clearance.\n\nAO Clinic",
         risks_and_alerts = "Risks & Alerts",
         surgical_history = "Surgical History",

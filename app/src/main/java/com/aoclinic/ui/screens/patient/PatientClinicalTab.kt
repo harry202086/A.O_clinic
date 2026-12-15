@@ -152,6 +152,7 @@ fun ClinicalTab(
                     onVerifyAllergy = { allergyId -> vm.verifyAllergy(allergyId) },
                     onRefuteAllergy = { allergyId -> vm.refuteAllergy(allergyId) },
                     onDeactivateAllergy = { allergyId -> vm.deactivateAllergy(allergyId) },
+                    onReactivateAllergy = { allergyId -> vm.reactivateAllergy(allergyId) },
                     onEditAllergy = { alg -> editingAllergy = alg },
                     onVerifyCondition = { condId -> vm.verifyCondition(condId) },
                     onRefuteCondition = { condId -> vm.refuteCondition(condId) },
