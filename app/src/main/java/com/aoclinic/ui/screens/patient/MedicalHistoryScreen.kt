@@ -552,17 +552,19 @@ private fun MedicalHistorySectionCard(
             }
 
             // Show all / Less Expander Button
-            val totalCatalogCount = catalogItems.size
-            TextButton(
-                onClick = { expanded = !expanded },
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Text(
-                    text = if (expanded) showLessText else String.format(Locale.getDefault(), showAllFormat, totalCatalogCount),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LocalAppColors.current.primary
-                )
+            val itemsNotShown = catalogItems.size - activeCatalogCount
+            if (expanded || itemsNotShown > 0) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(
+                        text = if (expanded) showLessText else String.format(Locale.getDefault(), showAllFormat, itemsNotShown),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalAppColors.current.primary
+                    )
+                }
             }
         }
     }

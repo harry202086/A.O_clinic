@@ -446,7 +446,15 @@ data class MedicalHistoryStrings(
     val patient_not_found: String,
     val safe_alternative: String,
     val send_to_patient: String,
-    val hide: String
+    val hide: String,
+    val whatsapp_clearance_title: String,
+    val whatsapp_clearance_body: String,
+    val risks_and_alerts: String,
+    val surgical_history: String,
+    val reactivate: String,
+    val suppressed: String,
+    val health_risks_caution: String,
+    val longitudinal_summary: String
 )
 
 data class HomeV2Strings(

@@ -1,7 +1,5 @@
 package com.aoclinic.domain
 
-import com.aoclinic.data.db.PatientMedicationEntity
-
 enum class MedicalHistorySection { ALLERGY, CONDITION, MEDICATION }
 
 enum class MedicalHistoryAllergyType { DRUG, FOOD, ENVIRONMENT, OTHER }
@@ -13,14 +11,6 @@ data class MedicalHistoryItem(
     val section: MedicalHistorySection,
     val allergyType: MedicalHistoryAllergyType? = null
 )
-
-/**
- * Current means ACTIVE or ON_HOLD, because a held medication is still prescribed and still matters to the risk evaluator;
- * STOPPED and INACTIVE are not current.
- */
-fun isMedicationCurrent(med: PatientMedicationEntity): Boolean {
-    return med.status == "ACTIVE" || med.status == "ON_HOLD"
-}
 
 object MedicalHistoryCatalog {
     val items: List<MedicalHistoryItem> = listOf(

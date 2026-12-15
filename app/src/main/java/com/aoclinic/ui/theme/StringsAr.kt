@@ -298,6 +298,14 @@ val ArabicStrings = AppStrings(
         patient_not_found = "لم يتم العثور على المريض",
         safe_alternative = "البديل الآمن",
         send_to_patient = "إرسال للمريض",
-        hide = "إخفاء"
+        hide = "إخفاء",
+        whatsapp_clearance_title = "طلب تقرير استشارة طبية",
+        whatsapp_clearance_body = "طلب تقرير استشارة طبية\n\nإلى الطبيب المعالج للمريض: %s\nتحية طيبة وبعد، نحيطكم علماً بأن المريض يستعد لتلقي علاج لأسنان بالعيادة ونرجو الإفادة بموقفه الطبي.\n\nمع الشكر،\nعيادة AO Clinic",
+        risks_and_alerts = "المخاطر والتنبيهات",
+        surgical_history = "سجل العمليات",
+        reactivate = "إعادة تفعيل",
+        suppressed = "مكتوم",
+        health_risks_caution = "مخاطر صحية تتطلب الحذر",
+        longitudinal_summary = "الملخص الطبي الممتد"
     )
 )
