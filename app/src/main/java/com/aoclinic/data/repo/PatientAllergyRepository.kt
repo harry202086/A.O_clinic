@@ -1,5 +1,6 @@
 package com.aoclinic.data.repo
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
@@ -25,6 +26,33 @@ class PatientAllergyRepository @Inject constructor(
     private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private suspend fun executePostCommitSync(
+        patientId: String,
+        entityPush: suspend () -> Unit,
+        auditLogToPush: AuditLogEntity?
+    ) {
+        try {
+            reevaluatePatientRisks?.invoke(patientId)
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientAllergyRepository", "Reevaluate risks failed: ${e.message}", e)
+        }
+        try {
+            entityPush()
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientAllergyRepository", "Push allergy failed: ${e.message}", e)
+        }
+        if (auditLogToPush != null) {
+            try {
+                syncManager.pushAuditLog(auditLogToPush)
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                Log.e("PatientAllergyRepository", "Push audit log failed: ${e.message}", e)
+            }
+        }
+    }
 
     fun getAllergiesForPatient(clinicId: String, patientId: String): Flow<List<PatientAllergyEntity>> = sessionManager.session.flatMapLatest { session ->
         if (session.isAuthorized && session.activeClinicId == clinicId) {
@@ -147,14 +175,16 @@ class PatientAllergyRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = patientId,
+                    entityPush = { syncManager.pushPatientAllergy(entity) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientAllergy(entity)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppResult.Error(AppError.DatabaseError("Create allergy failed: ${e.message}", e))
         }
     }
@@ -275,14 +305,16 @@ class PatientAllergyRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientAllergy(updated) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientAllergy(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
@@ -400,14 +432,16 @@ class PatientAllergyRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientAllergy(updated) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientAllergy(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
@@ -529,14 +563,16 @@ class PatientAllergyRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientAllergy(updated) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientAllergy(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {

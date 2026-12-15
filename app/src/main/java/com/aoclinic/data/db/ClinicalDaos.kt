@@ -131,6 +131,22 @@ interface ToothRecordDao {
         type: ProcedureType
     ): ToothRecordEntity?
 
+    @Query("""
+        SELECT tr.* FROM tooth_records tr
+        INNER JOIN visits v ON tr.visitId = v.id
+        WHERE v.patientId = :patientId
+          AND tr.toothNumber = :toothNumber
+          AND tr.procedureType = :procedureType
+          AND tr.isDeleted = 0 AND v.isDeleted = 0
+        ORDER BY tr.updatedAt DESC
+        LIMIT 1
+    """)
+    suspend fun getLatestForPatientToothAndType(
+        patientId: String,
+        toothNumber: Int,
+        procedureType: ProcedureType
+    ): ToothRecordEntity?
+
     @Query("SELECT tr.* FROM tooth_records tr INNER JOIN visits v ON tr.visitId = v.id WHERE v.patientId = :patientId AND tr.isDeleted = 0 AND v.isDeleted = 0 ORDER BY tr.updatedAt DESC")
     fun allRecordsForPatient(patientId: String): Flow<List<ToothRecordEntity>>
 

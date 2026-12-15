@@ -1,5 +1,6 @@
 package com.aoclinic.data.repo
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
@@ -26,6 +27,36 @@ class PatientRiskRepository @Inject constructor(
     private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private suspend fun executePostCommitSync(
+        patientId: String,
+        shouldReevaluate: Boolean,
+        entityPush: suspend () -> Unit,
+        auditLogToPush: AuditLogEntity?
+    ) {
+        if (shouldReevaluate) {
+            try {
+                reevaluatePatientRisks?.invoke(patientId)
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                Log.e("PatientRiskRepository", "Reevaluate risks failed: ${e.message}", e)
+            }
+        }
+        try {
+            entityPush()
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientRiskRepository", "Push risk failed: ${e.message}", e)
+        }
+        if (auditLogToPush != null) {
+            try {
+                syncManager.pushAuditLog(auditLogToPush)
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                Log.e("PatientRiskRepository", "Push audit log failed: ${e.message}", e)
+            }
+        }
+    }
 
     fun getRisksForPatient(clinicId: String, patientId: String): Flow<List<PatientRiskEntity>> = sessionManager.session.flatMapLatest { session ->
         if (session.isAuthorized && session.activeClinicId == clinicId) {
@@ -99,14 +130,16 @@ class PatientRiskRepository @Inject constructor(
                     db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                     auditLog?.let { db.auditLogDao().insert(it) }
                 }
-            }
-            syncManager.pushPatientRisk(finalUpdated)
-            auditLog?.let { syncManager.pushAuditLog(it) }
-            if (finalUpdated.actorId != "SYSTEM_EVALUATOR") {
-                reevaluatePatientRisks?.invoke(finalUpdated.patientId)
+                executePostCommitSync(
+                    patientId = finalUpdated.patientId,
+                    shouldReevaluate = finalUpdated.actorId != "SYSTEM_EVALUATOR",
+                    entityPush = { syncManager.pushPatientRisk(finalUpdated) },
+                    auditLogToPush = auditLog
+                )
             }
             AppResult.Success(finalUpdated)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
@@ -234,16 +267,17 @@ class PatientRiskRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
-            }
-
-            syncManager.pushPatientRisk(entity)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            if (entity.actorId != "SYSTEM_EVALUATOR") {
-                reevaluatePatientRisks?.invoke(entity.patientId)
+                executePostCommitSync(
+                    patientId = patientId,
+                    shouldReevaluate = entity.actorId != "SYSTEM_EVALUATOR",
+                    entityPush = { syncManager.pushPatientRisk(entity) },
+                    auditLogToPush = auditLogToPush
+                )
             }
 
             AppResult.Success(entity)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             AppResult.Error(AppError.DatabaseError("Create risk failed: ${e.message}", e))
         }
     }

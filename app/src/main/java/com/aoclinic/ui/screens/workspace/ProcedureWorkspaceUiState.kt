@@ -47,5 +47,9 @@ data class ProcedureWorkspaceUiState(
     val noteTemplates: List<NoteTemplateEntity> = emptyList(),
     
     // Sync Status (Infrastructure metadata)
-    val syncStatus: String = "SYNCED"
+    val syncStatus: String = "SYNCED",
+
+    // Historical lookup metadata
+    val historicalVisitDate: Long? = null,
+    val isFromHistoricalLookup: Boolean = false
 )

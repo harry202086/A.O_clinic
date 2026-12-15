@@ -1,5 +1,6 @@
 package com.aoclinic.data.repo
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
@@ -25,6 +26,33 @@ class PatientSurgicalHistoryRepository @Inject constructor(
     private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private suspend fun executePostCommitSync(
+        patientId: String,
+        entityPush: suspend () -> Unit,
+        auditLogToPush: AuditLogEntity?
+    ) {
+        try {
+            reevaluatePatientRisks?.invoke(patientId)
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientSurgicalHistoryRepository", "Reevaluate risks failed: ${e.message}", e)
+        }
+        try {
+            entityPush()
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientSurgicalHistoryRepository", "Push surgical history failed: ${e.message}", e)
+        }
+        if (auditLogToPush != null) {
+            try {
+                syncManager.pushAuditLog(auditLogToPush)
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                Log.e("PatientSurgicalHistoryRepository", "Push audit log failed: ${e.message}", e)
+            }
+        }
+    }
 
     fun getSurgicalHistoryForPatient(clinicId: String, patientId: String): Flow<List<PatientSurgicalHistoryEntity>> = sessionManager.session.flatMapLatest { session ->
         if (session.isAuthorized && session.activeClinicId == clinicId) {
@@ -192,14 +220,16 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = patientId,
+                    entityPush = { syncManager.pushPatientSurgicalHistory(entity) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientSurgicalHistory(entity)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             AppResult.Error(AppError.DatabaseError("Create surgical history failed: ${e.message}", e))
         }
     }
@@ -315,10 +345,12 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 )
                 db.auditLogDao().insert(auditLog!!)
             }
+            executePostCommitSync(
+                patientId = existing.patientId,
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
+                auditLogToPush = auditLog
+            )
         }
-        syncManager.pushPatientSurgicalHistory(updated)
-        auditLog?.let { syncManager.pushAuditLog(it) }
-        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -409,10 +441,12 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 )
                 db.auditLogDao().insert(auditLog!!)
             }
+            executePostCommitSync(
+                patientId = existing.patientId,
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
+                auditLogToPush = auditLog
+            )
         }
-        syncManager.pushPatientSurgicalHistory(updated)
-        auditLog?.let { syncManager.pushAuditLog(it) }
-        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -504,10 +538,12 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 )
                 db.auditLogDao().insert(auditLog!!)
             }
+            executePostCommitSync(
+                patientId = updated.patientId,
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
+                auditLogToPush = auditLog
+            )
         }
-        syncManager.pushPatientSurgicalHistory(updated)
-        auditLog?.let { syncManager.pushAuditLog(it) }
-        reevaluatePatientRisks?.invoke(updated.patientId)
 
         return AppResult.Success(updated)
     }

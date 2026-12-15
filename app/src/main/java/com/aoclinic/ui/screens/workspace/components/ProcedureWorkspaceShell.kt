@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -113,6 +114,25 @@ fun ProcedureWorkspaceShell(
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
+                if (uiState.isFromHistoricalLookup) {
+                    val strings = LocalStrings.current
+                    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+                    val dateStr = uiState.historicalVisitDate?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: ""
+                    val msg = if (isArabic) "مسجل بتاريخ $dateStr · الزيارة دي مقفولة" else "Recorded on $dateStr · this visit is closed"
+                    Surface(
+                        color = LocalAppColors.current.surfaceAlt,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalAppColors.current.textMuted,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 val L = com.aoclinic.ui.theme.LocalStrings.current
                 if (onOpenPrescription != null) {
                     OutlinedButton(

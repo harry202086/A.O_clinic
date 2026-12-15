@@ -1,5 +1,6 @@
 package com.aoclinic.data.repo
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
@@ -25,6 +26,33 @@ class PatientMedicationRepository @Inject constructor(
     private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
+
+    private suspend fun executePostCommitSync(
+        patientId: String,
+        entityPush: suspend () -> Unit,
+        auditLogToPush: AuditLogEntity?
+    ) {
+        try {
+            reevaluatePatientRisks?.invoke(patientId)
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientMedicationRepository", "Reevaluate risks failed: ${e.message}", e)
+        }
+        try {
+            entityPush()
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            Log.e("PatientMedicationRepository", "Push medication failed: ${e.message}", e)
+        }
+        if (auditLogToPush != null) {
+            try {
+                syncManager.pushAuditLog(auditLogToPush)
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                Log.e("PatientMedicationRepository", "Push audit log failed: ${e.message}", e)
+            }
+        }
+    }
 
     fun getMedicationsForPatient(clinicId: String, patientId: String): Flow<List<PatientMedicationEntity>> = sessionManager.session.flatMapLatest { session ->
         if (session.isAuthorized && session.activeClinicId == clinicId) {
@@ -164,14 +192,16 @@ class PatientMedicationRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = patientId,
+                    entityPush = { syncManager.pushPatientMedication(entity) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientMedication(entity)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             AppResult.Error(AppError.DatabaseError("Create medication failed: ${e.message}", e))
         }
     }
@@ -309,14 +339,16 @@ class PatientMedicationRepository @Inject constructor(
                     db.auditLogDao().insert(audit)
                     auditLogToPush = audit
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientMedication(updated) },
+                    auditLogToPush = auditLogToPush
+                )
             }
-
-            syncManager.pushPatientMedication(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
@@ -445,14 +477,16 @@ class PatientMedicationRepository @Inject constructor(
                     )
                     db.auditLogDao().insert(auditLog!!)
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientMedication(updated) },
+                    auditLogToPush = auditLog
+                )
             }
-
-            syncManager.pushPatientMedication(updated)
-            auditLog?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
@@ -563,14 +597,16 @@ class PatientMedicationRepository @Inject constructor(
                     )
                     db.auditLogDao().insert(auditLog!!)
                 }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientMedication(updated) },
+                    auditLogToPush = auditLog
+                )
             }
-
-            syncManager.pushPatientMedication(updated)
-            auditLog?.let { syncManager.pushAuditLog(it) }
-            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {

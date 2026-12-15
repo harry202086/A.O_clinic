@@ -224,7 +224,8 @@ data class ProcedureStrings(
     val confirm_session: String,
     val clinical_entry: String,
     val forbidden_drugs_label: String,
-    val quick_session: String
+    val quick_session: String,
+    val recorded_on_closed_visit: String
 )
 
 data class ChartStrings(

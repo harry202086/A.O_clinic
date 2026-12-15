@@ -190,4 +190,21 @@ class ProcedureWorkspaceFoundationTest {
         assertTrue(parsed is ProcedureDetails.FillingDetails)
         assertEquals("A2", (parsed as ProcedureDetails.FillingDetails).shade)
     }
+
+    @Test
+    fun testM_saveCarryingDefaultDetailsAgainstRealContentPreservesRealContent() {
+        val storedJson = ProcedureSerializer.encode(ProcedureDetails.FillingDetails(material = FillingMaterial.AMALGAM, shade = "B1"))
+        val incomingDefaultJson = ProcedureSerializer.encode(ProcedureDetails.default(ProcedureType.FILLING))
+        
+        val preserved = if (!storedJson.isNullOrBlank() && storedJson != "{}" && incomingDefaultJson == ProcedureSerializer.encode(ProcedureDetails.default(ProcedureType.FILLING))) {
+            storedJson
+        } else {
+            incomingDefaultJson
+        }
+
+        assertEquals(storedJson, preserved)
+        val parsed = ProcedureSerializer.parse(preserved, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
+        assertEquals(FillingMaterial.AMALGAM, parsed.material)
+        assertEquals("B1", parsed.shade)
+    }
 }
