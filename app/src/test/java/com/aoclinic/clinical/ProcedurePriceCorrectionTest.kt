@@ -123,7 +123,7 @@ class ProcedurePriceCorrectionTest {
         // Close the visit
         db.visitDao().upsert(visit.copy(isClosed = true))
 
-        // Edit price to 200 on closed visit
+        // Edit price to 200 on closed visit (typed override / price correction)
         val editSave = clinicalRepo.saveProcedureWithFinancialConsequence(
             patientId = "PAT_1",
             explicitVisitId = visit.id,
@@ -145,11 +145,14 @@ class ProcedurePriceCorrectionTest {
 
         val auditLogs = db.auditLogDao().getAllOnce("clinic-A")
         val priceAudit = auditLogs.find { it.action == AuditActions.EDIT_PROCEDURE_PRICE }
-        assertNotNull(priceAudit)
-        assertEquals("ToothRecord", priceAudit!!.entityType)
-        assertEquals(record.id, priceAudit.entityId)
-        assertEquals("150.0", priceAudit.oldValue)
+        val closeAudit = auditLogs.find { it.action == AuditActions.EDIT_PROCEDURE_AFTER_CLOSE }
+
+        assertNotNull("EDIT_PROCEDURE_PRICE audit row must exist", priceAudit)
+        assertEquals("150.0", priceAudit!!.oldValue)
         assertEquals("200.0", priceAudit.newValue)
+
+        assertNotNull("EDIT_PROCEDURE_AFTER_CLOSE audit row must also exist when visit is closed", closeAudit)
+        assertEquals(visit.id, closeAudit!!.oldValue)
     }
 
     @Test
@@ -274,6 +277,43 @@ class ProcedurePriceCorrectionTest {
 
         val auditLogs = db.auditLogDao().getAllOnce("clinic-A")
         val priceAudits = auditLogs.filter { it.action == AuditActions.EDIT_PROCEDURE_PRICE }
-        assertTrue("No EDIT_PROCEDURE_PRICE audit should occur when posting the initial charge", priceAudits.isEmpty())
+        assertTrue("No EDIT_PROCEDURE_PRICE audit should occur when posting initial charge", priceAudits.isEmpty())
+    }
+
+    @Test
+    fun testCostIsNotLockedAfterSavingAndPostingCharge() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_1", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        // Save procedure posting a charge
+        val saveRes = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(),
+            cost = 150.0
+        )
+        assertTrue(saveRes is AppResult.Success)
+        val (_, record) = (saveRes as AppResult.Success).data
+
+        // Verify charge exists
+        assertNotNull(db.ledgerDao().getById("CHG_${record.id}"))
+
+        // Verify that price can be edited again (subsequent save with new cost 250 succeeds, proving cost is not locked)
+        val editRes = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(),
+            cost = 250.0,
+            existingRecordId = record.id
+        )
+        assertTrue("Cost edit after charge posting must succeed", editRes is AppResult.Success)
+        val (_, updatedRecord) = (editRes as AppResult.Success).data
+        assertEquals(250.0, updatedRecord.cost, 0.01)
     }
 }

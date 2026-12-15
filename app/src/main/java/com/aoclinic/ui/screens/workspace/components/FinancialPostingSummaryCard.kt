@@ -2,14 +2,15 @@ package com.aoclinic.ui.screens.workspace.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -20,7 +21,9 @@ import java.util.Locale
 fun FinancialPostingSummaryCard(
     procedureDetails: ProcedureDetails,
     resolvedCost: Double,
-    isCostLocked: Boolean,
+    catalogPrice: Double,
+    manualCostOverride: Double?,
+    onOverrideCost: (Double?) -> Unit,
     totalLabFee: Double
 ) {
     val clinicalMaterialName = when (procedureDetails) {
@@ -31,6 +34,16 @@ fun FinancialPostingSummaryCard(
         is ProcedureDetails.PulpotomyDetails -> procedureDetails.material.ifBlank { "N/A" }
         is ProcedureDetails.PedoDetails -> procedureDetails.material.ifBlank { "N/A" }
         else -> "N/A"
+    }
+
+    var textValue by remember(manualCostOverride, resolvedCost) {
+        mutableStateOf(
+            when {
+                manualCostOverride != null -> manualCostOverride.toString()
+                resolvedCost > 0.0 -> resolvedCost.toString()
+                else -> ""
+            }
+        )
     }
 
     Card(
@@ -60,44 +73,23 @@ fun FinancialPostingSummaryCard(
                     )
                 }
 
-                if (isCostLocked) {
-                    Surface(
-                        color = LocalAppColors.current.danger.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalAppColors.current.danger)
-                            Text(
-                                text = "COST LOCKED",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = LocalAppColors.current.danger
-                            )
-                        }
-                    }
-                } else {
-                    Surface(
-                        color = LocalAppColors.current.primary.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "PROPOSED CHARGE",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = LocalAppColors.current.primary
-                        )
-                    }
+                Surface(
+                    color = LocalAppColors.current.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "CHARGE POSTING",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalAppColors.current.primary
+                    )
                 }
             }
 
             HorizontalDivider()
 
-            // READ-ONLY Clinical Material Display (Single Authority: Clinical Details)
+            // READ-ONLY Clinical Material Display
             OutlinedTextField(
                 value = clinicalMaterialName,
                 onValueChange = {},
@@ -112,19 +104,60 @@ fun FinancialPostingSummaryCard(
                 )
             )
 
-            // Net Resolved Charge Display (Read-Only Financial Value)
+            // Editable Price Field
+            OutlinedTextField(
+                value = textValue,
+                onValueChange = { newVal ->
+                    textValue = newVal
+                    val parsed = newVal.toDoubleOrNull()
+                    onOverrideCost(parsed)
+                },
+                label = { Text("Procedure Price (EGP)") },
+                placeholder = { Text(if (catalogPrice > 0.0) catalogPrice.toString() else "0.00") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+                supportingText = {
+                    when {
+                        resolvedCost <= 0.0 -> {
+                            Text("غير مسعّر", color = LocalAppColors.current.textMuted, fontWeight = FontWeight.SemiBold)
+                        }
+                        manualCostOverride != null && Math.abs(manualCostOverride - catalogPrice) > 0.01 -> {
+                            Text(
+                                text = "Custom price (Catalog reference: $${String.format(Locale.US, "%.2f", catalogPrice)})",
+                                color = LocalAppColors.current.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        else -> {
+                            Text("Catalog price: $${String.format(Locale.US, "%.2f", catalogPrice)}")
+                        }
+                    }
+                },
+                trailingIcon = {
+                    if (manualCostOverride != null) {
+                        TextButton(onClick = {
+                            textValue = if (catalogPrice > 0.0) catalogPrice.toString() else ""
+                            onOverrideCost(null)
+                        }) {
+                            Text("Reset")
+                        }
+                    }
+                }
+            )
+
+            // Net Resolved Charge Display
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Procedure Price:",
+                    text = "Net Charge Amount:",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "$${String.format(Locale.US, "%.2f", resolvedCost)}",
+                    text = if (resolvedCost > 0.0) "$${String.format(Locale.US, "%.2f", resolvedCost)}" else "غير مسعّر",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = LocalAppColors.current.primary
@@ -153,11 +186,7 @@ fun FinancialPostingSummaryCard(
             }
 
             Text(
-                text = if (isCostLocked) {
-                    "Historical charge is posted to Patient Ledger and locked against modification."
-                } else {
-                    "Saving as ACTIVE or COMPLETED will post this charge directly to the Patient Ledger."
-                },
+                text = "Saving as ACTIVE or COMPLETED will post this charge directly to the Patient Ledger.",
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalAppColors.current.textMuted
             )

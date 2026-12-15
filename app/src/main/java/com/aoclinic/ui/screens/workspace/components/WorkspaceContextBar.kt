@@ -1,28 +1,22 @@
 package com.aoclinic.ui.screens.workspace.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.ui.screens.workspace.ProcedureEncounterConflictState
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun WorkspaceContextBar(
-    isCostLocked: Boolean,
-    resolvedCost: Double,
     canEdit: Boolean,
     encounterConflict: ProcedureEncounterConflictState?,
     validationError: String?,
@@ -126,29 +120,6 @@ fun WorkspaceContextBar(
             }
         }
 
-        // Cost Lock Banner
-        if (isCostLocked) {
-            Surface(
-                color = LocalAppColors.current.warning.copy(alpha = 0.08f), // Light amber tint
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = LocalAppColors.current.warning)
-                    Text(
-                        text = "Procedure cost is financially posted ($${String.format("%.2f", resolvedCost)}) and locked. Cost adjustments must be performed via Financial Adjustments.",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LocalAppColors.current.warning
-                    )
-                }
-            }
-        }
-
         // Next Appointment Prompt
         if (showNextAppointmentPrompt) {
             Surface(
@@ -181,4 +152,3 @@ fun WorkspaceContextBar(
         }
     }
 }
-

@@ -98,20 +98,18 @@ class ProcedureWorkspaceVm @Inject constructor(
 
         // Reactive Cost Calculation
         combine(
-            _uiState.map { it.isCostLocked }.distinctUntilChanged(),
             _uiState.map { it.currentRecord }.distinctUntilChanged(),
             _uiState.map { it.selectedVariant }.distinctUntilChanged(),
             _uiState.map { it.manualCostOverride }.distinctUntilChanged(),
             _uiState.map { it.procedureDetails }.distinctUntilChanged()
-        ) { isLocked, currentRecord, variant, override, details ->
-            resolveCostLogic(isLocked, currentRecord, details, variant, override)
+        ) { currentRecord, variant, override, details ->
+            resolveCostLogic(currentRecord, details, variant, override)
         }.onEach { cost ->
             _uiState.update { it.copy(resolvedCost = cost) }
         }.launchIn(viewModelScope)
     }
 
     private fun resolveCostLogic(
-        isCostLocked: Boolean,
         currentRecord: ToothRecordEntity?,
         details: ProcedureDetails,
         variant: PriceListEntity?,
@@ -286,8 +284,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXISTING_RECORD_NOT_FOUND")
                 }
 
-                // Check Financial Posting Lock (Unlocked per workflow: prices remain editable at any time)
-                val isCostLocked = false
+
 
                 // Parse or create default ProcedureDetails
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_DETAILS_PARSE_START")
@@ -394,7 +391,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         availableVariants = variants,
                         selectedVariant = resolvedVariant,
                         resolvedCost = initialCost,
-                        isCostLocked = isCostLocked,
+
                         patientLabOrders = labOrders,
                         selectedLabOrderId = resolvedLabOrderId,
                         encounterConflict = null,
@@ -448,7 +445,6 @@ class ProcedureWorkspaceVm @Inject constructor(
 
         val newVariant = matchedVariant ?: _uiState.value.selectedVariant
         val newCost = resolveCostLogic(
-            isCostLocked = false,
             currentRecord = _uiState.value.currentRecord,
             details = newDetails,
             variant = newVariant,
@@ -486,8 +482,14 @@ class ProcedureWorkspaceVm @Inject constructor(
         _uiState.update { it.copy(selectedVariant = variant, manualCostOverride = null) }
     }
 
-    fun overrideCost(cost: Double) {
-        _uiState.update { it.copy(manualCostOverride = cost) }
+    fun overrideCost(cost: Double?) {
+        val newCost = resolveCostLogic(
+            currentRecord = _uiState.value.currentRecord,
+            details = _uiState.value.procedureDetails,
+            variant = _uiState.value.selectedVariant,
+            override = cost
+        )
+        _uiState.update { it.copy(manualCostOverride = cost, resolvedCost = newCost) }
     }
 
     fun selectLabOrder(labOrderId: String?) {
@@ -631,7 +633,6 @@ class ProcedureWorkspaceVm @Inject constructor(
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_RESULT_SUCCESS")
                         val savedRecord = result.data.second
                         val parsedDetails = ProcedureDetails.parse(savedRecord.detailsJson, savedRecord.procedureType)
-                        val isLockedNow = db.ledgerDao().getById("CHG_${savedRecord.id}") != null
                         
                         val clinicId = state.canonicalContext?.clinicId ?: currentClinicId ?: ""
                         if (clinicId.isNotBlank()) {
@@ -673,7 +674,6 @@ class ProcedureWorkspaceVm @Inject constructor(
                             it.copy(
                                 currentRecord = savedRecord,
                                 procedureDetails = parsedDetails,
-                                isCostLocked = isLockedNow,
                                 showNextAppointmentPrompt = (status == RecordStatus.COMPLETED),
                                 isLoading = false
                             )

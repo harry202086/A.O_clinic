@@ -31,6 +31,7 @@ fun ProcedureWorkspaceShell(
     onComplete: () -> Unit,
     onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit,
+    onOverrideCost: (Double?) -> Unit,
     onOpenPrescription: (() -> Unit)? = null,
     moduleContent: @Composable () -> Unit
 ) {
@@ -55,8 +56,6 @@ fun ProcedureWorkspaceShell(
                 )
 
                 WorkspaceContextBar(
-                    isCostLocked = uiState.isCostLocked,
-                    resolvedCost = uiState.resolvedCost,
                     canEdit = uiState.canEdit,
                     encounterConflict = uiState.encounterConflict,
                     validationError = uiState.validationError,
@@ -155,11 +154,13 @@ fun ProcedureWorkspaceShell(
                         }
                     }
                     1 -> {
-                        // Tab 1: Financials & Lab Card (Read-Only Financial Projection)
+                        // Tab 1: Financials & Lab Card
                         FinancialPostingSummaryCard(
                             procedureDetails = uiState.procedureDetails,
                             resolvedCost = uiState.resolvedCost,
-                            isCostLocked = uiState.isCostLocked,
+                            catalogPrice = uiState.selectedVariant?.price ?: 0.0,
+                            manualCostOverride = uiState.manualCostOverride,
+                            onOverrideCost = onOverrideCost,
                             totalLabFee = uiState.procedureDetails.sessions.sumOf { it.labFee }
                         )
                     }
@@ -181,92 +182,6 @@ fun ProcedureWorkspaceShell(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LocalAppColors.current.textMuted
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Clinical event created: ${
-                                        uiState.currentRecord?.creationTimestamp?.let {
-                                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(it))
-                                        } ?: "New"
-                                    }",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LocalAppColors.current.textMuted
-                                )
-                                Text(
-                                    text = "Database updated: ${
-                                        uiState.currentRecord?.updatedAt?.let {
-                                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(it))
-                                        } ?: "Not saved"
-                                    }",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LocalAppColors.current.textMuted
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "Encounter-Scoped Sessions Recorded: ${uiState.procedureDetails.sessions.size}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                if (uiState.procedureDetails.sessions.isEmpty()) {
-                                    Text(
-                                        text = "No treatment progress recorded yet.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = LocalAppColors.current.textMuted
-                                    )
-                                } else {
-                                    val groupedSessions = uiState.procedureDetails.sessions.sortedBy { it.date }.groupBy { it.visitId }
-                                    groupedSessions.forEach { (visitId, sessions) ->
-                                        Card(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 4.dp),
-                                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "Encounter / Visit ID: ${visitId.ifBlank { "Current Visit" }}",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = LocalAppColors.current.primary
-                                                )
-                                                sessions.forEachIndexed { idx, session ->
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Text(
-                                                            text = "Session #${idx + 1} — Doctor: ${session.doctorName.ifBlank { session.doctorId.ifBlank { "Attending Doctor" } }}",
-                                                            style = MaterialTheme.typography.bodyMedium,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        )
-                                                        Text(
-                                                            text = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(session.date)),
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = LocalAppColors.current.textMuted
-                                                        )
-                                                    }
-                                                    if (session.notes.isNotBlank()) {
-                                                        Text(
-                                                            text = "Clinical Notes: ${session.notes}",
-                                                            style = MaterialTheme.typography.bodyMedium
-                                                        )
-                                                    }
-                                                    if (!session.clinicalSnapshotJson.isNullOrBlank()) {
-                                                        Text(
-                                                            text = "Clinical Snapshot: ${session.clinicalSnapshotJson}",
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = LocalAppColors.current.textMuted
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }

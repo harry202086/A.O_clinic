@@ -24,7 +24,6 @@ data class ProcedureWorkspaceUiState(
     val selectedVariant: PriceListEntity? = null,
     val manualCostOverride: Double? = null,
     val resolvedCost: Double = 0.0,
-    val isCostLocked: Boolean = false,
     val validationError: String? = null,
     val isLoading: Boolean = true,
     val showNextAppointmentPrompt: Boolean = false,

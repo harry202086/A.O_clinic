@@ -785,37 +785,86 @@ class ClinicalRepository @Inject constructor(
 
                     // 4. Audit Log Insertion
                     val costChanged = existingRecord != null && existingChargeBeforeSave != null && Math.abs(cost - existingRecord.cost) > 0.01
-                    val auditAction = when {
-                        costChanged -> AuditActions.EDIT_PROCEDURE_PRICE
-                        visitObj.isClosed -> AuditActions.EDIT_PROCEDURE_AFTER_CLOSE
-                        status == RecordStatus.COMPLETED -> AuditActions.COMPLETE_PROCEDURE
-                        else -> AuditActions.SAVE_PROCEDURE
-                    }
-                    val auditOldValue = when {
-                        costChanged -> existingRecord.cost.toString()
-                        visitObj.isClosed -> visitObj.id
-                        else -> null
-                    }
-                    val auditNewValue = when {
-                        costChanged -> cost.toString()
-                        else -> status.name
-                    }
 
-                    val auditLog = AuditLogEntity(
-                        id = "AUD_${now}_${toothRecord.id}",
-                        clinicId = clinicId,
-                        doctorId = session.uid.ifBlank { doctorId },
-                        doctorName = "System Doctor",
-                        patientId = patientId,
-                        action = auditAction,
-                        entityType = "ToothRecord",
-                        entityId = toothRecord.id,
-                        oldValue = auditOldValue,
-                        newValue = auditNewValue,
-                        timestamp = now
-                    )
-                    db.auditLogDao().insert(auditLog)
-                    auditLogToPush = auditLog
+                    if (costChanged && visitObj.isClosed) {
+                        val priceAudit = AuditLogEntity(
+                            id = "AUD_${now}_PRICE_${toothRecord.id}",
+                            clinicId = clinicId,
+                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = AuditActions.EDIT_PROCEDURE_PRICE,
+                            entityType = "ToothRecord",
+                            entityId = toothRecord.id,
+                            oldValue = existingRecord.cost.toString(),
+                            newValue = cost.toString(),
+                            timestamp = now
+                        )
+                        val closeAudit = AuditLogEntity(
+                            id = "AUD_${now}_${toothRecord.id}",
+                            clinicId = clinicId,
+                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = AuditActions.EDIT_PROCEDURE_AFTER_CLOSE,
+                            entityType = "ToothRecord",
+                            entityId = toothRecord.id,
+                            oldValue = visitObj.id,
+                            newValue = status.name,
+                            timestamp = now
+                        )
+                        db.auditLogDao().insert(priceAudit)
+                        db.auditLogDao().insert(closeAudit)
+                        auditLogToPush = closeAudit
+                    } else if (costChanged) {
+                        val priceAudit = AuditLogEntity(
+                            id = "AUD_${now}_${toothRecord.id}",
+                            clinicId = clinicId,
+                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = AuditActions.EDIT_PROCEDURE_PRICE,
+                            entityType = "ToothRecord",
+                            entityId = toothRecord.id,
+                            oldValue = existingRecord.cost.toString(),
+                            newValue = cost.toString(),
+                            timestamp = now
+                        )
+                        db.auditLogDao().insert(priceAudit)
+                        auditLogToPush = priceAudit
+                    } else if (visitObj.isClosed) {
+                        val closeAudit = AuditLogEntity(
+                            id = "AUD_${now}_${toothRecord.id}",
+                            clinicId = clinicId,
+                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = AuditActions.EDIT_PROCEDURE_AFTER_CLOSE,
+                            entityType = "ToothRecord",
+                            entityId = toothRecord.id,
+                            oldValue = visitObj.id,
+                            newValue = status.name,
+                            timestamp = now
+                        )
+                        db.auditLogDao().insert(closeAudit)
+                        auditLogToPush = closeAudit
+                    } else {
+                        val standardAudit = AuditLogEntity(
+                            id = "AUD_${now}_${toothRecord.id}",
+                            clinicId = clinicId,
+                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorName = "System Doctor",
+                            patientId = patientId,
+                            action = if (status == RecordStatus.COMPLETED) AuditActions.COMPLETE_PROCEDURE else AuditActions.SAVE_PROCEDURE,
+                            entityType = "ToothRecord",
+                            entityId = toothRecord.id,
+                            oldValue = null,
+                            newValue = status.name,
+                            timestamp = now
+                        )
+                        db.auditLogDao().insert(standardAudit)
+                        auditLogToPush = standardAudit
+                    }
                 }
                     val txDuration = SystemClock.elapsedRealtime() - txStartTime
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_ROOM_TX_COMMIT | durationMs=$txDuration")
