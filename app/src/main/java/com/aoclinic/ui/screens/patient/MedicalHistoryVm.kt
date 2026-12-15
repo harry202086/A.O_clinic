@@ -2,7 +2,7 @@
 
 package com.aoclinic.ui.screens.patient
 
-import android.util.Log
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -151,7 +151,7 @@ class MedicalHistoryVm @Inject constructor(
                 }
             } else {
                 existing?.let { alg ->
-                    val res = allergyRepo.deactivateAllergy(alg.id, "Toggled off in medical history")
+                    val res = allergyRepo.deactivateAllergy(alg.id, "Toggled off in medical history", catalogKey = item.key)
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
@@ -179,7 +179,7 @@ class MedicalHistoryVm @Inject constructor(
                 }
             } else {
                 existing?.let { cond ->
-                    val res = conditionRepo.inactivateCondition(cond.id, "Toggled off in medical history")
+                    val res = conditionRepo.inactivateCondition(cond.id, "Toggled off in medical history", catalogKey = item.key)
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
@@ -205,7 +205,7 @@ class MedicalHistoryVm @Inject constructor(
                 }
             } else {
                 existing?.let { med ->
-                    val res = medicationRepo.stopMedication(med.id, "Toggled off in medical history")
+                    val res = medicationRepo.stopMedication(med.id, "Toggled off in medical history", catalogKey = item.key)
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }

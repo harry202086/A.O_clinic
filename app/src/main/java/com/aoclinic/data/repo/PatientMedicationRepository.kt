@@ -184,16 +184,16 @@ class PatientMedicationRepository @Inject constructor(
         return transitionMedicationVerification(medicationId, newVerificationState = "REFUTED", eventType = "REFUTED", notes = "Medication refuted: $reason")
     }
 
-    suspend fun stopMedication(medicationId: String, reason: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "STOPPED", eventType = "STOPPED", notes = "Medication stopped: $reason")
+    suspend fun stopMedication(medicationId: String, reason: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
+        return transitionMedicationStatus(medicationId, newStatus = "STOPPED", eventType = "STOPPED", notes = "Medication stopped: $reason", catalogKey = catalogKey)
     }
 
-    suspend fun holdMedication(medicationId: String, reason: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "ON_HOLD", eventType = "ON_HOLD", notes = "Medication put on hold: $reason")
+    suspend fun holdMedication(medicationId: String, reason: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
+        return transitionMedicationStatus(medicationId, newStatus = "ON_HOLD", eventType = "ON_HOLD", notes = "Medication put on hold: $reason", catalogKey = catalogKey)
     }
 
-    suspend fun completeMedication(medicationId: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "COMPLETED", eventType = "COMPLETED", notes = "Medication course completed")
+    suspend fun completeMedication(medicationId: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
+        return transitionMedicationStatus(medicationId, newStatus = "COMPLETED", eventType = "COMPLETED", notes = "Medication course completed", catalogKey = catalogKey)
     }
 
     suspend fun resumeMedication(medicationId: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {

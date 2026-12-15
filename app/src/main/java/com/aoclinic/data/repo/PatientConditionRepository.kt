@@ -175,11 +175,13 @@ class PatientConditionRepository @Inject constructor(
         conditionId: String,
         conditionName: String,
         severity: String,
-        notes: String
+        notes: String,
+        catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         return transitionCondition(
             conditionId = conditionId,
             eventType = "MODIFIED",
+            catalogKey = catalogKey,
             updateBlock = { existing ->
                 existing.copy(
                     conditionName = conditionName.trim(),
@@ -192,12 +194,12 @@ class PatientConditionRepository @Inject constructor(
         )
     }
 
-    suspend fun inactivateCondition(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
-        return transitionStatus(conditionId, newStatus = "INACTIVE", eventType = "INACTIVATED", notes = "Inactivated: $reason")
+    suspend fun inactivateCondition(conditionId: String, reason: String, catalogKey: String? = null): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "INACTIVE", eventType = "INACTIVATED", notes = "Inactivated: $reason", catalogKey = catalogKey)
     }
 
-    suspend fun resolveCondition(conditionId: String, reason: String): AppResult<PatientConditionEntity> {
-        return transitionStatus(conditionId, newStatus = "RESOLVED", eventType = "RESOLVED", notes = "Resolved: $reason", setAbatement = true)
+    suspend fun resolveCondition(conditionId: String, reason: String, catalogKey: String? = null): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "RESOLVED", eventType = "RESOLVED", notes = "Resolved: $reason", setAbatement = true, catalogKey = catalogKey)
     }
 
     suspend fun reactivateCondition(conditionId: String, catalogKey: String? = null): AppResult<PatientConditionEntity> {
@@ -498,7 +500,8 @@ class PatientConditionRepository @Inject constructor(
         conditionId: String,
         eventType: String,
         updateBlock: (PatientConditionEntity) -> PatientConditionEntity,
-        notes: String
+        notes: String,
+        catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         val session = sessionManager.session.value
         if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
@@ -513,6 +516,7 @@ class PatientConditionRepository @Inject constructor(
         val revId = IdGenerator.generate("REV_")
         val modified = updateBlock(existing)
         val updated = modified.copy(
+            catalogKey = catalogKey ?: existing.catalogKey,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,

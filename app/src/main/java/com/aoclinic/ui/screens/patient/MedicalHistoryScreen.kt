@@ -383,7 +383,7 @@ private fun MedicalHistorySectionCard(
         }
     }
 
-    val catalogKeys = catalogItems.map { it.key.lowercase() }.toSet()
+    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
     val customCount = when (section) {
         MedicalHistorySection.ALLERGY -> allergies.count { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
         MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
