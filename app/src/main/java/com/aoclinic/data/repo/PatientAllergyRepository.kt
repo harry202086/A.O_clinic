@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class PatientAllergyRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val clock: ClockProvider,
     private val accessPolicy: AccessPolicy,
-    private val syncManagerLazy: Lazy<SyncManager>
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
@@ -44,7 +46,8 @@ class PatientAllergyRepository @Inject constructor(
         allergyType: String = "DRUG",
         reactionDescription: String = "",
         severity: String = "MODERATE",
-        provenanceSource: String = "CLINICIAN_ENTERED"
+        provenanceSource: String = "CLINICIAN_ENTERED",
+        catalogKey: String? = null
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value
@@ -84,7 +87,8 @@ class PatientAllergyRepository @Inject constructor(
                 parentRevisionId = null,
                 sourceDeviceId = syncManager.deviceId,
                 isDeleted = false,
-                syncStatus = "SYNCED"
+                syncStatus = "SYNCED",
+                catalogKey = catalogKey
             )
 
             var auditLogToPush: AuditLogEntity? = null
@@ -147,6 +151,7 @@ class PatientAllergyRepository @Inject constructor(
 
             syncManager.pushPatientAllergy(entity)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
@@ -158,8 +163,8 @@ class PatientAllergyRepository @Inject constructor(
         allergyId: String,
         allergen: String,
         allergyType: String,
-        severity: String,
-        reactionDescription: String
+        reactionDescription: String,
+        severity: String
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value
@@ -209,7 +214,8 @@ class PatientAllergyRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (updatedRows == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Allergy record has been modified concurrently.")
@@ -273,6 +279,7 @@ class PatientAllergyRepository @Inject constructor(
 
             syncManager.pushPatientAllergy(updated)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -296,8 +303,8 @@ class PatientAllergyRepository @Inject constructor(
         return transitionAllergyState(allergyId, newLifecycleState = "INACTIVE", eventType = "DEACTIVATED", notes = "Allergy deactivated: $reason")
     }
 
-    suspend fun reactivateAllergy(allergyId: String): AppResult<PatientAllergyEntity> {
-        return transitionAllergyState(allergyId, newLifecycleState = "ACTIVE", eventType = "REACTIVATED", notes = "Allergy reactivated")
+    suspend fun reactivateAllergy(allergyId: String, catalogKey: String? = null): AppResult<PatientAllergyEntity> {
+        return transitionAllergyState(allergyId, newLifecycleState = "ACTIVE", eventType = "REACTIVATED", notes = "Allergy reactivated", catalogKey = catalogKey)
     }
 
     suspend fun resolveConflict(allergyId: String, conflictId: String, chosenAllergen: String, chosenReaction: String): AppResult<PatientAllergyEntity> {
@@ -352,50 +359,31 @@ class PatientAllergyRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (updatedRows == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Allergy record has been modified concurrently.")
                     }
 
-                    allergyDao.upsertConflict(resolvedConflict)
                     val history = PatientAllergyHistoryEntity(
                         id = "ALG_HIST_${allergyId}_v${updated.version}_${newRevId.take(6)}",
                         allergyId = allergyId,
                         clinicId = clinicId,
                         patientId = existing.patientId,
                         eventType = "CONFLICT_RESOLVED",
-                        oldValue = "Conflict resolved from ${conflict.id}",
-                        newValue = "Resolved Allergen: $chosenAllergen, Rev: $newRevId",
+                        oldValue = "Conflicting state",
+                        newValue = "Resolved conflict ID $conflictId",
                         actorId = session.uid,
                         actorName = session.actorName,
                         timestamp = now,
-                        notes = "Conflict resolved by clinician"
+                        notes = "Resolved conflict"
                     )
                     allergyDao.upsertHistory(history)
+                    allergyDao.upsertConflict(resolvedConflict)
 
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "patient_allergies",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_allergy_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_allergies", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_allergy_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
                     val audit = AuditLogEntity(
                         id = IdGenerator.audit(),
@@ -406,7 +394,7 @@ class PatientAllergyRepository @Inject constructor(
                         action = AuditActions.PATIENT_ALLERGY_CONFLICT_RESOLVED,
                         entityType = "PatientAllergy",
                         entityId = allergyId,
-                        newValue = "Resolved to $chosenAllergen",
+                        newValue = "Conflict resolved",
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
@@ -416,13 +404,14 @@ class PatientAllergyRepository @Inject constructor(
 
             syncManager.pushPatientAllergy(updated)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Conflict resolution failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Resolve conflict failed: ${e.message}", e))
             }
         }
     }
@@ -432,7 +421,8 @@ class PatientAllergyRepository @Inject constructor(
         newVerificationState: String? = null,
         newLifecycleState: String? = null,
         eventType: String,
-        notes: String
+        notes: String,
+        catalogKey: String? = null
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value
@@ -453,6 +443,7 @@ class PatientAllergyRepository @Inject constructor(
             val updated = existing.copy(
                 verificationState = newVerificationState ?: existing.verificationState,
                 lifecycleState = newLifecycleState ?: existing.lifecycleState,
+                catalogKey = catalogKey ?: existing.catalogKey,
                 updatedAt = now,
                 version = newVersion,
                 revisionId = newRevId,
@@ -477,7 +468,8 @@ class PatientAllergyRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (updatedRows == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Allergy record has been modified concurrently.")
@@ -541,6 +533,7 @@ class PatientAllergyRepository @Inject constructor(
 
             syncManager.pushPatientAllergy(updated)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {

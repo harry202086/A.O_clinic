@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val clock: ClockProvider,
     private val accessPolicy: AccessPolicy,
-    private val syncManagerLazy: Lazy<SyncManager>
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
@@ -49,16 +51,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         if (ageAtEvent != null && (ageRangeStart != null || ageRangeEnd != null)) {
             return AppResult.Error(AppError.ValidationError("Conflict: cannot specify both exact ageAtEvent and an age range."))
         }
-        if ((ageRangeStart != null) != (ageRangeEnd != null)) {
-            return AppResult.Error(AppError.ValidationError("Incomplete age range: both ageRangeStart and ageRangeEnd must be specified."))
+        if ((ageRangeStart != null && ageRangeEnd == null) || (ageRangeStart == null && ageRangeEnd != null)) {
+            return AppResult.Error(AppError.ValidationError("Incomplete age range: both start and end must be specified."))
         }
-        if (ageRangeStart != null && ageRangeEnd != null) {
-            if (ageRangeStart < 0 || ageRangeEnd < 0) {
-                return AppResult.Error(AppError.ValidationError("Invalid age range: endpoints must be non-negative integers."))
-            }
-            if (ageRangeStart > ageRangeEnd) {
-                return AppResult.Error(AppError.ValidationError("Invalid age range: ageRangeStart ($ageRangeStart) must be <= ageRangeEnd ($ageRangeEnd)."))
-            }
+        if (ageRangeStart != null && ageRangeEnd != null && ageRangeStart > ageRangeEnd) {
+            return AppResult.Error(AppError.ValidationError("Invalid age range: start cannot be greater than end."))
         }
         return null
     }
@@ -74,13 +71,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         ageAtEvent: Int? = null,
         ageRangeStart: Int? = null,
         ageRangeEnd: Int? = null,
-        facilityName: String? = null,
-        surgeonName: String? = null,
-        indication: String? = null,
-        outcome: String? = null,
-        complications: String? = null,
-        notes: String? = null,
-        verificationStatus: String = "UNVERIFIED",
+        notes: String = "",
         provenanceSource: String = "CLINICIAN_ENTERED"
     ): AppResult<PatientSurgicalHistoryEntity> {
         return try {
@@ -94,11 +85,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             if (patientId.isBlank() || procedureName.isBlank()) {
                 return AppResult.Error(AppError.ValidationError("Patient ID and procedure name are required."))
             }
-
-            val ageValError = validateAgeParameters(ageAtEvent, ageRangeStart, ageRangeEnd)
-            if (ageValError != null) {
-                @Suppress("UNCHECKED_CAST")
-                return ageValError as AppResult<PatientSurgicalHistoryEntity>
+            validateAgeParameters(ageAtEvent, ageRangeStart, ageRangeEnd)?.let { res ->
+                return when (res) {
+                    is AppResult.Error -> AppResult.Error(res.error)
+                    else -> AppResult.Error(AppError.ValidationError("Invalid age parameters"))
+                }
             }
 
             val clinicId = session.activeClinicId
@@ -106,14 +97,13 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 ?: return AppResult.Error(AppError.DatabaseError("Patient $patientId not found in clinic $clinicId"))
 
             val now = clock.now()
-            val id = IdGenerator.generate("SURG_HIST_")
+            val id = IdGenerator.generate("SURG_")
             val revId = IdGenerator.generate("REV_")
             val entity = PatientSurgicalHistoryEntity(
                 id = id,
                 clinicId = clinicId,
                 patientId = patientId,
                 procedureName = procedureName.trim(),
-                normalizedName = procedureName.trim().lowercase(),
                 bodySite = bodySite?.trim(),
                 datePrecision = datePrecision,
                 eventDate = eventDate,
@@ -122,13 +112,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 ageAtEvent = ageAtEvent,
                 ageRangeStart = ageRangeStart,
                 ageRangeEnd = ageRangeEnd,
-                facilityName = facilityName?.trim(),
-                surgeonName = surgeonName?.trim(),
-                indication = indication?.trim(),
-                outcome = outcome?.trim(),
-                complications = complications?.trim(),
-                notes = notes?.trim(),
-                verificationStatus = verificationStatus,
+                notes = notes.trim(),
+                verificationStatus = "UNVERIFIED",
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
                 actorName = session.actorName,
@@ -153,11 +138,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                         patientId = patientId,
                         eventType = "CREATED",
                         oldStatus = null,
-                        newStatus = verificationStatus,
+                        newStatus = "UNVERIFIED",
                         oldVerificationState = null,
-                        newVerificationState = verificationStatus,
+                        newVerificationState = "UNVERIFIED",
                         provenanceSource = provenanceSource,
-                        newValue = "Procedure: $procedureName, Precision: $datePrecision, Rev: $revId",
+                        newValue = "Procedure: $procedureName, Status: UNVERIFIED, Rev: $revId",
                         actorId = session.uid,
                         actorName = session.actorName,
                         timestamp = now,
@@ -171,28 +156,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     )
                     surgicalHistoryDao.upsertHistory(history)
 
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = entity.id,
-                            collection = "patient_surgical_history",
-                            documentId = entity.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_surgical_history_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
+                    db.pendingPushDao().insert(PendingPushEntity(id = entity.id, collection = "patient_surgical_history", documentId = entity.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_surgical_history_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
                     val audit = AuditLogEntity(
                         id = IdGenerator.audit(),
@@ -213,6 +178,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
 
             syncManager.pushPatientSurgicalHistory(entity)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
@@ -231,21 +197,22 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         ageAtEvent: Int? = null,
         ageRangeStart: Int? = null,
         ageRangeEnd: Int? = null,
-        facilityName: String? = null,
-        surgeonName: String? = null,
-        indication: String? = null,
-        outcome: String? = null,
-        complications: String? = null,
-        notes: String? = null
+        notes: String = ""
     ): AppResult<PatientSurgicalHistoryEntity> {
         val session = sessionManager.session.value
         if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
         if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
             return AppResult.Error(AppError.AuthError("Lacks edit capability"))
         }
-
-        val ageValError = validateAgeParameters(ageAtEvent, ageRangeStart, ageRangeEnd)
-        if (ageValError != null) return ageValError as AppResult<PatientSurgicalHistoryEntity>
+        if (procedureName.isBlank()) {
+            return AppResult.Error(AppError.ValidationError("Procedure name is required."))
+        }
+        validateAgeParameters(ageAtEvent, ageRangeStart, ageRangeEnd)?.let { res ->
+            return when (res) {
+                is AppResult.Error -> AppResult.Error(res.error)
+                else -> AppResult.Error(AppError.ValidationError("Invalid age parameters"))
+            }
+        }
 
         val clinicId = session.activeClinicId
         val existing = surgicalHistoryDao.getByIdOnce(clinicId, id)
@@ -255,7 +222,6 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         val revId = IdGenerator.generate("REV_")
         val updated = existing.copy(
             procedureName = procedureName.trim(),
-            normalizedName = procedureName.trim().lowercase(),
             bodySite = bodySite?.trim(),
             datePrecision = datePrecision,
             eventDate = eventDate,
@@ -264,12 +230,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             ageAtEvent = ageAtEvent,
             ageRangeStart = ageRangeStart,
             ageRangeEnd = ageRangeEnd,
-            facilityName = facilityName?.trim(),
-            surgeonName = surgeonName?.trim(),
-            indication = indication?.trim(),
-            outcome = outcome?.trim(),
-            complications = complications?.trim(),
-            notes = notes?.trim(),
+            notes = notes.trim(),
             updatedAt = now,
             version = existing.version + 1,
             revisionId = revId,
@@ -286,16 +247,16 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             patientId = existing.patientId,
             eventType = "CORRECTED",
             oldStatus = existing.verificationStatus,
-            newStatus = existing.verificationStatus,
+            newStatus = updated.verificationStatus,
             oldVerificationState = existing.verificationStatus,
-            newVerificationState = existing.verificationStatus,
+            newVerificationState = updated.verificationStatus,
             provenanceSource = existing.provenanceSource,
             oldValue = existing.procedureName,
-            newValue = updated.procedureName,
+            newValue = procedureName,
             actorId = session.uid,
             actorName = session.actorName,
             timestamp = now,
-            notes = "Record corrected",
+            notes = "Corrected surgical history",
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             sourceDeviceId = syncManager.deviceId,
@@ -328,6 +289,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         }
         syncManager.pushPatientSurgicalHistory(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -421,6 +383,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         }
         syncManager.pushPatientSurgicalHistory(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -515,6 +478,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         }
         syncManager.pushPatientSurgicalHistory(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(updated.patientId)
 
         return AppResult.Success(updated)
     }

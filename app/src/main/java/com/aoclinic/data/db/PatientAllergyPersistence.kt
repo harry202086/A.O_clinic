@@ -30,7 +30,8 @@ data class PatientAllergyEntity(
     val parentRevisionId: String? = null,
     val sourceDeviceId: String = "",
     val isDeleted: Boolean = false,
-    val syncStatus: String = "SYNCED"
+    val syncStatus: String = "SYNCED",
+    val catalogKey: String? = null
 )
 
 @Serializable
@@ -101,7 +102,8 @@ interface PatientAllergyDao {
             version = :newVersion, 
             revisionId = :newRevisionId, 
             parentRevisionId = :parentRevisionId, 
-            sourceDeviceId = :sourceDeviceId 
+            sourceDeviceId = :sourceDeviceId,
+            catalogKey = COALESCE(:catalogKey, catalogKey)
         WHERE id = :id AND clinicId = :clinicId AND version = :expectedVersion
     """)
     suspend fun updateConditional(
@@ -118,7 +120,8 @@ interface PatientAllergyDao {
         newVersion: Long,
         newRevisionId: String,
         parentRevisionId: String?,
-        sourceDeviceId: String
+        sourceDeviceId: String,
+        catalogKey: String? = null
     ): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

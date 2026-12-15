@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class PatientMedicationRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val clock: ClockProvider,
     private val accessPolicy: AccessPolicy,
-    private val syncManagerLazy: Lazy<SyncManager>
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
@@ -48,7 +50,8 @@ class PatientMedicationRepository @Inject constructor(
         indication: String = "",
         startDate: Long = 0L,
         notes: String = "",
-        provenanceSource: String = "CLINICIAN_ENTERED"
+        provenanceSource: String = "CLINICIAN_ENTERED",
+        catalogKey: String? = null
     ): AppResult<PatientMedicationEntity> {
         return try {
             val session = sessionManager.session.value
@@ -93,7 +96,8 @@ class PatientMedicationRepository @Inject constructor(
                 parentRevisionId = null,
                 sourceDeviceId = syncManager.deviceId,
                 isDeleted = false,
-                syncStatus = "SYNCED"
+                syncStatus = "SYNCED",
+                catalogKey = catalogKey
             )
 
             var auditLogToPush: AuditLogEntity? = null
@@ -164,6 +168,7 @@ class PatientMedicationRepository @Inject constructor(
 
             syncManager.pushPatientMedication(entity)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
@@ -191,8 +196,8 @@ class PatientMedicationRepository @Inject constructor(
         return transitionMedicationStatus(medicationId, newStatus = "COMPLETED", eventType = "COMPLETED", notes = "Medication course completed")
     }
 
-    suspend fun resumeMedication(medicationId: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "ACTIVE", eventType = "RESUMED", notes = "Medication resumed")
+    suspend fun resumeMedication(medicationId: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
+        return transitionMedicationStatus(medicationId, newStatus = "ACTIVE", eventType = "RESUMED", notes = "Medication resumed", catalogKey = catalogKey)
     }
 
     suspend fun resolveConflict(medicationId: String, conflictId: String, chosenName: String, chosenStatus: String): AppResult<PatientMedicationEntity> {
@@ -254,58 +259,40 @@ class PatientMedicationRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Medication record has been modified concurrently.")
                     }
 
+                    medicationDao.upsertHistory(
+                        PatientMedicationHistoryEntity(
+                            id = "MED_HIST_${medicationId}_v${newVersion}_${newRevId.take(6)}",
+                            medicationId = medicationId,
+                            clinicId = clinicId,
+                            patientId = existing.patientId,
+                            eventType = "CONFLICT_RESOLVED",
+                            oldStatus = existing.status,
+                            newStatus = updated.status,
+                            oldVerificationState = existing.verificationState,
+                            newVerificationState = updated.verificationState,
+                            provenanceSource = existing.provenanceSource,
+                            oldValue = existing.medicationName,
+                            newValue = updated.medicationName,
+                            actorId = session.uid,
+                            actorName = session.actorName,
+                            timestamp = now,
+                            notes = "Resolved conflict ID $conflictId",
+                            revisionId = newRevId,
+                            parentRevisionId = existing.revisionId,
+                            sourceDeviceId = syncManager.deviceId
+                        )
+                    )
                     medicationDao.upsertConflict(resolvedConflict)
-                    val history = PatientMedicationHistoryEntity(
-                        id = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}",
-                        medicationId = medicationId,
-                        clinicId = clinicId,
-                        patientId = existing.patientId,
-                        eventType = "CONFLICT_RESOLVED",
-                        oldStatus = existing.status,
-                        newStatus = updated.status,
-                        oldVerificationState = existing.verificationState,
-                        newVerificationState = updated.verificationState,
-                        provenanceSource = existing.provenanceSource,
-                        oldValue = "Conflict resolved from ${conflict.id}",
-                        newValue = "Resolved Medication: $chosenName, Status: $chosenStatus, Rev: $newRevId",
-                        actorId = session.uid,
-                        actorName = session.actorName,
-                        timestamp = now,
-                        notes = "Conflict resolved by clinician",
-                        revisionId = newRevId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = syncManager.deviceId
-                    )
-                    medicationDao.upsertHistory(history)
 
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "patient_medications",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_medication_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = "MED_HIST_${medicationId}_v${newVersion}_${newRevId.take(6)}", collection = "patient_medication_history", documentId = "MED_HIST_${medicationId}_v${newVersion}_${newRevId.take(6)}", clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
                     val audit = AuditLogEntity(
                         id = IdGenerator.audit(),
@@ -316,7 +303,7 @@ class PatientMedicationRepository @Inject constructor(
                         action = AuditActions.PATIENT_MEDICATION_CONFLICT_RESOLVED,
                         entityType = "PatientMedication",
                         entityId = medicationId,
-                        newValue = "Resolved to $chosenName ($chosenStatus)",
+                        newValue = "Conflict resolved",
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
@@ -326,6 +313,7 @@ class PatientMedicationRepository @Inject constructor(
 
             syncManager.pushPatientMedication(updated)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -352,7 +340,8 @@ class PatientMedicationRepository @Inject constructor(
         medicationId: String,
         newStatus: String,
         eventType: String,
-        notes: String
+        notes: String,
+        catalogKey: String? = null
     ): AppResult<PatientMedicationEntity> {
         return try {
             val session = sessionManager.session.value
@@ -377,6 +366,7 @@ class PatientMedicationRepository @Inject constructor(
             val updated = existing.copy(
                 status = newStatus,
                 stopDate = if (newStatus == "STOPPED" || newStatus == "COMPLETED") now else null,
+                catalogKey = catalogKey ?: existing.catalogKey,
                 updatedAt = now,
                 version = newVersion,
                 revisionId = newRevId,
@@ -384,7 +374,30 @@ class PatientMedicationRepository @Inject constructor(
                 sourceDeviceId = syncManager.deviceId
             )
 
-            var auditLogToPush: AuditLogEntity? = null
+            val historyId = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}"
+            val history = PatientMedicationHistoryEntity(
+                id = historyId,
+                medicationId = medicationId,
+                clinicId = clinicId,
+                patientId = existing.patientId,
+                eventType = eventType,
+                oldStatus = existing.status,
+                newStatus = newStatus,
+                oldVerificationState = existing.verificationState,
+                newVerificationState = existing.verificationState,
+                provenanceSource = existing.provenanceSource,
+                oldValue = existing.status,
+                newValue = newStatus,
+                actorId = session.uid,
+                actorName = session.actorName,
+                timestamp = now,
+                notes = notes,
+                revisionId = newRevId,
+                parentRevisionId = existing.revisionId,
+                sourceDeviceId = syncManager.deviceId
+            )
+
+            var auditLog: AuditLogEntity? = null
             withContext(NonCancellable) {
                 db.withTransaction {
                     val rowsUpdated = medicationDao.updateConditional(
@@ -407,59 +420,18 @@ class PatientMedicationRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Medication record has been modified concurrently.")
                     }
 
-                    val history = PatientMedicationHistoryEntity(
-                        id = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}",
-                        medicationId = medicationId,
-                        clinicId = clinicId,
-                        patientId = existing.patientId,
-                        eventType = eventType,
-                        oldStatus = existing.status,
-                        newStatus = updated.status,
-                        oldVerificationState = existing.verificationState,
-                        newVerificationState = updated.verificationState,
-                        provenanceSource = existing.provenanceSource,
-                        oldValue = "Status: ${existing.status}, Rev: ${existing.revisionId}",
-                        newValue = "Status: ${updated.status}, Rev: $newRevId",
-                        actorId = session.uid,
-                        actorName = session.actorName,
-                        timestamp = now,
-                        notes = notes,
-                        revisionId = newRevId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = syncManager.deviceId
-                    )
                     medicationDao.upsertHistory(history)
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_medication_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "patient_medications",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_medication_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-
-                    val audit = AuditLogEntity(
+                    auditLog = AuditLogEntity(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
@@ -468,24 +440,23 @@ class PatientMedicationRepository @Inject constructor(
                         action = AuditActions.patientMedication(eventType),
                         entityType = "PatientMedication",
                         entityId = medicationId,
-                        oldValue = existing.status,
-                        newValue = updated.status,
+                        newValue = "Status changed to $newStatus",
                         timestamp = now
                     )
-                    db.auditLogDao().insert(audit)
-                    auditLogToPush = audit
+                    db.auditLogDao().insert(auditLog!!)
                 }
             }
 
             syncManager.pushPatientMedication(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            auditLog?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Medication state transition failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Medication status transition failed: ${e.message}", e))
             }
         }
     }
@@ -521,7 +492,30 @@ class PatientMedicationRepository @Inject constructor(
                 sourceDeviceId = syncManager.deviceId
             )
 
-            var auditLogToPush: AuditLogEntity? = null
+            val historyId = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}"
+            val history = PatientMedicationHistoryEntity(
+                id = historyId,
+                medicationId = medicationId,
+                clinicId = clinicId,
+                patientId = existing.patientId,
+                eventType = eventType,
+                oldStatus = existing.status,
+                newStatus = existing.status,
+                oldVerificationState = existing.verificationState,
+                newVerificationState = newVerificationState,
+                provenanceSource = existing.provenanceSource,
+                oldValue = existing.verificationState,
+                newValue = newVerificationState,
+                actorId = session.uid,
+                actorName = session.actorName,
+                timestamp = now,
+                notes = notes,
+                revisionId = newRevId,
+                parentRevisionId = existing.revisionId,
+                sourceDeviceId = syncManager.deviceId
+            )
+
+            var auditLog: AuditLogEntity? = null
             withContext(NonCancellable) {
                 db.withTransaction {
                     val rowsUpdated = medicationDao.updateConditional(
@@ -544,59 +538,18 @@ class PatientMedicationRepository @Inject constructor(
                         newVersion = newVersion,
                         newRevisionId = newRevId,
                         parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Medication record has been modified concurrently.")
                     }
 
-                    val history = PatientMedicationHistoryEntity(
-                        id = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}",
-                        medicationId = medicationId,
-                        clinicId = clinicId,
-                        patientId = existing.patientId,
-                        eventType = eventType,
-                        oldStatus = existing.status,
-                        newStatus = updated.status,
-                        oldVerificationState = existing.verificationState,
-                        newVerificationState = updated.verificationState,
-                        provenanceSource = existing.provenanceSource,
-                        oldValue = "Verification: ${existing.verificationState}, Rev: ${existing.revisionId}",
-                        newValue = "Verification: ${updated.verificationState}, Rev: $newRevId",
-                        actorId = session.uid,
-                        actorName = session.actorName,
-                        timestamp = now,
-                        notes = notes,
-                        revisionId = newRevId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = syncManager.deviceId
-                    )
                     medicationDao.upsertHistory(history)
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_medication_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "patient_medications",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_medication_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-
-                    val audit = AuditLogEntity(
+                    auditLog = AuditLogEntity(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
@@ -605,24 +558,23 @@ class PatientMedicationRepository @Inject constructor(
                         action = AuditActions.patientMedication(eventType),
                         entityType = "PatientMedication",
                         entityId = medicationId,
-                        oldValue = existing.verificationState,
-                        newValue = updated.verificationState,
+                        newValue = "Verification changed to $newVerificationState",
                         timestamp = now
                     )
-                    db.auditLogDao().insert(audit)
-                    auditLogToPush = audit
+                    db.auditLogDao().insert(auditLog!!)
                 }
             }
 
             syncManager.pushPatientMedication(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            auditLog?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(existing.patientId)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Medication verification transition failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Medication verification failed: ${e.message}", e))
             }
         }
     }

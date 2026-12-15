@@ -66,7 +66,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ToothDiagnosisEntity::class,
         DiagnosisProcedureLinkEntity::class
     ],
-    version = 139,
+    version = 140,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1628,6 +1628,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_139_140 = object : Migration(139, 140) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 139->140: Add catalogKey column to patient_allergies, patient_conditions, patient_medications tables")
+                database.execSQL("ALTER TABLE `patient_allergies` ADD COLUMN `catalogKey` TEXT")
+                database.execSQL("ALTER TABLE `patient_conditions` ADD COLUMN `catalogKey` TEXT")
+                database.execSQL("ALTER TABLE `patient_medications` ADD COLUMN `catalogKey` TEXT")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1640,7 +1649,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_71_72, MIGRATION_72_73, MIGRATION_73_74, MIGRATION_74_75, MIGRATION_75_76,
             MIGRATION_76_77, MIGRATION_77_78, MIGRATION_78_79, MIGRATION_79_80, MIGRATION_80_81,
             MIGRATION_81_82, MIGRATION_82_83, MIGRATION_83_84, MIGRATION_84_85, MIGRATION_85_86,
-            MIGRATION_86_87, MIGRATION_87_88, MIGRATION_88_89, MIGRATION_89_90, MIGRATION_90_91,
+            MIGRATION_86_87, MIGRATION_86_87, MIGRATION_87_88, MIGRATION_88_89, MIGRATION_89_90, MIGRATION_90_91,
             MIGRATION_91_92, MIGRATION_92_93, MIGRATION_93_94, MIGRATION_94_95, MIGRATION_95_96,
             MIGRATION_96_97, MIGRATION_97_98, MIGRATION_98_99, MIGRATION_99_100, MIGRATION_100_101,
             MIGRATION_101_102, MIGRATION_102_103, MIGRATION_103_104, MIGRATION_104_105, MIGRATION_105_106,
@@ -1650,7 +1659,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_121_122, MIGRATION_122_123, MIGRATION_123_124, MIGRATION_124_125, MIGRATION_125_126, MIGRATION_126_127, MIGRATION_127_128,
             MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136, MIGRATION_136_137,
             MIGRATION_137_138,
-            MIGRATION_138_139
+            MIGRATION_138_139,
+            MIGRATION_139_140
         )
     }
 }

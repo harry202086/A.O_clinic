@@ -26,10 +26,7 @@ import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientMedicationEntity
-import com.aoclinic.domain.MedicalHistoryAllergyType
-import com.aoclinic.domain.MedicalHistoryCatalog
-import com.aoclinic.domain.MedicalHistoryItem
-import com.aoclinic.domain.MedicalHistorySection
+import com.aoclinic.domain.*
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -250,7 +247,7 @@ fun MedicalHistoryScreen(
             onDismiss = { showAddOtherSection = null },
             onSave = { name ->
                 when (section) {
-                    MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "DRUG", "UNKNOWN", "")
+                    MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "OTHER", "UNKNOWN", "")
                     MedicalHistorySection.CONDITION -> vm.addCondition(name, "MODERATE", "")
                     MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
                 }
@@ -320,6 +317,33 @@ private fun AddOtherItemSheet(
     }
 }
 
+private fun resolveAllergy(item: MedicalHistoryItem, allergies: List<PatientAllergyEntity>): PatientAllergyEntity? {
+    val byKey = allergies.filter { !it.isDeleted && it.catalogKey == item.key }
+    if (byKey.isNotEmpty()) {
+        return byKey.firstOrNull { it.lifecycleState == "ACTIVE" } ?: byKey.maxByOrNull { it.updatedAt } ?: byKey.first()
+    }
+    val byName = allergies.filter { !it.isDeleted && (it.allergen.equals(item.key, true) || it.allergen.equals(item.labelEn, true) || it.allergen.equals(item.labelAr, true)) }
+    return byName.firstOrNull { it.lifecycleState == "ACTIVE" } ?: byName.maxByOrNull { it.updatedAt } ?: byName.firstOrNull()
+}
+
+private fun resolveCondition(item: MedicalHistoryItem, conditions: List<PatientConditionEntity>): PatientConditionEntity? {
+    val byKey = conditions.filter { !it.isDeleted && it.catalogKey == item.key }
+    if (byKey.isNotEmpty()) {
+        return byKey.firstOrNull { it.clinicalStatus == "ACTIVE" } ?: byKey.maxByOrNull { it.updatedAt } ?: byKey.first()
+    }
+    val byName = conditions.filter { !it.isDeleted && (it.conditionName.equals(item.key, true) || it.conditionName.equals(item.labelEn, true) || it.conditionName.equals(item.labelAr, true) || it.normalizedName.equals(item.key, true)) }
+    return byName.firstOrNull { it.clinicalStatus == "ACTIVE" } ?: byName.maxByOrNull { it.updatedAt } ?: byName.firstOrNull()
+}
+
+private fun resolveMedication(item: MedicalHistoryItem, medications: List<PatientMedicationEntity>): PatientMedicationEntity? {
+    val byKey = medications.filter { !it.isDeleted && it.catalogKey == item.key }
+    if (byKey.isNotEmpty()) {
+        return byKey.firstOrNull { isMedicationCurrent(it) } ?: byKey.maxByOrNull { it.updatedAt } ?: byKey.first()
+    }
+    val byName = medications.filter { !it.isDeleted && (it.medicationName.equals(item.key, true) || it.medicationName.equals(item.labelEn, true) || it.medicationName.equals(item.labelAr, true)) }
+    return byName.firstOrNull { isMedicationCurrent(it) } ?: byName.maxByOrNull { it.updatedAt } ?: byName.firstOrNull()
+}
+
 @Composable
 private fun MedicalHistorySectionCard(
     title: String,
@@ -341,26 +365,29 @@ private fun MedicalHistorySectionCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    // Count active catalog items + custom active items for header count
+    // Header count computed from the same resolved list the switches use
     val activeCatalogCount = catalogItems.count { item ->
         when (section) {
-            MedicalHistorySection.ALLERGY -> allergies.any {
-                (it.allergen.equals(item.key, true) || it.allergen.equals(item.labelEn, true) || it.allergen.equals(item.labelAr, true)) && it.lifecycleState == "ACTIVE"
+            MedicalHistorySection.ALLERGY -> {
+                val resolved = resolveAllergy(item, allergies)
+                resolved != null && resolved.lifecycleState == "ACTIVE"
             }
-            MedicalHistorySection.CONDITION -> conditions.any {
-                (it.conditionName.equals(item.key, true) || it.conditionName.equals(item.labelEn, true) || it.conditionName.equals(item.labelAr, true) || it.normalizedName.equals(item.key, true)) && it.clinicalStatus == "ACTIVE"
+            MedicalHistorySection.CONDITION -> {
+                val resolved = resolveCondition(item, conditions)
+                resolved != null && resolved.clinicalStatus == "ACTIVE"
             }
-            MedicalHistorySection.MEDICATION -> medications.any {
-                (it.medicationName.equals(item.key, true) || it.medicationName.equals(item.labelEn, true) || it.medicationName.equals(item.labelAr, true)) && it.status == "ACTIVE"
+            MedicalHistorySection.MEDICATION -> {
+                val resolved = resolveMedication(item, medications)
+                resolved != null && isMedicationCurrent(resolved)
             }
         }
     }
 
-    val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
+    val catalogKeys = catalogItems.map { it.key.lowercase() }.toSet()
     val customCount = when (section) {
-        MedicalHistorySection.ALLERGY -> allergies.count { it.lifecycleState == "ACTIVE" && it.allergen.lowercase() !in catalogKeys }
-        MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
-        MedicalHistorySection.MEDICATION -> medications.count { it.status == "ACTIVE" && it.medicationName.lowercase() !in catalogKeys }
+        MedicalHistorySection.ALLERGY -> allergies.count { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
+        MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
+        MedicalHistorySection.MEDICATION -> medications.count { isMedicationCurrent(it) && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.medicationName.lowercase() !in catalogKeys }
     }
 
     val totalActiveCount = activeCatalogCount + customCount
@@ -388,11 +415,7 @@ private fun MedicalHistorySectionCard(
             catalogItems.forEach { item ->
                 when (section) {
                     MedicalHistorySection.ALLERGY -> {
-                        val existing = allergies.firstOrNull {
-                            it.allergen.equals(item.key, true) ||
-                            it.allergen.equals(item.labelEn, true) ||
-                            it.allergen.equals(item.labelAr, true)
-                        }
+                        val existing = resolveAllergy(item, allergies)
                         val isChecked = existing != null && existing.lifecycleState == "ACTIVE"
                         val details = existing?.takeIf { isChecked }?.let {
                             listOfNotNull(it.severity.takeIf { s -> s != "UNKNOWN" }, it.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
@@ -410,12 +433,7 @@ private fun MedicalHistorySectionCard(
                     }
 
                     MedicalHistorySection.CONDITION -> {
-                        val existing = conditions.firstOrNull {
-                            it.conditionName.equals(item.key, true) ||
-                            it.conditionName.equals(item.labelEn, true) ||
-                            it.conditionName.equals(item.labelAr, true) ||
-                            it.normalizedName.equals(item.key, true)
-                        }
+                        val existing = resolveCondition(item, conditions)
                         val isChecked = existing != null && existing.clinicalStatus == "ACTIVE"
                         val details = existing?.takeIf { isChecked }?.let {
                             val onsetStr = if (it.onsetDate > 0L) "since ${SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.onsetDate))}" else null
@@ -434,12 +452,8 @@ private fun MedicalHistorySectionCard(
                     }
 
                     MedicalHistorySection.MEDICATION -> {
-                        val existing = medications.firstOrNull {
-                            it.medicationName.equals(item.key, true) ||
-                            it.medicationName.equals(item.labelEn, true) ||
-                            it.medicationName.equals(item.labelAr, true)
-                        }
-                        val isChecked = existing != null && existing.status == "ACTIVE"
+                        val existing = resolveMedication(item, medications)
+                        val isChecked = existing != null && isMedicationCurrent(existing)
                         val details = existing?.takeIf { isChecked }?.let {
                             val doseStr = listOfNotNull(it.dose.takeIf { d -> d.isNotBlank() }, it.unit.takeIf { u -> u.isNotBlank() }).joinToString(" ")
                             listOfNotNull(doseStr.takeIf { d -> d.isNotBlank() }, it.frequency.takeIf { f -> f.isNotBlank() }).joinToString(" · ")
@@ -461,7 +475,7 @@ private fun MedicalHistorySectionCard(
             // Custom Recorded Items (Not in Catalog)
             when (section) {
                 MedicalHistorySection.ALLERGY -> {
-                    val customAllergies = allergies.filter { it.lifecycleState == "ACTIVE" && it.allergen.lowercase() !in catalogKeys }
+                    val customAllergies = allergies.filter { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
                     customAllergies.forEach { alg ->
                         val details = listOfNotNull(alg.severity.takeIf { s -> s != "UNKNOWN" }, alg.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
                         CustomRow(
@@ -475,7 +489,7 @@ private fun MedicalHistorySectionCard(
                 }
 
                 MedicalHistorySection.CONDITION -> {
-                    val customConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
+                    val customConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
                     customConditions.forEach { cond ->
                         val onsetStr = if (cond.onsetDate > 0L) "since ${SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(cond.onsetDate))}" else null
                         val details = listOfNotNull(onsetStr, cond.notes.takeIf { n -> n.isNotBlank() }).joinToString(" · ")
@@ -490,7 +504,7 @@ private fun MedicalHistorySectionCard(
                 }
 
                 MedicalHistorySection.MEDICATION -> {
-                    val customMedications = medications.filter { it.status == "ACTIVE" && it.medicationName.lowercase() !in catalogKeys }
+                    val customMedications = medications.filter { isMedicationCurrent(it) && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.medicationName.lowercase() !in catalogKeys }
                     customMedications.forEach { med ->
                         val doseStr = listOfNotNull(med.dose.takeIf { d -> d.isNotBlank() }, med.unit.takeIf { u -> u.isNotBlank() }).joinToString(" ")
                         val details = listOfNotNull(doseStr.takeIf { d -> d.isNotBlank() }, med.frequency.takeIf { f -> f.isNotBlank() }).joinToString(" · ")
@@ -505,7 +519,7 @@ private fun MedicalHistorySectionCard(
                 }
             }
 
-            // Dashed "+ Other" Row
+            // Dashed "+ Other" Row (keeping one plus by removing leading + from text since icon provides plus)
             if (canEdit) {
                 Surface(
                     onClick = onAddOther,
@@ -528,7 +542,7 @@ private fun MedicalHistorySectionCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = addOtherText,
+                            text = addOtherText.removePrefix("+ ").trim(),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = LocalAppColors.current.primary

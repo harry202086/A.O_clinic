@@ -36,7 +36,6 @@ class MedicalHistoryVm @Inject constructor(
     private val allergyRepo: PatientAllergyRepository,
     private val conditionRepo: PatientConditionRepository,
     private val medicationRepo: PatientMedicationRepository,
-    private val riskRepo: PatientRiskRepository,
     private val sessionManager: SessionManager,
     private val accessPolicy: AccessPolicy
 ) : ViewModel() {
@@ -129,21 +128,13 @@ class MedicalHistoryVm @Inject constructor(
         _error.value = null
     }
 
-    private suspend fun reevaluateRisksQuietly() {
-        try {
-            riskRepo.reevaluateRisksForPatient(patientId)
-        } catch (e: Exception) {
-            Log.e("MedicalHistoryVm", "Failed to reevaluate risks: ${e.message}", e)
-        }
-    }
-
     fun toggleAllergy(item: MedicalHistoryItem, enable: Boolean, existing: PatientAllergyEntity?) {
         viewModelScope.launch {
             _error.value = null
             if (enable) {
                 if (existing != null) {
                     if (existing.lifecycleState != "ACTIVE") {
-                        val res = allergyRepo.reactivateAllergy(existing.id)
+                        val res = allergyRepo.reactivateAllergy(existing.id, catalogKey = item.key)
                         if (res is AppResult.Error) _error.value = res.error
                     }
                 } else {
@@ -153,7 +144,8 @@ class MedicalHistoryVm @Inject constructor(
                         allergen = item.labelEn,
                         allergyType = allergyTypeStr,
                         severity = "UNKNOWN",
-                        reactionDescription = ""
+                        reactionDescription = "",
+                        catalogKey = item.key
                     )
                     if (res is AppResult.Error) _error.value = res.error
                 }
@@ -163,7 +155,6 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
-            reevaluateRisksQuietly()
         }
     }
 
@@ -173,7 +164,7 @@ class MedicalHistoryVm @Inject constructor(
             if (enable) {
                 if (existing != null) {
                     if (existing.clinicalStatus != "ACTIVE") {
-                        val res = conditionRepo.reactivateCondition(existing.id)
+                        val res = conditionRepo.reactivateCondition(existing.id, catalogKey = item.key)
                         if (res is AppResult.Error) _error.value = res.error
                     }
                 } else {
@@ -181,7 +172,8 @@ class MedicalHistoryVm @Inject constructor(
                         patientId = patientId,
                         conditionName = item.labelEn,
                         clinicalStatus = "ACTIVE",
-                        severity = "MODERATE"
+                        severity = "MODERATE",
+                        catalogKey = item.key
                     )
                     if (res is AppResult.Error) _error.value = res.error
                 }
@@ -191,7 +183,6 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
-            reevaluateRisksQuietly()
         }
     }
 
@@ -200,14 +191,15 @@ class MedicalHistoryVm @Inject constructor(
             _error.value = null
             if (enable) {
                 if (existing != null) {
-                    if (existing.status != "ACTIVE") {
-                        val res = medicationRepo.resumeMedication(existing.id)
+                    if (!isMedicationCurrent(existing)) {
+                        val res = medicationRepo.resumeMedication(existing.id, catalogKey = item.key)
                         if (res is AppResult.Error) _error.value = res.error
                     }
                 } else {
                     val res = medicationRepo.createMedication(
                         patientId = patientId,
-                        medicationName = item.labelEn
+                        medicationName = item.labelEn,
+                        catalogKey = item.key
                     )
                     if (res is AppResult.Error) _error.value = res.error
                 }
@@ -217,7 +209,6 @@ class MedicalHistoryVm @Inject constructor(
                     if (res is AppResult.Error) _error.value = res.error
                 }
             }
-            reevaluateRisksQuietly()
         }
     }
 
@@ -229,10 +220,10 @@ class MedicalHistoryVm @Inject constructor(
                 allergen = allergen,
                 allergyType = type,
                 severity = severity,
-                reactionDescription = reaction
+                reactionDescription = reaction,
+                catalogKey = null
             )
             if (res is AppResult.Error) _error.value = res.error
-            reevaluateRisksQuietly()
         }
     }
 
@@ -243,10 +234,10 @@ class MedicalHistoryVm @Inject constructor(
                 patientId = patientId,
                 conditionName = name,
                 severity = severity,
-                notes = notes
+                notes = notes,
+                catalogKey = null
             )
             if (res is AppResult.Error) _error.value = res.error
-            reevaluateRisksQuietly()
         }
     }
 
@@ -258,10 +249,10 @@ class MedicalHistoryVm @Inject constructor(
                 medicationName = name,
                 dose = dose,
                 frequency = frequency,
-                indication = indication
+                indication = indication,
+                catalogKey = null
             )
             if (res is AppResult.Error) _error.value = res.error
-            reevaluateRisksQuietly()
         }
     }
 }

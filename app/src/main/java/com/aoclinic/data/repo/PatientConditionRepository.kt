@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class PatientConditionRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val clock: ClockProvider,
     private val accessPolicy: AccessPolicy,
-    private val syncManagerLazy: Lazy<SyncManager>
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
@@ -46,7 +48,8 @@ class PatientConditionRepository @Inject constructor(
         severity: String = "MODERATE",
         onsetDate: Long = 0L,
         notes: String = "",
-        provenanceSource: String = "CLINICIAN_ENTERED"
+        provenanceSource: String = "CLINICIAN_ENTERED",
+        catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         return try {
             val session = sessionManager.session.value
@@ -88,7 +91,8 @@ class PatientConditionRepository @Inject constructor(
                 parentRevisionId = null,
                 sourceDeviceId = syncManager.deviceId,
                 isDeleted = false,
-                syncStatus = "SYNCED"
+                syncStatus = "SYNCED",
+                catalogKey = catalogKey
             )
 
             var auditLogToPush: AuditLogEntity? = null
@@ -159,6 +163,7 @@ class PatientConditionRepository @Inject constructor(
 
             syncManager.pushPatientCondition(entity)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            reevaluatePatientRisks?.invoke(patientId)
 
             AppResult.Success(entity)
         } catch (e: Exception) {
@@ -195,8 +200,8 @@ class PatientConditionRepository @Inject constructor(
         return transitionStatus(conditionId, newStatus = "RESOLVED", eventType = "RESOLVED", notes = "Resolved: $reason", setAbatement = true)
     }
 
-    suspend fun reactivateCondition(conditionId: String): AppResult<PatientConditionEntity> {
-        return transitionStatus(conditionId, newStatus = "ACTIVE", eventType = "REACTIVATED", notes = "Reactivated", clearAbatement = true)
+    suspend fun reactivateCondition(conditionId: String, catalogKey: String? = null): AppResult<PatientConditionEntity> {
+        return transitionStatus(conditionId, newStatus = "ACTIVE", eventType = "REACTIVATED", notes = "Reactivated", clearAbatement = true, catalogKey = catalogKey)
     }
 
     suspend fun verifyCondition(conditionId: String): AppResult<PatientConditionEntity> {
@@ -221,7 +226,8 @@ class PatientConditionRepository @Inject constructor(
         eventType: String,
         notes: String,
         setAbatement: Boolean = false,
-        clearAbatement: Boolean = false
+        clearAbatement: Boolean = false,
+        catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         val session = sessionManager.session.value
         if (!session.isAuthorized) return AppResult.Error(AppError.DatabaseError("Unauthorized"))
@@ -248,6 +254,7 @@ class PatientConditionRepository @Inject constructor(
         val updated = existing.copy(
             clinicalStatus = newStatus,
             abatementDate = if (setAbatement) now else if (clearAbatement) null else existing.abatementDate,
+            catalogKey = catalogKey ?: existing.catalogKey,
             updatedAt = now,
             version = existing.version + 1,
             revisionId = revId,
@@ -300,7 +307,8 @@ class PatientConditionRepository @Inject constructor(
                         newVersion = updated.version,
                         newRevisionId = updated.revisionId,
                         parentRevisionId = updated.parentRevisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
@@ -353,6 +361,7 @@ class PatientConditionRepository @Inject constructor(
         }
         syncManager.pushPatientCondition(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -374,11 +383,8 @@ class PatientConditionRepository @Inject constructor(
 
         val now = clock.now()
         val revId = IdGenerator.generate("REV_")
-        val newVersion = existing.version + 1
         val updated = existing.copy(
             verificationStatus = newVerification,
-            updatedAt = now,
-            version = newVersion,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
@@ -426,10 +432,11 @@ class PatientConditionRepository @Inject constructor(
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
                         updatedAt = updated.updatedAt,
-                        newVersion = newVersion,
-                        newRevisionId = revId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        newVersion = updated.version,
+                        newRevisionId = updated.revisionId,
+                        parentRevisionId = updated.parentRevisionId,
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
@@ -477,11 +484,12 @@ class PatientConditionRepository @Inject constructor(
             return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Condition verification transition failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Condition verification failed: ${e.message}", e))
             }
         }
         syncManager.pushPatientCondition(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -504,10 +512,7 @@ class PatientConditionRepository @Inject constructor(
         val now = clock.now()
         val revId = IdGenerator.generate("REV_")
         val modified = updateBlock(existing)
-        val newVersion = existing.version + 1
         val updated = modified.copy(
-            updatedAt = now,
-            version = newVersion,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
@@ -555,10 +560,11 @@ class PatientConditionRepository @Inject constructor(
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
                         updatedAt = updated.updatedAt,
-                        newVersion = newVersion,
-                        newRevisionId = revId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        newVersion = updated.version,
+                        newRevisionId = updated.revisionId,
+                        parentRevisionId = updated.parentRevisionId,
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
@@ -606,11 +612,12 @@ class PatientConditionRepository @Inject constructor(
             return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Condition transition failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Condition modification failed: ${e.message}", e))
             }
         }
         syncManager.pushPatientCondition(updated)
         auditLog?.let { syncManager.pushAuditLog(it) }
+        reevaluatePatientRisks?.invoke(existing.patientId)
 
         return AppResult.Success(updated)
     }
@@ -631,17 +638,17 @@ class PatientConditionRepository @Inject constructor(
 
         val conflict = conditionDao.getConflictByIdOnce(clinicId, conflictId)
             ?: return AppResult.Error(AppError.DatabaseError("Conflict not found"))
+        if (conflict.conflictState != "PENDING") {
+            return AppResult.Error(AppError.ValidationError("Conflict is not pending"))
+        }
         val existing = conditionDao.getByIdOnce(clinicId, conditionId)
             ?: return AppResult.Error(AppError.DatabaseError("Condition not found"))
 
         val now = clock.now()
         val revId = IdGenerator.generate("REV_")
-        val newVersion = existing.version + 1
         val updated = winningEntity.copy(
             clinicId = clinicId,
             id = conditionId,
-            updatedAt = now,
-            version = newVersion,
             revisionId = revId,
             parentRevisionId = existing.revisionId,
             actorId = session.uid,
@@ -677,7 +684,19 @@ class PatientConditionRepository @Inject constructor(
             resolvedBy = session.uid
         )
 
-        var auditLog: AuditLogEntity? = null
+        val auditLog = AuditLogEntity(
+            id = IdGenerator.audit(),
+            clinicId = clinicId,
+            doctorId = session.uid,
+            doctorName = session.actorName,
+            patientId = updated.patientId,
+            action = AuditActions.PATIENT_CONDITION_CONFLICT_RESOLVED,
+            entityType = "PatientCondition",
+            entityId = conditionId,
+            newValue = "Conflict resolved by ${session.uid}",
+            timestamp = now
+        )
+
         try {
             withContext(NonCancellable) {
                 db.withTransaction {
@@ -695,10 +714,11 @@ class PatientConditionRepository @Inject constructor(
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
                         updatedAt = updated.updatedAt,
-                        newVersion = newVersion,
-                        newRevisionId = revId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId
+                        newVersion = updated.version,
+                        newRevisionId = updated.revisionId,
+                        parentRevisionId = updated.parentRevisionId,
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
                     )
                     if (rowsUpdated == 0) {
                         throw IllegalStateException("CONFLICT_STALE_UPDATE: Condition record has been modified concurrently.")
@@ -706,52 +726,22 @@ class PatientConditionRepository @Inject constructor(
 
                     conditionDao.upsertHistory(history)
                     conditionDao.upsertConflict(resolvedConflict)
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "patient_conditions",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = history.id,
-                            collection = "patient_condition_history",
-                            documentId = history.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    auditLog = AuditLogEntity(
-                        id = IdGenerator.audit(),
-                        clinicId = clinicId,
-                        doctorId = session.uid,
-                        doctorName = session.actorName,
-                        patientId = updated.patientId,
-                        action = AuditActions.PATIENT_CONDITION_CONFLICT_RESOLVED,
-                        entityType = "PatientCondition",
-                        entityId = conditionId,
-                        newValue = "Conflict resolved by ${session.uid}",
-                        timestamp = now
-                    )
-                    db.auditLogDao().insert(auditLog!!)
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_conditions", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_condition_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.auditLogDao().insert(auditLog)
                 }
             }
         } catch (e: Exception) {
             return if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
-                AppResult.Error(AppError.DatabaseError("Conflict resolution failed: ${e.message}", e))
+                AppResult.Error(AppError.DatabaseError("Resolve condition conflict failed: ${e.message}", e))
             }
         }
+
         syncManager.pushPatientCondition(updated)
-        auditLog?.let { syncManager.pushAuditLog(it) }
+        syncManager.pushAuditLog(auditLog)
+        reevaluatePatientRisks?.invoke(updated.patientId)
 
         return AppResult.Success(updated)
     }

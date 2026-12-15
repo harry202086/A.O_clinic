@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+import com.aoclinic.usecase.patient.ReevaluatePatientRisksUseCase
+
 @Singleton
 class PatientRiskRepository @Inject constructor(
     private val db: AppDatabase,
@@ -20,7 +22,8 @@ class PatientRiskRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val clock: ClockProvider,
     private val accessPolicy: AccessPolicy,
-    private val syncManagerLazy: Lazy<SyncManager>
+    private val syncManagerLazy: Lazy<SyncManager>,
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase? = null
 ) {
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
@@ -99,6 +102,9 @@ class PatientRiskRepository @Inject constructor(
             }
             syncManager.pushPatientRisk(finalUpdated)
             auditLog?.let { syncManager.pushAuditLog(it) }
+            if (finalUpdated.actorId != "SYSTEM_EVALUATOR") {
+                reevaluatePatientRisks?.invoke(finalUpdated.patientId)
+            }
             AppResult.Success(finalUpdated)
         } catch (e: Exception) {
             if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
@@ -232,6 +238,9 @@ class PatientRiskRepository @Inject constructor(
 
             syncManager.pushPatientRisk(entity)
             auditLogToPush?.let { syncManager.pushAuditLog(it) }
+            if (entity.actorId != "SYSTEM_EVALUATOR") {
+                reevaluatePatientRisks?.invoke(entity.patientId)
+            }
 
             AppResult.Success(entity)
         } catch (e: Exception) {
@@ -246,7 +255,13 @@ class PatientRiskRepository @Inject constructor(
     ): AppResult<PatientRiskEntity> {
         return try {
             val session = sessionManager.session.value
-            val clinicId = session.activeClinicId.ifBlank { "DEFAULT_CLINIC" }
+            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized ClinicSession found."))
+            }
+            if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+                return AppResult.Error(AppError.AuthError("RBAC_VIOLATION: User lacks Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT."))
+            }
+            val clinicId = session.activeClinicId
             val now = clock.now()
 
             val existing = riskDao.getDerivedRiskByRuleIdOnce(clinicId, patientId, rule.ruleId)
@@ -397,7 +412,13 @@ class PatientRiskRepository @Inject constructor(
     ): AppResult<List<PatientRiskEntity>> {
         return try {
             val session = sessionManager.session.value
-            val clinicId = session.activeClinicId.ifBlank { "DEFAULT_CLINIC" }
+            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized ClinicSession found."))
+            }
+            if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+                return AppResult.Error(AppError.AuthError("RBAC_VIOLATION: User lacks Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT."))
+            }
+            val clinicId = session.activeClinicId
             val now = clock.now()
 
             val conditions = db.patientConditionDao().getConditionsForPatientOnce(clinicId, patientId)
