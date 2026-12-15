@@ -163,8 +163,8 @@ class PatientAllergyRepository @Inject constructor(
         allergyId: String,
         allergen: String,
         allergyType: String,
-        reactionDescription: String,
-        severity: String
+        severity: String,
+        reactionDescription: String
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value
@@ -299,8 +299,8 @@ class PatientAllergyRepository @Inject constructor(
         return transitionAllergyState(allergyId, newVerificationState = "REFUTED", newLifecycleState = "REFUTED", eventType = "REFUTED", notes = "Allergy refuted: $reason")
     }
 
-    suspend fun deactivateAllergy(allergyId: String, reason: String): AppResult<PatientAllergyEntity> {
-        return transitionAllergyState(allergyId, newLifecycleState = "INACTIVE", eventType = "DEACTIVATED", notes = "Allergy deactivated: $reason")
+    suspend fun deactivateAllergy(allergyId: String, reason: String, catalogKey: String? = null): AppResult<PatientAllergyEntity> {
+        return transitionAllergyState(allergyId, newLifecycleState = "INACTIVE", eventType = "DEACTIVATED", notes = "Allergy deactivated: $reason", catalogKey = catalogKey)
     }
 
     suspend fun reactivateAllergy(allergyId: String, catalogKey: String? = null): AppResult<PatientAllergyEntity> {
@@ -372,12 +372,12 @@ class PatientAllergyRepository @Inject constructor(
                         clinicId = clinicId,
                         patientId = existing.patientId,
                         eventType = "CONFLICT_RESOLVED",
-                        oldValue = "Conflicting state",
-                        newValue = "Resolved conflict ID $conflictId",
+                        oldValue = "Allergen: ${existing.allergen}",
+                        newValue = "Allergen: $chosenAllergen, Rev: $newRevId (Conflict resolved ID $conflictId)",
                         actorId = session.uid,
                         actorName = session.actorName,
                         timestamp = now,
-                        notes = "Resolved conflict"
+                        notes = "Resolved conflict ID $conflictId"
                     )
                     allergyDao.upsertHistory(history)
                     allergyDao.upsertConflict(resolvedConflict)
@@ -394,7 +394,7 @@ class PatientAllergyRepository @Inject constructor(
                         action = AuditActions.PATIENT_ALLERGY_CONFLICT_RESOLVED,
                         entityType = "PatientAllergy",
                         entityId = allergyId,
-                        newValue = "Conflict resolved",
+                        newValue = "Allergen: $chosenAllergen (Conflict resolved)",
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)

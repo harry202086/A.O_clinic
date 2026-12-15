@@ -48,6 +48,12 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         if (ageAtEvent != null && ageAtEvent < 0) {
             return AppResult.Error(AppError.ValidationError("Invalid ageAtEvent: must be a non-negative integer."))
         }
+        if (ageRangeStart != null && ageRangeStart < 0) {
+            return AppResult.Error(AppError.ValidationError("Invalid ageRangeStart: must be a non-negative integer."))
+        }
+        if (ageRangeEnd != null && ageRangeEnd < 0) {
+            return AppResult.Error(AppError.ValidationError("Invalid ageRangeEnd: must be a non-negative integer."))
+        }
         if (ageAtEvent != null && (ageRangeStart != null || ageRangeEnd != null)) {
             return AppResult.Error(AppError.ValidationError("Conflict: cannot specify both exact ageAtEvent and an age range."))
         }
@@ -71,7 +77,13 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         ageAtEvent: Int? = null,
         ageRangeStart: Int? = null,
         ageRangeEnd: Int? = null,
+        facilityName: String? = null,
+        surgeonName: String? = null,
+        indication: String? = null,
+        outcome: String? = null,
+        complications: String? = null,
         notes: String = "",
+        verificationStatus: String = "UNVERIFIED",
         provenanceSource: String = "CLINICIAN_ENTERED"
     ): AppResult<PatientSurgicalHistoryEntity> {
         return try {
@@ -97,13 +109,14 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 ?: return AppResult.Error(AppError.DatabaseError("Patient $patientId not found in clinic $clinicId"))
 
             val now = clock.now()
-            val id = IdGenerator.generate("SURG_")
+            val id = IdGenerator.generate("SURG_HIST_")
             val revId = IdGenerator.generate("REV_")
             val entity = PatientSurgicalHistoryEntity(
                 id = id,
                 clinicId = clinicId,
                 patientId = patientId,
                 procedureName = procedureName.trim(),
+                normalizedName = procedureName.trim().lowercase(),
                 bodySite = bodySite?.trim(),
                 datePrecision = datePrecision,
                 eventDate = eventDate,
@@ -112,8 +125,13 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 ageAtEvent = ageAtEvent,
                 ageRangeStart = ageRangeStart,
                 ageRangeEnd = ageRangeEnd,
+                facilityName = facilityName?.trim(),
+                surgeonName = surgeonName?.trim(),
+                indication = indication?.trim(),
+                outcome = outcome?.trim(),
+                complications = complications?.trim(),
                 notes = notes.trim(),
-                verificationStatus = "UNVERIFIED",
+                verificationStatus = verificationStatus,
                 provenanceSource = provenanceSource,
                 actorId = session.uid,
                 actorName = session.actorName,
@@ -138,11 +156,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                         patientId = patientId,
                         eventType = "CREATED",
                         oldStatus = null,
-                        newStatus = "UNVERIFIED",
+                        newStatus = verificationStatus,
                         oldVerificationState = null,
-                        newVerificationState = "UNVERIFIED",
+                        newVerificationState = verificationStatus,
                         provenanceSource = provenanceSource,
-                        newValue = "Procedure: $procedureName, Status: UNVERIFIED, Rev: $revId",
+                        newValue = "Procedure: $procedureName, Status: $verificationStatus, Rev: $revId",
                         actorId = session.uid,
                         actorName = session.actorName,
                         timestamp = now,
@@ -197,6 +215,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         ageAtEvent: Int? = null,
         ageRangeStart: Int? = null,
         ageRangeEnd: Int? = null,
+        facilityName: String? = null,
+        surgeonName: String? = null,
+        indication: String? = null,
+        outcome: String? = null,
+        complications: String? = null,
         notes: String = ""
     ): AppResult<PatientSurgicalHistoryEntity> {
         val session = sessionManager.session.value
@@ -222,6 +245,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         val revId = IdGenerator.generate("REV_")
         val updated = existing.copy(
             procedureName = procedureName.trim(),
+            normalizedName = procedureName.trim().lowercase(),
             bodySite = bodySite?.trim(),
             datePrecision = datePrecision,
             eventDate = eventDate,
@@ -230,6 +254,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             ageAtEvent = ageAtEvent,
             ageRangeStart = ageRangeStart,
             ageRangeEnd = ageRangeEnd,
+            facilityName = facilityName?.trim(),
+            surgeonName = surgeonName?.trim(),
+            indication = indication?.trim(),
+            outcome = outcome?.trim(),
+            complications = complications?.trim(),
             notes = notes.trim(),
             updatedAt = now,
             version = existing.version + 1,

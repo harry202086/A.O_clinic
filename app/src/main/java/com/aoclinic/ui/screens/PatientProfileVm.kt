@@ -203,7 +203,7 @@ class PatientProfileVm @Inject constructor(
 
     fun updateAllergy(allergyId: String, allergen: String, type: String, severity: String, reaction: String) {
         launchAllergyMutation {
-            allergyRepo.updateAllergyDetails(allergyId, allergen, type, severity, reaction)
+            allergyRepo.updateAllergyDetails(allergyId = allergyId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction)
         }
     }
 
@@ -351,7 +351,7 @@ class PatientProfileVm @Inject constructor(
     fun addSurgery(procedureName: String, ageAtEvent: Int?, facility: String, notes: String) {
         val pId = _patientId.value ?: return
         viewModelScope.launch {
-            surgicalHistoryRepo.createSurgicalHistory(patientId = pId, procedureName = procedureName, ageAtEvent = ageAtEvent, bodySite = facility, notes = notes)
+            surgicalHistoryRepo.createSurgicalHistory(patientId = pId, procedureName = procedureName, ageAtEvent = ageAtEvent, facilityName = facility, notes = notes)
         }
     }
     private val _error = MutableStateFlow<AppError?>(null)

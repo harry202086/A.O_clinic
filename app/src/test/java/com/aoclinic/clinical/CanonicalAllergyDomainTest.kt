@@ -214,11 +214,19 @@ class CanonicalAllergyDomainTest {
         val allergy = (allergyRepo.createAllergy("PAT_1", "Erythromycin") as AppResult.Success).data
         assertEquals(1L, allergy.version)
 
-        val res = allergyRepo.updateAllergyDetails(allergy.id, "Erythromycin Updated", "DRUG", "MILD", "Mild rash")
+        val res = allergyRepo.updateAllergyDetails(
+            allergyId = allergy.id,
+            allergen = "Erythromycin Updated",
+            allergyType = "DRUG",
+            severity = "MILD",
+            reactionDescription = "Mild rash"
+        )
         assertTrue(res is AppResult.Success)
         val updated = (res as AppResult.Success).data
         assertEquals(2L, updated.version)
         assertEquals("Erythromycin Updated", updated.allergen)
+        assertEquals("MILD", updated.severity)
+        assertEquals("Mild rash", updated.reactionDescription)
 
         val history = db.patientAllergyDao().historyForergyOnce("clinic-A", allergy.id)
         assertTrue(history.any { it.eventType == "MODIFIED" })
