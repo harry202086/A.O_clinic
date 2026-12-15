@@ -119,7 +119,8 @@ val EnglishStrings = AppStrings(
         treatment_plan_hint = "Treatment Plan", prescription_hint = "Prescription / Home Care", prescription = "Prescription",
         paid_now = "Paid Now", confirm_session = "Confirm Session", clinical_entry = "Clinical Entry",
         forbidden_drugs_label = "FORBIDDEN DRUGS:", quick_session = "Quick Session",
-        recorded_on_closed_visit = "Recorded on %s · visit closed, you can still complete the details"
+        recorded_on_closed_visit = "Recorded on %s · visit closed, you can still complete the details",
+        unpriced = "Unpriced"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

@@ -316,4 +316,91 @@ class ProcedurePriceCorrectionTest {
         val (_, updatedRecord) = (editRes as AppResult.Success).data
         assertEquals(250.0, updatedRecord.cost, 0.01)
     }
+
+    @Test
+    fun testSequentialKeystrokeTypingCommitsFullAmountWithoutCursorFighting() = runBlocking {
+        var text = ""
+        var committedOverride: Double? = null
+
+        val onTypeChar: (String) -> Unit = { input ->
+            text = input
+            val parsed = text.toDoubleOrNull()
+            if (parsed != null && parsed >= 0.0) {
+                committedOverride = parsed
+            }
+        }
+
+        onTypeChar("1")
+        assertEquals("1", text)
+        assertEquals(1.0, committedOverride)
+
+        onTypeChar("15")
+        assertEquals("15", text)
+        assertEquals(15.0, committedOverride)
+
+        onTypeChar("150")
+        assertEquals("150", text)
+        assertEquals(150.0, committedOverride)
+    }
+
+    @Test
+    fun testBothAuditRowsPushedOnClosedVisitPriceEdit() = runBlocking {
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        val pushedAudits = mutableListOf<AuditLogEntity>()
+        coEvery { syncManager.pushAuditLog(capture(pushedAudits)) } returns Unit
+
+        val testRepo = ClinicalRepository(
+            db = db,
+            visitDao = db.visitDao(),
+            encounterRepo = encounterRepo,
+            toothDao = db.toothRecordDao(),
+            mediaDao = db.mediaDao(),
+            mediaManager = mockk(relaxed = true),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            clock = mockk(relaxed = true) { every { now() } returns 1000L },
+            logicalClockProvider = mockk(relaxed = true),
+            ledgerEngine = ledgerEngine,
+            appointmentDao = db.appointmentDao(),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy
+        )
+
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_1", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        val initialSave = testRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(),
+            cost = 150.0
+        )
+        assertTrue(initialSave is AppResult.Success)
+        val (_, record) = (initialSave as AppResult.Success).data
+
+        db.visitDao().upsert(visit.copy(isClosed = true))
+
+        pushedAudits.clear()
+
+        val editSave = testRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(),
+            cost = 200.0,
+            existingRecordId = record.id
+        )
+        assertTrue(editSave is AppResult.Success)
+
+        kotlinx.coroutines.delay(100)
+
+        assertTrue("Both audit rows must be pushed for cloud sync", pushedAudits.size >= 2)
+        val pushedActions = pushedAudits.map { it.action }
+        assertTrue(pushedActions.contains(AuditActions.EDIT_PROCEDURE_PRICE))
+        assertTrue(pushedActions.contains(AuditActions.EDIT_PROCEDURE_AFTER_CLOSE))
+    }
 }

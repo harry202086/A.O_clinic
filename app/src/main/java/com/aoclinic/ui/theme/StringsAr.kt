@@ -119,7 +119,8 @@ val ArabicStrings = AppStrings(
         treatment_plan_hint = "خطة العلاج", prescription_hint = "الروشتة / العناية المنزلية", prescription = "روشتة",
         paid_now = "المدفوع الآن", confirm_session = "تأكيد الجلسة", clinical_entry = "البيانات العيادية",
         forbidden_drugs_label = "أدوية ممنوعة:", quick_session = "جلسة سريعة",
-        recorded_on_closed_visit = "مسجل بتاريخ %s · الزيارة مقفولة، بس تقدر تكمل التفاصيل"
+        recorded_on_closed_visit = "مسجل بتاريخ %s · الزيارة مقفولة، بس تقدر تكمل التفاصيل",
+        unpriced = "غير مسعّر"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

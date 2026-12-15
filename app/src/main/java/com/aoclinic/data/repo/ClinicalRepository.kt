@@ -282,7 +282,7 @@ class ClinicalRepository @Inject constructor(
         return try {
             var resolvedVisit: VisitEntity? = null
             var resolvedToothRecord: ToothRecordEntity? = null
-            var auditLogToPush: AuditLogEntity? = null
+            val auditLogsToPush = mutableListOf<AuditLogEntity>()
 
             Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_NONCANCELLABLE_START")
             withContext(NonCancellable) {
@@ -815,7 +815,8 @@ class ClinicalRepository @Inject constructor(
                         )
                         db.auditLogDao().insert(priceAudit)
                         db.auditLogDao().insert(closeAudit)
-                        auditLogToPush = closeAudit
+                        auditLogsToPush.add(priceAudit)
+                        auditLogsToPush.add(closeAudit)
                     } else if (costChanged) {
                         val priceAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -831,7 +832,7 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(priceAudit)
-                        auditLogToPush = priceAudit
+                        auditLogsToPush.add(priceAudit)
                     } else if (visitObj.isClosed) {
                         val closeAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -847,7 +848,7 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(closeAudit)
-                        auditLogToPush = closeAudit
+                        auditLogsToPush.add(closeAudit)
                     } else {
                         val standardAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -863,7 +864,7 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(standardAudit)
-                        auditLogToPush = standardAudit
+                        auditLogsToPush.add(standardAudit)
                     }
                 }
                     val txDuration = SystemClock.elapsedRealtime() - txStartTime
@@ -885,7 +886,7 @@ class ClinicalRepository @Inject constructor(
             // Audit log push is dispatched non-blockingly so network availability never blocks local save completion.
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    auditLogToPush?.let { syncManager.pushAuditLog(it) }
+                    auditLogsToPush.forEach { syncManager.pushAuditLog(it) }
                 } catch (e: Exception) {
                     Log.w("AO_FORENSIC_B1_SAVE", "Background audit log sync push deferred: ${e.message}")
                 }

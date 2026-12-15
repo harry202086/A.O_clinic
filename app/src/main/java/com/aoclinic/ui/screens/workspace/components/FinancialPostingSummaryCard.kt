@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.util.Locale
 
@@ -26,6 +27,7 @@ fun FinancialPostingSummaryCard(
     onOverrideCost: (Double?) -> Unit,
     totalLabFee: Double
 ) {
+    val strings = LocalStrings.current
     val clinicalMaterialName = when (procedureDetails) {
         is ProcedureDetails.FillingDetails -> procedureDetails.material.label
         is ProcedureDetails.ProsthodonticDetails -> procedureDetails.material.label
@@ -36,7 +38,7 @@ fun FinancialPostingSummaryCard(
         else -> "N/A"
     }
 
-    var textValue by remember(manualCostOverride, resolvedCost) {
+    var textValue by remember {
         mutableStateOf(
             when {
                 manualCostOverride != null -> manualCostOverride.toString()
@@ -110,16 +112,19 @@ fun FinancialPostingSummaryCard(
                 onValueChange = { newVal ->
                     textValue = newVal
                     val parsed = newVal.toDoubleOrNull()
-                    onOverrideCost(parsed)
+                    if (parsed != null && parsed >= 0.0) {
+                        onOverrideCost(parsed)
+                    }
                 },
                 label = { Text("Procedure Price (EGP)") },
                 placeholder = { Text(if (catalogPrice > 0.0) catalogPrice.toString() else "0.00") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
                 supportingText = {
+                    val parsed = textValue.toDoubleOrNull()
                     when {
-                        resolvedCost <= 0.0 -> {
-                            Text("غير مسعّر", color = LocalAppColors.current.textMuted, fontWeight = FontWeight.SemiBold)
+                        textValue.isEmpty() || parsed == null || parsed <= 0.0 -> {
+                            Text(strings.unpriced, color = LocalAppColors.current.textMuted, fontWeight = FontWeight.SemiBold)
                         }
                         manualCostOverride != null && Math.abs(manualCostOverride - catalogPrice) > 0.01 -> {
                             Text(
@@ -134,7 +139,7 @@ fun FinancialPostingSummaryCard(
                     }
                 },
                 trailingIcon = {
-                    if (manualCostOverride != null) {
+                    if (manualCostOverride != null || textValue.isNotEmpty()) {
                         TextButton(onClick = {
                             textValue = if (catalogPrice > 0.0) catalogPrice.toString() else ""
                             onOverrideCost(null)
@@ -156,8 +161,9 @@ fun FinancialPostingSummaryCard(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+                val parsed = textValue.toDoubleOrNull()
                 Text(
-                    text = if (resolvedCost > 0.0) "$${String.format(Locale.US, "%.2f", resolvedCost)}" else "غير مسعّر",
+                    text = if (parsed != null && parsed > 0.0) "$${String.format(Locale.US, "%.2f", parsed)}" else strings.unpriced,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = LocalAppColors.current.primary

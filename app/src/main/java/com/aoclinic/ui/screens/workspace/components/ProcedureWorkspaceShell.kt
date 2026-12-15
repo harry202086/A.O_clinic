@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -169,9 +170,13 @@ fun ProcedureWorkspaceShell(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
+                                .padding(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 Text(
                                     text = "Treatment Progress",
                                     style = MaterialTheme.typography.titleMedium,
@@ -182,6 +187,58 @@ fun ProcedureWorkspaceShell(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LocalAppColors.current.textMuted
                                 )
+
+                                HorizontalDivider()
+
+                                val sessions = uiState.procedureDetails.sessions
+                                if (sessions.isEmpty()) {
+                                    Text(
+                                        text = "No treatment sessions recorded yet.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = LocalAppColors.current.textMuted,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                } else {
+                                    sessions.forEachIndexed { index, session ->
+                                        val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(session.date))
+                                        val docDisplayName = session.doctorName.takeIf { it.isNotBlank() && !it.startsWith("doc-") && !it.startsWith("usr-") } ?: "Doctor"
+                                        
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Session ${index + 1} · $dateStr",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = docDisplayName,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = LocalAppColors.current.primary
+                                                )
+                                            }
+                                            if (session.notes.isNotBlank()) {
+                                                Text(
+                                                    text = session.notes,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                            }
+                                        }
+
+                                        if (index < sessions.size - 1) {
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
