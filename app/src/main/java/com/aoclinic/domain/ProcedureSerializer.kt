@@ -92,7 +92,29 @@ object ProcedureSerializer {
                 ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX -> json.decodeFromString<ProcedureDetails.BiopsyDetails>(detailsJson)
                 ProcedureType.DRUG_PRESCRIPTION -> json.decodeFromString<ProcedureDetails.PrescriptionDetails>(detailsJson)
                 ProcedureType.HOSPITAL_REFERRAL -> json.decodeFromString<ProcedureDetails.ReferralDetails>(detailsJson)
-                ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> json.decodeFromString<ProcedureDetails.PedoDetails>(detailsJson)
+                ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> {
+                    try {
+                        val parsed = json.decodeFromString<ProcedureDetails.PedoDetails>(detailsJson)
+                        val isDefault = parsed.notes.isBlank() && parsed.material.isBlank() && parsed.linkedTeeth.isEmpty() && parsed.xRayImages.isEmpty() && parsed.sessions.isEmpty()
+                        if (isDefault && !detailsJson.isBlank()) {
+                            try {
+                                val old = json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
+                                ProcedureDetails.PedoDetails(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions)
+                            } catch (_: Exception) {
+                                parsed
+                            }
+                        } else {
+                            parsed
+                        }
+                    } catch (e: Exception) {
+                        try {
+                            val old = json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
+                            ProcedureDetails.PedoDetails(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions)
+                        } catch (_: Exception) {
+                            throw e
+                        }
+                    }
+                }
                 ProcedureType.MISSING, ProcedureType.EXISTING_PROSTHO -> json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
                 ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.NIGHT_GUARD -> json.decodeFromString<ProcedureDetails.TmdDetails>(detailsJson)
                 ProcedureType.SPACE_MAINTAINER -> json.decodeFromString<ProcedureDetails.ApplianceDetails>(detailsJson)

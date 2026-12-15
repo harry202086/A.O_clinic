@@ -95,7 +95,7 @@ fun ToothInspectorSheet(
     records: List<ToothRecordEntity>,
     canonicalFindings: List<CanonicalClinicalFindingEntity> = emptyList(),
     canonicalToothStates: List<CanonicalToothStateEntity> = emptyList(),
-    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String) -> Unit = { _, _, _ -> },
+    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String, recordId: String?) -> Unit = { _, _, _, _ -> },
     onAddProcedure: (toothNumber: Int, procedureType: String?) -> Unit = { _, _ -> },
     onChartCaries: (toothNumber: Int, surfaces: List<String>, notes: String) -> Unit = { _, _, _ -> },
     onChartMissing: (toothNumber: Int) -> Unit = { _ -> },
@@ -331,7 +331,7 @@ fun ToothInspectorSheet(
                                         }
                                         else -> {
                                             onDismiss()
-                                            onOpenProcedure(rep.visitId, rep.anchorTooth, rep.procedureType.name)
+                                            onOpenProcedure(rep.visitId, rep.anchorTooth, rep.procedureType.name, rep.recordId)
                                         }
                                     }
                                 }
@@ -403,7 +403,7 @@ fun ToothInspectorSheet(
                     Button(
                         onClick = {
                             onDismiss()
-                            onOpenProcedure(primaryRep.visitId, primaryRep.anchorTooth, primaryRep.procedureType.name)
+                            onOpenProcedure(primaryRep.visitId, primaryRep.anchorTooth, primaryRep.procedureType.name, primaryRep.recordId)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),

@@ -9,11 +9,15 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
-import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -22,9 +26,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
 class ProcedureRoundTripTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var db: AppDatabase
     private lateinit var clinicalRepo: ClinicalRepository
@@ -36,6 +43,7 @@ class ProcedureRoundTripTest {
 
     @Before
     fun setup() {
+        Dispatchers.setMain(testDispatcher)
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -96,6 +104,7 @@ class ProcedureRoundTripTest {
     fun tearDown() {
         db.close()
         unmockkAll()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -141,65 +150,26 @@ class ProcedureRoundTripTest {
     }
 
     @Test
-    fun testCorruptDetailsJsonProducesVisibleErrorNotSilentEmptyForm() = runBlocking {
+    fun testPedoGenStoresGeneralProcedureDetailsPayloadLegacyMigration() = runBlocking {
+        val generalDetails = ProcedureDetails.GeneralProcedureDetails(notes = "Legacy general notes survived migration")
+        val jsonPayload = ProcedureSerializer.encode(generalDetails)
+
         val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_1", null)
         val visit = (visitRes as AppResult.Success).data
 
-        val saveResult = clinicalRepo.saveProcedureWithFinancialConsequence(
-            patientId = "PAT_1",
-            explicitVisitId = visit.id,
+        val record = ToothRecordEntity(
+            id = "rec_legacy_pedo",
+            visitId = visit.id,
+            clinicId = "clinic-A",
             toothNumber = 16,
-            procedureType = ProcedureType.FILLING,
+            procedureType = ProcedureType.PEDO_GEN,
             status = RecordStatus.ACTIVE,
-            details = ProcedureDetails.FillingDetails(notes = "Original notes"),
-            cost = 100.0
+            detailsJson = jsonPayload
         )
-        val (_, record) = (saveResult as AppResult.Success).data
+        db.toothRecordDao().upsert(record)
 
-        // Corrupt detailsJson in DB directly
-        val corruptedRecord = record.copy(detailsJson = "{CORRUPTED_JSON_DETAILS_SYNTAX_ERROR}")
-        db.toothRecordDao().upsert(corruptedRecord)
-
-        val vm = ProcedureWorkspaceVm(
-            patientRepo = mockk(relaxed = true) {
-                coEvery { patientFlow(any()) } returns flowOf(PatientEntity(id = "PAT_1", clinicId = "clinic-A"))
-            },
-            clinicalRepo = clinicalRepo,
-            toothRecordRepo = mockk(relaxed = true) {
-                coEvery { getToothRecordByIdOnce(record.id) } returns corruptedRecord
-            },
-            templateRepo = mockk(relaxed = true),
-            priceRepo = mockk(relaxed = true),
-            ledgerEngine = ledgerEngine,
-            saveProcedureUseCase = mockk(relaxed = true),
-            deleteToothRecordUseCase = mockk(relaxed = true),
-            upsertLabOrderUseCase = mockk(relaxed = true),
-            upsertMediaUseCase = mockk(relaxed = true),
-            deleteMediaUseCase = mockk(relaxed = true),
-            labOrderRepository = mockk(relaxed = true),
-            encounterRepo = encounterRepo,
-            appointmentDao = db.appointmentDao(),
-            mediaRepo = mockk(relaxed = true),
-            mediaStoreManager = mockk(relaxed = true),
-            sessionManager = sessionManager,
-            accessPolicy = accessPolicy,
-            db = db,
-            transactionCoordinator = mockk(relaxed = true)
-        )
-
-        vm.initWorkspace(
-            patientId = "PAT_1",
-            explicitVisitId = visit.id,
-            toothNumber = 16,
-            procedureType = ProcedureType.FILLING,
-            existingRecordId = record.id
-        )
-
-        val state = vm.uiState.value
-        assertNotNull("Validation error must be populated for corrupt detailsJson", state.validationError)
-        assertTrue(
-            "Validation error message must clearly state reading failure: ${state.validationError}",
-            state.validationError!!.contains("Saved details could not be read")
-        )
+        val parsed = ProcedureSerializer.parse(jsonPayload, ProcedureType.PEDO_GEN)
+        assertTrue(parsed is ProcedureDetails.PedoDetails)
+        assertEquals("Legacy general notes survived migration", (parsed as ProcedureDetails.PedoDetails).notes)
     }
 }

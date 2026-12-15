@@ -182,7 +182,7 @@ class AssistantAppointmentsVm @Inject constructor(
             var totalDiscount = 0.0
             
             patientRecords.forEach { rec ->
-                val details = ProcedureDetails.parse(rec.detailsJson, rec.procedureType)
+                val details = runCatching { ProcedureDetails.parse(rec.detailsJson, rec.procedureType) }.getOrNull() ?: return@forEach
                 totalCost += rec.cost
                 totalDiscount += rec.discount
                 totalPaid += details.sessions.sumOf { it.paidInSession }

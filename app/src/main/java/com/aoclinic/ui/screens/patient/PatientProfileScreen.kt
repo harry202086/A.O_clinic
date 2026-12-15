@@ -889,7 +889,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
 @Composable
 fun PatientHistoryTab(
     timeline: List<TimelineEntry>,
-    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String) -> Unit = { _, _, _ -> },
+    onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String, recordId: String?) -> Unit = { _, _, _, _ -> },
     onOpenWalletStatement: (String) -> Unit = {},
     onOpenLabOrders: (String) -> Unit = {},
     onOpenAppointment: () -> Unit = {}

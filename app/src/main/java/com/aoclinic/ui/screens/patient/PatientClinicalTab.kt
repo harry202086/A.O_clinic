@@ -113,7 +113,7 @@ fun ClinicalTab(
                 withContext(Dispatchers.Main) {
                     Log.d("AO_FORENSIC_B1_VISIT", "proceedWithProcedure onOpenProcedure WITH CANONICAL RESOLVED VISIT: ${visit.id}")
                     complaintText = ""
-                    onOpenProcedure(visit.id, tooth, type.name)
+                    onOpenProcedure(visit.id, tooth, type.name, null)
                 }
             } else {
                 Log.e("AO_FORENSIC_B1_VISIT", "proceedWithProcedure CANONICAL RESOLVER FAILED")
@@ -261,7 +261,7 @@ fun ClinicalTab(
                         Surface(
                             onClick = {
                                 if (isDoctor) {
-                                    onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name)
+                                    onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name, record.id)
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -673,7 +673,7 @@ fun ActiveEncounterCard(
     allRecords: List<ToothRecordEntity>,
     visitsWithFinance: List<VisitWithCalculatedFinance>,
     onEditComplaint: (String) -> Unit,
-    onOpenProcedure: (String, Int, String) -> Unit,
+    onOpenProcedure: (String, Int, String, String?) -> Unit,
     onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
     onFinalizeEncounter: (String) -> Unit
 ) {
@@ -874,7 +874,7 @@ fun ActiveEncounterCard(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             rows.forEach { (record, isCarried) ->
                                 Surface(
-                                    onClick = { if (isDoctor) { onOpenProcedure(visit.id, record.toothNumber, record.procedureType.name) } },
+                                    onClick = { if (isDoctor) { onOpenProcedure(visit.id, record.toothNumber, record.procedureType.name, record.id) } },
                                     shape = RoundedCornerShape(10.dp),
                                     color = LocalAppColors.current.surfaceAlt,
                                     border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
