@@ -14,6 +14,7 @@ import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 import com.aoclinic.domain.workspace.ProcedureModuleRegistry
 import com.aoclinic.system.*
+import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.usecase.clinical.DeleteMediaUseCase
 import com.aoclinic.usecase.clinical.DeleteToothRecordUseCase
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
@@ -61,7 +62,8 @@ class ProcedureWorkspaceVm @Inject constructor(
     private val accessPolicy: AccessPolicy,
     private val db: AppDatabase,
     private val clinicalContextRegistry: ClinicalContextRegistry = ClinicalContextRegistry(),
-    private val transactionCoordinator: TransactionCoordinator
+    private val transactionCoordinator: TransactionCoordinator,
+    private val diagnosisRepo: DiagnosisRepository
 ) : ViewModel() {
 
     private var labOrderCreateInFlight = false
@@ -385,6 +387,23 @@ class ProcedureWorkspaceVm @Inject constructor(
                     else -> null
                 }
 
+                // Load Findings, Tooth States, Diagnosis Catalog and Current Tooth Diagnosis
+                val allFindings = runCatching {
+                    clinicalRepo.getFindingsForPatientFlow(patientId).firstOrNull() ?: emptyList()
+                }.getOrDefault(emptyList())
+                val toothFindings = allFindings.filter { findingBelongsToTooth(it.siteJson, resolvedToothNumber) }
+
+                val allToothStates = runCatching {
+                    clinicalRepo.getToothStatesForPatientFlow(patientId).firstOrNull() ?: emptyList()
+                }.getOrDefault(emptyList())
+                val toothStates = allToothStates.filter { it.toothNumber == resolvedToothNumber }
+
+                val currentDiagnoses = runCatching {
+                    db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
+                        .filter { it.toothNumber == resolvedToothNumber && !it.isDeleted }
+                        .map { it.diagnosisName }
+                }.getOrDefault(emptyList())
+
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_STATE_EMIT")
                 _uiState.update { 
                     it.copy(
@@ -402,6 +421,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                         encounterConflict = null,
                         isFromHistoricalLookup = isFromHistoricalLookup,
                         historicalVisitDate = historicalVisitDate,
+                        findings = toothFindings,
+                        toothStates = toothStates,
+                        diagnosisNames = currentDiagnoses,
                         isLoading = false
                     )
                 }
@@ -412,6 +434,8 @@ class ProcedureWorkspaceVm @Inject constructor(
             }
         }
     }
+
+
 
     fun selectArrivedAppointment(appointmentId: String) {
         val state = _uiState.value

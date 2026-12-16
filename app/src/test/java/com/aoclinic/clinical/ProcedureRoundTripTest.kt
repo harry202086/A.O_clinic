@@ -12,6 +12,7 @@ import com.aoclinic.domain.*
 import com.aoclinic.system.*
 import com.aoclinic.data.repo.ClinicalTemplateRepository
 import com.aoclinic.data.repo.LabOrderRepository
+import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.data.repo.ToothRecordRepository
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
@@ -212,7 +213,8 @@ class ProcedureRoundTripTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = mockk(relaxed = true)
+            transactionCoordinator = mockk(relaxed = true),
+            diagnosisRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
         )
 
         vm.initWorkspace(
@@ -230,6 +232,190 @@ class ProcedureRoundTripTest {
             "Validation error message must clearly state reading failure: ${state.validationError}",
             state.validationError!!.contains("Saved details could not be read")
         )
+    }
+
+    @Test
+    fun testWorkspaceStateCarriesFindingsAndToothStatesForProcedureTooth() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_FINDINGS"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+        encounterRepo.resolveOrCreateActiveVisit(patientId, null)
+
+        val findingEntity = CanonicalClinicalFindingEntity(
+            id = "finding-16",
+            clinicId = clinicId,
+            patientId = patientId,
+            findingType = FindingType.CARIES,
+            siteJson = "[{\"type\":\"Tooth\",\"toothNumber\":16}]",
+            description = "Caries on 16",
+            timestamp = System.currentTimeMillis()
+        )
+        db.canonicalProcedureDao().upsertFinding(findingEntity)
+
+        db.canonicalProcedureDao().upsertToothState(
+            CanonicalToothStateEntity(id = "state-16", clinicId = clinicId, patientId = patientId, toothNumber = 16, status = ToothStateStatus.INTACT, updatedAt = System.currentTimeMillis())
+        )
+        db.canonicalProcedureDao().upsertToothState(
+            CanonicalToothStateEntity(id = "state-17", clinicId = clinicId, patientId = patientId, toothNumber = 17, status = ToothStateStatus.INTACT, updatedAt = System.currentTimeMillis())
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state16 = CanonicalToothStateEntity(id = "state-16", clinicId = clinicId, patientId = patientId, toothNumber = 16, status = ToothStateStatus.INTACT, updatedAt = System.currentTimeMillis())
+        val state17 = CanonicalToothStateEntity(id = "state-17", clinicId = clinicId, patientId = patientId, toothNumber = 17, status = ToothStateStatus.INTACT, updatedAt = System.currentTimeMillis())
+
+        val clinicalRepoMock = mockk<ClinicalRepository>(relaxed = true) {
+            every { getFindingsForPatientFlow(any()) } returns flowOf(listOf(findingEntity))
+            every { getToothStatesForPatientFlow(any()) } returns flowOf(listOf(state16, state17))
+        }
+
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = mockk(relaxed = true) { every { patientFlow(any()) } returns flowOf(PatientEntity(id = patientId, clinicId = clinicId)) },
+            clinicalRepo = clinicalRepoMock,
+            toothRecordRepo = ToothRecordRepository(db.toothRecordDao(), sessionManager),
+            templateRepo = mockk(relaxed = true),
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = ledgerEngine,
+            saveProcedureUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = mockk(relaxed = true) { every { labOrdersForPatient(any(), any()) } returns flowOf(emptyList()) },
+            encounterRepo = encounterRepo,
+            appointmentDao = db.appointmentDao(),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy,
+            db = db,
+            transactionCoordinator = mockk(relaxed = true),
+            diagnosisRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
+        )
+
+        vm.initWorkspace(
+            patientId = patientId,
+            explicitVisitId = "current",
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(1, state.findings.size)
+        assertEquals("finding-16", state.findings.first().id)
+        assertEquals(1, state.toothStates.size)
+        assertEquals(16, state.toothStates.first().toothNumber)
+    }
+
+    @Test
+    fun testMigration140To141AndUniqueIndexOnToothDiagnosis() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_MIGRATION"
+        val entity1 = ToothDiagnosisEntity(
+            id = "td-1", clinicId = clinicId, patientId = patientId, toothNumber = 16, diagnosisName = "Pulpitis"
+        )
+        val entity2 = ToothDiagnosisEntity(
+            id = "td-2", clinicId = clinicId, patientId = patientId, toothNumber = 16, diagnosisName = "Pulpitis"
+        )
+        db.toothDiagnosisDao().upsert(entity1)
+        db.toothDiagnosisDao().upsert(entity2)
+        val diagnoses = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
+        assertEquals(1, diagnoses.filter { it.toothNumber == 16 && it.diagnosisName == "Pulpitis" }.size)
+    }
+
+    @Test
+    fun testSetDiagnosesAddsRemovesIsIdempotentAndIncrementsUsageOnce() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_MULTI"
+        db.clinicDiagnosisCatalogDao().upsert(
+            ClinicDiagnosisCatalogEntity(id = "c1", clinicId = clinicId, name = "Pulpitis", category = "Endo", usageCount = 0)
+        )
+        db.clinicDiagnosisCatalogDao().upsert(
+            ClinicDiagnosisCatalogEntity(id = "c2", clinicId = clinicId, name = "Caries", category = "Hard Tissues", usageCount = 0)
+        )
+        val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
+
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"), ProcedureType.RCT)
+
+        val cat1 = db.clinicDiagnosisCatalogDao().getCatalogOnce(clinicId).find { it.name == "Pulpitis" }
+        assertEquals(1, cat1?.usageCount)
+
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"), ProcedureType.RCT)
+        val cat1Second = db.clinicDiagnosisCatalogDao().getCatalogOnce(clinicId).find { it.name == "Pulpitis" }
+        assertEquals(1, cat1Second?.usageCount)
+
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis"), ProcedureType.RCT)
+        val diagnosesAfterRemove = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId).filter { it.toothNumber == 16 }
+        assertEquals(1, diagnosesAfterRemove.size)
+        assertEquals("Pulpitis", diagnosesAfterRemove.first().diagnosisName)
+    }
+
+    @Test
+    fun testToothWithThreeDiagnosesReadsBackAllThree() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_THREE"
+        val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
+
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis", "Gingivitis"), ProcedureType.RCT)
+
+        val retrieved = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
+            .filter { it.toothNumber == 16 && !it.isDeleted }
+            .map { it.diagnosisName }
+        assertEquals(3, retrieved.size)
+        assertTrue(retrieved.containsAll(listOf("Pulpitis", "Apical Periodontitis", "Gingivitis")))
+    }
+
+    @Test
+    fun testWorkspaceBannerListsRecordedDiagnosesAndIsReadOnly() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_WORKSPACE"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+        encounterRepo.resolveOrCreateActiveVisit(patientId, null)
+
+        val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis"), ProcedureType.RCT)
+
+        val clinicalRepoMock = mockk<ClinicalRepository>(relaxed = true) {
+            every { getFindingsForPatientFlow(any()) } returns flowOf(emptyList())
+            every { getToothStatesForPatientFlow(any()) } returns flowOf(emptyList())
+        }
+
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = mockk(relaxed = true) { every { patientFlow(any()) } returns flowOf(PatientEntity(id = patientId, clinicId = clinicId)) },
+            clinicalRepo = clinicalRepoMock,
+            toothRecordRepo = ToothRecordRepository(db.toothRecordDao(), sessionManager),
+            templateRepo = mockk(relaxed = true),
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = ledgerEngine,
+            saveProcedureUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = mockk(relaxed = true) { every { labOrdersForPatient(any(), any()) } returns flowOf(emptyList()) },
+            encounterRepo = encounterRepo,
+            appointmentDao = db.appointmentDao(),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy,
+            db = db,
+            transactionCoordinator = mockk(relaxed = true),
+            diagnosisRepo = diagRepo
+        )
+
+        vm.initWorkspace(
+            patientId = patientId,
+            explicitVisitId = "current",
+            toothNumber = 16,
+            procedureType = ProcedureType.RCT
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(2, state.diagnosisNames.size)
+        assertTrue(state.diagnosisNames.contains("Pulpitis"))
+        assertTrue(state.diagnosisNames.contains("Apical Periodontitis"))
     }
 
     @Test

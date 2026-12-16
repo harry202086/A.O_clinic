@@ -49,6 +49,7 @@ class ProcedureWorkspaceContractTest {
     private val db = mockk<AppDatabase>(relaxed = true)
     private val ledgerDao = mockk<LedgerDao>(relaxed = true)
     private val transactionCoordinator = mockk<TransactionCoordinator>(relaxed = true)
+    private val diagnosisRepo = mockk<DiagnosisRepository>(relaxed = true)
 
     private val activeSession = ClinicSession(
         uid = "doc-1",
@@ -168,7 +169,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -224,7 +226,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -283,7 +286,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -327,7 +331,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -388,7 +393,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -452,7 +458,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -508,7 +515,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -570,7 +578,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -626,7 +635,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -696,7 +706,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(
@@ -791,7 +802,8 @@ class ProcedureWorkspaceContractTest {
             sessionManager = sessionManager,
             accessPolicy = accessPolicy,
             db = db,
-            transactionCoordinator = transactionCoordinator
+            transactionCoordinator = transactionCoordinator,
+            diagnosisRepo = diagnosisRepo
         )
 
         vm.initWorkspace(

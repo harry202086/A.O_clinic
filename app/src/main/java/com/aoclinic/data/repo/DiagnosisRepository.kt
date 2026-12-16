@@ -29,6 +29,12 @@ class DiagnosisRepository @Inject constructor(
         return runCatching { ProcedureType.valueOf(typeStr) }.getOrNull()
     }
 
+    suspend fun getBestSuggestedProcedure(clinicId: String, diagnosisNames: Set<String>): ProcedureType? {
+        if (diagnosisNames.isEmpty()) return null
+        val bestLink = linkDao.getBestLinkForDiagnoses(clinicId, diagnosisNames.toList()) ?: return null
+        return runCatching { ProcedureType.valueOf(bestLink.procedureType) }.getOrNull()
+    }
+
     suspend fun saveDiagnosis(
         clinicId: String,
         patientId: String,
@@ -36,21 +42,46 @@ class DiagnosisRepository @Inject constructor(
         diagnosisName: String,
         procedure: ProcedureType
     ) {
-        if (diagnosisName.isBlank()) {
-            toothDiagnosisDao.deleteToothDiagnoses(clinicId, patientId, toothNumber)
-            return
-        }
-        toothDiagnosisDao.deleteToothDiagnoses(clinicId, patientId, toothNumber)
-        val entity = ToothDiagnosisEntity(
-            id = UUID.randomUUID().toString(),
+        setDiagnoses(
             clinicId = clinicId,
             patientId = patientId,
             toothNumber = toothNumber,
-            diagnosisName = diagnosisName
+            names = if (diagnosisName.isBlank()) emptyList() else listOf(diagnosisName),
+            procedure = procedure
         )
-        toothDiagnosisDao.upsert(entity)
-        catalogDao.incrementUsage(clinicId, diagnosisName)
-        linkDao.recordLink(clinicId, diagnosisName, procedure.name)
+    }
+
+    suspend fun setDiagnoses(
+        clinicId: String,
+        patientId: String,
+        toothNumber: Int,
+        names: List<String>,
+        procedure: ProcedureType
+    ) {
+        val existing = toothDiagnosisDao.getPatientDiagnosesOnce(clinicId, patientId)
+            .filter { it.toothNumber == toothNumber && !it.isDeleted }
+        val existingNames = existing.map { it.diagnosisName }.toSet()
+        val targetNames = names.filter { it.isNotBlank() }.toSet()
+
+        val toAdd = targetNames - existingNames
+        val toRemove = existingNames - targetNames
+
+        for (name in toRemove) {
+            toothDiagnosisDao.deleteByToothAndName(clinicId, patientId, toothNumber, name)
+        }
+
+        for (name in toAdd) {
+            val entity = ToothDiagnosisEntity(
+                id = UUID.randomUUID().toString(),
+                clinicId = clinicId,
+                patientId = patientId,
+                toothNumber = toothNumber,
+                diagnosisName = name
+            )
+            toothDiagnosisDao.upsert(entity)
+            catalogDao.incrementUsage(clinicId, name)
+            linkDao.recordLink(clinicId, name, procedure.name)
+        }
     }
 
     suspend fun addToCatalog(clinicId: String, name: String) {

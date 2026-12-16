@@ -23,7 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.data.db.CanonicalClinicalFindingEntity
+import com.aoclinic.data.db.CanonicalToothStateEntity
+import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.ui.components.clinical.ToothDiagnosisSection
+import com.aoclinic.ui.components.clinical.ToothFindingsSection
+import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.domain.*
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -183,11 +189,30 @@ fun ChartScreen(
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()
                     ) {
+                        val tNum = selectedTooth ?: 0
+                        val allFindings = vm.observeFindings(patientId).collectAsState(emptyList()).value
+                        val toothFindings = remember(allFindings, tNum) { allFindings.filter { findingBelongsToTooth(it.siteJson, tNum) } }
+                        val allStates = vm.observeToothStates(patientId).collectAsState(emptyList()).value
+                        val catalog = vm.catalog.collectAsState().value
+                        val toothDiagnoses = vm.observeToothDiagnoses(patientId, tNum).collectAsState(emptyList()).value
+                        val selectedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName }.toSet() }
+
                         SelectedToothPanel(
-                            toothNumber = selectedTooth ?: 0,
+                            toothNumber = tNum,
                             record = selectedRecord,
                             historicalRecords = allRecords.filter { it.toothNumber == selectedTooth && !it.isDeleted && it.id != selectedRecord?.id },
                             groupTeeth = groupSiblings,
+                            findings = toothFindings,
+                            toothStates = allStates,
+                            catalog = catalog,
+                            selectedDiagnoses = selectedDiagNames,
+                            onToggleDiagnosis = { name ->
+                                val next = if (selectedDiagNames.contains(name)) selectedDiagNames - name else selectedDiagNames + name
+                                vm.setToothDiagnoses(patientId, tNum, next.toList())
+                            },
+                            onAddDiagnosisToCatalog = { name ->
+                                vm.addDiagnosisToCatalog(name)
+                            },
                             onOpenProcedure = { type -> 
                                 selectedRecord?.let { onEditProcedure(it.visitId, it.toothNumber, type) }
                             },
@@ -196,7 +221,6 @@ fun ChartScreen(
                                     showProcedurePicker = true
                                 } else {
                                     val typeEnum = try { ProcedureType.valueOf(typeStr) } catch (_: Exception) { ProcedureType.FILLING }
-                                    val tNum = selectedTooth ?: 0
                                     val contextId = vm.registerContext(typeEnum, listOf(tNum))
                                     onAddProcedure(tNum, typeStr, contextId)
                                 }
@@ -503,6 +527,12 @@ fun SelectedToothPanel(
     record: ToothRecordEntity?,
     historicalRecords: List<ToothRecordEntity> = emptyList(),
     groupTeeth: List<Int> = emptyList(),
+    findings: List<CanonicalClinicalFindingEntity> = emptyList(),
+    toothStates: List<CanonicalToothStateEntity> = emptyList(),
+    catalog: List<ClinicDiagnosisCatalogEntity> = emptyList(),
+    selectedDiagnoses: Set<String> = emptySet(),
+    onToggleDiagnosis: (String) -> Unit = {},
+    onAddDiagnosisToCatalog: (String) -> Unit = {},
     onOpenProcedure: (String) -> Unit,
     onAddProcedure: (String?) -> Unit
 ) {
@@ -520,6 +550,19 @@ fun SelectedToothPanel(
         Text(
             text = "${if (L.app_name == "AO Clinic") "TOOTH" else "سن"} $toothNumber",
             style = MonoStyle.copy(fontSize = 10.sp, color = textMuted)
+        )
+
+        ToothFindingsSection(
+            findings = findings,
+            toothStates = toothStates,
+            toothNumber = toothNumber
+        )
+
+        ToothDiagnosisSection(
+            catalog = catalog,
+            selectedNames = selectedDiagnoses,
+            onToggle = onToggleDiagnosis,
+            onAddOther = onAddDiagnosisToCatalog
         )
 
         if (record != null) {

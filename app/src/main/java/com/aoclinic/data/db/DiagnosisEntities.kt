@@ -20,7 +20,12 @@ data class ClinicDiagnosisCatalogEntity(
 
 @Entity(
     tableName = "tooth_diagnoses",
-    indices = [Index("clinicId"), Index("patientId"), Index("toothNumber")]
+    indices = [
+        Index("clinicId"),
+        Index("patientId"),
+        Index("toothNumber"),
+        Index(value = ["clinicId", "patientId", "toothNumber", "diagnosisName"], unique = true)
+    ]
 )
 data class ToothDiagnosisEntity(
     @PrimaryKey val id: String,
@@ -82,6 +87,12 @@ interface ToothDiagnosisDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ToothDiagnosisEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(entity: ToothDiagnosisEntity): Long
+
+    @Query("DELETE FROM tooth_diagnoses WHERE clinicId = :clinicId AND patientId = :patientId AND toothNumber = :toothNumber AND diagnosisName = :diagnosisName")
+    suspend fun deleteByToothAndName(clinicId: String, patientId: String, toothNumber: Int, diagnosisName: String)
+
     @Query("UPDATE tooth_diagnoses SET isDeleted = 1 WHERE id = :id")
     suspend fun deleteById(id: String)
 }
@@ -90,6 +101,9 @@ interface ToothDiagnosisDao {
 interface DiagnosisProcedureLinkDao {
     @Query("SELECT procedureType FROM diagnosis_procedure_links WHERE clinicId = :clinicId AND diagnosisName = :diagnosisName ORDER BY linkCount DESC LIMIT 1")
     suspend fun getSuggestedProcedureForDiagnosis(clinicId: String, diagnosisName: String): String?
+
+    @Query("SELECT * FROM diagnosis_procedure_links WHERE clinicId = :clinicId AND diagnosisName IN (:diagnosisNames) ORDER BY linkCount DESC, updatedAt DESC LIMIT 1")
+    suspend fun getBestLinkForDiagnoses(clinicId: String, diagnosisNames: List<String>): DiagnosisProcedureLinkEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: DiagnosisProcedureLinkEntity)

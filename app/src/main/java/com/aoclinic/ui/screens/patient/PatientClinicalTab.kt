@@ -449,9 +449,9 @@ fun ClinicalTab(
     // ── SHEET 3: PROCEDURE PICKER ──
     if (procedureSheetTooth != null) {
         val toothNum = procedureSheetTooth!!
-        var savedDiagnosisName by remember { mutableStateOf<String?>(null) }
+        var savedDiagnosisNames by remember { mutableStateOf<List<String>>(emptyList()) }
         LaunchedEffect(procedureSheetTooth) {
-            savedDiagnosisName = procedureSheetTooth?.let { vm.toothDiagnosisName(it) }
+            savedDiagnosisNames = procedureSheetTooth?.let { vm.toothDiagnosisNames(it) } ?: emptyList()
         }
         val findings = remember(uiState.canonicalFindings, toothNum) {
             uiState.canonicalFindings.filter { findingBelongsToTooth(it.siteJson, toothNum) }
@@ -467,9 +467,9 @@ fun ClinicalTab(
             toothRecords = recordsForTooth,
             catalog = catalogItems,
             onDismiss = { procedureSheetTooth = null },
-            initialDiagnosisName = savedDiagnosisName,
-            onDiagnosisSelected = { name ->
-                procedureSheetTooth?.let { tooth -> vm.saveToothDiagnosis(tooth, name ?: "") }
+            initialDiagnosisNames = savedDiagnosisNames,
+            onSaveDiagnoses = { tNum, names, proc ->
+                vm.setToothDiagnoses(tNum, names, proc)
             },
             onPickProcedure = { type, complaint ->
                 procedureSheetTooth = null
@@ -482,14 +482,11 @@ fun ClinicalTab(
                 procedureSheetTooth = null
                 onOpenProcedure(record.visitId, record.toothNumber, record.procedureType.name, record.id)
             },
-            onSaveDiagnosis = { tNum, diagName, proc ->
-                vm.saveToothDiagnosis(tNum, diagName, proc)
-            },
             onAddDiagnosisToCatalog = { name ->
                 vm.addDiagnosisToCatalog(name)
             },
-            suggestedProcedureProvider = { diagName ->
-                vm.suggestedProcedure(diagName)
+            suggestedProcedureProvider = { names ->
+                vm.getBestSuggestedProcedure(names)
             },
             loadPriceFor = { type ->
                 vm.loadPriceFor(type, PriceVariantResolver.forTooth(type, procedureSheetTooth))

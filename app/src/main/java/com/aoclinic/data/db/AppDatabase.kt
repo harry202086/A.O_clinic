@@ -66,7 +66,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ToothDiagnosisEntity::class,
         DiagnosisProcedureLinkEntity::class
     ],
-    version = 140,
+    version = 141,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1637,6 +1637,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_140_141 = object : Migration(140, 141) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 140->141: Add unique index on tooth_diagnoses (clinicId, patientId, toothNumber, diagnosisName)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tooth_diagnoses_clinicId_patientId_toothNumber_diagnosisName` ON `tooth_diagnoses` (`clinicId`, `patientId`, `toothNumber`, `diagnosisName`)")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1660,7 +1667,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_128_129, MIGRATION_129_130, MIGRATION_130_131, MIGRATION_131_132, MIGRATION_132_133, MIGRATION_133_134, MIGRATION_134_135, MIGRATION_135_136, MIGRATION_136_137,
             MIGRATION_137_138,
             MIGRATION_138_139,
-            MIGRATION_139_140
+            MIGRATION_139_140,
+            MIGRATION_140_141
         )
     }
 }

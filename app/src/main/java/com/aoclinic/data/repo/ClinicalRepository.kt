@@ -1318,10 +1318,22 @@ class ClinicalRepository @Inject constructor(
         return db.canonicalProcedureDao().getFindingsForPatientFlow(clinicId, patientId)
     }
 
+    suspend fun getFindingsForPatientOnce(patientId: String): List<CanonicalClinicalFindingEntity> {
+        val clinicId = sessionManager.session.value.activeClinicId
+        if (clinicId.isBlank() || patientId.isBlank()) return emptyList()
+        return db.canonicalProcedureDao().getFindingsForPatientOnce(clinicId, patientId)
+    }
+
     fun getToothStatesForPatientFlow(patientId: String): Flow<List<CanonicalToothStateEntity>> {
         val clinicId = sessionManager.session.value.activeClinicId
         if (clinicId.isBlank() || patientId.isBlank()) return flowOf(emptyList())
         return db.canonicalProcedureDao().getToothStatesForPatientFlow(clinicId, patientId)
+    }
+
+    suspend fun getToothStatesForPatientOnce(patientId: String): List<CanonicalToothStateEntity> {
+        val clinicId = sessionManager.session.value.activeClinicId
+        if (clinicId.isBlank() || patientId.isBlank()) return emptyList()
+        return db.canonicalProcedureDao().getToothStatesForPatientOnce(clinicId, patientId)
     }
 
     suspend fun getFactsForPatientOnce(patientId: String): List<ClinicalFactEntity> {

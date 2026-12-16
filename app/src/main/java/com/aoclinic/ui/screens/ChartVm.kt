@@ -3,11 +3,10 @@ package com.aoclinic.ui.screens
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aoclinic.data.db.MediaEntity
-import com.aoclinic.data.db.PatientEntity
-import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.ClinicalMediaRepository
 import com.aoclinic.data.repo.ClinicalRepository
+import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.data.repo.ToothRecordRepository
 import com.aoclinic.domain.*
@@ -31,6 +30,7 @@ class ChartVm @Inject constructor(
     private val clinicalRepo: ClinicalRepository,
     private val toothRecordRepo: ToothRecordRepository,
     private val mediaRepo: ClinicalMediaRepository,
+    private val diagnosisRepo: DiagnosisRepository,
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
     private val media: MediaStoreManager,
@@ -66,6 +66,41 @@ class ChartVm @Inject constructor(
         .filterNotNull()
         .flatMapLatest { mediaRepo.visitMediaFlow(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val catalog: StateFlow<List<ClinicDiagnosisCatalogEntity>> = sessionManager.session
+        .map { it.activeClinicId }
+        .filter { it.isNotBlank() }
+        .flatMapLatest { diagnosisRepo.observeCatalog(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun observeFindings(patientId: String): Flow<List<CanonicalClinicalFindingEntity>> =
+        clinicalRepo.getFindingsForPatientFlow(patientId)
+
+    fun observeToothStates(patientId: String): Flow<List<CanonicalToothStateEntity>> =
+        clinicalRepo.getToothStatesForPatientFlow(patientId)
+
+    fun observeToothDiagnoses(patientId: String, toothNumber: Int): Flow<List<ToothDiagnosisEntity>> {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return flowOf(emptyList())
+        return diagnosisRepo.observeToothDiagnoses(cid, patientId, toothNumber)
+    }
+
+    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType = ProcedureType.FILLING) {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            diagnosisRepo.setDiagnoses(cid, patientId, toothNumber, names, procedure)
+        }
+    }
+
+    fun addDiagnosisToCatalog(name: String) {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank() || name.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            diagnosisRepo.addToCatalog(cid, name)
+        }
+    }
 
     fun init(patientId: String, visitId: String, appointmentId: String? = null) {
         if (_patientId.value == patientId && _visitId.value == visitId && _appointmentId.value == appointmentId) return

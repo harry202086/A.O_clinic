@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.ui.components.clinical.ToothDiagnosisSection
+import com.aoclinic.ui.components.clinical.ToothFindingsSection
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -150,7 +152,21 @@ fun ProcedureWorkspaceShell(
                 when (selectedTab) {
                     0 -> {
                         // Tab 0: Active Clinical Module Form
-                        Box(modifier = Modifier.padding(16.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            ToothFindingsSection(
+                                findings = uiState.findings,
+                                toothStates = uiState.toothStates,
+                                toothNumber = uiState.canonicalContext?.toothNumber ?: 0
+                            )
+                            ToothDiagnosisSection(
+                                selectedNames = uiState.diagnosisNames.toSet(),
+                                readOnly = true
+                            )
                             moduleContent()
                         }
                     }
@@ -232,10 +248,6 @@ fun ProcedureWorkspaceShell(
                                                     color = LocalAppColors.current.text
                                                 )
                                             }
-                                        }
-
-                                        if (index < sessions.size - 1) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                         }
                                     }
                                 }

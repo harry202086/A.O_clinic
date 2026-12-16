@@ -769,6 +769,15 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
+    suspend fun toothDiagnosisNames(toothNumber: Int): List<String> {
+        val cid = sessionManager.session.value.activeClinicId
+        val pid = _patientId.value ?: return emptyList()
+        if (cid.isBlank()) return emptyList()
+        return diagRepo.observeToothDiagnoses(cid, pid, toothNumber).first()
+            .filter { !it.isDeleted }
+            .map { it.diagnosisName }
+    }
+
     suspend fun toothDiagnosisName(toothNumber: Int): String? {
         val cid = sessionManager.session.value.activeClinicId
         val pid = _patientId.value ?: return null
@@ -794,6 +803,23 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
+    fun setToothDiagnoses(toothNumber: Int, names: List<String>, procedure: ProcedureType = ProcedureType.FILLING) {
+        val cid = sessionManager.session.value.activeClinicId
+        val pid = _patientId.value ?: return
+        if (cid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _error.value = null
+            try {
+                diagRepo.setDiagnoses(cid, pid, toothNumber, names, procedure)
+                _error.value = null
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _error.value = AppError.DatabaseError(e.message ?: "Failed to save diagnoses", e)
+                }
+            }
+        }
+    }
+
     fun addDiagnosisToCatalog(name: String) {
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank() || name.isBlank()) return
@@ -808,6 +834,12 @@ class PatientProfileVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             priceRepo.seedDiagnoses(cid)
         }
+    }
+
+    suspend fun getBestSuggestedProcedure(diagnosisNames: Set<String>): ProcedureType? {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank() || diagnosisNames.isEmpty()) return null
+        return diagRepo.getBestSuggestedProcedure(cid, diagnosisNames)
     }
 
     suspend fun suggestedProcedure(diagnosisName: String): ProcedureType? {
