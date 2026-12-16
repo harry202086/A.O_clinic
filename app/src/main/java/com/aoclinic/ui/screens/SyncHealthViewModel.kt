@@ -61,20 +61,40 @@ class SyncHealthViewModel @Inject constructor(
                 val corruptedTimestamp = corruptedFile?.lastModified()
 
                 val supportDb = db.openHelper.readableDatabase
+                val actualDbVersion = supportDb.version
                 val pendingPushes = db.pendingPushDao().getAll()
+                val syncPrefs = context.getSharedPreferences("ao_clinic_sync_meta", android.content.Context.MODE_PRIVATE)
                 val metrics = mutableListOf<TableHealthInfo>()
 
                 for (col in SyncTables.COLLECTIONS) {
-                    var rowCount = 0L
+                    var rowCount = -1L
+                    var queryError = false
                     try {
                         val cursor: Cursor = supportDb.query("SELECT COUNT(*) FROM $col")
                         if (cursor.moveToFirst()) {
                             rowCount = cursor.getLong(0)
                         }
                         cursor.close()
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                        queryError = true
+                    }
 
                     val outboxCount = pendingPushes.count { it.collection == col && it.status.name != "SYNCED" }
+
+                    var localOnlyCount = 0L
+                    if (!queryError && rowCount > 0) {
+                        try {
+                            val syncStatusCursor = supportDb.query("SELECT COUNT(*) FROM $col WHERE syncStatus != 'SYNCED' AND syncStatus != 'COPIED'")
+                            if (syncStatusCursor.moveToFirst()) {
+                                localOnlyCount = syncStatusCursor.getLong(0)
+                            }
+                            syncStatusCursor.close()
+                        } catch (_: Exception) {
+                            localOnlyCount = outboxCount.toLong()
+                        }
+                    }
+
+                    val lastPushTs = syncPrefs.getLong("last_push_$col", -1L).takeIf { it > 0 }
 
                     metrics.add(
                         TableHealthInfo(
@@ -82,15 +102,15 @@ class SyncHealthViewModel @Inject constructor(
                             friendlyName = SyncTables.friendlyName(col),
                             localRowCount = rowCount,
                             outboxWaitingCount = outboxCount,
-                            localOnlyCount = outboxCount.toLong(),
-                            lastPushTimestamp = null
+                            localOnlyCount = localOnlyCount,
+                            lastPushTimestamp = lastPushTs
                         )
                     )
                 }
 
                 _uiState.update {
                     it.copy(
-                        dbVersion = 141,
+                        dbVersion = actualDbVersion,
                         corruptedFile = corruptedFile,
                         corruptedFileTimestamp = corruptedTimestamp,
                         isImported = isImported,

@@ -287,6 +287,7 @@ val EnglishStrings = AppStrings(
         expenses = "Expenses",
         manage_doctors = "Manage Doctors",
         sync_status = "Sync Status",
+        sync_health = "Sync Health",
         settings = "Settings",
         backup = "Backup"
     ),
@@ -318,5 +319,26 @@ val EnglishStrings = AppStrings(
         suppressed = "Suppressed",
         health_risks_caution = "Health risks requiring caution",
         longitudinal_summary = "Longitudinal Summary"
+    ),
+    syncHealthGroup = SyncHealthStrings(
+        title = "Sync Health & Diagnostics",
+        refresh = "Refresh",
+        database_state = "Database State",
+        schema_version = "Schema Version",
+        found_corrupted_db = "Found corrupted DB",
+        recover_db = "Recover from previous database",
+        no_corrupted_db = "Corrupted Database: None detected",
+        recovery_import_run = "Recovery Import Run",
+        recovery_summary = "Recovery Summary",
+        restored_skipped = "Restored %d, Skipped %d (parent missing)",
+        tables_status = "Tables Status",
+        local_count = "Local",
+        outbox_waiting = "Outbox waiting",
+        local_only = "Never uploaded",
+        last_push = "Last successful push",
+        never_pushed = "Never",
+        table_missing = "Not found",
+        yes = "Yes",
+        no = "No"
     )
 )

@@ -71,6 +71,9 @@ data class CanalEntity(
 
 @Dao
 interface TreatmentSessionDao {
+    @Query("SELECT * FROM treatment_sessions WHERE id = :id")
+    suspend fun getByIdOnce(id: String): TreatmentSessionEntity?
+
     @Upsert
     suspend fun upsert(session: TreatmentSessionEntity)
 
@@ -83,6 +86,9 @@ interface TreatmentSessionDao {
 
 @Dao
 interface CanalDao {
+    @Query("SELECT * FROM canals WHERE id = :id")
+    suspend fun getByIdOnce(id: String): CanalEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(canal: CanalEntity)
 

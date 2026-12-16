@@ -33,18 +33,30 @@ object DatabaseModule {
         val dbFile = context.getDatabasePath(dbName)
         if (dbFile.exists()) {
             try {
+                val passphraseHex = "x'" + passphrase.joinToString("") { "%02x".format(it) } + "'"
                 val sqliteDb = net.sqlcipher.database.SQLiteDatabase.openDatabase(
                     dbFile.absolutePath,
-                    String(passphrase, Charsets.UTF_8),
+                    passphraseHex,
                     null,
-                    net.sqlcipher.database.SQLiteDatabase.OPEN_READONLY
+                    net.sqlcipher.database.SQLiteDatabase.OPEN_READWRITE
                 )
+                try {
+                    sqliteDb.rawExecSQL("PRAGMA wal_checkpoint(FULL);")
+                } catch (_: Exception) {}
                 val currentVersion = sqliteDb.version
                 sqliteDb.close()
                 if (currentVersion < targetVersion) {
                     val backupFile = java.io.File(dbFile.parentFile, "${dbFile.name}.pre-migration-$currentVersion")
                     if (!backupFile.exists()) {
                         dbFile.copyTo(backupFile, overwrite = true)
+                        val walFile = java.io.File(dbFile.parentFile, "${dbFile.name}-wal")
+                        if (walFile.exists()) {
+                            walFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-wal"), overwrite = true)
+                        }
+                        val shmFile = java.io.File(dbFile.parentFile, "${dbFile.name}-shm")
+                        if (shmFile.exists()) {
+                            shmFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-shm"), overwrite = true)
+                        }
                         Log.i("DatabaseModule", "Backed up pre-migration database version $currentVersion to ${backupFile.name}")
                     }
                 }
@@ -76,13 +88,20 @@ object DatabaseModule {
         val passphrase = DatabaseKeyManager.getOrCreateKey(context)
         val factory = SupportFactory(passphrase, null, false)
 
-        return Room.databaseBuilder(
+        return try {
+            val db = Room.databaseBuilder(
                 context,
                 SystemDatabase::class.java,
                 "ao_clinic_system.db"
             )
             .openHelperFactory(factory)
             .build()
+            db.openHelper.writableDatabase.close()
+            db
+        } catch (e: Exception) {
+            Log.e("DatabaseModule", "FATAL: Failed to open SystemDatabase", e)
+            throw e
+        }
     }
 
     @Provides

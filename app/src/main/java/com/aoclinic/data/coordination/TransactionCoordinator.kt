@@ -7,6 +7,7 @@ import com.aoclinic.domain.Piastres
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
+import com.aoclinic.system.SyncManager
 import com.aoclinic.data.repo.AuditActions
 import com.aoclinic.data.repo.LedgerEngine
 import kotlinx.serialization.encodeToString
@@ -25,7 +26,8 @@ class TransactionCoordinator @Inject constructor(
     private val db: AppDatabase,
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
-    private val ledgerEngine: LedgerEngine
+    private val ledgerEngine: LedgerEngine,
+    private val syncManager: SyncManager? = null
 ) {
     internal var transactionRunner: suspend (suspend () -> Any) -> Any = { block -> db.withTransaction(block) }
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -68,25 +70,28 @@ class TransactionCoordinator @Inject constructor(
         val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         val existingProc = db.clinicalProcedureDao().getByIdOnce(procedureId)
+        val procToPush: ClinicalProcedureEntity
         if (existingProc != null) {
             val updatedProc = existingProc.copy(
                 lifecycle = ProcedureLifecycle.ACTIVE,
                 updatedAt = System.currentTimeMillis()
             )
             db.clinicalProcedureDao().upsert(updatedProc)
+            procToPush = updatedProc
         } else {
-            db.clinicalProcedureDao().upsert(
-                ClinicalProcedureEntity(
-                    id = procedureId,
-                    visitId = visitId,
-                    toothNumber = 0,
-                    procedureType = ProcedureType.FILLING,
-                    lifecycle = ProcedureLifecycle.ACTIVE,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
+            val newProc = ClinicalProcedureEntity(
+                id = procedureId,
+                visitId = visitId,
+                toothNumber = 0,
+                procedureType = ProcedureType.FILLING,
+                lifecycle = ProcedureLifecycle.ACTIVE,
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
             )
+            db.clinicalProcedureDao().upsert(newProc)
+            procToPush = newProc
         }
+        runCatching { syncManager?.pushClinicalProcedure(procToPush) }
 
         val timestamp = System.currentTimeMillis()
         if (Piastres.fromPounds(cost) > 0 || Piastres.fromPounds(discount) > 0) {
@@ -138,6 +143,7 @@ class TransactionCoordinator @Inject constructor(
         val (auditActorId, auditActorName) = resolveActor(doctorIdActor, doctorNameActor)
 
         val existingProc = db.clinicalProcedureDao().getByIdOnce(procedureId)
+        val procToPush: ClinicalProcedureEntity
         if (existingProc != null) {
             if (existingProc.lifecycle == ProcedureLifecycle.CANCELLED) {
                 return@transactionRunner CoordinationResult.Error("Cannot complete a cancelled procedure.")
@@ -147,19 +153,21 @@ class TransactionCoordinator @Inject constructor(
                 updatedAt = System.currentTimeMillis()
             )
             db.clinicalProcedureDao().upsert(updatedProc)
+            procToPush = updatedProc
         } else {
-            db.clinicalProcedureDao().upsert(
-                ClinicalProcedureEntity(
-                    id = procedureId,
-                    visitId = visitId,
-                    toothNumber = 0,
-                    procedureType = ProcedureType.FILLING,
-                    lifecycle = ProcedureLifecycle.COMPLETED,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
+            val newProc = ClinicalProcedureEntity(
+                id = procedureId,
+                visitId = visitId,
+                toothNumber = 0,
+                procedureType = ProcedureType.FILLING,
+                lifecycle = ProcedureLifecycle.COMPLETED,
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
             )
+            db.clinicalProcedureDao().upsert(newProc)
+            procToPush = newProc
         }
+        runCatching { syncManager?.pushClinicalProcedure(procToPush) }
 
         val timestamp = System.currentTimeMillis()
         db.auditLogDao().insert(
@@ -267,6 +275,7 @@ class TransactionCoordinator @Inject constructor(
                         updatedAt = timestamp
                     )
                     db.clinicalProcedureDao().upsert(clinicalProcEntity)
+                    runCatching { syncManager?.pushClinicalProcedure(clinicalProcEntity) }
 
                     val targetRecordStatus = if (toothRecord.status == RecordStatus.COMPLETED && !cancelCompleted) {
                         RecordStatus.COMPLETED
@@ -387,6 +396,7 @@ class TransactionCoordinator @Inject constructor(
             updatedAt = timestamp
         )
         db.clinicalProcedureDao().upsert(updatedProc)
+        runCatching { syncManager?.pushClinicalProcedure(updatedProc) }
 
         val existingToothRecord = db.toothRecordDao().getByIdOnce(procedureId)
         if (existingToothRecord != null) {

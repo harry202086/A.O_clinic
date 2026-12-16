@@ -54,6 +54,9 @@ data class DiagnosisProcedureLinkEntity(
 
 @Dao
 interface ClinicDiagnosisCatalogDao {
+    @Query("SELECT * FROM clinic_diagnosis_catalog WHERE id = :id")
+    suspend fun getByIdOnce(id: String): ClinicDiagnosisCatalogEntity?
+
     @Query("SELECT * FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId ORDER BY usageCount DESC, name ASC")
     fun observeCatalog(clinicId: String): Flow<List<ClinicDiagnosisCatalogEntity>>
 
@@ -75,6 +78,9 @@ interface ClinicDiagnosisCatalogDao {
 
 @Dao
 interface ToothDiagnosisDao {
+    @Query("SELECT * FROM tooth_diagnoses WHERE id = :id")
+    suspend fun getByIdOnce(id: String): ToothDiagnosisEntity?
+
     @Query("SELECT * FROM tooth_diagnoses WHERE clinicId = :clinicId AND patientId = :patientId AND toothNumber = :toothNumber AND isDeleted = 0")
     fun observeToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int): Flow<List<ToothDiagnosisEntity>>
 
@@ -99,6 +105,9 @@ interface ToothDiagnosisDao {
 
 @Dao
 interface DiagnosisProcedureLinkDao {
+    @Query("SELECT * FROM diagnosis_procedure_links WHERE id = :id")
+    suspend fun getByIdOnce(id: String): DiagnosisProcedureLinkEntity?
+
     @Query("SELECT procedureType FROM diagnosis_procedure_links WHERE clinicId = :clinicId AND diagnosisName = :diagnosisName ORDER BY linkCount DESC LIMIT 1")
     suspend fun getSuggestedProcedureForDiagnosis(clinicId: String, diagnosisName: String): String?
 

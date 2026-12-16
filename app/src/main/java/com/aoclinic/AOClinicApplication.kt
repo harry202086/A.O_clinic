@@ -29,9 +29,13 @@ class AOClinicApplication : Application(), Configuration.Provider {
             .setWorkerFactory(workerFactory)
             .build()
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        net.sqlcipher.database.SQLiteDatabase.loadLibs(base)
+    }
+
     override fun onCreate() {
         super.onCreate()
-        SQLiteDatabase.loadLibs(this)
         
         // Ensure Firebase is initialized before other components
         FirebaseApp.initializeApp(this)

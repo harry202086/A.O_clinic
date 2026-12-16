@@ -515,8 +515,31 @@ data class MoreV2Strings(
     val expenses: String,
     val manage_doctors: String,
     val sync_status: String,
+    val sync_health: String,
     val settings: String,
     val backup: String
+)
+
+data class SyncHealthStrings(
+    val title: String,
+    val refresh: String,
+    val database_state: String,
+    val schema_version: String,
+    val found_corrupted_db: String,
+    val recover_db: String,
+    val no_corrupted_db: String,
+    val recovery_import_run: String,
+    val recovery_summary: String,
+    val restored_skipped: String,
+    val tables_status: String,
+    val local_count: String,
+    val outbox_waiting: String,
+    val local_only: String,
+    val last_push: String,
+    val never_pushed: String,
+    val table_missing: String,
+    val yes: String,
+    val no: String
 )
 
 class AppStrings(
@@ -540,7 +563,8 @@ class AppStrings(
     val additionalGroup: AdditionalStrings,
     val homeV2: HomeV2Strings,
     val moreV2: MoreV2Strings,
-    val medicalHistoryGroup: MedicalHistoryStrings
+    val medicalHistoryGroup: MedicalHistoryStrings,
+    val syncHealthGroup: SyncHealthStrings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -861,4 +885,5 @@ class AppStrings(
     val next_patient: String get() = additionalGroup.next_patient
     val plan_next_visit: String get() = additionalGroup.plan_next_visit
     val save_open: String get() = additionalGroup.save_open
+    val sync_health: String get() = moreV2.sync_health
 }

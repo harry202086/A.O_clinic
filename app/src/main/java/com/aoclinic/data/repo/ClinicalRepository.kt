@@ -755,16 +755,16 @@ class ClinicalRepository @Inject constructor(
 
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
                     existingSessions.forEach { sess ->
-                        db.treatmentSessionDao().upsert(
-                            TreatmentSessionEntity(
-                                id = sess.id.ifBlank { IdGenerator.transaction() },
-                                procedureId = recordId,
-                                visitId = sess.visitId.ifBlank { visitObj.id },
-                                timestamp = sess.date,
-                                notes = sess.notes,
-                                clinicalSnapshotJson = sess.clinicalSnapshotJson
-                            )
+                        val sessionEntity = TreatmentSessionEntity(
+                            id = sess.id.ifBlank { IdGenerator.transaction() },
+                            procedureId = recordId,
+                            visitId = sess.visitId.ifBlank { visitObj.id },
+                            timestamp = sess.date,
+                            notes = sess.notes,
+                            clinicalSnapshotJson = sess.clinicalSnapshotJson
                         )
+                        db.treatmentSessionDao().upsert(sessionEntity)
+                        runCatching { syncManager.pushTreatmentSession(sessionEntity) }
                     }
 
                     // 3. Financial Charge Creation via LedgerEngine

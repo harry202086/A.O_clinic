@@ -49,7 +49,7 @@ object DatabaseRecoveryManager {
 
     suspend fun recoverData(context: Context, corruptedFile: File, liveDb: AppDatabase): RecoverySummary {
         val passphrase = DatabaseKeyManager.getOrCreateKey(context)
-        val passphraseStr = String(passphrase, Charsets.UTF_8)
+        val passphraseHex = "x'" + passphrase.joinToString("") { "%02x".format(it) } + "'"
 
         val restoredResults = mutableMapOf<String, Pair<Int, Int>>()
         val tables = listOf(
@@ -66,7 +66,7 @@ object DatabaseRecoveryManager {
         try {
             val srcDb = SQLiteDatabase.openDatabase(
                 corruptedFile.absolutePath,
-                passphraseStr,
+                passphraseHex,
                 null,
                 SQLiteDatabase.OPEN_READONLY
             )

@@ -1144,32 +1144,50 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteToothDiagnoses(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ToothDiagnosisEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
-        dbInstance.toothDiagnosisDao().upsert(remote)
+        val local = dbInstance.toothDiagnosisDao().getByIdOnce(docId)
+        if (local == null || remote.updatedAt >= local.updatedAt) {
+            dbInstance.toothDiagnosisDao().upsert(remote)
+        }
     }
 
     private suspend fun applyRemoteClinicDiagnosisCatalog(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicDiagnosisCatalogEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
-        dbInstance.clinicDiagnosisCatalogDao().upsert(remote)
+        val local = dbInstance.clinicDiagnosisCatalogDao().getByIdOnce(docId)
+        if (local == null || remote.updatedAt >= local.updatedAt) {
+            dbInstance.clinicDiagnosisCatalogDao().upsert(remote)
+        }
     }
 
     private suspend fun applyRemoteDiagnosisProcedureLinks(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(DiagnosisProcedureLinkEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
-        dbInstance.diagnosisProcedureLinkDao().upsert(remote)
+        val local = dbInstance.diagnosisProcedureLinkDao().getByIdOnce(docId)
+        if (local == null || remote.updatedAt >= local.updatedAt) {
+            dbInstance.diagnosisProcedureLinkDao().upsert(remote)
+        }
     }
 
     private suspend fun applyRemoteClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicalProcedureEntity::class.java)!!.copy(id = docId)
-        dbInstance.clinicalProcedureDao().upsert(remote)
+        val local = dbInstance.clinicalProcedureDao().getByIdOnce(docId)
+        if (local == null || remote.updatedAt >= local.updatedAt) {
+            dbInstance.clinicalProcedureDao().upsert(remote)
+        }
     }
 
     private suspend fun applyRemoteTreatmentSessions(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(TreatmentSessionEntity::class.java)!!.copy(id = docId)
-        dbInstance.treatmentSessionDao().upsert(remote)
+        val local = dbInstance.treatmentSessionDao().getByIdOnce(docId)
+        if (local == null || remote.timestamp >= local.timestamp) {
+            dbInstance.treatmentSessionDao().upsert(remote)
+        }
     }
 
     private suspend fun applyRemoteCanals(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanalEntity::class.java)!!.copy(id = docId)
-        dbInstance.canalDao().upsert(remote)
+        val local = dbInstance.canalDao().getByIdOnce(docId)
+        if (local == null) {
+            dbInstance.canalDao().upsert(remote)
+        }
     }
 
     private fun computeSurgicalHistoryCommonAncestor(
@@ -1333,6 +1351,10 @@ class SyncManager @Inject constructor(
                         .document(id).set(data, SetOptions.merge()).await()
                 }
             }
+            context.getSharedPreferences("ao_clinic_sync_meta", Context.MODE_PRIVATE)
+                .edit()
+                .putLong("last_push_$collection", System.currentTimeMillis())
+                .apply()
             if (isOnline) updateStatus(SyncStatus.SYNCED)
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             Log.e("AO_FORENSIC_B1_CLOUD", "SyncManager.pushToCloud TIMEOUT collection=$collection", e)

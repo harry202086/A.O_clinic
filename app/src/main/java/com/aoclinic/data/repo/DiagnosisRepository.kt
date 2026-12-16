@@ -6,6 +6,7 @@ import com.aoclinic.data.db.DiagnosisProcedureLinkDao
 import com.aoclinic.data.db.ToothDiagnosisDao
 import com.aoclinic.data.db.ToothDiagnosisEntity
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.system.SyncManager
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 import javax.inject.Inject
@@ -15,7 +16,8 @@ import javax.inject.Singleton
 class DiagnosisRepository @Inject constructor(
     private val catalogDao: ClinicDiagnosisCatalogDao,
     private val toothDiagnosisDao: ToothDiagnosisDao,
-    private val linkDao: DiagnosisProcedureLinkDao
+    private val linkDao: DiagnosisProcedureLinkDao,
+    private val syncManager: SyncManager? = null
 ) {
     fun observeCatalog(clinicId: String): Flow<List<ClinicDiagnosisCatalogEntity>> =
         catalogDao.observeCatalog(clinicId)
@@ -73,8 +75,17 @@ class DiagnosisRepository @Inject constructor(
                 diagnosisName = name
             )
             toothDiagnosisDao.upsert(entity)
+            runCatching { syncManager?.pushToothDiagnosis(entity) }
+
             catalogDao.incrementUsage(clinicId, name)
+            catalogDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}")?.let { cat ->
+                runCatching { syncManager?.pushClinicDiagnosisCatalog(cat) }
+            }
+
             linkDao.recordLink(clinicId, name, procedure.name)
+            linkDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}_${procedure.name.lowercase()}")?.let { link ->
+                runCatching { syncManager?.pushDiagnosisProcedureLink(link) }
+            }
         }
     }
 
@@ -87,5 +98,6 @@ class DiagnosisRepository @Inject constructor(
             isSeeded = false
         )
         catalogDao.upsert(entity)
+        runCatching { syncManager?.pushClinicDiagnosisCatalog(entity) }
     }
 }

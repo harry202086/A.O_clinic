@@ -24,26 +24,31 @@ class DatabaseMigrationProtectionTest {
         val dbFile = context.getDatabasePath(dbName)
         if (dbFile.exists()) dbFile.delete()
 
-        // Create initial DB at version 1
+        // Create initial DB and force version to 1
         val initialDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
             .allowMainThreadQueries()
             .build()
+        val writableDb = initialDb.openHelper.writableDatabase
+        writableDb.execSQL("PRAGMA user_version = 1;")
+        writableDb.close()
         initialDb.close()
         assertTrue(dbFile.exists())
 
         // Now try to open with throwing migration
         val throwingMigration = object : Migration(1, 141) {
-            override fun migrate(database: SupportSQLiteDatabase) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 throw RuntimeException("Intentional migration failure")
             }
         }
 
         var exceptionThrown = false
         try {
-            Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            val failingDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
                 .allowMainThreadQueries()
                 .addMigrations(throwingMigration)
                 .build()
+            failingDb.openHelper.writableDatabase.close()
+            failingDb.close()
         } catch (e: Exception) {
             exceptionThrown = true
         }

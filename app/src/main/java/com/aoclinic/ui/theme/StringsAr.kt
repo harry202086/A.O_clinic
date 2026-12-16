@@ -287,6 +287,7 @@ val ArabicStrings = AppStrings(
         expenses = "المصروفات",
         manage_doctors = "إدارة الأطباء",
         sync_status = "حالة المزامنة",
+        sync_health = "صحة المزامنة",
         settings = "الإعدادات",
         backup = "النسخ الاحتياطي"
     ),
@@ -318,5 +319,26 @@ val ArabicStrings = AppStrings(
         suppressed = "مكتوم",
         health_risks_caution = "مخاطر صحية تتطلب الحذر",
         longitudinal_summary = "الملخص الطبي الممتد"
+    ),
+    syncHealthGroup = SyncHealthStrings(
+        title = "صحة تشخيص المزامنة",
+        refresh = "تحديث",
+        database_state = "حالة قاعدة البيانات",
+        schema_version = "إصدار المخطط",
+        found_corrupted_db = "تم العثور على قاعدة بيانات تالفة",
+        recover_db = "استرجاع من قاعدة البيانات السابقة",
+        no_corrupted_db = "قاعدة البيانات التالفة: لا يوجد",
+        recovery_import_run = "تشغيل استرجاع البيانات",
+        recovery_summary = "ملخص الاسترجاع",
+        restored_skipped = "تم استرجاع %d، وتخطي %d (سبب: فقدان الأصل)",
+        tables_status = "حالة الجداول",
+        local_count = "المحلي",
+        outbox_waiting = "في طابور الرفع",
+        local_only = "لم يرفع بعد",
+        last_push = "آخر رفع ناجح",
+        never_pushed = "لم يرفع أبداً",
+        table_missing = "غير موجود",
+        yes = "نعم",
+        no = "لا"
     )
 )
