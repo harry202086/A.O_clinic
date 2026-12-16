@@ -163,7 +163,8 @@ fun ToothDiagnosisSection(
     onAddOther: (String) -> Unit = {},
     suggestedProcMap: Map<String, ProcedureType?> = emptyMap(),
     onRetrySeedCatalog: () -> Unit = {},
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    loadError: Boolean = false
 ) {
     val strings = LocalStrings.current
     val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
@@ -174,7 +175,14 @@ fun ToothDiagnosisSection(
 
     if (readOnly) {
         SectionCard(title = "DIAGNOSIS") {
-            if (selectedNames.isEmpty()) {
+            if (loadError) {
+                Text(
+                    text = if (isArabic) "تعذر تحميل التشخيصات" else "Failed to load diagnoses",
+                    fontSize = 13.sp,
+                    color = LocalAppColors.current.danger,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            } else if (selectedNames.isEmpty()) {
                 Text(
                     text = if (isArabic) "لا توجد تشخيصات مسجلة" else "No diagnoses recorded",
                     fontSize = 13.sp,
@@ -264,7 +272,14 @@ fun ToothDiagnosisSection(
             }
         }
     ) {
-        if (catalog.isEmpty()) {
+        if (loadError) {
+            Text(
+                text = if (isArabic) "تعذر تحميل التشخيصات" else "Failed to load diagnoses",
+                fontSize = 13.sp,
+                color = LocalAppColors.current.danger,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        } else if (catalog.isEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

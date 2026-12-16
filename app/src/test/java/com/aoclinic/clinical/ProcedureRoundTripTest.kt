@@ -16,10 +16,14 @@ import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.data.repo.ToothRecordRepository
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
+import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
 import io.mockk.*
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -62,6 +66,8 @@ class ProcedureRoundTripTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(testDispatcher.asExecutor())
+            .setTransactionExecutor(testDispatcher.asExecutor())
             .build()
 
         val session = ClinicSession(
@@ -410,7 +416,7 @@ class ProcedureRoundTripTest {
             toothNumber = 16,
             procedureType = ProcedureType.RCT
         )
-        testDispatcher.scheduler.advanceUntilIdle()
+        withTimeout(5_000) { vm.uiState.first { !it.isLoading } }
 
         val state = vm.uiState.value
         assertEquals(2, state.diagnosisNames.size)

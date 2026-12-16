@@ -398,11 +398,15 @@ class ProcedureWorkspaceVm @Inject constructor(
                 }.getOrDefault(emptyList())
                 val toothStates = allToothStates.filter { it.toothNumber == resolvedToothNumber }
 
+                var diagError = false
                 val currentDiagnoses = runCatching {
                     db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
                         .filter { it.toothNumber == resolvedToothNumber && !it.isDeleted }
                         .map { it.diagnosisName }
-                }.getOrDefault(emptyList())
+                }.getOrElse {
+                    diagError = true
+                    emptyList()
+                }
 
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_STATE_EMIT")
                 _uiState.update { 
@@ -424,6 +428,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         findings = toothFindings,
                         toothStates = toothStates,
                         diagnosisNames = currentDiagnoses,
+                        diagnosisLoadError = diagError,
                         isLoading = false
                     )
                 }

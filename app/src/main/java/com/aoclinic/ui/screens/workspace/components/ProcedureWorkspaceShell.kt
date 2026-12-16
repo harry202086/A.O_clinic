@@ -165,7 +165,8 @@ fun ProcedureWorkspaceShell(
                             )
                             ToothDiagnosisSection(
                                 selectedNames = uiState.diagnosisNames.toSet(),
-                                readOnly = true
+                                readOnly = true,
+                                loadError = uiState.diagnosisLoadError
                             )
                             moduleContent()
                         }
@@ -248,6 +249,10 @@ fun ProcedureWorkspaceShell(
                                                     color = LocalAppColors.current.text
                                                 )
                                             }
+                                        }
+
+                                        if (index < sessions.size - 1) {
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                         }
                                     }
                                 }
