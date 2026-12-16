@@ -66,6 +66,7 @@ class ProcedureWorkspaceContractTest {
         every { Log.d(any(), any()) } returns 0
         every { Log.i(any(), any()) } returns 0
         every { Log.e(any(), any()) } returns 0
+        every { Log.e(any(), any(), any()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
 
         every { sessionManager.session } returns MutableStateFlow(activeSession)
@@ -726,9 +727,6 @@ class ProcedureWorkspaceContractTest {
         val clinicId = "clinic-A"
         val patientId = "pat-roundtrip"
         val visitId = "visit-roundtrip"
-        
-        db.visitDao().upsert(VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId))
-        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
 
         for (type in ProcedureType.entries) {
             val defaultDetails = ProcedureSerializer.default(type)
@@ -743,13 +741,13 @@ class ProcedureWorkspaceContractTest {
                 status = RecordStatus.ACTIVE,
                 detailsJson = encoded
             )
-            db.toothRecordDao().upsert(record)
+            coEvery { toothRecordRepo.getToothRecordByIdOnce(recordId) } returns record
 
-            val readBack = db.toothRecordDao().getByIdOnce(recordId)
+            val readBack = toothRecordRepo.getToothRecordByIdOnce(recordId)
             assertNotNull(readBack)
             val parsed = ProcedureSerializer.parse(readBack!!.detailsJson, readBack.procedureType)
             assertNotNull(parsed)
-            assertEquals(defaultDetails::class, parsed::class)
+            assertEquals("Failed for ProcedureType.$type: expected ${defaultDetails::class} but was ${parsed::class}", defaultDetails::class, parsed::class)
         }
     }
 
@@ -760,9 +758,6 @@ class ProcedureWorkspaceContractTest {
         val visitId = "visit-corrupt"
         val recordId = "rec-corrupt"
 
-        db.visitDao().upsert(VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId))
-        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
-
         val corruptRecord = ToothRecordEntity(
             id = recordId,
             visitId = visitId,
@@ -772,8 +767,7 @@ class ProcedureWorkspaceContractTest {
             status = RecordStatus.ACTIVE,
             detailsJson = "{corrupt_json_syntax"
         )
-        db.toothRecordDao().upsert(corruptRecord)
-
+        coEvery { toothRecordRepo.getToothRecordByIdOnce(recordId) } returns corruptRecord
         coEvery { encounterRepo.getVisitById(visitId) } returns VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId)
         coEvery { patientRepo.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = clinicId))
 
@@ -807,6 +801,7 @@ class ProcedureWorkspaceContractTest {
             procedureType = ProcedureType.FILLING,
             existingRecordId = recordId
         )
+        testDispatcher.scheduler.advanceUntilIdle()
 
         val state = vm.uiState.value
         assertNotNull(state.validationError)

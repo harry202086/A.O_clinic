@@ -1,6 +1,7 @@
 package com.aoclinic.clinical
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
@@ -9,6 +10,11 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.data.repo.ClinicalTemplateRepository
+import com.aoclinic.data.repo.LabOrderRepository
+import com.aoclinic.data.repo.PatientRepository
+import com.aoclinic.data.repo.ToothRecordRepository
+import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -44,6 +50,14 @@ class ProcedureRoundTripTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        every { Log.i(any(), any()) } returns 0
+        every { Log.e(any(), any()) } returns 0
+        every { Log.e(any(), any(), any()) } returns 0
+        every { Log.w(any(), any<String>()) } returns 0
+
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -150,6 +164,75 @@ class ProcedureRoundTripTest {
     }
 
     @Test
+    fun testCorruptDetailsJsonProducesVisibleErrorNotSilentEmptyForm() = runBlocking {
+        val clinicId = "clinic-A"
+        val patientId = "pat-corrupt"
+        val visitId = "visit-corrupt"
+        val recordId = "rec-corrupt"
+
+        val corruptRecord = ToothRecordEntity(
+            id = recordId,
+            visitId = visitId,
+            clinicId = clinicId,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            detailsJson = "{corrupt_json_syntax"
+        )
+
+        val toothRecordRepoMock = mockk<ToothRecordRepository>(relaxed = true)
+        val encounterRepoMock = mockk<EncounterRepository>(relaxed = true)
+        val patientRepoMock = mockk<PatientRepository>(relaxed = true)
+        val templateRepoMock = mockk<ClinicalTemplateRepository>(relaxed = true)
+        val labOrderRepoMock = mockk<LabOrderRepository>(relaxed = true)
+
+        coEvery { toothRecordRepoMock.getToothRecordByIdOnce(recordId) } returns corruptRecord
+        coEvery { encounterRepoMock.getVisitById(visitId) } returns VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId)
+        coEvery { patientRepoMock.patientFlow(patientId) } returns flowOf(PatientEntity(id = patientId, clinicId = clinicId))
+        coEvery { templateRepoMock.allNoteTemplatesFlow() } returns flowOf(emptyList())
+        coEvery { labOrderRepoMock.labOrdersForPatient(any(), any()) } returns flowOf(emptyList())
+
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = patientRepoMock,
+            clinicalRepo = clinicalRepo,
+            toothRecordRepo = toothRecordRepoMock,
+            templateRepo = templateRepoMock,
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = ledgerEngine,
+            saveProcedureUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = labOrderRepoMock,
+            encounterRepo = encounterRepoMock,
+            appointmentDao = db.appointmentDao(),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy,
+            db = db,
+            transactionCoordinator = mockk(relaxed = true)
+        )
+
+        vm.initWorkspace(
+            patientId = patientId,
+            explicitVisitId = visitId,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            existingRecordId = recordId
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertNotNull("Validation error must be populated for corrupt detailsJson", state.validationError)
+        assertTrue(
+            "Validation error message must clearly state reading failure: ${state.validationError}",
+            state.validationError!!.contains("Saved details could not be read")
+        )
+    }
+
+    @Test
     fun testPedoGenStoresGeneralProcedureDetailsPayloadLegacyMigration() = runBlocking {
         val generalDetails = ProcedureDetails.GeneralProcedureDetails(notes = "Legacy general notes survived migration")
         val jsonPayload = ProcedureSerializer.encode(generalDetails)
@@ -168,7 +251,9 @@ class ProcedureRoundTripTest {
         )
         db.toothRecordDao().upsert(record)
 
-        val parsed = ProcedureSerializer.parse(jsonPayload, ProcedureType.PEDO_GEN)
+        val retrievedRecord = db.toothRecordDao().getByIdOnce("rec_legacy_pedo")
+        assertNotNull(retrievedRecord)
+        val parsed = ProcedureSerializer.parse(retrievedRecord!!.detailsJson, retrievedRecord.procedureType)
         assertTrue(parsed is ProcedureDetails.PedoDetails)
         assertEquals("Legacy general notes survived migration", (parsed as ProcedureDetails.PedoDetails).notes)
     }
