@@ -9,9 +9,9 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +30,7 @@ fun SyncHealthScreen(
     viewModel: SyncHealthViewModel,
     onBack: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsState()
     val strings = LocalStrings.current.syncHealthGroup
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US) }
 
@@ -91,6 +91,21 @@ fun SyncHealthScreen(
                         ) {
                             Text(strings.recover_db)
                         }
+                        if (state.error != null) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                            ) {
+                                Text(
+                                    text = state.error!!,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
                     } else {
                         Text(strings.no_corrupted_db, fontSize = 14.sp, color = AoTheme.colors.muted)
                     }
@@ -108,7 +123,8 @@ fun SyncHealthScreen(
                             } catch (_: Exception) {
                                 "Restored ${res.restoredCount}, Skipped ${res.skippedCount}"
                             }
-                            Text("• ${res.tableName}: $line", fontSize = 12.sp, color = AoTheme.colors.ink)
+                            val errText = if (res.errorType != null) " [Error: ${res.errorType}]" else ""
+                            Text("• ${res.tableName}: $line$errText", fontSize = 12.sp, color = if (res.errorType != null) AoTheme.colors.danger else AoTheme.colors.ink)
                         }
                     }
                 }

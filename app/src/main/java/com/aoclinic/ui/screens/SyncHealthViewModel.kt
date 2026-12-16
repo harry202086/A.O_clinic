@@ -2,6 +2,7 @@ package com.aoclinic.ui.screens
 
 import android.app.Application
 import android.database.Cursor
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aoclinic.data.DatabaseRecoveryManager
@@ -119,7 +120,7 @@ class SyncHealthViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = "${e.javaClass.simpleName}: ${e.message}") }
             }
         }
     }
@@ -134,12 +135,15 @@ class SyncHealthViewModel @Inject constructor(
                     it.copy(
                         recoverySummary = summary,
                         corruptedFile = null,
-                        isImported = true
+                        isImported = true,
+                        error = null
                     )
                 }
                 refreshHealth()
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = "Recovery failed: ${e.message}") }
+                val errorMsg = "${e.javaClass.simpleName}: ${e.message}"
+                Log.e("SyncHealthViewModel", "Recovery failed with exception", e)
+                _uiState.update { it.copy(error = errorMsg) }
             }
         }
     }

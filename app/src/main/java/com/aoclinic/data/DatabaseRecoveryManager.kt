@@ -11,7 +11,8 @@ import java.io.File
 data class RecoveryTableResult(
     val tableName: String,
     val restoredCount: Int,
-    val skippedCount: Int
+    val skippedCount: Int,
+    val errorType: String? = null
 )
 
 data class RecoverySummary(
@@ -51,7 +52,7 @@ object DatabaseRecoveryManager {
         val passphrase = DatabaseKeyManager.getOrCreateKey(context)
         val passphraseHex = "x'" + passphrase.joinToString("") { "%02x".format(it) } + "'"
 
-        val restoredResults = mutableMapOf<String, Pair<Int, Int>>()
+        val restoredResults = mutableMapOf<String, Triple<Int, Int, String?>>()
         val tables = listOf(
             "tooth_diagnoses",
             "treatment_sessions",
@@ -76,6 +77,7 @@ object DatabaseRecoveryManager {
             for (table in tables) {
                 var restored = 0
                 var skipped = 0
+                var tableError: String? = null
                 try {
                     val cursor = srcDb.rawQuery("SELECT * FROM $table", null)
                     val columnNames = cursor.columnNames
@@ -146,9 +148,10 @@ object DatabaseRecoveryManager {
                     }
                     cursor.close()
                 } catch (e: Exception) {
+                    tableError = "${e.javaClass.simpleName}: ${e.message}"
                     Log.w("DatabaseRecoveryManager", "Could not recover table $table from corrupted db", e)
                 }
-                restoredResults[table] = Pair(restored, skipped)
+                restoredResults[table] = Triple(restored, skipped, tableError)
             }
             srcDb.close()
 
@@ -171,8 +174,8 @@ object DatabaseRecoveryManager {
 
             markImported(context, corruptedFile.name)
 
-            val summaryList = restoredResults.map { (tbl, counts) ->
-                RecoveryTableResult(tbl, counts.first, counts.second)
+            val summaryList = restoredResults.map { (tbl, data) ->
+                RecoveryTableResult(tbl, data.first, data.second, data.third)
             }
             return RecoverySummary(corruptedFile.name, summaryList)
 
