@@ -526,6 +526,14 @@ fun AppNavGraph(
             )
         }
 
+        composable(Routes.SYNC_HEALTH) {
+            val syncHealthVm: SyncHealthViewModel = hiltViewModel()
+            SyncHealthScreen(
+                viewModel = syncHealthVm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable(Routes.ARCHIVED_PATIENTS) {
             if (session.role == UserRole.OWNER) {
                 ArchivedPatientsScreen(

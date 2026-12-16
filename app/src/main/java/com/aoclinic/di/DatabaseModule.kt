@@ -30,6 +30,29 @@ object DatabaseModule {
         val passphrase = DatabaseKeyManager.getOrCreateKey(context)
         val factory = SupportFactory(passphrase, null, false)
 
+        val dbFile = context.getDatabasePath(dbName)
+        if (dbFile.exists()) {
+            try {
+                val sqliteDb = net.sqlcipher.database.SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    String(passphrase, Charsets.UTF_8),
+                    null,
+                    net.sqlcipher.database.SQLiteDatabase.OPEN_READONLY
+                )
+                val currentVersion = sqliteDb.version
+                sqliteDb.close()
+                if (currentVersion < targetVersion) {
+                    val backupFile = java.io.File(dbFile.parentFile, "${dbFile.name}.pre-migration-$currentVersion")
+                    if (!backupFile.exists()) {
+                        dbFile.copyTo(backupFile, overwrite = true)
+                        Log.i("DatabaseModule", "Backed up pre-migration database version $currentVersion to ${backupFile.name}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("DatabaseModule", "Could not check pre-migration version or backup db", e)
+            }
+        }
+
         return try {
             val db = Room.databaseBuilder(
                 context,
@@ -42,32 +65,8 @@ object DatabaseModule {
             db.openHelper.writableDatabase.close()
             db
         } catch (e: Exception) {
-            val isMigrationError = e is IllegalStateException || (e.message?.contains("migration", ignoreCase = true) == true)
-            if (isMigrationError) {
-                Log.e("DatabaseModule", "FATAL: Migration failure encountered. Refusing destructive recovery.", e)
-                throw e
-            }
-            Log.e("DatabaseModule", "FAILED to open AppDatabase '$dbName'. Handling recovery.", e)
-            
-            val dbFile = context.getDatabasePath(dbName)
-            val timestamp = System.currentTimeMillis()
-            val corruptedFileName = "${dbFile.name}.corrupted_$timestamp"
-
-            DatabaseKeyManager.handleRecovery(context, dbName)
-
-            try {
-                val prefs = context.getSharedPreferences("ao_clinic_secure_meta", Context.MODE_PRIVATE)
-                prefs.edit()
-                    .putLong("db_recovered_at", timestamp)
-                    .putString("db_recovered_file", corruptedFileName)
-                    .apply()
-            } catch (ex: Exception) {
-                Log.e("DatabaseModule", "Failed to record recovery metadata in prefs", ex)
-            }
-
-            Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-                .openHelperFactory(factory)
-                .build()
+            Log.e("DatabaseModule", "FATAL: Failed to open AppDatabase '$dbName'. Refusing destructive recovery.", e)
+            throw e
         }
     }
 

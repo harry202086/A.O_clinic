@@ -9,7 +9,7 @@ class SyncTablesTest {
 
     @Test
     fun testCollectionsCountAndNoDuplicates() {
-        assertEquals(29, SyncTables.COLLECTIONS.size)
+        assertEquals(35, SyncTables.COLLECTIONS.size)
         assertEquals(SyncTables.COLLECTIONS.size, SyncTables.COLLECTIONS.toSet().size)
     }
 
@@ -28,7 +28,9 @@ class SyncTablesTest {
             "patient_medications", "patient_medication_history",
             "patient_conditions", "patient_condition_history",
             "patient_risks", "patient_risk_history",
-            "patient_surgical_history", "patient_surgical_history_history"
+            "patient_surgical_history", "patient_surgical_history_history",
+            "tooth_diagnoses", "clinic_diagnosis_catalog", "diagnosis_procedure_links",
+            "clinical_procedures", "treatment_sessions", "canals"
         )
         assertEquals(expected, SyncTables.COLLECTIONS.toSet())
     }

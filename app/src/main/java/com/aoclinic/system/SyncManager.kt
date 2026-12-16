@@ -298,7 +298,13 @@ class SyncManager @Inject constructor(
         "patient_risks" to ::applyRemotePatientRisks,
         "patient_risk_history" to ::applyRemotePatientRiskHistory,
         "patient_surgical_history" to ::applyRemotePatientSurgicalHistory,
-        "patient_surgical_history_history" to ::applyRemotePatientSurgicalHistoryHistory
+        "patient_surgical_history_history" to ::applyRemotePatientSurgicalHistoryHistory,
+        "tooth_diagnoses" to ::applyRemoteToothDiagnoses,
+        "clinic_diagnosis_catalog" to ::applyRemoteClinicDiagnosisCatalog,
+        "diagnosis_procedure_links" to ::applyRemoteDiagnosisProcedureLinks,
+        "clinical_procedures" to ::applyRemoteClinicalProcedures,
+        "treatment_sessions" to ::applyRemoteTreatmentSessions,
+        "canals" to ::applyRemoteCanals
     )
 
     private fun setupClinicListeners(clinicId: String, role: UserRole) {
@@ -1129,6 +1135,42 @@ class SyncManager @Inject constructor(
     suspend fun pushPatientRiskHistory(entity: PatientRiskHistoryEntity, targetClinicId: String? = null) = pushToCloud("patient_risk_history", entity.id, entity, targetClinicId)
     suspend fun pushPatientSurgicalHistory(entity: PatientSurgicalHistoryEntity, targetClinicId: String? = null) = pushToCloud("patient_surgical_history", entity.id, entity, targetClinicId)
     suspend fun pushPatientSurgicalHistoryHistory(entity: PatientSurgicalHistoryHistoryEntity, targetClinicId: String? = null) = pushToCloud("patient_surgical_history_history", entity.id, entity, targetClinicId)
+    suspend fun pushToothDiagnosis(entity: ToothDiagnosisEntity, targetClinicId: String? = null) = pushToCloud("tooth_diagnoses", entity.id, entity, targetClinicId)
+    suspend fun pushClinicDiagnosisCatalog(entity: ClinicDiagnosisCatalogEntity, targetClinicId: String? = null) = pushToCloud("clinic_diagnosis_catalog", entity.id, entity, targetClinicId)
+    suspend fun pushDiagnosisProcedureLink(entity: DiagnosisProcedureLinkEntity, targetClinicId: String? = null) = pushToCloud("diagnosis_procedure_links", entity.id, entity, targetClinicId)
+    suspend fun pushClinicalProcedure(entity: ClinicalProcedureEntity, targetClinicId: String? = null) = pushToCloud("clinical_procedures", entity.id, entity, targetClinicId)
+    suspend fun pushTreatmentSession(entity: TreatmentSessionEntity, targetClinicId: String? = null) = pushToCloud("treatment_sessions", entity.id, entity, targetClinicId)
+    suspend fun pushCanal(entity: CanalEntity, targetClinicId: String? = null) = pushToCloud("canals", entity.id, entity, targetClinicId)
+
+    private suspend fun applyRemoteToothDiagnoses(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(ToothDiagnosisEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        dbInstance.toothDiagnosisDao().upsert(remote)
+    }
+
+    private suspend fun applyRemoteClinicDiagnosisCatalog(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(ClinicDiagnosisCatalogEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        dbInstance.clinicDiagnosisCatalogDao().upsert(remote)
+    }
+
+    private suspend fun applyRemoteDiagnosisProcedureLinks(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(DiagnosisProcedureLinkEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        dbInstance.diagnosisProcedureLinkDao().upsert(remote)
+    }
+
+    private suspend fun applyRemoteClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(ClinicalProcedureEntity::class.java)!!.copy(id = docId)
+        dbInstance.clinicalProcedureDao().upsert(remote)
+    }
+
+    private suspend fun applyRemoteTreatmentSessions(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(TreatmentSessionEntity::class.java)!!.copy(id = docId)
+        dbInstance.treatmentSessionDao().upsert(remote)
+    }
+
+    private suspend fun applyRemoteCanals(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(CanalEntity::class.java)!!.copy(id = docId)
+        dbInstance.canalDao().upsert(remote)
+    }
 
     private fun computeSurgicalHistoryCommonAncestor(
         history: List<PatientSurgicalHistoryHistoryEntity>,

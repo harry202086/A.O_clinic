@@ -1640,6 +1640,7 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_140_141 = object : Migration(140, 141) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 Log.i("AppDatabase", "MIGRATION 140->141: Add unique index on tooth_diagnoses (clinicId, patientId, toothNumber, diagnosisName)")
+                database.execSQL("DELETE FROM tooth_diagnoses WHERE rowid NOT IN (SELECT MIN(rowid) FROM tooth_diagnoses GROUP BY clinicId, patientId, toothNumber, diagnosisName)")
                 database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tooth_diagnoses_clinicId_patientId_toothNumber_diagnosisName` ON `tooth_diagnoses` (`clinicId`, `patientId`, `toothNumber`, `diagnosisName`)")
             }
         }

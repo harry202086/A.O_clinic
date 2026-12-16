@@ -46,6 +46,7 @@ object Routes {
     const val PRICE_LIST = "price_list"
     const val DEBT_DETAILS = "debt_details"
     const val SYNC_REVIEW = "sync_review"
+    const val SYNC_HEALTH = "sync_health"
     const val ARCHIVED_PATIENTS = "archived_patients"
     const val MORE = "more"
 

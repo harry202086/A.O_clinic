@@ -21,7 +21,9 @@ object SyncTables {
         "patient_medications", "patient_medication_history",
         "patient_conditions", "patient_condition_history",
         "patient_risks", "patient_risk_history",
-        "patient_surgical_history", "patient_surgical_history_history"
+        "patient_surgical_history", "patient_surgical_history_history",
+        "tooth_diagnoses", "clinic_diagnosis_catalog", "diagnosis_procedure_links",
+        "clinical_procedures", "treatment_sessions", "canals"
     )
 
     val ASSISTANT_READABLE: Set<String> = setOf("patients","appointments","visits","lab_orders","media","memos","ledger_entries")
@@ -77,6 +79,29 @@ object SyncTables {
     fun friendlyName(collection: String): String = when (collection) {
         "patients" -> "Patients"
         "appointments" -> "Appointments"
+        "visits" -> "Visits"
+        "tooth_records" -> "Tooth Records"
+        "ledger_entries" -> "Ledger Entries"
+        "lab_orders" -> "Lab Orders"
+        "expenses" -> "Expenses"
+        "memos" -> "Memos"
+        "price_list" -> "Price List"
+        "medical_reports" -> "Medical Reports"
+        "media" -> "Media"
+        "treatment_cases" -> "Treatment Cases"
+        "treatment_recommendations" -> "Treatment Recommendations"
+        "lab_order_history" -> "Lab Order History"
+        "lab_order_visits" -> "Lab Order Visits"
+        "clinical_facts" -> "Clinical Facts"
+        "canonical_clinical_findings" -> "Canonical Findings"
+        "canonical_tooth_states" -> "Canonical Tooth States"
+        "canonical_clinical_procedures" -> "Canonical Procedures"
+        "tooth_diagnoses" -> "Tooth Diagnoses"
+        "clinic_diagnosis_catalog" -> "Diagnosis Catalog"
+        "diagnosis_procedure_links" -> "Diagnosis Procedure Links"
+        "clinical_procedures" -> "Clinical Procedures"
+        "treatment_sessions" -> "Treatment Sessions"
+        "canals" -> "Canals"
         else -> collection
     }
 }

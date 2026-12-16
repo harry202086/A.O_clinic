@@ -44,11 +44,13 @@ fun MoreScreen(
             MoreItem(m.expenses, Icons.Rounded.Receipt, Routes.EXPENSES),
             MoreItem(m.manage_doctors, Icons.Rounded.MedicalServices, Routes.MANAGE_DOCTORS),
             MoreItem(m.sync_status, Icons.Rounded.CloudSync, Routes.SYNC_REVIEW),
+            MoreItem("Sync Health", Icons.Rounded.HealthAndSafety, Routes.SYNC_HEALTH),
             MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS),
             MoreItem(m.backup, Icons.Rounded.Backup, Routes.SETTINGS_BACKUP)
         )
         UserRole.SPECIALIST, UserRole.ASSISTANT, UserRole.RECEPTION -> listOf(
             MoreItem(m.labs, Icons.Rounded.Science, Routes.LAB_ORDERS),
+            MoreItem("Sync Health", Icons.Rounded.HealthAndSafety, Routes.SYNC_HEALTH),
             MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS),
             MoreItem(m.backup, Icons.Rounded.Backup, Routes.SETTINGS_BACKUP)
         )
