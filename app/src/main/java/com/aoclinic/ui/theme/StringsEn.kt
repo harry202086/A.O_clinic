@@ -131,7 +131,13 @@ val EnglishStrings = AppStrings(
         tooth_label = "Tooth %d", select_procedure = "Select Procedure",
         quick_add = "Quick Add:", more_procedures = "+ More Procedures",
         diagnosis_load_error = "Failed to load diagnoses",
-        no_diagnoses_recorded = "No diagnoses recorded"
+        no_diagnoses_recorded = "No diagnoses recorded",
+        extraction = "Extraction", bridge = "Bridge", veneer = "Veneer", scaling = "Scaling",
+        endo_retreatment = "Endo Retreatment", impacted_surgery = "Impacted Surgery",
+        abscess_drainage = "Abscess Drainage", implant_placement = "Implant",
+        endodontics_category = "Endodontics", restorative_category = "Restorative",
+        prosthodontics_category = "Prosthodontics", surgery_category = "Surgery",
+        multi_unit_format = "🔗 Part of a %d-unit %s: teeth %s"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "Appointments", no_appointments = "No appointments", next_step = "Next Step",

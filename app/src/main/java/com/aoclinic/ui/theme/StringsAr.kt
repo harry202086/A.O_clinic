@@ -131,7 +131,13 @@ val ArabicStrings = AppStrings(
         tooth_label = "سن %d", select_procedure = "اختر الإجراء",
         quick_add = "إضافة سريعة:", more_procedures = "+ باقي الإجراءات",
         diagnosis_load_error = "تعذر تحميل التشخيصات",
-        no_diagnoses_recorded = "لا توجد تشخيصات مسجلة"
+        no_diagnoses_recorded = "لا توجد تشخيصات مسجلة",
+        extraction = "خلع", bridge = "كوبري / جسر", veneer = "فينير", scaling = "تنظيف",
+        endo_retreatment = "إعادة علاج عصب", impacted_surgery = "جراحة ضرس عقل",
+        abscess_drainage = "فتح خراج", implant_placement = "زراعة",
+        endodontics_category = "علاج العصب", restorative_category = "الحشو والترميم",
+        prosthodontics_category = "التركيبات", surgery_category = "الجراحة",
+        multi_unit_format = "🔗 جزء من %s مكون من %d وحدات: الأسنان %s"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "المواعيد", no_appointments = "لا توجد مواعيد", next_step = "الخطوة القادمة",

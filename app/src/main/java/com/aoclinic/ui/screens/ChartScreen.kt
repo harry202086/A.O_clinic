@@ -290,7 +290,7 @@ fun ChartScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (L.app_name == "AO Clinic") label else getLocalizedProcedureName(type, L),
+                                text = getLocalizedProcedureName(type, L),
                                 color = text,
                                 fontSize = 14.sp
                             )
@@ -317,7 +317,7 @@ fun ChartScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = if (L.app_name == "AO Clinic") "Select Procedure" else "اختر الإجراء",
+                        text = L.select_procedure,
                         modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp),
                         color = text,
                         fontWeight = FontWeight.ExtraBold,
@@ -331,10 +331,10 @@ fun ChartScreen(
                     )
 
                     val categories = listOf(
-                        (if (L.app_name == "AO Clinic") "Endodontics" else "علاج العصب") to listOf(ProcedureType.RCT, ProcedureType.ENDO_REtreatment, ProcedureType.APEXIFICATION),
-                        (if (L.app_name == "AO Clinic") "Restorative" else "الحشو والترميم") to listOf(ProcedureType.FILLING, ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.SEALANT),
-                        (if (L.app_name == "AO Clinic") "Prosthodontics" else "التركيبات") to listOf(ProcedureType.CROWN, ProcedureType.BRIDGE, ProcedureType.VENEER),
-                        (if (L.app_name == "AO Clinic") "Surgery" else "الجراحة") to listOf(ProcedureType.EXTRACTION, ProcedureType.IMPACTED_SURGERY, ProcedureType.ABSESS_DRAINAGE)
+                        L.endodontics_category to listOf(ProcedureType.RCT, ProcedureType.ENDO_REtreatment, ProcedureType.APEXIFICATION),
+                        L.restorative_category to listOf(ProcedureType.FILLING, ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.SEALANT),
+                        L.prosthodontics_category to listOf(ProcedureType.CROWN, ProcedureType.BRIDGE, ProcedureType.VENEER),
+                        L.surgery_category to listOf(ProcedureType.EXTRACTION, ProcedureType.IMPACTED_SURGERY, ProcedureType.ABSESS_DRAINAGE)
                     )
 
                     categories.forEach { (cat, types) ->
@@ -545,17 +545,20 @@ fun SelectedToothPanel(
 ) {
     val L = LocalStrings.current
     val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
+    val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(max = 540.dp)
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .background(surfaceAlt)
             .border(0.5.dp, outline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .verticalScroll(scrollState)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "${if (L.app_name == "AO Clinic") "TOOTH" else "سن"} $toothNumber",
+            text = String.format(Locale.getDefault(), L.tooth_label, toothNumber),
             style = MonoStyle.copy(fontSize = 10.sp, color = textMuted)
         )
 
@@ -618,11 +621,7 @@ fun SelectedToothPanel(
                 ) {
                     val procName = getLocalizedProcedureName(record.procedureType, L)
                     Text(
-                        text = if (L.app_name == "AO Clinic") {
-                            "🔗 Part of a ${groupTeeth.size}-unit $procName: teeth ${groupTeeth.joinToString(", ")}"
-                        } else {
-                            "🔗 جزء من $procName مكون من ${groupTeeth.size} وحدات: الأسنان ${groupTeeth.joinToString(", ")}"
-                        },
+                        text = String.format(Locale.getDefault(), L.multi_unit_format, groupTeeth.size, procName, groupTeeth.joinToString(", ")),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 11.sp,
                         color = primary
@@ -647,7 +646,7 @@ fun SelectedToothPanel(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    if (L.app_name == "AO Clinic") "Quick Add:" else "إضافة سريعة:",
+                    L.quick_add,
                     color = textMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
@@ -685,7 +684,7 @@ fun SelectedToothPanel(
                 }
                 
                 AOClinicButton(
-                    text = if (L.app_name == "AO Clinic") "+ More Procedures" else "+ باقي الإجراءات",
+                    text = L.more_procedures,
                     variant = ButtonVariant.PRIMARY,
                     onClick = { onAddProcedure(null) },
                     modifier = Modifier.fillMaxWidth()
@@ -734,14 +733,14 @@ fun getLocalizedProcedureName(type: ProcedureType, L: AppStrings): String {
         ProcedureType.FILLING -> L.filling
         ProcedureType.RCT -> L.root_canal
         ProcedureType.CROWN -> L.crown
-        ProcedureType.EXTRACTION -> if (L.app_name == "AO Clinic") "Extraction" else "خلع"
-        ProcedureType.BRIDGE -> if (L.app_name == "AO Clinic") "Bridge" else "كوبري / جسر"
-        ProcedureType.VENEER -> if (L.app_name == "AO Clinic") "Veneer" else "فينير"
-        ProcedureType.SCALING -> if (L.app_name == "AO Clinic") "Scaling" else "تنظيف"
-        ProcedureType.ENDO_REtreatment -> if (L.app_name == "AO Clinic") "Endo Retreatment" else "إعادة علاج عصب"
-        ProcedureType.IMPACTED_SURGERY -> if (L.app_name == "AO Clinic") "Impacted Surgery" else "جراحة ضرس عقل"
-        ProcedureType.ABSESS_DRAINAGE -> if (L.app_name == "AO Clinic") "Abscess Drainage" else "فتح خراج"
-        ProcedureType.IMPLANT_PLACEMENT -> if (L.app_name == "AO Clinic") "Implant" else "زراعة"
+        ProcedureType.EXTRACTION -> L.extraction
+        ProcedureType.BRIDGE -> L.bridge
+        ProcedureType.VENEER -> L.veneer
+        ProcedureType.SCALING -> L.scaling
+        ProcedureType.ENDO_REtreatment -> L.endo_retreatment
+        ProcedureType.IMPACTED_SURGERY -> L.impacted_surgery
+        ProcedureType.ABSESS_DRAINAGE -> L.abscess_drainage
+        ProcedureType.IMPLANT_PLACEMENT -> L.implant_placement
         else -> type.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
     }
 }

@@ -249,7 +249,20 @@ data class ChartStrings(
     val quick_add: String,
     val more_procedures: String,
     val diagnosis_load_error: String,
-    val no_diagnoses_recorded: String
+    val no_diagnoses_recorded: String,
+    val extraction: String,
+    val bridge: String,
+    val veneer: String,
+    val scaling: String,
+    val endo_retreatment: String,
+    val impacted_surgery: String,
+    val abscess_drainage: String,
+    val implant_placement: String,
+    val endodontics_category: String,
+    val restorative_category: String,
+    val prosthodontics_category: String,
+    val surgery_category: String,
+    val multi_unit_format: String
 )
 
 data class AppointmentStrings(
@@ -708,6 +721,25 @@ class AppStrings(
     val historical_procedures: String get() = chartGroup.historical_procedures
     val edit_procedure: String get() = chartGroup.edit_procedure
     val add_procedure: String get() = chartGroup.add_procedure
+    val tooth_label: String get() = chartGroup.tooth_label
+    val select_procedure: String get() = chartGroup.select_procedure
+    val quick_add: String get() = chartGroup.quick_add
+    val more_procedures: String get() = chartGroup.more_procedures
+    val diagnosis_load_error: String get() = chartGroup.diagnosis_load_error
+    val no_diagnoses_recorded: String get() = chartGroup.no_diagnoses_recorded
+    val extraction: String get() = chartGroup.extraction
+    val bridge: String get() = chartGroup.bridge
+    val veneer: String get() = chartGroup.veneer
+    val scaling: String get() = chartGroup.scaling
+    val endo_retreatment: String get() = chartGroup.endo_retreatment
+    val impacted_surgery: String get() = chartGroup.impacted_surgery
+    val abscess_drainage: String get() = chartGroup.abscess_drainage
+    val implant_placement: String get() = chartGroup.implant_placement
+    val endodontics_category: String get() = chartGroup.endodontics_category
+    val restorative_category: String get() = chartGroup.restorative_category
+    val prosthodontics_category: String get() = chartGroup.prosthodontics_category
+    val surgery_category: String get() = chartGroup.surgery_category
+    val multi_unit_format: String get() = chartGroup.multi_unit_format
 
     // Appointments
     val appointments: String get() = appointmentGroup.appointments
