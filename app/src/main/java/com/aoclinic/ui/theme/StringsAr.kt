@@ -127,7 +127,11 @@ val ArabicStrings = AppStrings(
         permanent = "دائمة", deciduous = "لبنية", filling = "حشو", root_canal = "علاج عصب",
         crown = "تاج", missing = "مفقود", selected = "مختار",
         current_clinical_state = "الحالة الإكلينيكية الحالية", historical_procedures = "الإجراءات السابقة",
-        edit_procedure = "تعديل الإجراء", add_procedure = "+ إضافة إجراء"
+        edit_procedure = "تعديل الإجراء", add_procedure = "+ إضافة إجراء",
+        tooth_label = "سن %d", select_procedure = "اختر الإجراء",
+        quick_add = "إضافة سريعة:", more_procedures = "+ باقي الإجراءات",
+        diagnosis_load_error = "تعذر تحميل التشخيصات",
+        no_diagnoses_recorded = "لا توجد تشخيصات مسجلة"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "المواعيد", no_appointments = "لا توجد مواعيد", next_step = "الخطوة القادمة",

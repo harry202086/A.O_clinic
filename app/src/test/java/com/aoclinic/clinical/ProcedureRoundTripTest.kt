@@ -449,4 +449,15 @@ class ProcedureRoundTripTest {
         assertTrue(parsed is ProcedureDetails.PedoDetails)
         assertEquals("Legacy general notes survived migration", (parsed as ProcedureDetails.PedoDetails).notes)
     }
+
+    @Test
+    fun testRecordDiagnosisWithPickedProcedureLinksToPickedProcedureAndNotFilling() = runBlocking {
+        val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
+        diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"), ProcedureType.RCT)
+
+        val bestLink = db.diagnosisProcedureLinkDao().getBestLinkForDiagnoses("clinic-A", listOf("Irreversible Pulpitis"))
+        assertNotNull(bestLink)
+        assertEquals("RCT", bestLink!!.procedureType)
+        assertNotEquals("FILLING", bestLink.procedureType)
+    }
 }

@@ -243,7 +243,13 @@ data class ChartStrings(
     val current_clinical_state: String,
     val historical_procedures: String,
     val edit_procedure: String,
-    val add_procedure: String
+    val add_procedure: String,
+    val tooth_label: String,
+    val select_procedure: String,
+    val quick_add: String,
+    val more_procedures: String,
+    val diagnosis_load_error: String,
+    val no_diagnoses_recorded: String
 )
 
 data class AppointmentStrings(

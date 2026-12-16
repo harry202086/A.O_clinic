@@ -190,12 +190,17 @@ fun ChartScreen(
                         exit = slideOutVertically { it } + fadeOut()
                     ) {
                         val tNum = selectedTooth ?: 0
-                        val allFindings = vm.observeFindings(patientId).collectAsState(emptyList()).value
+                        val findingsFlow = remember(patientId) { vm.observeFindings(patientId) }
+                        val allFindings = findingsFlow.collectAsState(emptyList()).value
                         val toothFindings = remember(allFindings, tNum) { allFindings.filter { findingBelongsToTooth(it.siteJson, tNum) } }
-                        val allStates = vm.observeToothStates(patientId).collectAsState(emptyList()).value
+                        val toothStatesFlow = remember(patientId) { vm.observeToothStates(patientId) }
+                        val allStates = toothStatesFlow.collectAsState(emptyList()).value
                         val catalog = vm.catalog.collectAsState().value
-                        val toothDiagnoses = vm.observeToothDiagnoses(patientId, tNum).collectAsState(emptyList()).value
-                        val selectedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName }.toSet() }
+                        val diagnosesFlow = remember(patientId, tNum) { vm.observeToothDiagnoses(patientId, tNum) }
+                        val toothDiagnoses = diagnosesFlow.collectAsState(emptyList()).value
+                        val savedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName }.toSet() }
+
+                        var localDiagNames by remember(tNum, savedDiagNames) { mutableStateOf(savedDiagNames) }
 
                         SelectedToothPanel(
                             toothNumber = tNum,
@@ -205,10 +210,9 @@ fun ChartScreen(
                             findings = toothFindings,
                             toothStates = allStates,
                             catalog = catalog,
-                            selectedDiagnoses = selectedDiagNames,
+                            selectedDiagnoses = localDiagNames,
                             onToggleDiagnosis = { name ->
-                                val next = if (selectedDiagNames.contains(name)) selectedDiagNames - name else selectedDiagNames + name
-                                vm.setToothDiagnoses(patientId, tNum, next.toList())
+                                localDiagNames = if (localDiagNames.contains(name)) localDiagNames - name else localDiagNames + name
                             },
                             onAddDiagnosisToCatalog = { name ->
                                 vm.addDiagnosisToCatalog(name)
@@ -221,6 +225,9 @@ fun ChartScreen(
                                     showProcedurePicker = true
                                 } else {
                                     val typeEnum = try { ProcedureType.valueOf(typeStr) } catch (_: Exception) { ProcedureType.FILLING }
+                                    if (localDiagNames.isNotEmpty()) {
+                                        vm.setToothDiagnoses(patientId, tNum, localDiagNames.toList(), typeEnum)
+                                    }
                                     val contextId = vm.registerContext(typeEnum, listOf(tNum))
                                     onAddProcedure(tNum, typeStr, contextId)
                                 }

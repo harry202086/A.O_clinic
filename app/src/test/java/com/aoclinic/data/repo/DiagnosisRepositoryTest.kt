@@ -78,17 +78,4 @@ class DiagnosisRepositoryTest {
         assertEquals(2, linkMap.values.first().linkCount)
     }
 
-    @Test
-    fun testSuggestedProcedureReturnsHigherLinkCountType() = runBlocking {
-        val catalogDao = mockk<ClinicDiagnosisCatalogDao>(relaxed = true)
-        val toothDiagnosisDao = mockk<ToothDiagnosisDao>(relaxed = true)
-        val linkDao = mockk<DiagnosisProcedureLinkDao>(relaxed = true)
-
-        coEvery { linkDao.getSuggestedProcedureForDiagnosis("clinic1", "Pulpitis") } returns "RCT"
-
-        val repo = DiagnosisRepository(catalogDao, toothDiagnosisDao, linkDao)
-
-        val result = repo.suggestedProcedure("clinic1", "Pulpitis")
-        assertEquals(ProcedureType.RCT, result)
-    }
 }

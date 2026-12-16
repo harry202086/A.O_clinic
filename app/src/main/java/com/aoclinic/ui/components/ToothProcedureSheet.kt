@@ -251,13 +251,11 @@ fun ToothProcedureSheet(
                             onToggle = { name ->
                                 val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
                                 selectedNames = next
-                                onSaveDiagnoses(toothNumber, next.toList(), ProcedureType.FILLING)
                             },
                             onAddOther = { customName ->
                                 val next = selectedNames + customName
                                 selectedNames = next
                                 onAddDiagnosisToCatalog(customName)
-                                onSaveDiagnoses(toothNumber, next.toList(), ProcedureType.FILLING)
                             },
                             suggestedProcMap = suggestedProcMap,
                             onRetrySeedCatalog = onRetrySeedCatalog

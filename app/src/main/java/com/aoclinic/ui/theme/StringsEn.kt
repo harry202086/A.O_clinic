@@ -127,7 +127,11 @@ val EnglishStrings = AppStrings(
         permanent = "Permanent", deciduous = "Deciduous", filling = "Filling", root_canal = "RCT",
         crown = "Crown", missing = "Missing", selected = "Selected",
         current_clinical_state = "CURRENT CLINICAL STATE", historical_procedures = "HISTORICAL PROCEDURES",
-        edit_procedure = "Edit Procedure", add_procedure = "+ Add Procedure"
+        edit_procedure = "Edit Procedure", add_procedure = "+ Add Procedure",
+        tooth_label = "Tooth %d", select_procedure = "Select Procedure",
+        quick_add = "Quick Add:", more_procedures = "+ More Procedures",
+        diagnosis_load_error = "Failed to load diagnoses",
+        no_diagnoses_recorded = "No diagnoses recorded"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "Appointments", no_appointments = "No appointments", next_step = "Next Step",

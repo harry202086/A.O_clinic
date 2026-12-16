@@ -86,7 +86,7 @@ class ChartVm @Inject constructor(
         return diagnosisRepo.observeToothDiagnoses(cid, patientId, toothNumber)
     }
 
-    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType = ProcedureType.FILLING) {
+    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType) {
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {

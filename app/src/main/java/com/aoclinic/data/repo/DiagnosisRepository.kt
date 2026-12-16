@@ -23,12 +23,6 @@ class DiagnosisRepository @Inject constructor(
     fun observeToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int): Flow<List<ToothDiagnosisEntity>> =
         toothDiagnosisDao.observeToothDiagnoses(clinicId, patientId, toothNumber)
 
-    suspend fun suggestedProcedure(clinicId: String, diagnosisName: String): ProcedureType? {
-        val typeStr = linkDao.getSuggestedProcedureForDiagnosis(clinicId, diagnosisName)
-        if (typeStr == null) return null
-        return runCatching { ProcedureType.valueOf(typeStr) }.getOrNull()
-    }
-
     suspend fun getBestSuggestedProcedure(clinicId: String, diagnosisNames: Set<String>): ProcedureType? {
         if (diagnosisNames.isEmpty()) return null
         val bestLink = linkDao.getBestLinkForDiagnoses(clinicId, diagnosisNames.toList()) ?: return null
