@@ -867,9 +867,10 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
 @Composable
 fun StatusLogSection(lastStatus: String?) {
     val L = LocalStrings.current
+    val backupL = L.backupGroup
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "STATUS LOG",
+            text = backupL.status_log,
             style = MaterialTheme.typography.labelSmall,
             color = LocalAppColors.current.textMuted,
             fontWeight = FontWeight.Bold,

@@ -419,8 +419,6 @@ data class SettingStrings(
     val open: String,
     val updated: String,
     val cleared: String,
-    val live: String,
-    val offline: String,
     val preferences: String,
     val no_upcoming: String,
     val manage_staff: String,
@@ -611,7 +609,8 @@ data class BackupStrings(
     val daily_2am: String,
     val retention_policy_desc: String,
     val allow_background_work: String,
-    val setup_password_desc: String
+    val setup_password_desc: String,
+    val status_log: String
 )
 
 data class MedicalHistoryStrings(
@@ -649,9 +648,6 @@ data class MedicalHistoryStrings(
     val other_conditions: String,
     val yes: String,
     val no: String,
-    val just_now: String,
-    val local_database_check: String,
-    val system_idle: String,
     val rule_bleeding_forbidden: String,
     val rule_bleeding_safe: String,
     val rule_penicillin_forbidden: String,
@@ -760,19 +756,7 @@ data class SyncHealthStrings(
     val no: String,
     val just_now: String,
     val local_database_check: String,
-    val system_idle: String,
-    val rule_bleeding_forbidden: String,
-    val rule_bleeding_safe: String,
-    val rule_penicillin_forbidden: String,
-    val rule_penicillin_safe: String,
-    val rule_diabetes_forbidden: String,
-    val rule_diabetes_safe: String,
-    val rule_hypertension_forbidden: String,
-    val rule_hypertension_safe: String,
-    val rule_pregnancy_forbidden: String,
-    val rule_pregnancy_safe: String,
-    val rule_liver_forbidden: String,
-    val rule_liver_safe: String
+    val system_idle: String
 )
 
 class AppStrings(
@@ -1068,8 +1052,6 @@ class AppStrings(
     val open: String get() = settingGroup.open
     val updated: String get() = settingGroup.updated
     val cleared: String get() = settingGroup.cleared
-    val live: String get() = settingGroup.live
-    val offline: String get() = settingGroup.offline
     val preferences: String get() = settingGroup.preferences
     val no_upcoming: String get() = settingGroup.no_upcoming
     val manage_staff: String get() = settingGroup.manage_staff
