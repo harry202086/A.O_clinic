@@ -502,8 +502,8 @@ data class AuthStrings(
     val pin_mismatch: String,
     val pin_too_simple: String,
     val locked_wait: String,
-    val verification_check_failed: String = "",
-    val failed_to_send_email: String = ""
+    val verification_check_failed: String,
+    val failed_to_send_email: String
 )
 
 data class FormStrings(
@@ -649,6 +649,9 @@ data class MedicalHistoryStrings(
     val other_conditions: String,
     val yes: String,
     val no: String,
+    val just_now: String,
+    val local_database_check: String,
+    val system_idle: String,
     val rule_bleeding_forbidden: String,
     val rule_bleeding_safe: String,
     val rule_penicillin_forbidden: String,
@@ -661,33 +664,33 @@ data class MedicalHistoryStrings(
     val rule_pregnancy_safe: String,
     val rule_liver_forbidden: String,
     val rule_liver_safe: String,
-    val active_count_format: String = "",
-    val verify: String = "",
-    val refute: String = "",
-    val inactivate: String = "",
-    val edit: String = "",
-    val not_available_for_role: String = "",
-    val no_recorded_items: String = "",
-    val more_items_format: String = "",
-    val state_active: String = "",
-    val state_inactive: String = "",
-    val state_refuted: String = "",
-    val state_resolved: String = "",
-    val state_mitigated: String = "",
-    val state_cleared: String = "",
-    val state_unverified: String = "",
-    val state_confirmed: String = "",
-    val state_provisional: String = "",
-    val state_error: String = "",
-    val state_stopped: String = "",
-    val state_completed: String = "",
-    val state_on_hold: String = "",
-    val severity_severe: String = "",
-    val severity_moderate: String = "",
-    val severity_mild: String = "",
-    val surgical_age_at_event_format: String = "",
-    val surgical_age_range_format: String = "",
-    val surgical_year_format: String = ""
+    val active_count_format: String,
+    val verify: String,
+    val refute: String,
+    val inactivate: String,
+    val edit: String,
+    val not_available_for_role: String,
+    val no_recorded_items: String,
+    val more_items_format: String,
+    val state_active: String,
+    val state_inactive: String,
+    val state_refuted: String,
+    val state_resolved: String,
+    val state_mitigated: String,
+    val state_cleared: String,
+    val state_unverified: String,
+    val state_confirmed: String,
+    val state_provisional: String,
+    val state_error: String,
+    val state_stopped: String,
+    val state_completed: String,
+    val state_on_hold: String,
+    val severity_severe: String,
+    val severity_moderate: String,
+    val severity_mild: String,
+    val surgical_age_at_event_format: String,
+    val surgical_age_range_format: String,
+    val surgical_year_format: String
 )
 
 data class HomeV2Strings(
@@ -713,7 +716,7 @@ data class HomeV2Strings(
     val backup_stale_warning_format: String,
     val greeting_morning: String,
     val greeting_evening: String,
-    val no_appointments_today: String = ""
+    val no_appointments_today: String
 )
 
 data class MoreV2Strings(
@@ -755,6 +758,9 @@ data class SyncHealthStrings(
     val table_missing: String,
     val yes: String,
     val no: String,
+    val just_now: String,
+    val local_database_check: String,
+    val system_idle: String,
     val rule_bleeding_forbidden: String,
     val rule_bleeding_safe: String,
     val rule_penicillin_forbidden: String,

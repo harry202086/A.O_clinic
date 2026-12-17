@@ -320,7 +320,7 @@ fun ClinicalTab(
                                             onClick = { vm.onEvent(PatientProfileUiEvent.ReactivateProcedure(record.id)) },
                                             contentPadding = PaddingValues(0.dp)
                                         ) {
-                                            Text("Reactivate", color = LocalAppColors.current.primary, fontSize = 12.sp)
+                                            Text(strings.medicalHistoryGroup.reactivate, color = LocalAppColors.current.primary, fontSize = 12.sp)
                                         }
                                     }
                                 }

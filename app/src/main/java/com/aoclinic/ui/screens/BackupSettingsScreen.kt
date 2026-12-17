@@ -866,6 +866,7 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
 
 @Composable
 fun StatusLogSection(lastStatus: String?) {
+    val L = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "STATUS LOG",
@@ -883,7 +884,7 @@ fun StatusLogSection(lastStatus: String?) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(lastStatus, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
-                        Text("Just now", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
+                        Text(L.syncHealthGroup.just_now, style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
                     HorizontalDivider(color = LocalAppColors.current.outline)
                 }
@@ -893,8 +894,8 @@ fun StatusLogSection(lastStatus: String?) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Local Database Check", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
-                        Text("System Idle", style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
+                        Text(L.syncHealthGroup.local_database_check, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                        Text(L.syncHealthGroup.system_idle, style = MonoStyle.copy(fontSize = 9.sp, color = LocalAppColors.current.textMuted))
                     }
                     if (i < 1) HorizontalDivider(color = LocalAppColors.current.outline)
                 }
