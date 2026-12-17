@@ -317,7 +317,19 @@ data class ChartStrings(
     val tooth_wear: String,
     val other_procedure: String,
     val less: String,
-    val view_all: String
+    val view_all: String,
+    val existing: String,
+    val planned: String,
+    val active: String,
+    val completed: String,
+    val cancelled: String,
+    val diagnosis_count: String,
+    val procedures: String,
+    val search_procedure: String,
+    val no_open_procedures: String,
+    val no_history_records: String,
+    val findings_title: String,
+    val diagnosis_title: String
 )
 
 data class AppointmentStrings(

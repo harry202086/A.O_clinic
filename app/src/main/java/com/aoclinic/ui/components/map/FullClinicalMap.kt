@@ -218,14 +218,12 @@ fun FullClinicalMap(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val legendEntries = listOf(
-                "Existing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.EXISTING, null, isDark).second,
-                "Planned" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.PLANNED, DentalChartCategory.RESTORATIVE, isDark).second,
-                "Active" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.ACTIVE, DentalChartCategory.ENDODONTIC, isDark).second,
-                "Completed" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.COMPLETED, DentalChartCategory.PROSTHODONTIC, isDark).second,
-                "Missing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null, isDark).second,
-                "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
+                L.chartGroup.existing to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.EXISTING, null, isDark).second,
+                L.chartGroup.planned to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.PLANNED, DentalChartCategory.RESTORATIVE, isDark).second,
+                L.chartGroup.active to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.ACTIVE, DentalChartCategory.ENDODONTIC, isDark).second,
+                L.chartGroup.completed to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.COMPLETED, DentalChartCategory.PROSTHODONTIC, isDark).second,
                 L.chartGroup.missing to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null, isDark).second,
-                "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
+                L.chartGroup.cancelled to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
                 L.chartGroup.selected to (if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827))
             )
             legendEntries.chunked(3).forEach { rowItems ->

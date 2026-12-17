@@ -34,7 +34,6 @@ import com.aoclinic.ui.components.map.ExistingRestoChartingSheet
 import com.aoclinic.ui.components.map.MarkMissingDialog
 import com.aoclinic.ui.components.map.ToothInspectorIndex
 import com.aoclinic.ui.screens.getLocalizedProcedureName
-import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.getChartColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -79,7 +78,6 @@ fun ToothProcedureSheet(
     val historyRecords = toothRecords.filter { !(it.status == RecordStatus.ACTIVE && !it.isClosed) }
 
     val spec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
-    val isArabic = LocalStrings.current == ArabicStrings
     val L = LocalStrings.current
 
     val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
@@ -171,10 +169,11 @@ fun ToothProcedureSheet(
                             color = LocalAppColors.current.surfaceAlt,
                             border = BorderStroke(1.dp, if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.outline)
                         ) {
+                            val locale = remember { Locale.getDefault() }
                             val diagText = if (selectedNames.isNotEmpty()) {
-                                if (isArabic) "التشخيص (${selectedNames.size})" else "Diagnosis (${selectedNames.size})"
+                                String.format(locale, L.chartGroup.diagnosis_count, selectedNames.size)
                             } else {
-                                if (isArabic) "التشخيص" else "Diagnosis"
+                                L.chartGroup.diagnosis_title
                             }
                             Text(
                                 text = diagText,
@@ -192,7 +191,7 @@ fun ToothProcedureSheet(
                             border = BorderStroke(1.dp, if (selectedSheetTab == 1) LocalAppColors.current.primary else LocalAppColors.current.outline)
                         ) {
                             Text(
-                                text = if (isArabic) "الإجراءات" else "Procedures",
+                                text = L.chartGroup.procedures,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 12.sp,
@@ -215,21 +214,21 @@ fun ToothProcedureSheet(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text(if (isArabic) "تسوس" else "Caries", fontSize = 11.sp)
+                                Text(L.chartGroup.caries, fontSize = 11.sp)
                             }
                             OutlinedButton(
                                 onClick = { showExistingRestoSheet = true },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text(if (isArabic) "حشوة سابقة" else "Existing Resto", fontSize = 11.sp)
+                                Text(L.chartGroup.existing_resto, fontSize = 11.sp)
                             }
                             OutlinedButton(
                                 onClick = { showMissingDialog = true },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text(if (isArabic) "مفقود" else "Missing", fontSize = 11.sp)
+                                Text(L.chartGroup.missing, fontSize = 11.sp)
                             }
                         }
                     }
@@ -392,7 +391,7 @@ fun ToothProcedureSheet(
                             OutlinedTextField(
                                 value = procSearchQuery,
                                 onValueChange = { procSearchQuery = it },
-                                placeholder = { Text(if (isArabic) "بحث عن إجراء..." else "Search procedure...", fontSize = 13.sp) },
+                                placeholder = { Text(L.chartGroup.search_procedure, fontSize = 13.sp) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
                                 singleLine = true
@@ -504,7 +503,7 @@ fun ToothProcedureSheet(
                         SectionCard(title = "OPEN PROCEDURES") {
                             if (openRecords.isEmpty()) {
                                 Text(
-                                    text = if (isArabic) "لا يوجد إجراءات مفتوحة" else "No open procedures",
+                                    text = L.chartGroup.no_open_procedures,
                                     fontSize = 12.sp,
                                     color = LocalAppColors.current.textMuted
                                 )
@@ -542,7 +541,7 @@ fun ToothProcedureSheet(
                         SectionCard(title = "HISTORY") {
                             if (historyRecords.isEmpty()) {
                                 Text(
-                                    text = if (isArabic) "لا يوجد سجل تاريخي" else "No history records",
+                                    text = L.chartGroup.no_history_records,
                                     fontSize = 12.sp,
                                     color = LocalAppColors.current.textMuted
                                 )

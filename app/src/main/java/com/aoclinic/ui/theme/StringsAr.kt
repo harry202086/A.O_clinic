@@ -156,7 +156,13 @@ val ArabicStrings = AppStrings(
         implant_restoration = "تركيبة زراعة", sinus_lift = "رفع الجيب الفكي",
         periodontal_pocket = "جيب لثوي", periapical_lesion = "آفة ذروية",
         tooth_wear = "تآكل الأسنان", other_procedure = "أخرى",
-        less = "أقل", view_all = "عرض الكل (%d)"
+        less = "أقل", view_all = "عرض الكل (%d)",
+        existing = "سابق", planned = "مخطط", active = "نشط",
+        completed = "مكتمل", cancelled = "ملغي",
+        diagnosis_count = "التشخيص (%d)", procedures = "الإجراءات",
+        search_procedure = "بحث عن إجراء...", no_open_procedures = "لا يوجد إجراءات مفتوحة",
+        no_history_records = "لا يوجد سجل تاريخي", findings_title = "النتائج",
+        diagnosis_title = "التشخيص"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "المواعيد", no_appointments = "لا توجد مواعيد", next_step = "الخطوة القادمة",

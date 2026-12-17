@@ -255,7 +255,7 @@ fun ToothDiagnosisSection(
     }
 
     SectionCard(
-        title = "DIAGNOSIS",
+        title = L.chartGroup.diagnosis_title,
         trailing = {
             Surface(
                 shape = RoundedCornerShape(8.dp),

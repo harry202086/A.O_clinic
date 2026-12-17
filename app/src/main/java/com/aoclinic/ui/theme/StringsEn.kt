@@ -2,7 +2,7 @@ package com.aoclinic.ui.theme
 
 val EnglishStrings = AppStrings(
     general = GeneralStrings(
-        app_name = "AOClinic", save = "Save", cancel = "Cancel", delete = "Delete", edit = "Edit",
+        app_name = "AO Clinic", save = "Save", cancel = "Cancel", delete = "Delete", edit = "Edit",
         confirm = "Confirm", back = "Back", search = "Search", search_placeholder = "Search...",
         loading = "Loading...", retry = "Retry", view_all = "View All", add = "Add", close = "Close",
         synced = "Synced", syncing = "Syncing", currency = "EGP"
@@ -156,7 +156,13 @@ val EnglishStrings = AppStrings(
         implant_restoration = "Implant Restoration", sinus_lift = "Sinus Lift",
         periodontal_pocket = "Periodontal Pocket", periapical_lesion = "Periapical Lesion",
         tooth_wear = "Tooth Wear", other_procedure = "Other",
-        less = "Less", view_all = "View all (%d)"
+        less = "Less", view_all = "View all (%d)",
+        existing = "Existing", planned = "Planned", active = "Active",
+        completed = "Completed", cancelled = "Cancelled",
+        diagnosis_count = "Diagnosis (%d)", procedures = "Procedures",
+        search_procedure = "Search procedure...", no_open_procedures = "No open procedures",
+        no_history_records = "No history records", findings_title = "FINDINGS",
+        diagnosis_title = "DIAGNOSIS"
     ),
     appointmentGroup = AppointmentStrings(
         appointments = "Appointments", no_appointments = "No appointments", next_step = "Next Step",

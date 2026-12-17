@@ -19,9 +19,7 @@ fun MoneyText(
     showSign: Boolean = false,
     colorBySign: Boolean = false
 ) {
-    val isArabic = LocalStrings.current == ArabicStrings
-    
-    val locale = if (isArabic) Locale("ar", "EG") else Locale.US
+    val locale = if (LocalStrings.current.save == "حفظ") Locale("ar", "EG") else Locale.US
     val formattedAmount = MoneyFormat.formatPounds(Math.abs(amount), locale)
     val sign = if (showSign && amount > 0) "+" else if (amount < 0) "-" else ""
     
