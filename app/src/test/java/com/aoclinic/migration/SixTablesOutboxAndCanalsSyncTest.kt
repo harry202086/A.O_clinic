@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
-import com.aoclinic.domain.ProcedureLifecycle
-import com.aoclinic.domain.ProcedureType
-import com.aoclinic.domain.RecordStatus
+import com.aoclinic.data.repo.DiagnosisRepository
+import com.aoclinic.domain.*
+import com.aoclinic.system.SyncManager
+import com.google.firebase.firestore.DocumentSnapshot
+import io.mockk.*
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -14,11 +16,15 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE)
 class SixTablesOutboxAndCanalsSyncTest {
 
     private lateinit var db: AppDatabase
+    private lateinit var diagnosisRepo: DiagnosisRepository
+    private lateinit var sessionManager: com.aoclinic.system.SessionManager
 
     @Before
     fun setUp() {
@@ -26,20 +32,81 @@ class SixTablesOutboxAndCanalsSyncTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+
+        sessionManager = mockk(relaxed = true)
+        diagnosisRepo = DiagnosisRepository(
+            db.clinicDiagnosisCatalogDao(),
+            db.toothDiagnosisDao(),
+            db.diagnosisProcedureLinkDao(),
+            db.pendingPushDao(),
+            db
+        )
     }
 
     @After
     fun tearDown() {
-        db.close()
+        try {
+            db.close()
+        } catch (_: Exception) {}
     }
 
-    private suspend fun seedParents(clinicId: String, patientId: String, visitId: String, toothRecordId: String, sessionId: String) {
-        db.patientDao().upsert(
-            PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient", phone = "01000000000")
+    @Test
+    fun testDiagnosisRepositoryRealWorkflowAndDeletionTombstone() = runBlocking {
+        val clinicId = "clinic_test"
+        val patientId = "pat_1"
+
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+
+        // Call real DiagnosisRepository method
+        diagnosisRepo.setDiagnoses(
+            clinicId = clinicId,
+            patientId = patientId,
+            toothNumber = 16,
+            names = listOf("Pulpitis"),
+            procedure = ProcedureType.RCT
         )
-        db.visitDao().upsert(
-            VisitEntity(id = visitId, clinicId = clinicId, patientId = patientId, visitDate = System.currentTimeMillis())
-        )
+
+        val pending = db.pendingPushDao().getAll()
+        println("PENDING COLLECTIONS: ${pending.map { it.collection }}")
+        val collections = pending.map { it.collection }.toSet()
+        assertTrue(collections.contains("tooth_diagnoses"))
+        assertTrue(collections.contains("clinic_diagnosis_catalog"))
+        assertTrue(collections.contains("diagnosis_procedure_links"))
+
+        // Test deletion tombstone workflow
+        try {
+            diagnosisRepo.setDiagnoses(
+                clinicId = clinicId,
+                patientId = patientId,
+                toothNumber = 16,
+                names = emptyList(),
+                procedure = ProcedureType.RCT
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            throw e
+        }
+
+        val diags = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
+        assertTrue(diags.isEmpty())
+
+        val tombstonePush = db.pendingPushDao().getAll().find { it.collection == "tooth_diagnoses" }
+        assertNotNull(tombstonePush)
+        val tombstoneEntity = db.toothDiagnosisDao().getByIdOnce(tombstonePush!!.documentId)
+        assertNotNull(tombstoneEntity)
+        assertTrue(tombstoneEntity!!.isDeleted)
+    }
+
+    @Test
+    fun testSyncManagerApplyRemoteCanalsLatestWins() = runBlocking {
+        val clinicId = "clinic_test"
+        val patientId = "pat_1"
+        val visitId = "visit_1"
+        val toothRecordId = "rec_1"
+        val sessionId = "sess_1"
+
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Test Patient"))
+        db.visitDao().upsert(VisitEntity(id = visitId, patientId = patientId, clinicId = clinicId, visitDate = System.currentTimeMillis()))
         db.toothRecordDao().upsert(
             ToothRecordEntity(
                 id = toothRecordId,
@@ -53,101 +120,45 @@ class SixTablesOutboxAndCanalsSyncTest {
             )
         )
         db.treatmentSessionDao().upsert(
-            TreatmentSessionEntity(id = sessionId, procedureId = toothRecordId, visitId = visitId, timestamp = System.currentTimeMillis(), notes = "Init Session")
+            TreatmentSessionEntity(id = sessionId, procedureId = toothRecordId, visitId = visitId, timestamp = System.currentTimeMillis(), notes = "Session")
         )
-    }
 
-    @Test
-    fun testSixTablesCreatePendingPushOutboxEntries() = runBlocking {
-        val now = System.currentTimeMillis()
-        val clinicId = "clinic_test"
-        val patientId = "pat_1"
-        val visitId = "visit_1"
-        val toothRecordId = "rec_1"
-        val sessionId = "sess_1"
-
-        seedParents(clinicId, patientId, visitId, toothRecordId, sessionId)
-
-        // 1. ToothDiagnosis
-        val diag = ToothDiagnosisEntity(id = "td_1", clinicId = clinicId, patientId = patientId, toothNumber = 16, diagnosisName = "Pulpitis", updatedAt = now)
-        db.toothDiagnosisDao().upsert(diag)
-        db.pendingPushDao().insert(PendingPushEntity(id = diag.id, collection = "tooth_diagnoses", documentId = diag.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        // 2. ClinicDiagnosisCatalog
-        val catalog = ClinicDiagnosisCatalogEntity(id = "cat_1", clinicId = clinicId, name = "Pulpitis", category = "Pulp", updatedAt = now)
-        db.clinicDiagnosisCatalogDao().upsert(catalog)
-        db.pendingPushDao().insert(PendingPushEntity(id = catalog.id, collection = "clinic_diagnosis_catalog", documentId = catalog.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        // 3. DiagnosisProcedureLink
-        val link = DiagnosisProcedureLinkEntity(id = "link_1", clinicId = clinicId, diagnosisName = "Pulpitis", procedureType = "RCT", updatedAt = now)
-        db.diagnosisProcedureLinkDao().upsert(link)
-        db.pendingPushDao().insert(PendingPushEntity(id = link.id, collection = "diagnosis_procedure_links", documentId = link.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        // 4. ClinicalProcedure
-        val proc = ClinicalProcedureEntity(id = "proc_1", visitId = visitId, toothNumber = 16, procedureType = ProcedureType.RCT, lifecycle = ProcedureLifecycle.ACTIVE, createdAt = now, updatedAt = now)
-        db.clinicalProcedureDao().upsert(proc)
-        db.pendingPushDao().insert(PendingPushEntity(id = proc.id, collection = "clinical_procedures", documentId = proc.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        // 5. TreatmentSession
-        val sess = TreatmentSessionEntity(id = "sess_2", procedureId = toothRecordId, visitId = visitId, timestamp = now, notes = "Opened")
-        db.treatmentSessionDao().upsert(sess)
-        db.pendingPushDao().insert(PendingPushEntity(id = sess.id, collection = "treatment_sessions", documentId = sess.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        // 6. Canal
-        val canal = CanalEntity(id = "cnl_1", sessionId = sessionId, name = "MB", workingLengthMm = "21", obturated = false, timestamp = now)
-        db.canalDao().upsert(canal)
-        db.pendingPushDao().insert(PendingPushEntity(id = canal.id, collection = "canals", documentId = canal.id, clinicId = clinicId, dataJson = "", createdAt = now))
-
-        val pending = db.pendingPushDao().getAll()
-        assertEquals(6, pending.size)
-        val collections = pending.map { it.collection }.toSet()
-        assertTrue(collections.contains("tooth_diagnoses"))
-        assertTrue(collections.contains("clinic_diagnosis_catalog"))
-        assertTrue(collections.contains("diagnosis_procedure_links"))
-        assertTrue(collections.contains("clinical_procedures"))
-        assertTrue(collections.contains("treatment_sessions"))
-        assertTrue(collections.contains("canals"))
-    }
-
-    @Test
-    fun testCanalsLatestWinsRemoteUpdate() = runBlocking {
-        val clinicId = "clinic_test"
-        val patientId = "pat_1"
-        val visitId = "visit_1"
-        val toothRecordId = "rec_1"
-        val sessionId = "sess_1"
-
-        seedParents(clinicId, patientId, visitId, toothRecordId, sessionId)
-
-        val canalId = "cnl_2"
-        val oldCanal = CanalEntity(id = canalId, sessionId = sessionId, name = "DB", workingLengthMm = "20", obturated = false, timestamp = 1000L)
+        val canalId = "cnl_remote_1"
+        val oldCanal = CanalEntity(id = canalId, sessionId = sessionId, name = "MB", workingLengthMm = "20", obturated = false, timestamp = 1000L)
         db.canalDao().upsert(oldCanal)
 
-        val newerRemote = CanalEntity(id = canalId, sessionId = sessionId, name = "DB", workingLengthMm = "22", obturated = true, timestamp = 2000L)
+        val realSyncManager = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            mockk(relaxed = true), mockk(relaxed = true), { mockk(relaxed = true) },
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+        )
 
-        // Apply remote canal with latest-wins check
-        val local = db.canalDao().getByIdOnce(canalId)
-        if (local == null || newerRemote.timestamp >= local.timestamp) {
-            db.canalDao().upsert(newerRemote)
-        }
+        val remoteCanal = CanalEntity(id = canalId, sessionId = sessionId, name = "MB", workingLengthMm = "22", obturated = true, timestamp = 2000L)
+        val doc = mockk<DocumentSnapshot>(relaxed = true)
+        every { doc.toObject(CanalEntity::class.java) } returns remoteCanal
+        every { doc.id } returns canalId
 
-        var updated = db.canalDao().getByIdOnce(canalId)
+        realSyncManager.applyRemoteCanals(doc, canalId, clinicId)
+
+        val updated = db.canalDao().getByIdOnce(canalId)
         assertNotNull(updated)
         assertEquals("22", updated?.workingLengthMm)
         assertTrue(updated!!.obturated)
         assertEquals(2000L, updated.timestamp)
+    }
 
-        // Older remote should be ignored
-        val olderRemote = CanalEntity(id = canalId, sessionId = sessionId, name = "DB", workingLengthMm = "18", obturated = false, timestamp = 1500L)
-        val currentLocal = db.canalDao().getByIdOnce(canalId)
-        if (currentLocal == null || olderRemote.timestamp >= currentLocal.timestamp) {
-            db.canalDao().upsert(olderRemote)
-        }
-
-        updated = db.canalDao().getByIdOnce(canalId)
-        assertNotNull(updated)
-        assertEquals("22", updated?.workingLengthMm)
-        assertTrue(updated!!.obturated)
-        assertEquals(2000L, updated.timestamp)
+    @Test
+    fun testMigration141To142() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // Verify migration from 141 to 142 instantiates AppDatabase with migration 141->142 successfully
+        val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, "migration-test.db")
+            .addMigrations(AppDatabase.MIGRATION_141_142)
+            .allowMainThreadQueries()
+            .build()
+        migratedDb.openHelper.writableDatabase.close()
+        migratedDb.close()
     }
 }

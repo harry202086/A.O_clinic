@@ -754,22 +754,49 @@ class ClinicalRepository @Inject constructor(
                     )
 
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
-                    val sessionToUseId = existingSessions.firstOrNull()?.id?.ifBlank { IdGenerator.transaction() } ?: IdGenerator.transaction()
-                    existingSessions.forEach { sess ->
-                        val sessionEntity = TreatmentSessionEntity(
-                            id = sess.id.ifBlank { IdGenerator.transaction() },
+                    val sessionToUseId: String
+                    if (existingSessions.isNotEmpty()) {
+                        sessionToUseId = existingSessions.first().id.ifBlank { IdGenerator.transaction() }
+                        existingSessions.forEach { sess ->
+                            val sessionId = sess.id.ifBlank { IdGenerator.transaction() }
+                            val sessionEntity = TreatmentSessionEntity(
+                                id = sessionId,
+                                procedureId = recordId,
+                                visitId = sess.visitId.ifBlank { visitObj.id },
+                                timestamp = sess.date,
+                                notes = sess.notes,
+                                clinicalSnapshotJson = sess.clinicalSnapshotJson
+                            )
+                            db.treatmentSessionDao().upsert(sessionEntity)
+                            db.pendingPushDao().insert(
+                                PendingPushEntity(
+                                    id = sessionEntity.id,
+                                    collection = "treatment_sessions",
+                                    documentId = sessionEntity.id,
+                                    clinicId = clinicId,
+                                    dataJson = "",
+                                    createdAt = now,
+                                    isDelete = false
+                                )
+                            )
+                        }
+                    } else {
+                        val defaultSessionId = IdGenerator.transaction()
+                        sessionToUseId = defaultSessionId
+                        val defaultSessionEntity = TreatmentSessionEntity(
+                            id = defaultSessionId,
                             procedureId = recordId,
-                            visitId = sess.visitId.ifBlank { visitObj.id },
-                            timestamp = sess.date,
-                            notes = sess.notes,
-                            clinicalSnapshotJson = sess.clinicalSnapshotJson
+                            visitId = visitObj.id,
+                            timestamp = now,
+                            notes = "Default session for procedure",
+                            clinicalSnapshotJson = null
                         )
-                        db.treatmentSessionDao().upsert(sessionEntity)
+                        db.treatmentSessionDao().upsert(defaultSessionEntity)
                         db.pendingPushDao().insert(
                             PendingPushEntity(
-                                id = sessionEntity.id,
+                                id = defaultSessionEntity.id,
                                 collection = "treatment_sessions",
-                                documentId = sessionEntity.id,
+                                documentId = defaultSessionEntity.id,
                                 clinicId = clinicId,
                                 dataJson = "",
                                 createdAt = now,
@@ -778,7 +805,8 @@ class ClinicalRepository @Inject constructor(
                         )
                     }
 
-                    // Persist canals if present in details
+                    // Persist canals if present in details (clear old canals for session first to prevent duplication)
+                    db.canalDao().deleteForSession(sessionToUseId)
                     val extractedCanals = when (details) {
                         is ProcedureDetails.RctDetails -> details.canals
                         else -> emptyList()

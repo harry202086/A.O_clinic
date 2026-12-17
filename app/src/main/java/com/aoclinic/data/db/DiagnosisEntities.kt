@@ -63,13 +63,16 @@ interface ClinicDiagnosisCatalogDao {
     @Query("SELECT * FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId ORDER BY usageCount DESC, name ASC")
     suspend fun getCatalogOnce(clinicId: String): List<ClinicDiagnosisCatalogEntity>
 
+    @Query("SELECT * FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId AND LOWER(name) = LOWER(:name) LIMIT 1")
+    suspend fun getByNameOnce(clinicId: String, name: String): ClinicDiagnosisCatalogEntity?
+
     @Query("SELECT COUNT(*) FROM clinic_diagnosis_catalog WHERE clinicId = :clinicId")
     suspend fun countForClinic(clinicId: String): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCatalog(items: List<ClinicDiagnosisCatalogEntity>)
 
-    @Query("UPDATE clinic_diagnosis_catalog SET usageCount = usageCount + 1 WHERE clinicId = :clinicId AND name = :name")
+    @Query("UPDATE clinic_diagnosis_catalog SET usageCount = usageCount + 1, updatedAt = (strftime('%s','now') * 1000) WHERE clinicId = :clinicId AND name = :name")
     suspend fun incrementUsage(clinicId: String, name: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -117,7 +120,7 @@ interface DiagnosisProcedureLinkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: DiagnosisProcedureLinkEntity)
 
-    @Query("UPDATE diagnosis_procedure_links SET linkCount = linkCount + 1 WHERE clinicId = :clinicId AND diagnosisName = :diagnosisName AND procedureType = :procedureType")
+    @Query("UPDATE diagnosis_procedure_links SET linkCount = linkCount + 1, updatedAt = (strftime('%s','now') * 1000) WHERE clinicId = :clinicId AND diagnosisName = :diagnosisName AND procedureType = :procedureType")
     suspend fun incrementLinkCount(clinicId: String, diagnosisName: String, procedureType: String): Int
 
     @Transaction

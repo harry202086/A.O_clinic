@@ -1,12 +1,7 @@
 package com.aoclinic.data.repo
 
-import com.aoclinic.data.db.ClinicDiagnosisCatalogDao
-import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
-import com.aoclinic.data.db.DiagnosisProcedureLinkDao
-import com.aoclinic.data.db.PendingPushDao
-import com.aoclinic.data.db.PendingPushEntity
-import com.aoclinic.data.db.ToothDiagnosisDao
-import com.aoclinic.data.db.ToothDiagnosisEntity
+import androidx.room.withTransaction
+import com.aoclinic.data.db.*
 import com.aoclinic.domain.ProcedureType
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -18,10 +13,19 @@ class DiagnosisRepository @Inject constructor(
     private val catalogDao: ClinicDiagnosisCatalogDao,
     private val toothDiagnosisDao: ToothDiagnosisDao,
     private val linkDao: DiagnosisProcedureLinkDao,
-    private val pendingPushDao: PendingPushDao? = null
+    private val pendingPushDao: PendingPushDao? = null,
+    private val db: AppDatabase? = null
 ) {
     private suspend fun insertPending(entity: PendingPushEntity) {
         pendingPushDao?.insert(entity)
+    }
+
+    private suspend fun <T> runInTx(block: suspend () -> T): T {
+        return if (db != null) {
+            db.withTransaction(block)
+        } else {
+            block()
+        }
     }
 
     fun observeCatalog(clinicId: String): Flow<List<ClinicDiagnosisCatalogEntity>> =
@@ -58,7 +62,7 @@ class DiagnosisRepository @Inject constructor(
         toothNumber: Int,
         names: List<String>,
         procedure: ProcedureType
-    ) {
+    ) = runInTx {
         val existing = toothDiagnosisDao.getPatientDiagnosesOnce(clinicId, patientId)
             .filter { it.toothNumber == toothNumber && !it.isDeleted }
         val existingNames = existing.map { it.diagnosisName }.toSet()
@@ -67,11 +71,26 @@ class DiagnosisRepository @Inject constructor(
         val toAdd = targetNames - existingNames
         val toRemove = existingNames - targetNames
 
+        val now = System.currentTimeMillis()
+
         for (name in toRemove) {
-            toothDiagnosisDao.deleteByToothAndName(clinicId, patientId, toothNumber, name)
+            existing.find { it.diagnosisName == name }?.let { target ->
+                val deletedEntity = target.copy(isDeleted = true, updatedAt = now)
+                toothDiagnosisDao.upsert(deletedEntity)
+                insertPending(
+                    PendingPushEntity(
+                        id = deletedEntity.id,
+                        collection = "tooth_diagnoses",
+                        documentId = deletedEntity.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = true
+                    )
+                )
+            }
         }
 
-        val now = System.currentTimeMillis()
         for (name in toAdd) {
             val entity = ToothDiagnosisEntity(
                 id = UUID.randomUUID().toString(),
@@ -95,19 +114,30 @@ class DiagnosisRepository @Inject constructor(
             )
 
             catalogDao.incrementUsage(clinicId, name)
-            catalogDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}")?.let { cat ->
-                insertPending(
-                    PendingPushEntity(
-                        id = cat.id,
-                        collection = "clinic_diagnosis_catalog",
-                        documentId = cat.id,
-                        clinicId = clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
-                    )
+            var cat = catalogDao.getByNameOnce(clinicId, name)
+            if (cat == null) {
+                val newId = UUID.randomUUID().toString()
+                cat = ClinicDiagnosisCatalogEntity(
+                    id = newId,
+                    clinicId = clinicId,
+                    name = name,
+                    category = "Other",
+                    isSeeded = false,
+                    updatedAt = now
                 )
+                catalogDao.upsert(cat)
             }
+            insertPending(
+                PendingPushEntity(
+                    id = cat.id,
+                    collection = "clinic_diagnosis_catalog",
+                    documentId = cat.id,
+                    clinicId = clinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = false
+                )
+            )
 
             linkDao.recordLink(clinicId, name, procedure.name)
             linkDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}_${procedure.name.lowercase()}")?.let { link ->
@@ -126,7 +156,7 @@ class DiagnosisRepository @Inject constructor(
         }
     }
 
-    suspend fun addToCatalog(clinicId: String, name: String) {
+    suspend fun addToCatalog(clinicId: String, name: String) = runInTx {
         val now = System.currentTimeMillis()
         val entity = ClinicDiagnosisCatalogEntity(
             id = UUID.randomUUID().toString(),

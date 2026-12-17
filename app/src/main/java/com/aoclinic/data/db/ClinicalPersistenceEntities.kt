@@ -96,6 +96,9 @@ interface CanalDao {
     @Query("SELECT * FROM canals WHERE sessionId = :sessionId")
     suspend fun getForSession(sessionId: String): List<CanalEntity>
 
+    @Query("DELETE FROM canals WHERE sessionId = :sessionId")
+    suspend fun deleteForSession(sessionId: String)
+
     @Query("DELETE FROM canals")
     suspend fun deleteAll()
 }
