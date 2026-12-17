@@ -244,7 +244,6 @@ fun MedicalHistoryScreen(
     showAddOtherSection?.let { section ->
         AddOtherItemSheet(
             section = section,
-            isArabic = isArabic,
             onDismiss = { showAddOtherSection = null },
             onSave = { name ->
                 when (section) {
@@ -262,15 +261,16 @@ fun MedicalHistoryScreen(
 @Composable
 private fun AddOtherItemSheet(
     section: MedicalHistorySection,
-    isArabic: Boolean,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var name by remember { mutableStateOf("") }
     val title = when (section) {
-        MedicalHistorySection.ALLERGY -> if (isArabic) "+ حساسية أخرى" else "+ Other Allergy"
-        MedicalHistorySection.CONDITION -> if (isArabic) "+ حالة أخرى" else "+ Other Condition"
-        MedicalHistorySection.MEDICATION -> if (isArabic) "+ دواء آخر" else "+ Other Medication"
+        MedicalHistorySection.ALLERGY -> medHistL.add_other_allergy
+        MedicalHistorySection.CONDITION -> medHistL.add_other_condition
+        MedicalHistorySection.MEDICATION -> medHistL.add_other_medication
     }
 
     ModalBottomSheet(
@@ -294,7 +294,7 @@ private fun AddOtherItemSheet(
             AOClinicTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = if (isArabic) "الاسم *" else "Name *"
+                label = medHistL.name_asterisk
             )
 
             Row(
@@ -303,13 +303,13 @@ private fun AddOtherItemSheet(
             ) {
                 AOClinicButton(
                     onClick = onDismiss,
-                    text = if (isArabic) "إلغاء" else "Cancel",
+                    text = L.general.cancel,
                     variant = ButtonVariant.GHOST,
                     modifier = Modifier.weight(1f)
                 )
                 AOClinicButton(
                     onClick = { if (name.isNotBlank()) onSave(name.trim()) },
-                    text = if (isArabic) "حفظ" else "Save",
+                    text = L.general.save,
                     variant = ButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f)
                 )
@@ -699,8 +699,6 @@ private fun OldRecordCard(
     title: String,
     strings: AppStrings
 ) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val medHistL = strings.medicalHistoryGroup
     val patientL = strings.patientGroup
 
@@ -730,16 +728,16 @@ private fun OldRecordCard(
                 OldRecordRow(label = patientL.current_meds, value = patient.chronicMeds)
             }
             if (patient.surgicalHistory.isNotBlank()) {
-                OldRecordRow(label = if (isArabic) "سجل العمليات" else "Surgical History", value = patient.surgicalHistory)
+                OldRecordRow(label = medHistL.surgical_history, value = patient.surgicalHistory)
             }
             if (patient.forbiddenDrugs.isNotBlank()) {
                 OldRecordRow(label = patientL.forbidden_drugs, value = patient.forbiddenDrugs)
             }
             if (patient.otherChronicConditions.isNotBlank()) {
-                OldRecordRow(label = if (isArabic) "حالات أخرى" else "Other Conditions", value = patient.otherChronicConditions)
+                OldRecordRow(label = medHistL.other_conditions, value = patient.otherChronicConditions)
             }
 
-            val yesText = if (isArabic) "نعم" else "Yes"
+            val yesText = medHistL.yes
             if (patient.hasHeartDisease) OldRecordRow(label = medHistL.heart_disease, value = yesText)
             if (patient.hasDiabetes) OldRecordRow(label = medHistL.diabetes, value = yesText)
             if (patient.hasAllergy) OldRecordRow(label = medHistL.allergies, value = yesText)

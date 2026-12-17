@@ -63,15 +63,13 @@ fun SmartRiskBannerBar(
 
     val strings = LocalStrings.current
     val medHistL = strings.medicalHistoryGroup
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
-    val bannerItems = remember(activeRisks, liveEvaluationResults, isArabic) {
+    val bannerItems = remember(activeRisks, liveEvaluationResults, medHistL) {
         if (activeRisks.isNotEmpty()) {
-            activeRisks.map { risk -> mapRiskToBannerItem(risk, isArabic, medHistL) }
+            activeRisks.map { risk -> mapRiskToBannerItem(risk, medHistL) }
         } else {
             liveEvaluationResults.filter { it.second.applies }.map { (_, eval) ->
-                mapRuleToBannerItem(eval, isArabic, medHistL)
+                mapRuleToBannerItem(eval, medHistL)
             }
         }
     }
@@ -339,37 +337,37 @@ private fun SafeAlternativeBox(
     }
 }
 
-private fun mapRuleIdToBannerItem(ruleId: String?, riskName: String, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
+private fun mapRuleIdToBannerItem(ruleId: String?, riskName: String, medHistL: MedicalHistoryStrings): BannerRiskItem {
     return when (ruleId) {
         "RULE_BLEEDING_ANTICOAGULANT" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "أدوية السيولة · تجنب الأسبيرين والكتافلام" else "Anticoagulants · Avoid aspirin & NSAIDs",
-            safeAlternative = if (isArabic) "استخدم بنج Scandonest بدون أدرينالين، وافحص INR قبل الجراحة." else "Use Scandonest without epinephrine, check INR before surgery."
+            forbiddenLine = medHistL.rule_bleeding_forbidden,
+            safeAlternative = medHistL.rule_bleeding_safe
         )
         "RULE_PENICILLIN_ALLERGY" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "ممنوع الأوجمنتين والهيبايوتك" else "Forbidden: Augmentin & Hibiotic",
-            safeAlternative = if (isArabic) "Dalacin C (Clindamycin) أو Spiramycine." else "Dalacin C (Clindamycin) or Spiramycine."
+            forbiddenLine = medHistL.rule_penicillin_forbidden,
+            safeAlternative = medHistL.rule_penicillin_safe
         )
         "RULE_UNCONTROLLED_DIABETES" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "سكري غير مضبوط · خطورة التئام الجروح" else "Uncontrolled diabetes · Wound healing risk",
-            safeAlternative = if (isArabic) "وقاية بمضاد حيوي واستخدام بنج Scandonest." else "Antibiotic prophylaxis and Scandonest."
+            forbiddenLine = medHistL.rule_diabetes_forbidden,
+            safeAlternative = medHistL.rule_diabetes_safe
         )
         "RULE_HYPERTENSION_CARDIAC" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "ضغط / قلب · تجنب أدرينالين عالي" else "Hypertension/Cardiac · Avoid high epinephrine",
-            safeAlternative = if (isArabic) "Scandonest بدون أدرينالين." else "Scandonest without epinephrine."
+            forbiddenLine = medHistL.rule_hypertension_forbidden,
+            safeAlternative = medHistL.rule_hypertension_safe
         )
         "RULE_PREGNANCY_SAFETY" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "حمل · تجنب الكتافلام والأشعة" else "Pregnancy · Avoid NSAIDs & X-rays",
-            safeAlternative = if (isArabic) "الفئة B (باراسيتامول / أموكسيسيلين)." else "Category B (Paracetamol / Amoxicillin)."
+            forbiddenLine = medHistL.rule_pregnancy_forbidden,
+            safeAlternative = medHistL.rule_pregnancy_safe
         )
         "RULE_HEPATITIS_LIVER" -> BannerRiskItem(
             title = riskName,
-            forbiddenLine = if (isArabic) "كبد / فيروس C · ضبط الجرعات" else "Liver / Hepatitis C · Adjust doses",
-            safeAlternative = if (isArabic) "ضبط جرعات الباراسيتامول والتخدير المحلي." else "Adjust paracetamol and local anesthesia doses."
+            forbiddenLine = medHistL.rule_liver_forbidden,
+            safeAlternative = medHistL.rule_liver_safe
         )
         else -> {
             val inferredRuleId = when {
@@ -382,7 +380,7 @@ private fun mapRuleIdToBannerItem(ruleId: String?, riskName: String, isArabic: B
                 else -> null
             }
             if (inferredRuleId != null) {
-                mapRuleIdToBannerItem(inferredRuleId, riskName, isArabic, medHistL)
+                mapRuleIdToBannerItem(inferredRuleId, riskName, medHistL)
             } else {
                 BannerRiskItem(
                     title = riskName,
@@ -394,13 +392,13 @@ private fun mapRuleIdToBannerItem(ruleId: String?, riskName: String, isArabic: B
     }
 }
 
-private fun mapRuleToBannerItem(eval: RuleEvaluationResult, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
-    return mapRuleIdToBannerItem(null, eval.riskName, isArabic, medHistL)
+private fun mapRuleToBannerItem(eval: RuleEvaluationResult, medHistL: MedicalHistoryStrings): BannerRiskItem {
+    return mapRuleIdToBannerItem(null, eval.riskName, medHistL)
 }
 
-private fun mapRiskToBannerItem(risk: PatientRiskEntity, isArabic: Boolean, medHistL: MedicalHistoryStrings): BannerRiskItem {
+private fun mapRiskToBannerItem(risk: PatientRiskEntity, medHistL: MedicalHistoryStrings): BannerRiskItem {
     if (risk.ruleId != null) {
-        return mapRuleIdToBannerItem(risk.ruleId, risk.riskName, isArabic, medHistL)
+        return mapRuleIdToBannerItem(risk.ruleId, risk.riskName, medHistL)
     }
     val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived")
     return BannerRiskItem(

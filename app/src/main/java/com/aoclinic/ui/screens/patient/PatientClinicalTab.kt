@@ -347,17 +347,18 @@ fun ClinicalTab(
     }
 
     if (showVisitDialog) {
+        val procL = strings.procedureGroup
         AlertDialog(
             onDismissRequest = { showVisitDialog = false },
             containerColor = LocalAppColors.current.surface,
-            title = { Text(if (isArabic) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = LocalAppColors.current.text) },
-            text = { Text(if (isArabic) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = LocalAppColors.current.textMuted) },
+            title = { Text(procL.open_visit_exists, color = LocalAppColors.current.text) },
+            text = { Text(procL.open_visit_exists_msg, color = LocalAppColors.current.textMuted) },
             confirmButton = {
                 TextButton(onClick = {
                     showVisitDialog = false
                     onOpenChart()
                 }) {
-                    Text(if (isArabic) "متابعة" else "Continue", color = LocalAppColors.current.primary)
+                    Text(strings.general.confirm, color = LocalAppColors.current.primary)
                 }
             },
             dismissButton = {
@@ -378,7 +379,7 @@ fun ClinicalTab(
                         onOpenChart()
                     }
                 }) {
-                    Text(if (isArabic) "جديدة" else "Start New", color = LocalAppColors.current.danger)
+                    Text(procL.start_new, color = LocalAppColors.current.danger)
                 }
             }
         )
@@ -405,14 +406,15 @@ fun ClinicalTab(
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                val procL = strings.procedureGroup
                 Text(
-                    if (isArabic) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
+                    String.format(Locale.getDefault(), procL.tooth_symptoms_format, toothNum),
                     fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
                 )
 
                 // Pain Level Slider
                 Text(
-                    if (isArabic) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
+                    String.format(Locale.getDefault(), procL.pain_level_format, painLevel),
                     color = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp
                 )
@@ -431,7 +433,7 @@ fun ClinicalTab(
                 SmartTextField(
                     value = diagnosisText,
                     onValueChange = { diagnosisText = it },
-                    label = if (isArabic) "التشخيص التشريحي" else "Diagnosis"
+                    label = strings.procedureGroup.diagnosis
                 )
 
                 AOClinicButton(
@@ -823,7 +825,7 @@ fun ActiveEncounterCard(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // d. "IN THIS VISIT" / "في المقابلة" label with row count on the right, then one row per procedure, then actions
+                    // d. "IN THIS VISIT" label with row count on the right, then one row per procedure, then actions
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -980,6 +982,7 @@ fun ActiveEncounterCard(
                 color = Color.Transparent
             ) {
                 Column(Modifier.padding(16.dp)) {
+                    val procL = strings.procedureGroup
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -991,7 +994,7 @@ fun ActiveEncounterCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم" else "Multiple Open Encounters Exist",
+                            text = procL.multiple_open_encounters,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = LocalAppColors.current.warning
@@ -999,7 +1002,7 @@ fun ActiveEncounterCard(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (isArabic) "توجد أكثر من مقابلة مفتوحة اليوم. اختر المقابلة المطلوبة قبل المتابعة." else "Multiple open encounters exist for today. Please select or close an encounter before proceeding.",
+                        text = procL.multiple_open_encounters_msg,
                         fontSize = 11.sp,
                         color = LocalAppColors.current.textMuted
                     )
@@ -1015,14 +1018,14 @@ fun ActiveEncounterCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Encounter #${encounter.visit.id.take(4)} · ${encounter.visit.complaint.ifBlank { "عام" }}",
+                                text = "Encounter #${encounter.visit.id.take(4)} · ${encounter.visit.complaint.ifBlank { strings.profileGroup.general_visit }}",
                                 fontSize = 12.sp,
                                 color = LocalAppColors.current.text
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { onOpenDetails(encounter) }) {
                                     Text(
-                                        text = if (isArabic) "التفاصيل" else "Details",
+                                        text = strings.general.view_all,
                                         color = LocalAppColors.current.primary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
@@ -1031,7 +1034,7 @@ fun ActiveEncounterCard(
                                 if (isDoctor) {
                                     TextButton(onClick = { onFinalizeEncounter(encounter.visit.id) }) {
                                         Text(
-                                            text = if (isArabic) "إغلاق" else "Close",
+                                            text = strings.general.close,
                                             color = LocalAppColors.current.danger,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -1193,15 +1196,10 @@ fun ActiveEncounterCard(
                         }
                         Column {
                             Text(
-                                text = if (isArabic) "لا توجد مقابلة نشطة" else "No Active Encounter",
+                                text = strings.procedureGroup.no_visits,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = LocalAppColors.current.text
-                            )
-                            Text(
-                                text = if (isArabic) "سيتم إنشاء مقابلة تلقائيًا عند بدء أول إجراء سريري." else "An encounter will be created automatically upon starting the first clinical procedure.",
-                                fontSize = 11.sp,
-                                color = LocalAppColors.current.textMuted
                             )
                         }
                     }
@@ -1221,8 +1219,8 @@ fun EncounterDetailsBottomSheet(
     onDismiss: () -> Unit,
     onSave: (VisitEntity) -> Unit
 ) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
+    val strings = LocalStrings.current
+    val procL = strings.procedureGroup
     val visit = encounterWithFinance.visit
     val isReadOnly = visit.isClosed || !isDoctor
 
@@ -1273,7 +1271,7 @@ fun EncounterDetailsBottomSheet(
                     }
                     Column {
                         Text(
-                            text = if (isArabic) "تفاصيل المقابلة السريرية" else "Encounter Details",
+                            text = procL.encounter_details,
                             fontWeight = FontWeight.ExtraBold,
                             color = LocalAppColors.current.text,
                             fontSize = 18.sp
@@ -1288,7 +1286,7 @@ fun EncounterDetailsBottomSheet(
 
                 StatusBadge(
                     style = if (visit.isClosed) BadgeStyle.COMPLETED else BadgeStyle.IN_PROGRESS,
-                    label = if (visit.isClosed) (if (isArabic) "مغلقة" else "CLOSED") else (if (isArabic) "نشطة" else "ACTIVE")
+                    label = if (visit.isClosed) procL.completed else procL.in_progress
                 )
             }
 
@@ -1305,9 +1303,9 @@ fun EncounterDetailsBottomSheet(
                         tint = LocalAppColors.current.warning,
                         modifier = Modifier.size(16.dp)
                     )
+                    val apptTimeStr = SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date)) + if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""
                     Text(
-                        text = if (isArabic) "موعد مرتبط: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}"
-                        else "Appointment: ${SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date(matchedAppointment.date))}${if (matchedAppointment.notes.isNotBlank()) " (${matchedAppointment.notes})" else ""}",
+                        text = String.format(Locale.getDefault(), procL.appointment_format, apptTimeStr),
                         color = LocalAppColors.current.warning,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -1326,7 +1324,7 @@ fun EncounterDetailsBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (isArabic) "الشكوى الرئيسية (Chief Complaint)" else "Chief Complaint",
+                    text = strings.procedureGroup.chief_complaint,
                     fontSize = 11.sp,
                     color = LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold
@@ -1342,7 +1340,7 @@ fun EncounterDetailsBottomSheet(
             SmartTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = if (isArabic) "الملاحظات السريرية (Clinical Notes)" else "Clinical Notes",
+                label = strings.procedureGroup.notes,
                 readOnly = isReadOnly,
                 minLines = 3
             )
@@ -1351,7 +1349,7 @@ fun EncounterDetailsBottomSheet(
             SmartTextField(
                 value = treatmentPlan,
                 onValueChange = { treatmentPlan = it },
-                label = if (isArabic) "خطة العلاج (Treatment Plan)" else "Treatment Plan",
+                label = strings.settingGroup.treatment_plan,
                 readOnly = isReadOnly,
                 minLines = 2
             )
@@ -1360,7 +1358,7 @@ fun EncounterDetailsBottomSheet(
             SmartTextField(
                 value = prescription,
                 onValueChange = { prescription = it },
-                label = if (isArabic) "الروشتة والعلاج (Prescription)" else "Prescription",
+                label = strings.procedureGroup.prescription,
                 readOnly = isReadOnly,
                 minLines = 2
             )
@@ -1383,7 +1381,7 @@ fun EncounterDetailsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isArabic) "🦷 خدمات المقابلة" else "Encounter Services",
+                            text = procL.encounter_services,
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalAppColors.current.textMuted
                         )
@@ -1400,7 +1398,7 @@ fun EncounterDetailsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isArabic) "💰 مدفوعات مرتبطة بالمقابلة" else "Explicit Visit Payments",
+                            text = procL.explicit_visit_payments,
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalAppColors.current.textMuted
                         )
@@ -1411,7 +1409,7 @@ fun EncounterDetailsBottomSheet(
                             )
                         } else {
                             Text(
-                                text = if (isArabic) "لا توجد دفعة منسوبة للمقابلة مباشرة" else "None explicitly attributed",
+                                text = procL.none_explicitly_attributed,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LocalAppColors.current.textMuted
                             )
@@ -1427,21 +1425,21 @@ fun EncounterDetailsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isArabic) "💳 حساب المريض الإجمالي" else "Patient Account Status",
+                            text = procL.patient_account_status,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = LocalAppColors.current.text
                         )
                         if (patientFinance.debt <= 0.01) {
                             Text(
-                                text = if (isArabic) "مسدد بالكامل ✓" else "Fully Settled ✓",
+                                text = procL.fully_settled,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = LocalAppColors.current.success
                             )
                         } else {
                             Text(
-                                text = if (isArabic) "المتبقي على حساب المريض: ${patientFinance.debt.toInt()} ج.م" else "Remaining Patient Debt: ${patientFinance.debt.toInt()} EGP",
+                                text = String.format(Locale.getDefault(), procL.remaining_patient_debt_format, patientFinance.debt.toInt()),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = LocalAppColors.current.warning
@@ -1454,7 +1452,7 @@ fun EncounterDetailsBottomSheet(
             // Action Buttons
             if (!isReadOnly) {
                 AOClinicButton(
-                    text = if (isArabic) "حفظ التعديلات" else "Save Changes",
+                    text = procL.save_changes,
                     icon = Icons.Rounded.Check,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -1471,7 +1469,7 @@ fun EncounterDetailsBottomSheet(
                 )
             } else {
                 Text(
-                    text = if (isArabic) "هذه المقابلة مغلقة (قراءة فقط)." else "This encounter is closed (Read-Only).",
+                    text = procL.encounter_closed_readonly,
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalAppColors.current.textMuted,
                     modifier = Modifier.padding(top = 4.dp)

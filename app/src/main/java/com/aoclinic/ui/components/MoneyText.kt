@@ -15,7 +15,7 @@ fun MoneyText(
     amount: Double,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
-    currency: String = "ج",
+    currency: String = LocalStrings.current.currency,
     showSign: Boolean = false,
     colorBySign: Boolean = false
 ) {

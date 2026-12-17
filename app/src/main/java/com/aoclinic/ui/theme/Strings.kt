@@ -226,7 +226,24 @@ data class ProcedureStrings(
     val forbidden_drugs_label: String,
     val quick_session: String,
     val recorded_on_closed_visit: String,
-    val unpriced: String
+    val unpriced: String,
+    val tooth_symptoms_format: String,
+    val pain_level_format: String,
+    val open_visit_exists: String,
+    val open_visit_exists_msg: String,
+    val start_new: String,
+    val multiple_open_encounters: String,
+    val multiple_open_encounters_msg: String,
+    val encounter_details: String,
+    val appointment_format: String,
+    val encounter_services: String,
+    val explicit_visit_payments: String,
+    val none_explicitly_attributed: String,
+    val patient_account_status: String,
+    val fully_settled: String,
+    val remaining_patient_debt_format: String,
+    val save_changes: String,
+    val encounter_closed_readonly: String
 )
 
 data class ChartStrings(
@@ -456,12 +473,37 @@ data class AuthStrings(
     val forgot_pin: String,
     val create_pin_title: String,
     val create_pin_body: String,
+    val email_not_verified: String,
+    val verify_email_title: String,
+    val verify_email_instruction_format: String,
+    val resend_countdown_format: String,
+    val resend_email: String,
+    val verification_email_sent: String,
+    val verified_my_email: String,
+    val setup_first_clinic: String,
+    val create_or_join_clinic: String,
+    val create_new_clinic: String,
+    val clinic_name_label: String,
+    val create_clinic_button: String,
+    val join_existing_clinic: String,
+    val enter_invitation_code_hint: String,
+    val invitation_code_label: String,
+    val verify_invitation: String,
+    val invitation_preview: String,
+    val invited_email: String,
+    val assigned_role: String,
+    val status: String,
+    val expires_format: String,
+    val accept_invitation: String,
+    val change_code_back: String,
     val confirm_pin: String,
     val save_pin: String,
     val enable_biometric: String,
     val pin_mismatch: String,
     val pin_too_simple: String,
-    val locked_wait: String
+    val locked_wait: String,
+    val verification_check_failed: String = "",
+    val failed_to_send_email: String = ""
 )
 
 data class FormStrings(
@@ -525,6 +567,53 @@ data class AdditionalStrings(
     val more_visits: String
 )
 
+data class BackupStrings(
+    val vault_migration_error: String,
+    val no_backup_yet: String,
+    val backup_success_format: String,
+    val backup_recovery_v2: String,
+    val backup_folder_format: String,
+    val change_folder: String,
+    val setup_backup: String,
+    val backup_now: String,
+    val saved_backups: String,
+    val backup_item_info_format: String,
+    val invalid_corrupt: String,
+    val advanced: String,
+    val restore_legacy_v1: String,
+    val export_json: String,
+    val legacy_media_migration: String,
+    val migrate_legacy_media: String,
+    val delete_legacy_copies: String,
+    val developer_tools: String,
+    val run_auto_backup_now: String,
+    val simulate_stale: String,
+    val simulate_retention: String,
+    val setup_backup_password: String,
+    val backup_password_hint: String,
+    val saved_in_safe_place: String,
+    val proceed_select_folder: String,
+    val confirm_restore: String,
+    val confirm_restore_format: String,
+    val type_restore_prompt: String,
+    val restore_now: String,
+    val confirm_delete_backup: String,
+    val confirm_delete_backup_format: String,
+    val type_delete_prompt: String,
+    val delete_permanently: String,
+    val confirm_delete_legacy: String,
+    val confirm_delete_legacy_desc: String,
+    val json_export_password: String,
+    val legacy_v1_password: String,
+    val enter_legacy_password_desc: String,
+    val enter_export_password_desc: String,
+    val daily_auto_backup: String,
+    val daily_2am: String,
+    val retention_policy_desc: String,
+    val allow_background_work: String,
+    val setup_password_desc: String
+)
+
 data class MedicalHistoryStrings(
     val title: String,
     val allergies_section: String,
@@ -552,7 +641,53 @@ data class MedicalHistoryStrings(
     val reactivate: String,
     val suppressed: String,
     val health_risks_caution: String,
-    val longitudinal_summary: String
+    val longitudinal_summary: String,
+    val add_other_allergy: String,
+    val add_other_condition: String,
+    val add_other_medication: String,
+    val name_asterisk: String,
+    val other_conditions: String,
+    val yes: String,
+    val no: String,
+    val rule_bleeding_forbidden: String,
+    val rule_bleeding_safe: String,
+    val rule_penicillin_forbidden: String,
+    val rule_penicillin_safe: String,
+    val rule_diabetes_forbidden: String,
+    val rule_diabetes_safe: String,
+    val rule_hypertension_forbidden: String,
+    val rule_hypertension_safe: String,
+    val rule_pregnancy_forbidden: String,
+    val rule_pregnancy_safe: String,
+    val rule_liver_forbidden: String,
+    val rule_liver_safe: String,
+    val active_count_format: String = "",
+    val verify: String = "",
+    val refute: String = "",
+    val inactivate: String = "",
+    val edit: String = "",
+    val not_available_for_role: String = "",
+    val no_recorded_items: String = "",
+    val more_items_format: String = "",
+    val state_active: String = "",
+    val state_inactive: String = "",
+    val state_refuted: String = "",
+    val state_resolved: String = "",
+    val state_mitigated: String = "",
+    val state_cleared: String = "",
+    val state_unverified: String = "",
+    val state_confirmed: String = "",
+    val state_provisional: String = "",
+    val state_error: String = "",
+    val state_stopped: String = "",
+    val state_completed: String = "",
+    val state_on_hold: String = "",
+    val severity_severe: String = "",
+    val severity_moderate: String = "",
+    val severity_mild: String = "",
+    val surgical_age_at_event_format: String = "",
+    val surgical_age_range_format: String = "",
+    val surgical_year_format: String = ""
 )
 
 data class HomeV2Strings(
@@ -575,8 +710,10 @@ data class HomeV2Strings(
     val backup_warning_title: String,
     val backup_warning_body: String,
     val backup_now: String,
+    val backup_stale_warning_format: String,
     val greeting_morning: String,
-    val greeting_evening: String
+    val greeting_evening: String,
+    val no_appointments_today: String = ""
 )
 
 data class MoreV2Strings(
@@ -617,7 +754,19 @@ data class SyncHealthStrings(
     val never_pushed: String,
     val table_missing: String,
     val yes: String,
-    val no: String
+    val no: String,
+    val rule_bleeding_forbidden: String,
+    val rule_bleeding_safe: String,
+    val rule_penicillin_forbidden: String,
+    val rule_penicillin_safe: String,
+    val rule_diabetes_forbidden: String,
+    val rule_diabetes_safe: String,
+    val rule_hypertension_forbidden: String,
+    val rule_hypertension_safe: String,
+    val rule_pregnancy_forbidden: String,
+    val rule_pregnancy_safe: String,
+    val rule_liver_forbidden: String,
+    val rule_liver_safe: String
 )
 
 class AppStrings(
@@ -642,7 +791,8 @@ class AppStrings(
     val homeV2: HomeV2Strings,
     val moreV2: MoreV2Strings,
     val medicalHistoryGroup: MedicalHistoryStrings,
-    val syncHealthGroup: SyncHealthStrings
+    val syncHealthGroup: SyncHealthStrings,
+    val backupGroup: BackupStrings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -850,6 +1000,8 @@ class AppStrings(
     val next_step: String get() = appointmentGroup.next_step
     val conflict_msg: String get() = appointmentGroup.conflict_msg
 
+    val backup_stale_warning_format: String get() = homeV2.backup_stale_warning_format
+
     // Lab
     val lab: String get() = labGroup.lab
     val total_lab_fees: String get() = labGroup.total_lab_fees
@@ -932,11 +1084,52 @@ class AppStrings(
     val thinners: String get() = medicalGroup.thinners
     val hepatitis: String get() = medicalGroup.hepatitis
     val pregnancy: String get() = medicalGroup.pregnancy
+    val add_other_allergy: String get() = medicalHistoryGroup.add_other_allergy
+    val add_other_condition: String get() = medicalHistoryGroup.add_other_condition
+    val add_other_medication: String get() = medicalHistoryGroup.add_other_medication
+    val name_asterisk: String get() = medicalHistoryGroup.name_asterisk
+    val other_conditions: String get() = medicalHistoryGroup.other_conditions
+    val yes: String get() = medicalHistoryGroup.yes
+    val rule_bleeding_forbidden: String get() = medicalHistoryGroup.rule_bleeding_forbidden
+    val rule_bleeding_safe: String get() = medicalHistoryGroup.rule_bleeding_safe
+    val rule_penicillin_forbidden: String get() = medicalHistoryGroup.rule_penicillin_forbidden
+    val rule_penicillin_safe: String get() = medicalHistoryGroup.rule_penicillin_safe
+    val rule_diabetes_forbidden: String get() = medicalHistoryGroup.rule_diabetes_forbidden
+    val rule_diabetes_safe: String get() = medicalHistoryGroup.rule_diabetes_safe
+    val rule_hypertension_forbidden: String get() = medicalHistoryGroup.rule_hypertension_forbidden
+    val rule_hypertension_safe: String get() = medicalHistoryGroup.rule_hypertension_safe
+    val rule_pregnancy_forbidden: String get() = medicalHistoryGroup.rule_pregnancy_forbidden
+    val rule_pregnancy_safe: String get() = medicalHistoryGroup.rule_pregnancy_safe
+    val rule_liver_forbidden: String get() = medicalHistoryGroup.rule_liver_forbidden
+    val rule_liver_safe: String get() = medicalHistoryGroup.rule_liver_safe
 
     // Auth
     val enter_pin: String get() = authGroup.enter_pin
     val wrong_pin: String get() = authGroup.wrong_pin
     val too_many_attempts: String get() = authGroup.too_many_attempts
+    val email_not_verified: String get() = authGroup.email_not_verified
+    val verify_email_title: String get() = authGroup.verify_email_title
+    val verify_email_instruction_format: String get() = authGroup.verify_email_instruction_format
+    val resend_countdown_format: String get() = authGroup.resend_countdown_format
+    val resend_email: String get() = authGroup.resend_email
+    val verification_email_sent: String get() = authGroup.verification_email_sent
+    val verified_my_email: String get() = authGroup.verified_my_email
+    val setup_first_clinic: String get() = authGroup.setup_first_clinic
+    val create_or_join_clinic: String get() = authGroup.create_or_join_clinic
+    val create_new_clinic: String get() = authGroup.create_new_clinic
+    val clinic_name_label: String get() = authGroup.clinic_name_label
+    val create_clinic_button: String get() = authGroup.create_clinic_button
+    val join_existing_clinic: String get() = authGroup.join_existing_clinic
+    val enter_invitation_code_hint: String get() = authGroup.enter_invitation_code_hint
+    val invitation_code_label: String get() = authGroup.invitation_code_label
+    val verify_invitation: String get() = authGroup.verify_invitation
+    val invitation_preview: String get() = authGroup.invitation_preview
+    val invited_email: String get() = authGroup.invited_email
+    val assigned_role: String get() = authGroup.assigned_role
+    val status: String get() = authGroup.status
+    val expires_format: String get() = authGroup.expires_format
+    val accept_invitation: String get() = authGroup.accept_invitation
+    val change_code_back: String get() = authGroup.change_code_back
 
     // Forms
     val unsaved_changes: String get() = formGroup.unsaved_changes

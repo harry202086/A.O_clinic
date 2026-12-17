@@ -274,6 +274,7 @@ dependencies {
 
     // Testing
     testImplementation("org.json:json:20231013")
+    testImplementation("org.jetbrains.kotlin:kotlin-reflect")
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)

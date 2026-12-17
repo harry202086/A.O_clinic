@@ -36,8 +36,6 @@ fun EmailVerificationScreen(
     val user = auth.currentUser
     val email = user?.email ?: ""
     val L = LocalStrings.current
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     var message by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
@@ -56,11 +54,11 @@ fun EmailVerificationScreen(
             if (currentUser?.isEmailVerified == true) {
                 onCheckVerification()
             } else {
-                message = if (isArabic) "البريد الإلكتروني لم يتم التحقق منه بعد" else "Email not verified yet"
+                message = L.email_not_verified
                 isError = true
             }
         } catch (e: Exception) {
-            message = e.localizedMessage ?: "Verification check failed"
+            message = e.localizedMessage ?: L.authGroup.verification_check_failed
             isError = true
         } finally {
             isChecking = false
@@ -116,17 +114,14 @@ fun EmailVerificationScreen(
                 )
 
                 Text(
-                    text = if (isArabic) "تحقق من بريدك الإلكتروني" else "Verify Your Email",
+                    text = L.verify_email_title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = LocalAppColors.current.text
                 )
 
                 Text(
-                    text = if (isArabic)
-                        "تم إرسال رسالة تفعيل إلى البريد الإلكتروني:\n$email\nيرجى التحقق من صندوق الوارد والضغط على رابط التفعيل."
-                    else
-                        "A verification email has been sent to:\n$email\nPlease check your inbox and click the verification link.",
+                    text = String.format(L.verify_email_instruction_format, email),
                     color = LocalAppColors.current.textMuted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center
@@ -147,9 +142,9 @@ fun EmailVerificationScreen(
                 // 1. Resend Button
                 AOClinicButton(
                     text = if (countdown > 0) {
-                        if (isArabic) "إعادة الإرسال بعد ($countdown ثانية)" else "Resend in (${countdown}s)"
+                        String.format(L.resend_countdown_format, countdown)
                     } else {
-                        if (isArabic) "أرسل الرسالة مرة أخرى" else "Resend Email"
+                        L.resend_email
                     },
                     variant = ButtonVariant.GHOST,
                     enabled = countdown == 0 && !isResending,
@@ -161,10 +156,10 @@ fun EmailVerificationScreen(
                             try {
                                 user?.sendEmailVerification()?.await()
                                 countdown = 60
-                                message = if (isArabic) "تم إرسال رسالة التفعيل بنجاح" else "Verification email sent successfully"
+                                message = L.verification_email_sent
                                 isError = false
                             } catch (e: Exception) {
-                                message = e.localizedMessage ?: "Failed to send email"
+                                message = e.localizedMessage ?: L.authGroup.failed_to_send_email
                                 isError = true
                             } finally {
                                 isResending = false
@@ -176,7 +171,7 @@ fun EmailVerificationScreen(
 
                 // 2. I've verified button
                 AOClinicButton(
-                    text = if (isArabic) "تحققت من الإيميل" else "I've Verified My Email",
+                    text = L.verified_my_email,
                     variant = ButtonVariant.PRIMARY,
                     loading = isChecking,
                     onClick = {
@@ -189,7 +184,7 @@ fun EmailVerificationScreen(
 
                 // 3. Sign out
                 TextButton(onClick = onLogout) {
-                    Text(if (isArabic) "تسجيل الخروج" else "Sign Out", color = LocalAppColors.current.danger)
+                    Text(L.logout, color = LocalAppColors.current.danger)
                 }
             }
         }

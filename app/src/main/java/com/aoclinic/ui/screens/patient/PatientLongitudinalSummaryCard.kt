@@ -50,8 +50,6 @@ fun PatientLongitudinalSummaryCard(
     var expanded by remember { mutableStateOf(true) }
     val strings = LocalStrings.current
     val medHistL = strings.medicalHistoryGroup
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     val totalAllergies = summary.allergies.filter { !it.isDeleted }
     val activeAllergies = totalAllergies.filter { it.lifecycleState == "ACTIVE" }
@@ -107,7 +105,7 @@ fun PatientLongitudinalSummaryCard(
                     // Summary badge counts
                     val totalActive = activeAllergies.size + activeMeds.size + activeConditions.size + activeRisks.size + activeSurgs.size
                     if (totalActive > 0) {
-                        StatusBadge(BadgeStyle.IN_PROGRESS, if (isArabic) "$totalActive نشط" else "$totalActive Active")
+                        StatusBadge(BadgeStyle.IN_PROGRESS, String.format(Locale.getDefault(), medHistL.active_count_format, totalActive))
                     }
                 }
                 Icon(
@@ -132,6 +130,7 @@ fun PatientLongitudinalSummaryCard(
                         hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
+                        medHistL = medHistL,
                         onAdd = onAddAllergy,
                         itemContent = { alg ->
                             Row(
@@ -152,7 +151,7 @@ fun PatientLongitudinalSummaryCard(
                                             color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = translateState(alg.severity, isArabic), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = translateState(alg.severity, medHistL), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (alg.reactionDescription.isNotBlank()) {
@@ -162,30 +161,30 @@ fun PatientLongitudinalSummaryCard(
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (alg.verificationState == "UNVERIFIED") {
-                                            StatusBadge(BadgeStyle.WARNING, translateState(alg.verificationState, isArabic))
+                                            StatusBadge(BadgeStyle.WARNING, translateState(alg.verificationState, medHistL))
                                         } else if (alg.verificationState == "CONFIRMED") {
-                                            StatusBadge(BadgeStyle.DONE, translateState(alg.verificationState, isArabic))
+                                            StatusBadge(BadgeStyle.DONE, translateState(alg.verificationState, medHistL))
                                         }
                                         if (alg.verificationState == "REFUTED" || alg.lifecycleState == "REFUTED") {
-                                            StatusBadge(BadgeStyle.CANCELLED, translateState("REFUTED", isArabic))
+                                            StatusBadge(BadgeStyle.CANCELLED, translateState("REFUTED", medHistL))
                                         }
-                                        StatusBadge(if (alg.lifecycleState == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(alg.lifecycleState, isArabic))
+                                        StatusBadge(if (alg.lifecycleState == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(alg.lifecycleState, medHistL))
                                     }
                                     if (canEdit) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (alg.verificationState != "CONFIRMED" && alg.verificationState != "REFUTED" && onVerifyAllergy != null) {
                                                 TextButton(onClick = { onVerifyAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "تأكيد" else "Verify", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                                    Text(medHistL.verify, fontSize = 10.sp, color = LocalAppColors.current.success)
                                                 }
                                             }
                                             if (alg.verificationState != "REFUTED" && onRefuteAllergy != null) {
                                                 TextButton(onClick = { onRefuteAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "رفض" else "Refute", fontSize = 10.sp, color = LocalAppColors.current.danger)
+                                                    Text(medHistL.refute, fontSize = 10.sp, color = LocalAppColors.current.danger)
                                                 }
                                             }
                                             if (alg.lifecycleState == "ACTIVE" && onDeactivateAllergy != null) {
                                                 TextButton(onClick = { onDeactivateAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "إيقاف" else "Inactivate", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                                                    Text(medHistL.inactivate, fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                                                 }
                                             } else if (alg.lifecycleState != "ACTIVE" && onReactivateAllergy != null) {
                                                 TextButton(onClick = { onReactivateAllergy(alg.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
@@ -194,7 +193,7 @@ fun PatientLongitudinalSummaryCard(
                                             }
                                             if (onEditAllergy != null) {
                                                 TextButton(onClick = { onEditAllergy(alg) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "تعديل" else "Edit", fontSize = 10.sp, color = LocalAppColors.current.primary)
+                                                    Text(medHistL.edit, fontSize = 10.sp, color = LocalAppColors.current.primary)
                                                 }
                                             }
                                         }
@@ -212,6 +211,7 @@ fun PatientLongitudinalSummaryCard(
                         hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
+                        medHistL = medHistL,
                         onAdd = onAddMedication,
                         itemContent = { med ->
                             Row(
@@ -228,12 +228,12 @@ fun PatientLongitudinalSummaryCard(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (med.verificationState == "UNVERIFIED") {
-                                        StatusBadge(BadgeStyle.WARNING, translateState(med.verificationState, isArabic))
+                                        StatusBadge(BadgeStyle.WARNING, translateState(med.verificationState, medHistL))
                                     }
                                     if (med.verificationState == "REFUTED") {
-                                        StatusBadge(BadgeStyle.CANCELLED, translateState(med.verificationState, isArabic))
+                                        StatusBadge(BadgeStyle.CANCELLED, translateState(med.verificationState, medHistL))
                                     }
-                                    StatusBadge(if (isMedicationCurrent(med)) BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(med.status, isArabic))
+                                    StatusBadge(if (isMedicationCurrent(med)) BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(med.status, medHistL))
                                 }
                             }
                         }
@@ -247,6 +247,7 @@ fun PatientLongitudinalSummaryCard(
                         hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
+                        medHistL = medHistL,
                         onAdd = onAddCondition,
                         itemContent = { cond ->
                             Row(
@@ -261,7 +262,7 @@ fun PatientLongitudinalSummaryCard(
                                             color = LocalAppColors.current.warning.copy(alpha = 0.1f),
                                             shape = RoundedCornerShape(4.dp)
                                         ) {
-                                            Text(text = translateState(cond.severity, isArabic), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Text(text = translateState(cond.severity, medHistL), color = LocalAppColors.current.warning, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                         }
                                     }
                                     if (cond.notes.isNotBlank()) {
@@ -271,36 +272,36 @@ fun PatientLongitudinalSummaryCard(
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (cond.verificationStatus == "UNVERIFIED" || cond.verificationStatus == "PROVISIONAL") {
-                                            StatusBadge(BadgeStyle.WARNING, translateState(cond.verificationStatus, isArabic))
+                                            StatusBadge(BadgeStyle.WARNING, translateState(cond.verificationStatus, medHistL))
                                         } else if (cond.verificationStatus == "CONFIRMED") {
-                                            StatusBadge(BadgeStyle.DONE, translateState(cond.verificationStatus, isArabic))
+                                            StatusBadge(BadgeStyle.DONE, translateState(cond.verificationStatus, medHistL))
                                         }
                                         if (cond.verificationStatus == "REFUTED") {
-                                            StatusBadge(BadgeStyle.CANCELLED, translateState(cond.verificationStatus, isArabic))
+                                            StatusBadge(BadgeStyle.CANCELLED, translateState(cond.verificationStatus, medHistL))
                                         }
-                                        StatusBadge(if (cond.clinicalStatus == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(cond.clinicalStatus, isArabic))
+                                        StatusBadge(if (cond.clinicalStatus == "ACTIVE") BadgeStyle.IN_PROGRESS else BadgeStyle.DONE, translateState(cond.clinicalStatus, medHistL))
                                     }
                                     if (canEdit) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (cond.verificationStatus != "CONFIRMED" && cond.verificationStatus != "REFUTED" && onVerifyCondition != null) {
                                                 TextButton(onClick = { onVerifyCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "تأكيد" else "Verify", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                                    Text(medHistL.verify, fontSize = 10.sp, color = LocalAppColors.current.success)
                                                 }
                                             }
                                             if (cond.verificationStatus != "REFUTED" && onRefuteCondition != null) {
                                                 TextButton(onClick = { onRefuteCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "رفض" else "Refute", fontSize = 10.sp, color = LocalAppColors.current.danger)
+                                                    Text(medHistL.refute, fontSize = 10.sp, color = LocalAppColors.current.danger)
                                                 }
                                             }
                                             if (cond.clinicalStatus == "ACTIVE") {
                                                 if (onResolveCondition != null) {
                                                     TextButton(onClick = { onResolveCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                        Text(if (isArabic) "شفاء" else "Resolve", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                                        Text(medHistL.state_resolved, fontSize = 10.sp, color = LocalAppColors.current.success)
                                                     }
                                                 }
                                                 if (onInactivateCondition != null) {
                                                     TextButton(onClick = { onInactivateCondition(cond.id) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                        Text(if (isArabic) "إيقاف" else "Inactivate", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                                                        Text(medHistL.inactivate, fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                                                     }
                                                 }
                                             } else {
@@ -312,7 +313,7 @@ fun PatientLongitudinalSummaryCard(
                                             }
                                             if (onEditCondition != null) {
                                                 TextButton(onClick = { onEditCondition(cond) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.height(24.dp)) {
-                                                    Text(if (isArabic) "تعديل" else "Edit", fontSize = 10.sp, color = LocalAppColors.current.primary)
+                                                    Text(medHistL.edit, fontSize = 10.sp, color = LocalAppColors.current.primary)
                                                 }
                                             }
                                         }
@@ -322,7 +323,7 @@ fun PatientLongitudinalSummaryCard(
                         }
                     )
 
-                    // 4. RISKS & DERIVED ALERTS SECTION (Render risk.notes for non-SYSTEM_DERIVED rows, suppress machine-generated notes)
+                    // 4. RISKS & DERIVED ALERTS SECTION
                     LongitudinalDomainSection(
                         title = risksTitle,
                         items = activeRisks,
@@ -330,6 +331,7 @@ fun PatientLongitudinalSummaryCard(
                         hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
+                        medHistL = medHistL,
                         onAdd = onAddRisk,
                         itemContent = { risk ->
                             val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived")
@@ -346,11 +348,11 @@ fun PatientLongitudinalSummaryCard(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (risk.verificationStatus == "REFUTED") {
-                                        StatusBadge(BadgeStyle.CANCELLED, translateState(risk.verificationStatus, isArabic))
+                                        StatusBadge(BadgeStyle.CANCELLED, translateState(risk.verificationStatus, medHistL))
                                     } else if (risk.isSuppressed) {
                                         StatusBadge(BadgeStyle.DEBT, medHistL.suppressed)
                                     } else {
-                                        StatusBadge(if (risk.severity == "SEVERE") BadgeStyle.DEBT else BadgeStyle.WARNING, translateState(risk.severity, isArabic))
+                                        StatusBadge(if (risk.severity == "SEVERE") BadgeStyle.DEBT else BadgeStyle.WARNING, translateState(risk.severity, medHistL))
                                     }
                                 }
                             }
@@ -365,6 +367,7 @@ fun PatientLongitudinalSummaryCard(
                         hiddenFormat = medHistL.older_records_hidden,
                         canEdit = canEdit,
                         available = available,
+                        medHistL = medHistL,
                         onAdd = onAddSurgery,
                         itemContent = { surg ->
                             Row(
@@ -375,19 +378,19 @@ fun PatientLongitudinalSummaryCard(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = surg.procedureName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 13.sp)
                                     val ageDesc = when {
-                                        surg.ageAtEvent != null -> if (isArabic) "السن وقت الجراحة: ${surg.ageAtEvent} سنة" else "Age at event: ${surg.ageAtEvent}y"
-                                        surg.ageRangeStart != null && surg.ageRangeEnd != null -> if (isArabic) "الفئة العمرية: ${surg.ageRangeStart}-${surg.ageRangeEnd} سنة" else "Age range: ${surg.ageRangeStart}-${surg.ageRangeEnd}y"
-                                        surg.eventYear != null -> if (isArabic) "السنة: ${surg.eventYear}" else "Year: ${surg.eventYear}"
+                                        surg.ageAtEvent != null -> String.format(Locale.getDefault(), medHistL.surgical_age_at_event_format, surg.ageAtEvent)
+                                        surg.ageRangeStart != null && surg.ageRangeEnd != null -> String.format(Locale.getDefault(), medHistL.surgical_age_range_format, surg.ageRangeStart, surg.ageRangeEnd)
+                                        surg.eventYear != null -> String.format(Locale.getDefault(), medHistL.surgical_year_format, surg.eventYear)
                                         else -> surg.datePrecision
                                     }
                                     Text(text = ageDesc, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                                 }
                                 if (surg.verificationStatus == "CONFIRMED") {
-                                    StatusBadge(BadgeStyle.DONE, translateState(surg.verificationStatus, isArabic))
+                                    StatusBadge(BadgeStyle.DONE, translateState(surg.verificationStatus, medHistL))
                                 } else if (surg.verificationStatus == "REFUTED") {
-                                    StatusBadge(BadgeStyle.CANCELLED, translateState(surg.verificationStatus, isArabic))
+                                    StatusBadge(BadgeStyle.CANCELLED, translateState(surg.verificationStatus, medHistL))
                                 } else {
-                                    StatusBadge(BadgeStyle.WARNING, translateState(surg.verificationStatus, isArabic))
+                                    StatusBadge(BadgeStyle.WARNING, translateState(surg.verificationStatus, medHistL))
                                 }
                             }
                         }
@@ -398,24 +401,24 @@ fun PatientLongitudinalSummaryCard(
     }
 }
 
-private fun translateState(state: String, isArabic: Boolean): String {
+private fun translateState(state: String, medHistL: MedicalHistoryStrings): String {
     return when (state.uppercase()) {
-        "ACTIVE" -> if (isArabic) "نشط" else "Active"
-        "INACTIVE" -> if (isArabic) "غير نشط" else "Inactive"
-        "REFUTED" -> if (isArabic) "مرفوض" else "Refuted"
-        "RESOLVED" -> if (isArabic) "تم الشفاء" else "Resolved"
-        "MITIGATED" -> if (isArabic) "مخفف" else "Mitigated"
-        "CLEARED" -> if (isArabic) "مستبعد" else "Cleared"
-        "UNVERIFIED" -> if (isArabic) "غير مؤكد" else "Unverified"
-        "CONFIRMED" -> if (isArabic) "مؤكد" else "Confirmed"
-        "PROVISIONAL" -> if (isArabic) "مبدئي" else "Provisional"
-        "ENTERED_IN_ERROR", "ERROR" -> if (isArabic) "خطأ في الإدخال" else "In Error"
-        "STOPPED" -> if (isArabic) "متوقف" else "Stopped"
-        "COMPLETED" -> if (isArabic) "مكتمل" else "Completed"
-        "ON_HOLD" -> if (isArabic) "معلق" else "On Hold"
-        "SEVERE" -> if (isArabic) "شديد" else "Severe"
-        "MODERATE" -> if (isArabic) "متوسط" else "Moderate"
-        "MILD" -> if (isArabic) "خفيف" else "Mild"
+        "ACTIVE" -> medHistL.state_active
+        "INACTIVE" -> medHistL.state_inactive
+        "REFUTED" -> medHistL.state_refuted
+        "RESOLVED" -> medHistL.state_resolved
+        "MITIGATED" -> medHistL.state_mitigated
+        "CLEARED" -> medHistL.state_cleared
+        "UNVERIFIED" -> medHistL.state_unverified
+        "CONFIRMED" -> medHistL.state_confirmed
+        "PROVISIONAL" -> medHistL.state_provisional
+        "ENTERED_IN_ERROR", "ERROR" -> medHistL.state_error
+        "STOPPED" -> medHistL.state_stopped
+        "COMPLETED" -> medHistL.state_completed
+        "ON_HOLD" -> medHistL.state_on_hold
+        "SEVERE" -> medHistL.severity_severe
+        "MODERATE" -> medHistL.severity_moderate
+        "MILD" -> medHistL.severity_mild
         else -> state
     }
 }
@@ -428,12 +431,11 @@ fun <T> LongitudinalDomainSection(
     hiddenFormat: String,
     canEdit: Boolean,
     available: Boolean = true,
+    medHistL: MedicalHistoryStrings,
     onAdd: () -> Unit,
     itemContent: @Composable (T) -> Unit
 ) {
     val strings = LocalStrings.current
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     Column(
         modifier = Modifier
@@ -469,7 +471,7 @@ fun <T> LongitudinalDomainSection(
 
         if (items.isEmpty()) {
             Text(
-                text = if (!available) (if (isArabic) "غير متاح لدورك" else "Not available for your role") else (if (isArabic) "لا توجد عناصر مسجلة" else "No recorded items"),
+                text = if (!available) medHistL.not_available_for_role else medHistL.no_recorded_items,
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalAppColors.current.textMuted,
                 fontSize = 11.sp
@@ -480,7 +482,7 @@ fun <T> LongitudinalDomainSection(
             }
             if (items.size > 4) {
                 Text(
-                    text = if (isArabic) "...و ${items.size - 4} عناصر أخرى" else "...and ${items.size - 4} more",
+                    text = String.format(Locale.getDefault(), medHistL.more_items_format, items.size - 4),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalAppColors.current.textMuted,
                     fontSize = 10.sp

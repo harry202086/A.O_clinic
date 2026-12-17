@@ -93,8 +93,7 @@ fun DashboardV2Screen(
                     val warningText = if (daysAgo < 0) {
                         h2.backup_warning_title
                     } else {
-                        if (isArabic) "تنبيه: آخر نسخة احتياطية كانت منذ $daysAgo يوم"
-                        else "Warning: Last backup was $daysAgo days ago"
+                        String.format(h2.backup_stale_warning_format, daysAgo)
                     }
 
                     BackupWarningBannerV2(
@@ -396,7 +395,7 @@ private fun ComingNextSectionV2(
         AoCard(modifier = Modifier.fillMaxWidth()) {
             if (appts.isEmpty()) {
                 Text(
-                    text = "No appointments today",
+                    text = h2.no_appointments_today,
                     style = AoBodyStyle,
                     color = colors.textMuted,
                     modifier = Modifier.padding(16.dp)
