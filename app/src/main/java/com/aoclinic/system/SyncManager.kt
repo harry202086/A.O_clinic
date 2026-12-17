@@ -351,6 +351,14 @@ class SyncManager @Inject constructor(
                                                 "expenses" -> expenseRepository.deleteExpenseLocallyOnly(docId)
                                                 "memos" -> memoRepository.deleteMemoLocallyOnly(docId)
                                                 "lab_orders" -> labOrderRepository.deleteLabOrderLocallyOnly(docId)
+                                                "tooth_diagnoses" -> {
+                                                    applicationScope.launch {
+                                                        val local = dbInstance.toothDiagnosisDao().getByIdOnce(docId)
+                                                        if (local != null) {
+                                                            dbInstance.toothDiagnosisDao().upsert(local.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+                                                        }
+                                                    }
+                                                }
                                             }
                                         } else {
                                             Log.d("SyncManager", "Ignoring REMOVED change for $collectionName/$docId")

@@ -2,7 +2,9 @@ package com.aoclinic.migration
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.domain.*
@@ -13,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +28,21 @@ class SixTablesOutboxAndCanalsSyncTest {
     private lateinit var db: AppDatabase
     private lateinit var diagnosisRepo: DiagnosisRepository
     private lateinit var sessionManager: com.aoclinic.system.SessionManager
+
+    @get:Rule
+    val helper: MigrationTestHelper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        AppDatabase::class.java,
+        emptyList(),
+        androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+    )
+
+    private val TEST_DB: String by lazy {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        val f = c.getDatabasePath("migration-141-142-test.db")
+        f.parentFile?.mkdirs()
+        f.absolutePath
+    }
 
     @Before
     fun setUp() {
@@ -47,6 +65,7 @@ class SixTablesOutboxAndCanalsSyncTest {
     fun tearDown() {
         try {
             db.close()
+            java.io.File(TEST_DB).delete()
         } catch (_: Exception) {}
     }
 
@@ -67,25 +86,19 @@ class SixTablesOutboxAndCanalsSyncTest {
         )
 
         val pending = db.pendingPushDao().getAll()
-        println("PENDING COLLECTIONS: ${pending.map { it.collection }}")
         val collections = pending.map { it.collection }.toSet()
         assertTrue(collections.contains("tooth_diagnoses"))
         assertTrue(collections.contains("clinic_diagnosis_catalog"))
         assertTrue(collections.contains("diagnosis_procedure_links"))
 
         // Test deletion tombstone workflow
-        try {
-            diagnosisRepo.setDiagnoses(
-                clinicId = clinicId,
-                patientId = patientId,
-                toothNumber = 16,
-                names = emptyList(),
-                procedure = ProcedureType.RCT
-            )
-        } catch (e: Exception) {
-            e.printStackTrace()
-            throw e
-        }
+        diagnosisRepo.setDiagnoses(
+            clinicId = clinicId,
+            patientId = patientId,
+            toothNumber = 16,
+            names = emptyList(),
+            procedure = ProcedureType.RCT
+        )
 
         val diags = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
         assertTrue(diags.isEmpty())
@@ -152,13 +165,7 @@ class SixTablesOutboxAndCanalsSyncTest {
 
     @Test
     fun testMigration141To142() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        // Verify migration from 141 to 142 instantiates AppDatabase with migration 141->142 successfully
-        val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, "migration-test.db")
-            .addMigrations(AppDatabase.MIGRATION_141_142)
-            .allowMainThreadQueries()
-            .build()
-        migratedDb.openHelper.writableDatabase.close()
-        migratedDb.close()
+        helper.createDatabase(TEST_DB, 141).close()
+        helper.runMigrationsAndValidate(TEST_DB, 142, true, AppDatabase.MIGRATION_141_142).close()
     }
 }

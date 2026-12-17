@@ -87,7 +87,7 @@ class SyncTablesTest {
 
     @Test
     fun testAppliesRemoval() {
-        val expectedTrue = setOf("appointments", "expenses", "memos", "lab_orders", "price_list")
+        val expectedTrue = setOf("appointments", "expenses", "memos", "lab_orders", "price_list", "tooth_diagnoses")
         for (col in SyncTables.COLLECTIONS) {
             if (col in expectedTrue) {
                 assertTrue("Expected appliesRemoval to be true for $col", SyncTables.appliesRemoval(col))

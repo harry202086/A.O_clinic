@@ -754,11 +754,10 @@ class ClinicalRepository @Inject constructor(
                     )
 
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
-                    val sessionToUseId: String
+                    val sessionToUseId = existingSessions.firstOrNull()?.id?.ifBlank { IdGenerator.transaction() } ?: IdGenerator.transaction()
                     if (existingSessions.isNotEmpty()) {
-                        sessionToUseId = existingSessions.first().id.ifBlank { IdGenerator.transaction() }
                         existingSessions.forEach { sess ->
-                            val sessionId = sess.id.ifBlank { IdGenerator.transaction() }
+                            val sessionId = if (sess == existingSessions.first()) sessionToUseId else sess.id.ifBlank { IdGenerator.transaction() }
                             val sessionEntity = TreatmentSessionEntity(
                                 id = sessionId,
                                 procedureId = recordId,
@@ -781,10 +780,8 @@ class ClinicalRepository @Inject constructor(
                             )
                         }
                     } else {
-                        val defaultSessionId = IdGenerator.transaction()
-                        sessionToUseId = defaultSessionId
                         val defaultSessionEntity = TreatmentSessionEntity(
-                            id = defaultSessionId,
+                            id = sessionToUseId,
                             procedureId = recordId,
                             visitId = visitObj.id,
                             timestamp = now,
@@ -805,14 +802,32 @@ class ClinicalRepository @Inject constructor(
                         )
                     }
 
-                    // Persist canals if present in details (clear old canals for session first to prevent duplication)
-                    db.canalDao().deleteForSession(sessionToUseId)
+                    // Persist canals if present in details (clear old canals for session first and push deletes for removed ones)
+                    val existingCanals = db.canalDao().getForSession(sessionToUseId)
                     val extractedCanals = when (details) {
                         is ProcedureDetails.RctDetails -> details.canals
                         else -> emptyList()
                     }
+                    val newCanalIds = extractedCanals.map { "${sessionToUseId}_${it.name.lowercase().replace(" ", "_")}" }.toSet()
+
+                    existingCanals.filter { it.id !in newCanalIds }.forEach { oldCanal ->
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = "DEL_${oldCanal.id}",
+                                collection = "canals",
+                                documentId = oldCanal.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = true
+                            )
+                        )
+                    }
+
+                    db.canalDao().deleteForSession(sessionToUseId)
+
                     extractedCanals.forEach { canal ->
-                        val canalId = IdGenerator.generate("CNL_")
+                        val canalId = "${sessionToUseId}_${canal.name.lowercase().replace(" ", "_")}"
                         val canalEntity = CanalEntity(
                             id = canalId,
                             sessionId = sessionToUseId,
