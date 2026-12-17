@@ -91,7 +91,18 @@ class TransactionCoordinator @Inject constructor(
             db.clinicalProcedureDao().upsert(newProc)
             procToPush = newProc
         }
-        runCatching { syncManager?.pushClinicalProcedure(procToPush) }
+        val now = System.currentTimeMillis()
+        db.pendingPushDao().insert(
+            PendingPushEntity(
+                id = procToPush.id,
+                collection = "clinical_procedures",
+                documentId = procToPush.id,
+                clinicId = activeClinicId,
+                dataJson = "",
+                createdAt = now,
+                isDelete = false
+            )
+        )
 
         val timestamp = System.currentTimeMillis()
         if (Piastres.fromPounds(cost) > 0 || Piastres.fromPounds(discount) > 0) {
@@ -167,7 +178,18 @@ class TransactionCoordinator @Inject constructor(
             db.clinicalProcedureDao().upsert(newProc)
             procToPush = newProc
         }
-        runCatching { syncManager?.pushClinicalProcedure(procToPush) }
+        val nowComplete = System.currentTimeMillis()
+        db.pendingPushDao().insert(
+            PendingPushEntity(
+                id = procToPush.id,
+                collection = "clinical_procedures",
+                documentId = procToPush.id,
+                clinicId = activeClinicId,
+                dataJson = "",
+                createdAt = nowComplete,
+                isDelete = false
+            )
+        )
 
         val timestamp = System.currentTimeMillis()
         db.auditLogDao().insert(
@@ -275,7 +297,17 @@ class TransactionCoordinator @Inject constructor(
                         updatedAt = timestamp
                     )
                     db.clinicalProcedureDao().upsert(clinicalProcEntity)
-                    runCatching { syncManager?.pushClinicalProcedure(clinicalProcEntity) }
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = clinicalProcEntity.id,
+                            collection = "clinical_procedures",
+                            documentId = clinicalProcEntity.id,
+                            clinicId = activeClinicId,
+                            dataJson = "",
+                            createdAt = timestamp,
+                            isDelete = false
+                        )
+                    )
 
                     val targetRecordStatus = if (toothRecord.status == RecordStatus.COMPLETED && !cancelCompleted) {
                         RecordStatus.COMPLETED
@@ -396,7 +428,17 @@ class TransactionCoordinator @Inject constructor(
             updatedAt = timestamp
         )
         db.clinicalProcedureDao().upsert(updatedProc)
-        runCatching { syncManager?.pushClinicalProcedure(updatedProc) }
+        db.pendingPushDao().insert(
+            PendingPushEntity(
+                id = updatedProc.id,
+                collection = "clinical_procedures",
+                documentId = updatedProc.id,
+                clinicId = activeClinicId,
+                dataJson = "",
+                createdAt = timestamp,
+                isDelete = false
+            )
+        )
 
         val existingToothRecord = db.toothRecordDao().getByIdOnce(procedureId)
         if (existingToothRecord != null) {

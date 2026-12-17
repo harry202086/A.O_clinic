@@ -64,7 +64,8 @@ data class CanalEntity(
     val sessionId: String,
     val name: String,
     val workingLengthMm: String?,
-    val obturated: Boolean
+    val obturated: Boolean,
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 

@@ -116,7 +116,8 @@ class SyncHealthViewModel @Inject constructor(
                         corruptedFileTimestamp = corruptedTimestamp,
                         isImported = isImported,
                         tableMetrics = metrics,
-                        isLoading = false
+                        isLoading = false,
+                        error = null
                     )
                 }
             } catch (e: Exception) {

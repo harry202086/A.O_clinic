@@ -1185,7 +1185,7 @@ class SyncManager @Inject constructor(
     private suspend fun applyRemoteCanals(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanalEntity::class.java)!!.copy(id = docId)
         val local = dbInstance.canalDao().getByIdOnce(docId)
-        if (local == null) {
+        if (local == null || remote.timestamp >= local.timestamp) {
             dbInstance.canalDao().upsert(remote)
         }
     }

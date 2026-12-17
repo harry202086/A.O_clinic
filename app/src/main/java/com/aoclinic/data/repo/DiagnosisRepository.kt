@@ -3,10 +3,11 @@ package com.aoclinic.data.repo
 import com.aoclinic.data.db.ClinicDiagnosisCatalogDao
 import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.DiagnosisProcedureLinkDao
+import com.aoclinic.data.db.PendingPushDao
+import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.data.db.ToothDiagnosisDao
 import com.aoclinic.data.db.ToothDiagnosisEntity
 import com.aoclinic.domain.ProcedureType
-import com.aoclinic.system.SyncManager
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 import javax.inject.Inject
@@ -17,8 +18,12 @@ class DiagnosisRepository @Inject constructor(
     private val catalogDao: ClinicDiagnosisCatalogDao,
     private val toothDiagnosisDao: ToothDiagnosisDao,
     private val linkDao: DiagnosisProcedureLinkDao,
-    private val syncManager: SyncManager? = null
+    private val pendingPushDao: PendingPushDao? = null
 ) {
+    private suspend fun insertPending(entity: PendingPushEntity) {
+        pendingPushDao?.insert(entity)
+    }
+
     fun observeCatalog(clinicId: String): Flow<List<ClinicDiagnosisCatalogEntity>> =
         catalogDao.observeCatalog(clinicId)
 
@@ -66,38 +71,82 @@ class DiagnosisRepository @Inject constructor(
             toothDiagnosisDao.deleteByToothAndName(clinicId, patientId, toothNumber, name)
         }
 
+        val now = System.currentTimeMillis()
         for (name in toAdd) {
             val entity = ToothDiagnosisEntity(
                 id = UUID.randomUUID().toString(),
                 clinicId = clinicId,
                 patientId = patientId,
                 toothNumber = toothNumber,
-                diagnosisName = name
+                diagnosisName = name,
+                updatedAt = now
             )
             toothDiagnosisDao.upsert(entity)
-            runCatching { syncManager?.pushToothDiagnosis(entity) }
+            insertPending(
+                PendingPushEntity(
+                    id = entity.id,
+                    collection = "tooth_diagnoses",
+                    documentId = entity.id,
+                    clinicId = clinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = false
+                )
+            )
 
             catalogDao.incrementUsage(clinicId, name)
             catalogDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}")?.let { cat ->
-                runCatching { syncManager?.pushClinicDiagnosisCatalog(cat) }
+                insertPending(
+                    PendingPushEntity(
+                        id = cat.id,
+                        collection = "clinic_diagnosis_catalog",
+                        documentId = cat.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
             }
 
             linkDao.recordLink(clinicId, name, procedure.name)
             linkDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}_${procedure.name.lowercase()}")?.let { link ->
-                runCatching { syncManager?.pushDiagnosisProcedureLink(link) }
+                insertPending(
+                    PendingPushEntity(
+                        id = link.id,
+                        collection = "diagnosis_procedure_links",
+                        documentId = link.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
             }
         }
     }
 
     suspend fun addToCatalog(clinicId: String, name: String) {
+        val now = System.currentTimeMillis()
         val entity = ClinicDiagnosisCatalogEntity(
             id = UUID.randomUUID().toString(),
             clinicId = clinicId,
             name = name,
             category = "Other",
-            isSeeded = false
+            isSeeded = false,
+            updatedAt = now
         )
         catalogDao.upsert(entity)
-        runCatching { syncManager?.pushClinicDiagnosisCatalog(entity) }
+        insertPending(
+            PendingPushEntity(
+                id = entity.id,
+                collection = "clinic_diagnosis_catalog",
+                documentId = entity.id,
+                clinicId = clinicId,
+                dataJson = "",
+                createdAt = now,
+                isDelete = false
+            )
+        )
     }
 }

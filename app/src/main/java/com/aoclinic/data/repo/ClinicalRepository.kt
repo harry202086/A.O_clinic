@@ -754,6 +754,7 @@ class ClinicalRepository @Inject constructor(
                     )
 
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
+                    val sessionToUseId = existingSessions.firstOrNull()?.id?.ifBlank { IdGenerator.transaction() } ?: IdGenerator.transaction()
                     existingSessions.forEach { sess ->
                         val sessionEntity = TreatmentSessionEntity(
                             id = sess.id.ifBlank { IdGenerator.transaction() },
@@ -764,7 +765,46 @@ class ClinicalRepository @Inject constructor(
                             clinicalSnapshotJson = sess.clinicalSnapshotJson
                         )
                         db.treatmentSessionDao().upsert(sessionEntity)
-                        runCatching { syncManager.pushTreatmentSession(sessionEntity) }
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = sessionEntity.id,
+                                collection = "treatment_sessions",
+                                documentId = sessionEntity.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                    }
+
+                    // Persist canals if present in details
+                    val extractedCanals = when (details) {
+                        is ProcedureDetails.RctDetails -> details.canals
+                        else -> emptyList()
+                    }
+                    extractedCanals.forEach { canal ->
+                        val canalId = IdGenerator.generate("CNL_")
+                        val canalEntity = CanalEntity(
+                            id = canalId,
+                            sessionId = sessionToUseId,
+                            name = canal.name,
+                            workingLengthMm = canal.workingLengthMm,
+                            obturated = canal.obturated,
+                            timestamp = now
+                        )
+                        db.canalDao().upsert(canalEntity)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = canalId,
+                                collection = "canals",
+                                documentId = canalId,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     }
 
                     // 3. Financial Charge Creation via LedgerEngine

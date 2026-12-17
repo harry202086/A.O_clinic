@@ -66,7 +66,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ToothDiagnosisEntity::class,
         DiagnosisProcedureLinkEntity::class
     ],
-    version = 141,
+    version = 142,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1645,6 +1645,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_141_142 = object : Migration(141, 142) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 141->142: Add timestamp column to canals table")
+                database.execSQL("ALTER TABLE `canals` ADD COLUMN `timestamp` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1669,7 +1676,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_137_138,
             MIGRATION_138_139,
             MIGRATION_139_140,
-            MIGRATION_140_141
+            MIGRATION_140_141,
+            MIGRATION_141_142
         )
     }
 }
