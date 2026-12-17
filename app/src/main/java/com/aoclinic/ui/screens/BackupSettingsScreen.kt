@@ -39,7 +39,8 @@ fun BackupSettingsScreen(
     val vm: SettingsVm = hiltViewModel()
     val status by vm.status.collectAsState()
     val L = LocalStrings.current
-    val isArabic = L.save == "حفظ"
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     var passwordDialogMode by remember { mutableStateOf<String?>(null) } // "export", "restore"
     var passwordInput by remember { mutableStateOf("") }
@@ -822,7 +823,8 @@ fun AutoBackupCard(vm: SettingsVm, onRequestSetupBackup: () -> Unit) {
     val enabled by vm.autoBackupV2Enabled.collectAsState()
     val autoSuccessTime by vm.autoBackupLastSuccessTime.collectAsState()
     val autoError by vm.autoBackupLastError.collectAsState()
-    val isArabic = LocalStrings.current.save == "حفظ"
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     val lastAutoSuccessStr = if (autoSuccessTime == 0L) {
         if (isArabic) "لم تنفذ بعد" else "Never"

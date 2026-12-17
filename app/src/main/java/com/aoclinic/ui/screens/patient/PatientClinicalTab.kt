@@ -68,7 +68,8 @@ fun ClinicalTab(
     onAddPayment: () -> Unit
 ) {
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val uiState by vm.uiState.collectAsState()
     val patient by vm.patient.collectAsState()
     val allRecords by vm.allRecords.collectAsState()
@@ -349,14 +350,14 @@ fun ClinicalTab(
         AlertDialog(
             onDismissRequest = { showVisitDialog = false },
             containerColor = LocalAppColors.current.surface,
-            title = { Text(if (LocalStrings.current == ArabicStrings) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = LocalAppColors.current.text) },
-            text = { Text(if (LocalStrings.current == ArabicStrings) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = LocalAppColors.current.textMuted) },
+            title = { Text(if (isArabic) "زيارة مفتوحة موجودة" else "Open Visit Exists", color = LocalAppColors.current.text) },
+            text = { Text(if (isArabic) "يوجد زيارة مفتوحة بالفعل. هل تريد المتابعة أو بدء واحدة جديدة؟" else "An open visit already exists. Continue or start new?", color = LocalAppColors.current.textMuted) },
             confirmButton = {
                 TextButton(onClick = {
                     showVisitDialog = false
                     onOpenChart()
                 }) {
-                    Text(if (LocalStrings.current == ArabicStrings) "متابعة" else "Continue", color = LocalAppColors.current.primary)
+                    Text(if (isArabic) "متابعة" else "Continue", color = LocalAppColors.current.primary)
                 }
             },
             dismissButton = {
@@ -377,7 +378,7 @@ fun ClinicalTab(
                         onOpenChart()
                     }
                 }) {
-                    Text(if (LocalStrings.current == ArabicStrings) "جديدة" else "Start New", color = LocalAppColors.current.danger)
+                    Text(if (isArabic) "جديدة" else "Start New", color = LocalAppColors.current.danger)
                 }
             }
         )
@@ -405,13 +406,13 @@ fun ClinicalTab(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    if (strings == ArabicStrings) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
+                    if (isArabic) "تشخيص وأعراض السن #$toothNum" else "Tooth #$toothNum Symptoms",
                     fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 18.sp
                 )
 
                 // Pain Level Slider
                 Text(
-                    if (strings == ArabicStrings) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
+                    if (isArabic) "مستوى الألم (0 - 10): $painLevel" else "Pain Level (0 - 10): $painLevel",
                     color = if (painLevel > 6) LocalAppColors.current.danger else LocalAppColors.current.textMuted,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp
                 )
@@ -430,7 +431,7 @@ fun ClinicalTab(
                 SmartTextField(
                     value = diagnosisText,
                     onValueChange = { diagnosisText = it },
-                    label = if (strings == ArabicStrings) "التشخيص التشريحي" else "Diagnosis"
+                    label = if (isArabic) "التشخيص التشريحي" else "Diagnosis"
                 )
 
                 AOClinicButton(
@@ -675,7 +676,8 @@ fun ActiveEncounterCard(
     onFinalizeEncounter: (String) -> Unit
 ) {
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val addL = strings.additionalGroup
     val sdf = remember { SimpleDateFormat("hh:mm a", Locale.ENGLISH) }
     val carriedDateFormat = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
@@ -1219,7 +1221,8 @@ fun EncounterDetailsBottomSheet(
     onDismiss: () -> Unit,
     onSave: (VisitEntity) -> Unit
 ) {
-    val isArabic = (LocalStrings.current == ArabicStrings) || (LocalStrings.current.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val visit = encounterWithFinance.visit
     val isReadOnly = visit.isClosed || !isDoctor
 

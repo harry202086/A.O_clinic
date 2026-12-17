@@ -138,6 +138,7 @@ val EnglishStrings = AppStrings(
         endodontics_category = "Endodontics", restorative_category = "Restorative",
         prosthodontics_category = "Prosthodontics", surgery_category = "Surgery",
         multi_unit_format = "🔗 Part of %2\$s consisting of %1\$d units: Teeth %3\$s",
+        usually = "usually ",
         pulpotomy = "Pulpotomy", pulpectomy = "Pulpectomy", rpd = "RPD", complete_denture = "Complete Denture",
         follow_up = "Follow-up", bleaching = "Bleaching", gingivectomy = "Gingivectomy", deep_scaling = "Deep Scaling",
         fluoride = "Fluoride", sealant = "Sealant", recementation = "Recementation", splinting = "Splinting",
@@ -196,7 +197,12 @@ val EnglishStrings = AppStrings(
         other_materials = "Details / Other Materials", settings_title = "App Settings",
         treatment_plan = "Treatment Plan", plan_tab = "Plan", management = "Management",
         total = "Total", open = "Open", updated = "Updated", cleared = "Cleared",
-        live = "Live", offline = "Offline", preferences = "Preferences", no_upcoming = "No upcoming"
+        live = "Live", offline = "Offline", preferences = "Preferences", no_upcoming = "No upcoming",
+        manage_staff = "Manage Staff", add_manage_assistants = "Add and manage assistants",
+        link_new_assistant = "Link New Assistant", enter_assistant_email = "Enter the assistant's email to link them to your clinic.",
+        assistant_email = "Assistant Email", link_assistant = "Link Assistant",
+        current_assistants = "Current Assistants", no_assistants_yet = "No assistants yet",
+        remove_assistant = "Remove Assistant", remove_assistant_confirm = "Remove this assistant from your clinic?"
     ),
     medicalGroup = MedicalStrings(
         heart = "Heart", diabetes = "Diabetes", allergy = "Allergy", thinners = "Thinners",

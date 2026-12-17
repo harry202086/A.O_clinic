@@ -63,7 +63,8 @@ fun SmartRiskBannerBar(
 
     val strings = LocalStrings.current
     val medHistL = strings.medicalHistoryGroup
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     val bannerItems = remember(activeRisks, liveEvaluationResults, isArabic) {
         if (activeRisks.isNotEmpty()) {

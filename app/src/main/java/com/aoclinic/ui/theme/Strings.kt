@@ -263,6 +263,7 @@ data class ChartStrings(
     val prosthodontics_category: String,
     val surgery_category: String,
     val multi_unit_format: String,
+    val usually: String,
     val pulpotomy: String,
     val pulpectomy: String,
     val rpd: String,
@@ -404,7 +405,17 @@ data class SettingStrings(
     val live: String,
     val offline: String,
     val preferences: String,
-    val no_upcoming: String
+    val no_upcoming: String,
+    val manage_staff: String,
+    val add_manage_assistants: String,
+    val link_new_assistant: String,
+    val enter_assistant_email: String,
+    val assistant_email: String,
+    val link_assistant: String,
+    val current_assistants: String,
+    val no_assistants_yet: String,
+    val remove_assistant: String,
+    val remove_assistant_confirm: String
 )
 
 data class MedicalStrings(
@@ -831,6 +842,7 @@ class AppStrings(
     val prosthodontics_category: String get() = chartGroup.prosthodontics_category
     val surgery_category: String get() = chartGroup.surgery_category
     val multi_unit_format: String get() = chartGroup.multi_unit_format
+    val usually: String get() = chartGroup.usually
 
     // Appointments
     val appointments: String get() = appointmentGroup.appointments
@@ -902,6 +914,16 @@ class AppStrings(
     val offline: String get() = settingGroup.offline
     val preferences: String get() = settingGroup.preferences
     val no_upcoming: String get() = settingGroup.no_upcoming
+    val manage_staff: String get() = settingGroup.manage_staff
+    val add_manage_assistants: String get() = settingGroup.add_manage_assistants
+    val link_new_assistant: String get() = settingGroup.link_new_assistant
+    val enter_assistant_email: String get() = settingGroup.enter_assistant_email
+    val assistant_email: String get() = settingGroup.assistant_email
+    val link_assistant: String get() = settingGroup.link_assistant
+    val current_assistants: String get() = settingGroup.current_assistants
+    val no_assistants_yet: String get() = settingGroup.no_assistants_yet
+    val remove_assistant: String get() = settingGroup.remove_assistant
+    val remove_assistant_confirm: String get() = settingGroup.remove_assistant_confirm
 
     // Medical
     val heart: String get() = medicalGroup.heart

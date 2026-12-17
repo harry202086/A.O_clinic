@@ -31,7 +31,8 @@ fun ClinicOnboardingScreen(
     val vm: ClinicOnboardingVm = hiltViewModel()
     val uiState by vm.uiState.collectAsState()
     val L = LocalStrings.current
-    val isArabic = L.save == "حفظ"
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     Box(
         modifier = Modifier

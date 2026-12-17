@@ -337,7 +337,7 @@ fun ToothDiagnosisSection(
                         ) {
                             if (suggested != null) {
                                 Text(
-                                    text = "usually ${getLocalizedProcedureName(suggested, L)}",
+                                    text = "${L.chartGroup.usually}${getLocalizedProcedureName(suggested, L)}",
                                     fontSize = 11.sp,
                                     color = LocalAppColors.current.textMuted
                                 )
@@ -389,7 +389,7 @@ fun ToothDiagnosisSection(
             ) {
                 Icon(
                     Icons.Rounded.Add,
-                    contentDescription = "Other",
+                    contentDescription = L.chartGroup.other_procedure,
                     tint = LocalAppColors.current.primary,
                     modifier = Modifier.size(18.dp)
                 )

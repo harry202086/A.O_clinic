@@ -36,7 +36,8 @@ fun EmailVerificationScreen(
     val user = auth.currentUser
     val email = user?.email ?: ""
     val L = LocalStrings.current
-    val isArabic = L.save == "حفظ"
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     var message by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }

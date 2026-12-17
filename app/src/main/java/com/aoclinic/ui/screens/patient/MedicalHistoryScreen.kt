@@ -43,7 +43,8 @@ fun MedicalHistoryScreen(
 ) {
     val uiState by vm.uiState.collectAsState()
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val medHistL = strings.medicalHistoryGroup
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -698,7 +699,8 @@ private fun OldRecordCard(
     title: String,
     strings: AppStrings
 ) {
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val medHistL = strings.medicalHistoryGroup
     val patientL = strings.patientGroup
 

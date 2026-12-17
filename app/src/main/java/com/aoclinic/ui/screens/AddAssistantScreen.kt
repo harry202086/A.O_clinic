@@ -42,8 +42,8 @@ fun AddAssistantScreen(
     var showDeleteConfirm by remember { mutableStateOf<UserProfile?>(null) }
 
     FormScaffold(
-        title = if (L.save == "حفظ") "إدارة الفريق" else "Manage Staff",
-        subtitle = if (L.save == "حفظ") "إضافة وإدارة المساعدين" else "Add and manage assistants",
+        title = L.manage_staff,
+        subtitle = L.add_manage_assistants,
         onBack = onBack,
         hasUnsavedChanges = false
     ) {
@@ -53,14 +53,13 @@ fun AddAssistantScreen(
                 Icon(Icons.Rounded.PersonAdd, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    if (L.save == "حفظ") "ربط مساعد جديد" else "Link New Assistant",
+                    L.link_new_assistant,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text
                 )
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                if (L.save == "حفظ") "أدخل الإيميل الخاص بالمساعد لربطه بالعيادة"
-                else "Enter the assistant's email to link them to your clinic.",
+                L.enter_assistant_email,
                 color = LocalAppColors.current.textMuted, fontSize = 12.sp
             )
             Spacer(Modifier.height(14.dp))
@@ -71,7 +70,7 @@ fun AddAssistantScreen(
                     assistantEmail = it
                     if (uiState.statusMessage != null) vm.clearStatus()
                 },
-                label = if (L.save == "حفظ") "إيميل المساعد" else "Assistant Email",
+                label = L.assistant_email,
                 leadingIcon = { Icon(Icons.Rounded.Email, null, tint = LocalAppColors.current.primary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
@@ -119,7 +118,7 @@ fun AddAssistantScreen(
                     Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (L.save == "حفظ") "ربط المساعد" else "Link Assistant",
+                        L.link_assistant,
                         fontWeight = FontWeight.ExtraBold, fontSize = 14.sp
                     )
                 }
@@ -132,7 +131,7 @@ fun AddAssistantScreen(
                 Icon(Icons.Rounded.Group, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (L.save == "حفظ") "المساعدون الحاليون" else "Current Assistants",
+                    L.current_assistants,
                     fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = LocalAppColors.current.text
                 )
                 Spacer(Modifier.width(8.dp))
@@ -206,7 +205,7 @@ fun AddAssistantScreen(
                     Icon(Icons.Rounded.GroupOff, null,
                         tint = LocalAppColors.current.textMuted.copy(alpha = 0.4f), modifier = Modifier.size(32.dp))
                     Text(
-                        if (L.save == "حفظ") "لا يوجد مساعدون حتى الآن" else "No assistants yet",
+                        L.no_assistants_yet,
                         color = LocalAppColors.current.textMuted, fontSize = 12.sp
                     )
                 }
@@ -238,11 +237,11 @@ fun AddAssistantScreen(
                         tint = LocalAppColors.current.danger, modifier = Modifier.size(24.dp))
                 }
                 Text(
-                    if (L.save == "حفظ") "إزالة المساعد" else "Remove Assistant",
+                    L.remove_assistant,
                     fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = LocalAppColors.current.text
                 )
                 Text(
-                    "${assistant.email}\n${if (L.save == "حفظ") "هل تريد إزالة هذا المساعد من العيادة؟" else "Remove this assistant from your clinic?"}",
+                    "${assistant.email}\n${L.remove_assistant_confirm}",
                     color = LocalAppColors.current.textMuted, fontSize = 12.sp, textAlign = TextAlign.Center
                 )
                 Button(
@@ -254,7 +253,7 @@ fun AddAssistantScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (L.save == "حفظ") "إزالة" else "Remove", fontWeight = FontWeight.ExtraBold)
+                    Text(L.remove_assistant, fontWeight = FontWeight.ExtraBold)
                 }
                 OutlinedButton(
                     onClick = { showDeleteConfirm = null },
@@ -263,7 +262,7 @@ fun AddAssistantScreen(
                     border = BorderStroke(1.dp, LocalAppColors.current.outline),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(if (L.save == "حفظ") "إلغاء" else "Cancel", fontWeight = FontWeight.Bold)
+                    Text(L.general.cancel, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -138,6 +138,7 @@ val ArabicStrings = AppStrings(
         endodontics_category = "علاج العصب", restorative_category = "الحشو والترميم",
         prosthodontics_category = "التركيبات", surgery_category = "الجراحة",
         multi_unit_format = "🔗 جزء من %2\$s مكون من %1\$d وحدات: الأسنان %3\$s",
+        usually = "عادة ",
         pulpotomy = "بيلبوتومي (قطع اللب)", pulpectomy = "استئصال اللب", rpd = "طقم جزئي متحرك (RPD)", complete_denture = "طقم كامل",
         follow_up = "متابعة", bleaching = "تبييض الأسنان", gingivectomy = "استئصال اللثة", deep_scaling = "تنظيف عميق",
         fluoride = "تطبيق فلورايد", sealant = "مانع التسوس", recementation = "إعادة تلزيق", splinting = "تثبيت أسنان (Splinting)",
@@ -196,7 +197,12 @@ val ArabicStrings = AppStrings(
         other_materials = "تفاصيل / مواد أخرى", settings_title = "إعدادات التطبيق",
         treatment_plan = "خطة العلاج", plan_tab = "الخطة", management = "الإدارة",
         total = "إجمالي", open = "فتح", updated = "تم التحديث", cleared = "خالص",
-        live = "مباشر", offline = "غير متصل", preferences = "التفضيلات", no_upcoming = "لا يوجد مواعيد قادمة"
+        live = "مباشر", offline = "غير متصل", preferences = "التفضيلات", no_upcoming = "لا يوجد مواعيد قادمة",
+        manage_staff = "إدارة الفريق", add_manage_assistants = "إضافة وإدارة المساعدين",
+        link_new_assistant = "ربط مساعد جديد", enter_assistant_email = "أدخل الإيميل الخاص بالمساعد لربطه بالعيادة",
+        assistant_email = "إيميل المساعد", link_assistant = "ربط المساعد",
+        current_assistants = "المساعدون الحاليون", no_assistants_yet = "لا يوجد مساعدون حتى الآن",
+        remove_assistant = "إزالة المساعد", remove_assistant_confirm = "هل تريد إزالة هذا المساعد من العيادة؟"
     ),
     medicalGroup = MedicalStrings(
         heart = "قلب", diabetes = "سكري", allergy = "حساسية", thinners = "سيولة",

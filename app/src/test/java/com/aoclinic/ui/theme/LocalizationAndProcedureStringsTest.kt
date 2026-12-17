@@ -34,14 +34,25 @@ class LocalizationAndProcedureStringsTest {
     }
 
     @Test
-    fun testAllProcedureTypesHaveNonBlankLocalizedStrings() {
-        ProcedureType.entries.forEach { type ->
+    fun testArabicFormatOrderNameBeforeCount() {
+        val formatGroup = ArabicStrings.chartGroup.multi_unit_format
+        val result = String.format(Locale.forLanguageTag("ar"), formatGroup, 3, "Bridge", "12, 13, 14")
+        val bridgeIndex = result.indexOf("Bridge")
+        val countIndex = result.indexOf("3")
+        assertTrue("In Arabic, procedure name ('Bridge') should appear before count ('3')", bridgeIndex != -1 && countIndex != -1 && bridgeIndex < countIndex)
+    }
+
+    @Test
+    fun testProcedureKeysParityBetweenLanguages() {
+        val procedureTypes = ProcedureType.entries
+        procedureTypes.forEach { type ->
             val enName = getLocalizedProcedureName(type, EnglishStrings.chartGroup)
             val arName = getLocalizedProcedureName(type, ArabicStrings.chartGroup)
-            assertNotNull("English name for $type should not be null", enName)
-            assertFalse("English name for $type should not be blank", enName.isBlank())
-            assertNotNull("Arabic name for $type should not be null", arName)
-            assertFalse("Arabic name for $type should not be blank", arName.isBlank())
+            assertNotNull(enName)
+            assertFalse(enName.isBlank())
+            assertNotNull(arName)
+            assertFalse(arName.isBlank())
         }
+        assertTrue("Procedure types count should match expected entries", procedureTypes.size > 0)
     }
 }

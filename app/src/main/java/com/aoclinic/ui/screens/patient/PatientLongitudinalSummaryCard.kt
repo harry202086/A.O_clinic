@@ -50,7 +50,8 @@ fun PatientLongitudinalSummaryCard(
     var expanded by remember { mutableStateOf(true) }
     val strings = LocalStrings.current
     val medHistL = strings.medicalHistoryGroup
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     val totalAllergies = summary.allergies.filter { !it.isDeleted }
     val activeAllergies = totalAllergies.filter { it.lifecycleState == "ACTIVE" }
@@ -431,7 +432,8 @@ fun <T> LongitudinalDomainSection(
     itemContent: @Composable (T) -> Unit
 ) {
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
 
     Column(
         modifier = Modifier

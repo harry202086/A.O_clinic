@@ -46,7 +46,8 @@ fun DashboardV2Screen(
     val hasBackupPassword = viewModel.hasBackupPassword()
     val backupTreeUri = viewModel.getBackupTreeUri()
 
-    val isArabic = LocalStrings.current === ArabicStrings
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
     val strings = LocalStrings.current
     val h2 = strings.homeV2
 
