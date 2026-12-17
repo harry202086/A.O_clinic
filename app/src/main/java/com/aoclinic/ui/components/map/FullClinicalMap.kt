@@ -224,7 +224,9 @@ fun FullClinicalMap(
                 "Completed" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.COMPLETED, DentalChartCategory.PROSTHODONTIC, isDark).second,
                 "Missing" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null, isDark).second,
                 "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
-                "Selected" to (if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827))
+                L.chartGroup.missing to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.MISSING, null, isDark).second,
+                "Cancelled" to ClinicalMapVisualStateResolver.resolveColors(VisualClinicalStatus.CANCELLED, null, isDark).second,
+                L.chartGroup.selected to (if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827))
             )
             legendEntries.chunked(3).forEach { rowItems ->
                 Row(

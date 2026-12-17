@@ -37,7 +37,7 @@ fun ToothFindingsSection(
     toothNumber: Int
 ) {
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
+    val L = strings
     val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
 
     val statesForTooth = remember(toothStates, toothNumber) {
@@ -46,7 +46,7 @@ fun ToothFindingsSection(
     SectionCard(title = "FINDINGS (${findings.size + statesForTooth.size})") {
         if (findings.isEmpty() && statesForTooth.isEmpty()) {
             Text(
-                text = if (isArabic) "لا توجد نتائج مسجلة" else "No active findings",
+                text = L.chartGroup.no_active_findings,
                 fontSize = 13.sp,
                 color = LocalAppColors.current.textMuted,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -167,7 +167,6 @@ fun ToothDiagnosisSection(
     loadError: Boolean = false
 ) {
     val strings = LocalStrings.current
-    val isArabic = (strings == ArabicStrings) || (strings.save == "حفظ")
     val L = strings
     var showAllDiagnoses by remember { mutableStateOf(false) }
     var showOtherDialog by remember { mutableStateOf(false) }
@@ -177,14 +176,14 @@ fun ToothDiagnosisSection(
         SectionCard(title = "DIAGNOSIS") {
             if (loadError) {
                 Text(
-                    text = if (isArabic) "تعذر تحميل التشخيصات" else "Failed to load diagnoses",
+                    text = L.chartGroup.diagnosis_load_error,
                     fontSize = 13.sp,
                     color = LocalAppColors.current.danger,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             } else if (selectedNames.isEmpty()) {
                 Text(
-                    text = if (isArabic) "لا توجد تشخيصات مسجلة" else "No diagnoses recorded",
+                    text = L.chartGroup.no_diagnoses_recorded,
                     fontSize = 13.sp,
                     color = LocalAppColors.current.textMuted,
                     modifier = Modifier.padding(vertical = 4.dp)
@@ -218,12 +217,12 @@ fun ToothDiagnosisSection(
                 showOtherDialog = false
                 otherDiagnosisText = ""
             },
-            title = { Text(if (isArabic) "إضافة تشخيص آخر" else "Add Other Diagnosis") },
+            title = { Text(L.chartGroup.add_other_diagnosis) },
             text = {
                 OutlinedTextField(
                     value = otherDiagnosisText,
                     onValueChange = { otherDiagnosisText = it },
-                    label = { Text(if (isArabic) "اسم التشخيص" else "Diagnosis Name") },
+                    label = { Text(L.chartGroup.diagnosis_name) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -239,7 +238,7 @@ fun ToothDiagnosisSection(
                         otherDiagnosisText = ""
                     }
                 ) {
-                    Text(if (isArabic) "إضافة" else "Add")
+                    Text(L.chartGroup.add_label)
                 }
             },
             dismissButton = {
@@ -249,7 +248,7 @@ fun ToothDiagnosisSection(
                         otherDiagnosisText = ""
                     }
                 ) {
-                    Text(if (isArabic) "إلغاء" else "Cancel")
+                    Text(L.chartGroup.cancel_label)
                 }
             }
         )
@@ -263,7 +262,7 @@ fun ToothDiagnosisSection(
                 color = LocalAppColors.current.chipNeutral
             ) {
                 Text(
-                    text = if (isArabic) "الأكثر استخدامًا" else "most used first",
+                    text = L.chartGroup.most_used_first,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalAppColors.current.textMuted,
@@ -274,7 +273,7 @@ fun ToothDiagnosisSection(
     ) {
         if (loadError) {
             Text(
-                text = if (isArabic) "تعذر تحميل التشخيصات" else "Failed to load diagnoses",
+                text = L.chartGroup.diagnosis_load_error,
                 fontSize = 13.sp,
                 color = LocalAppColors.current.danger,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -286,12 +285,12 @@ fun ToothDiagnosisSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isArabic) "الكتالوج مش متزرع" else "Diagnosis catalog is not seeded",
+                    text = L.chartGroup.catalog_not_seeded,
                     fontSize = 12.sp,
                     color = LocalAppColors.current.danger
                 )
                 TextButton(onClick = onRetrySeedCatalog) {
-                    Text(if (isArabic) "إعادة المحاولة" else "Retry", fontSize = 12.sp)
+                    Text(L.chartGroup.retry, fontSize = 12.sp)
                 }
             }
         } else {
@@ -353,15 +352,16 @@ fun ToothDiagnosisSection(
             }
 
             if (catalog.size > 5) {
+                val locale = remember { Locale.getDefault() }
                 TextButton(
                     onClick = { showAllDiagnoses = !showAllDiagnoses },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text(
-                        text = if (isArabic) {
-                            if (showAllDiagnoses) "أقل" else "عرض الكل (${catalog.size - 5})"
+                        text = if (showAllDiagnoses) {
+                            L.chartGroup.less
                         } else {
-                            if (showAllDiagnoses) "Less" else "View all (${catalog.size - 5})"
+                            String.format(locale, L.chartGroup.view_all, catalog.size - 5)
                         },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -392,7 +392,7 @@ fun ToothDiagnosisSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = if (isArabic) "+ تشخيص آخر..." else "+ Other diagnosis...",
+                    text = L.chartGroup.other_diagnosis_hint,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalAppColors.current.primary

@@ -37,12 +37,12 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 private val multiUnitProcedureTypes = listOf(
-    ProcedureType.BRIDGE to "Bridge",
-    ProcedureType.RPD to "Removable Partial Denture (RPD)",
-    ProcedureType.CROWN to "Crowns (Multiple Units)",
-    ProcedureType.SPLINTING to "Splinting",
-    ProcedureType.COMPLETE_DENTURE to "Complete Denture",
-    ProcedureType.PERIODONTAL_CHART to "Periodontal Treatment"
+    ProcedureType.BRIDGE,
+    ProcedureType.RPD,
+    ProcedureType.CROWN,
+    ProcedureType.SPLINTING,
+    ProcedureType.COMPLETE_DENTURE,
+    ProcedureType.PERIODONTAL_CHART
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,7 +276,7 @@ fun ChartScreen(
                         fontSize = 12.sp
                     )
                     Spacer(Modifier.height(16.dp))
-                    multiUnitProcedureTypes.forEach { (type, label) ->
+                    multiUnitProcedureTypes.forEach { type ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -295,7 +295,7 @@ fun ChartScreen(
                                 fontSize = 14.sp
                             )
                         }
-                        if (type != multiUnitProcedureTypes.last().first) {
+                        if (type != multiUnitProcedureTypes.last()) {
                             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(outline))
                         }
                     }
@@ -324,7 +324,7 @@ fun ChartScreen(
                         fontSize = 20.sp
                     )
                     Text(
-                        text = "Tooth #${selectedTooth}",
+                        text = String.format(Locale.getDefault(), L.tooth_label, selectedTooth),
                         modifier = Modifier.padding(20.dp, 0.dp, 20.dp, 16.dp),
                         color = textMuted,
                         fontSize = 12.sp
@@ -728,19 +728,65 @@ fun SelectedToothPanel(
     }
 }
 
-fun getLocalizedProcedureName(type: ProcedureType, L: AppStrings): String {
+fun getLocalizedProcedureName(type: ProcedureType, L: AppStrings): String = getLocalizedProcedureName(type, L.chartGroup)
+
+fun getLocalizedProcedureName(type: ProcedureType, L: ChartStrings): String {
     return when (type) {
         ProcedureType.FILLING -> L.filling
         ProcedureType.RCT -> L.root_canal
-        ProcedureType.CROWN -> L.crown
         ProcedureType.EXTRACTION -> L.extraction
-        ProcedureType.BRIDGE -> L.bridge
-        ProcedureType.VENEER -> L.veneer
+        ProcedureType.PULPOTOMY -> L.pulpotomy
+        ProcedureType.PULPECTOMY -> L.pulpectomy
         ProcedureType.SCALING -> L.scaling
+        ProcedureType.CROWN -> L.crown
+        ProcedureType.BRIDGE -> L.bridge
+        ProcedureType.RPD -> L.rpd
+        ProcedureType.COMPLETE_DENTURE -> L.complete_denture
         ProcedureType.ENDO_REtreatment -> L.endo_retreatment
+        ProcedureType.FOLLOW_UP -> L.follow_up
+        ProcedureType.VENEER -> L.veneer
+        ProcedureType.BLEACHING -> L.bleaching
+        ProcedureType.GINGIVECTOMY -> L.gingivectomy
+        ProcedureType.DEEP_SCALING -> L.deep_scaling
         ProcedureType.IMPACTED_SURGERY -> L.impacted_surgery
         ProcedureType.ABSESS_DRAINAGE -> L.abscess_drainage
+        ProcedureType.FLUORIDE -> L.fluoride
+        ProcedureType.SEALANT -> L.sealant
+        ProcedureType.RECEMENTATION -> L.recementation
+        ProcedureType.SPLINTING -> L.splinting
+        ProcedureType.NIGHT_GUARD -> L.night_guard
+        ProcedureType.APEXIFICATION -> L.apexification
+        ProcedureType.VITAL_PULP_THERAPY -> L.vital_pulp_therapy
+        ProcedureType.REVASCULARIZATION -> L.revascularization
+        ProcedureType.PEDO_GEN -> L.pedo_gen
+        ProcedureType.INLAY -> L.inlay
+        ProcedureType.ONLAY -> L.onlay
+        ProcedureType.OVERLAY -> L.overlay
+        ProcedureType.ENDOCROWN -> L.endocrown
+        ProcedureType.PERIODONTAL_CHART -> L.periodontal_chart
+        ProcedureType.CARIES -> L.caries
+        ProcedureType.MISSING -> L.missing
+        ProcedureType.EXISTING_RESTO -> L.existing_resto
+        ProcedureType.EXISTING_PROSTHO -> L.existing_prostho
+        ProcedureType.BIOPSY -> L.biopsy
+        ProcedureType.ORAL_LESION_DX -> L.oral_lesion_dx
+        ProcedureType.TMJ_THERAPY -> L.tmj_therapy
+        ProcedureType.JAW_FRACTURE_FIX -> L.jaw_fracture_fix
+        ProcedureType.HOSPITAL_REFERRAL -> L.hospital_referral
+        ProcedureType.BITE_RAISING -> L.bite_raising
+        ProcedureType.OCCLUSAL_SPLINT -> L.occlusal_splint
+        ProcedureType.SPACE_MAINTAINER -> L.space_maintainer
+        ProcedureType.BONE_GRAFT -> L.bone_graft
+        ProcedureType.INTACT -> L.intact
+        ProcedureType.FRACTURED -> L.fractured
+        ProcedureType.GUM_GRAFT -> L.gum_graft
+        ProcedureType.DRUG_PRESCRIPTION -> L.drug_prescription
         ProcedureType.IMPLANT_PLACEMENT -> L.implant_placement
-        else -> type.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+        ProcedureType.IMPLANT_RESTORATION -> L.implant_restoration
+        ProcedureType.SINUS_LIFT -> L.sinus_lift
+        ProcedureType.PERIODONTAL_POCKET -> L.periodontal_pocket
+        ProcedureType.PERIAPICAL_LESION -> L.periapical_lesion
+        ProcedureType.TOOTH_WEAR -> L.tooth_wear
+        ProcedureType.OTHER -> L.other_procedure
     }
 }

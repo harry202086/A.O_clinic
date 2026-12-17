@@ -756,8 +756,8 @@ class ClinicalRepository @Inject constructor(
                     // Persist session entities to treatment_sessions table AFTER parent ToothRecordEntity exists
                     val sessionToUseId = existingSessions.firstOrNull()?.id?.ifBlank { IdGenerator.transaction() } ?: IdGenerator.transaction()
                     if (existingSessions.isNotEmpty()) {
-                        existingSessions.forEach { sess ->
-                            val sessionId = if (sess == existingSessions.first()) sessionToUseId else sess.id.ifBlank { IdGenerator.transaction() }
+                        existingSessions.forEachIndexed { index, sess ->
+                            val sessionId = if (index == 0) sessionToUseId else sess.id.ifBlank { IdGenerator.transaction() }
                             val sessionEntity = TreatmentSessionEntity(
                                 id = sessionId,
                                 procedureId = recordId,
