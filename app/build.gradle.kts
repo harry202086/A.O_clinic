@@ -95,7 +95,6 @@ android {
         targetSdk = 35
         versionCode = 32
         versionName = "3.0.0"
-        manifestPlaceholders["appName"] = "AO Clinic"
 
         val googleWebClientId = localProperties.getProperty("GOOGLE_WEB_CLIENT_ID") ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
@@ -141,7 +140,7 @@ android {
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            manifestPlaceholders["appName"] = "AO Clinic DEV"
+            resValue("string", "app_name", "AO Clinic DEV")
             buildConfigField("boolean", "APP_CHECK_DEBUG", "true")
             val emulatorHost = localProperties.getProperty("FIREBASE_EMULATOR_HOST") ?: ""
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$emulatorHost\"")
@@ -155,6 +154,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     packaging {
         resources {

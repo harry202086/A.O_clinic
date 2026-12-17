@@ -161,7 +161,7 @@ val ArabicStrings = AppStrings(
         completed = "مكتمل", cancelled = "ملغي",
         diagnosis_count = "التشخيص (%d)", procedures = "الإجراءات",
         search_procedure = "بحث عن إجراء...", no_open_procedures = "لا يوجد إجراءات مفتوحة",
-        no_history_records = "لا يوجد سجل تاريخي", findings_title = "النتائج",
+        no_history_records = "لا يوجد سجل تاريخي", findings_title = "النتائج (%d)",
         diagnosis_title = "التشخيص"
     ),
     appointmentGroup = AppointmentStrings(

@@ -161,7 +161,7 @@ val EnglishStrings = AppStrings(
         completed = "Completed", cancelled = "Cancelled",
         diagnosis_count = "Diagnosis (%d)", procedures = "Procedures",
         search_procedure = "Search procedure...", no_open_procedures = "No open procedures",
-        no_history_records = "No history records", findings_title = "FINDINGS",
+        no_history_records = "No history records", findings_title = "FINDINGS (%d)",
         diagnosis_title = "DIAGNOSIS"
     ),
     appointmentGroup = AppointmentStrings(

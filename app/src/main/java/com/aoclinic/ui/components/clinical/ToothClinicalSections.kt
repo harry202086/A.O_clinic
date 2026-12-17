@@ -43,7 +43,9 @@ fun ToothFindingsSection(
     val statesForTooth = remember(toothStates, toothNumber) {
         toothStates.filter { it.toothNumber == toothNumber }
     }
-    SectionCard(title = "FINDINGS (${findings.size + statesForTooth.size})") {
+    val locale = remember { Locale.getDefault() }
+    val totalFindings = findings.size + statesForTooth.size
+    SectionCard(title = String.format(locale, L.chartGroup.findings_title, totalFindings)) {
         if (findings.isEmpty() && statesForTooth.isEmpty()) {
             Text(
                 text = L.chartGroup.no_active_findings,
@@ -173,7 +175,7 @@ fun ToothDiagnosisSection(
     var otherDiagnosisText by remember { mutableStateOf("") }
 
     if (readOnly) {
-        SectionCard(title = "DIAGNOSIS") {
+        SectionCard(title = L.chartGroup.diagnosis_title) {
             if (loadError) {
                 Text(
                     text = L.chartGroup.diagnosis_load_error,

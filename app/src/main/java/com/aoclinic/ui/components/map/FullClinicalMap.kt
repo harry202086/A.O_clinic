@@ -210,7 +210,7 @@ fun FullClinicalMap(
 
         Spacer(Modifier.height(20.dp))
 
-        // Clinical Map Legend (7 rows)
+        // Clinical Map Legend
         Column(
             modifier = Modifier
                 .fillMaxWidth()
