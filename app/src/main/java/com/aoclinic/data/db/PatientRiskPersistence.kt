@@ -192,7 +192,7 @@ interface PatientRiskDao {
         suppressionReason: String?
     ): Int
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertHistory(history: PatientRiskHistoryEntity): Long
 
     @Query("SELECT * FROM patient_risk_history WHERE clinicId = :clinicId AND id = :id LIMIT 1")

@@ -24,7 +24,7 @@ class DiagnosisRepositoryTest {
         val slot = slot<ToothDiagnosisEntity>()
         coEvery { toothDiagnosisDao.upsert(capture(slot)) } just runs
 
-        repo.saveDiagnosis("clinic1", "patient1", 16, "Pulpitis", ProcedureType.RCT)
+        repo.saveDiagnosis("clinic1", "patient1", 16, "Pulpitis")
 
         val captured = slot.captured
         assertEquals("clinic1", captured.clinicId)
@@ -41,7 +41,7 @@ class DiagnosisRepositoryTest {
 
         val repo = DiagnosisRepository(catalogDao, toothDiagnosisDao, linkDao)
 
-        repo.saveDiagnosis("clinic1", "patient1", 16, "Pulpitis", ProcedureType.RCT)
+        repo.saveDiagnosis("clinic1", "patient1", 16, "Pulpitis")
 
         coVerify(exactly = 1) { catalogDao.incrementUsage("clinic1", "Pulpitis") }
     }

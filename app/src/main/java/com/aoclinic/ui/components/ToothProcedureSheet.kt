@@ -52,7 +52,7 @@ fun ToothProcedureSheet(
     onPickProcedure: (ProcedureType, String) -> Unit,
     onOpenExistingRecord: (ToothRecordEntity) -> Unit,
     initialDiagnosisNames: List<String>? = null,
-    onSaveDiagnoses: (toothNumber: Int, names: List<String>, procedure: ProcedureType?) -> Unit = { _, _, _ -> },
+    onSaveDiagnoses: (toothNumber: Int, names: List<String>) -> Unit = { _, _ -> },
     onRecordPickedLink: (name: String, procedure: ProcedureType) -> Unit = { _, _ -> },
     onAddDiagnosisToCatalog: (name: String) -> Unit = {},
     suggestedProcedureProvider: suspend (Set<String>) -> ProcedureType? = { null },
@@ -109,7 +109,7 @@ fun ToothProcedureSheet(
 
     fun handlePick(type: ProcedureType) {
         if (selectedNames.isNotEmpty()) {
-            onSaveDiagnoses(toothNumber, selectedNames.toList(), type)
+            onSaveDiagnoses(toothNumber, selectedNames.toList())
             selectedNames.forEach { name ->
                 onRecordPickedLink(name, type)
             }
@@ -121,7 +121,7 @@ fun ToothProcedureSheet(
     ModalBottomSheet(
         onDismissRequest = {
             if (isInitialized) {
-                onSaveDiagnoses(toothNumber, selectedNames.toList(), null)
+                onSaveDiagnoses(toothNumber, selectedNames.toList())
             }
             onDismiss()
         },
@@ -277,7 +277,7 @@ fun ToothProcedureSheet(
                                     val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
                                     selectedNames = next
                                     if (isInitialized) {
-                                        onSaveDiagnoses(toothNumber, next.toList(), null)
+                                        onSaveDiagnoses(toothNumber, next.toList())
                                     }
                                 },
                                 onAddOther = { customName ->
@@ -285,7 +285,7 @@ fun ToothProcedureSheet(
                                     selectedNames = next
                                     onAddDiagnosisToCatalog(customName)
                                     if (isInitialized) {
-                                        onSaveDiagnoses(toothNumber, next.toList(), null)
+                                        onSaveDiagnoses(toothNumber, next.toList())
                                     }
                                 },
                                 suggestedProcMap = suggestedProcMap,

@@ -779,14 +779,14 @@ class PatientProfileVm @Inject constructor(
             .map { it.diagnosisName }
     }
 
-    fun setToothDiagnoses(toothNumber: Int, names: List<String>, procedure: ProcedureType? = null) {
+    fun setToothDiagnoses(toothNumber: Int, names: List<String>) {
         val cid = sessionManager.session.value.activeClinicId
         val pid = _patientId.value ?: return
         if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
             _error.value = null
             try {
-                clinicalActionHandler.setToothDiagnoses(cid, pid, toothNumber, names, procedure)
+                clinicalActionHandler.setToothDiagnoses(cid, pid, toothNumber, names)
                 _error.value = null
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

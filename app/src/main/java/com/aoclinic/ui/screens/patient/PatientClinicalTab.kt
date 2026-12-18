@@ -472,8 +472,8 @@ fun ClinicalTab(
             catalog = catalogItems,
             onDismiss = { procedureSheetTooth = null },
             initialDiagnosisNames = savedDiagnosisNames,
-            onSaveDiagnoses = { tNum, names, proc ->
-                vm.setToothDiagnoses(tNum, names, proc)
+            onSaveDiagnoses = { tNum, names ->
+                vm.setToothDiagnoses(tNum, names)
             },
             onRecordPickedLink = { name, proc ->
                 vm.recordPickedLink(name, proc)

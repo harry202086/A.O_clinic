@@ -44,15 +44,13 @@ class DiagnosisRepository @Inject constructor(
         clinicId: String,
         patientId: String,
         toothNumber: Int,
-        diagnosisName: String,
-        procedure: ProcedureType
+        diagnosisName: String
     ) {
         setDiagnoses(
             clinicId = clinicId,
             patientId = patientId,
             toothNumber = toothNumber,
-            names = if (diagnosisName.isBlank()) emptyList() else listOf(diagnosisName),
-            procedure = procedure
+            names = if (diagnosisName.isBlank()) emptyList() else listOf(diagnosisName)
         )
     }
 
@@ -60,8 +58,7 @@ class DiagnosisRepository @Inject constructor(
         clinicId: String,
         patientId: String,
         toothNumber: Int,
-        names: List<String>,
-        procedure: ProcedureType? = null
+        names: List<String>
     ) = runInTx {
         val existing = toothDiagnosisDao.getPatientDiagnosesOnce(clinicId, patientId)
             .filter { it.toothNumber == toothNumber && !it.isDeleted }

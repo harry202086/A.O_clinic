@@ -231,8 +231,8 @@ fun ChartScreen(
                 catalog = catalog,
                 onDismiss = { selectedTooth = null },
                 initialDiagnosisNames = savedDiagNames,
-                onSaveDiagnoses = { tNumArg, names, proc ->
-                    vm.setToothDiagnoses(patientId, tNumArg, names, proc)
+                onSaveDiagnoses = { tNumArg, names ->
+                    vm.setToothDiagnoses(patientId, tNumArg, names)
                 },
                 onRecordPickedLink = { name, proc ->
                     vm.recordPickedLink(name, proc)

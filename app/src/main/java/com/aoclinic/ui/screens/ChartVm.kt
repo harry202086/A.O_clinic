@@ -109,7 +109,7 @@ class ChartVm @Inject constructor(
         return diagnosisRepo.observeToothDiagnoses(cid, patientId, toothNumber)
     }
 
-    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType? = null) {
+    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>) {
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank()) {
             _error.value = AppError.DatabaseError("Active clinic ID is blank")
@@ -117,7 +117,7 @@ class ChartVm @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                clinicalActionHandler.setToothDiagnoses(cid, patientId, toothNumber, names, procedure)
+                clinicalActionHandler.setToothDiagnoses(cid, patientId, toothNumber, names)
                 _error.value = null
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

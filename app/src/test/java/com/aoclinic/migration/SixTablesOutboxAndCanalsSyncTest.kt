@@ -81,8 +81,7 @@ class SixTablesOutboxAndCanalsSyncTest {
             clinicId = clinicId,
             patientId = patientId,
             toothNumber = 16,
-            names = listOf("Pulpitis"),
-            procedure = null
+            names = listOf("Pulpitis")
         )
         diagnosisRepo.recordPickedLink(clinicId, "Pulpitis", ProcedureType.RCT)
 
@@ -97,8 +96,7 @@ class SixTablesOutboxAndCanalsSyncTest {
             clinicId = clinicId,
             patientId = patientId,
             toothNumber = 16,
-            names = emptyList(),
-            procedure = ProcedureType.RCT
+            names = emptyList()
         )
 
         val diags = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)

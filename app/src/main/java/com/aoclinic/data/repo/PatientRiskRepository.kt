@@ -135,8 +135,9 @@ class PatientRiskRepository @Inject constructor(
                     if (retryCount == 0) {
                         val freshCurrent = riskDao.getByIdOnce(clinicId, riskId)
                         if (freshCurrent != null) {
-                            val freshHistory = history.copy(id = java.util.UUID.randomUUID().toString(), parentRevisionId = freshCurrent.revisionId)
-                            return@withContext performConditionalUpdate(freshCurrent, updated, freshHistory, auditLog, conflict, retryCount = 1)
+                            val freshUpdated = updated.copy(parentRevisionId = freshCurrent.revisionId)
+                            val freshHistory = history.copy(parentRevisionId = freshCurrent.revisionId)
+                            return@withContext performConditionalUpdate(freshCurrent, freshUpdated, freshHistory, auditLog, conflict, retryCount = 1)
                         }
                     }
                     throw IllegalStateException("CONFLICT_STALE_UPDATE: Risk record has been modified concurrently.")
@@ -150,6 +151,7 @@ class PatientRiskRepository @Inject constructor(
                         auditLogToPush = auditLog
                     )
                 } catch (syncEx: Exception) {
+                    if (syncEx is kotlin.coroutines.cancellation.CancellationException) throw syncEx
                     Log.e("PatientRiskRepo", "Post commit sync failed after risk update: ${syncEx.message}", syncEx)
                 }
             }
@@ -224,7 +226,7 @@ class PatientRiskRepository @Inject constructor(
                 db.withTransaction {
                     riskDao.upsert(entity)
                     val history = PatientRiskHistoryEntity(
-                        id = "RISK_HIST_${riskId}_v1_${revId.take(6)}",
+                        id = "RISK_HIST_${riskId}_v1_$revId",
                         riskId = riskId,
                         clinicId = clinicId,
                         patientId = patientId,
@@ -353,7 +355,7 @@ class PatientRiskRepository @Inject constructor(
                     actorName = "System Risk Evaluator"
                 )
 
-                val historyId = "RISK_HIST_${existing.id}_v${updated.version}_${revId.take(6)}"
+                val historyId = "RISK_HIST_${existing.id}_v${updated.version}_$revId"
                 val history = PatientRiskHistoryEntity(
                     id = historyId,
                     riskId = existing.id,
@@ -413,7 +415,7 @@ class PatientRiskRepository @Inject constructor(
                     evaluatedAt = now
                 )
 
-                val historyId = "RISK_HIST_${riskId}_v1_${revId.take(6)}"
+                val historyId = "RISK_HIST_${riskId}_v1_$revId"
                 val history = PatientRiskHistoryEntity(
                     id = historyId,
                     riskId = riskId,
@@ -505,7 +507,7 @@ class PatientRiskRepository @Inject constructor(
                         actorName = "System Risk Evaluator"
                     )
 
-                    val historyId = "RISK_HIST_${derivedRisk.id}_v${clearedRisk.version}_${revId.take(6)}"
+                    val historyId = "RISK_HIST_${derivedRisk.id}_v${clearedRisk.version}_$revId"
                     val history = PatientRiskHistoryEntity(
                         id = historyId,
                         riskId = derivedRisk.id,
@@ -570,7 +572,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,
@@ -635,7 +637,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,
@@ -767,7 +769,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,
@@ -834,7 +836,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,
@@ -901,7 +903,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,
@@ -976,7 +978,7 @@ class PatientRiskRepository @Inject constructor(
             actorName = session.actorName
         )
 
-        val historyId = "RISK_HIST_${riskId}_v${updated.version}_${revId.take(6)}"
+        val historyId = "RISK_HIST_${riskId}_v${updated.version}_$revId"
         val history = PatientRiskHistoryEntity(
             id = historyId,
             riskId = riskId,

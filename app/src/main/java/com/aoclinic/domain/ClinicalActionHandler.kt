@@ -18,8 +18,8 @@ class ClinicalActionHandler @Inject constructor(
         return priceRepo.getDefaultPrice(clinicId, type, variant)
     }
 
-    suspend fun setToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType? = null) {
-        diagnosisRepo.setDiagnoses(clinicId, patientId, toothNumber, names, procedure)
+    suspend fun setToothDiagnoses(clinicId: String, patientId: String, toothNumber: Int, names: List<String>) {
+        diagnosisRepo.setDiagnoses(clinicId, patientId, toothNumber, names)
     }
 
     suspend fun addDiagnosisToCatalog(clinicId: String, name: String) {

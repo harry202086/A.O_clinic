@@ -341,16 +341,16 @@ class ProcedureRoundTripTest {
         )
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
 
-        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"), ProcedureType.RCT)
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"))
 
         val cat1 = db.clinicDiagnosisCatalogDao().getCatalogOnce(clinicId).find { it.name == "Pulpitis" }
         assertEquals(1, cat1?.usageCount)
 
-        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"), ProcedureType.RCT)
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Caries"))
         val cat1Second = db.clinicDiagnosisCatalogDao().getCatalogOnce(clinicId).find { it.name == "Pulpitis" }
         assertEquals(1, cat1Second?.usageCount)
 
-        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis"), ProcedureType.RCT)
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis"))
         val diagnosesAfterRemove = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId).filter { it.toothNumber == 16 }
         assertEquals(1, diagnosesAfterRemove.size)
         assertEquals("Pulpitis", diagnosesAfterRemove.first().diagnosisName)
@@ -362,7 +362,7 @@ class ProcedureRoundTripTest {
         val patientId = "PAT_THREE"
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
 
-        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis", "Gingivitis"), ProcedureType.RCT)
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis", "Gingivitis"))
 
         val retrieved = db.toothDiagnosisDao().getPatientDiagnosesOnce(clinicId, patientId)
             .filter { it.toothNumber == 16 && !it.isDeleted }
@@ -379,7 +379,7 @@ class ProcedureRoundTripTest {
         encounterRepo.resolveOrCreateActiveVisit(patientId, null)
 
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
-        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis"), ProcedureType.RCT)
+        diagRepo.setDiagnoses(clinicId, patientId, 16, listOf("Pulpitis", "Apical Periodontitis"))
 
         val clinicalRepoMock = mockk<ClinicalRepository>(relaxed = true) {
             every { getFindingsForPatientFlow(any()) } returns flowOf(emptyList())
@@ -453,7 +453,7 @@ class ProcedureRoundTripTest {
     @Test
     fun testRecordDiagnosisWithPickedProcedureLinksToPickedProcedureAndNotFilling() = runBlocking {
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
-        diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"), null)
+        diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"))
         diagRepo.recordPickedLink("clinic-A", "Irreversible Pulpitis", ProcedureType.RCT)
 
         val bestLink = db.diagnosisProcedureLinkDao().getBestLinkForDiagnoses("clinic-A", listOf("Irreversible Pulpitis"))
