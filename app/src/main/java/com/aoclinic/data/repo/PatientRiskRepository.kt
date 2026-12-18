@@ -122,8 +122,16 @@ class PatientRiskRepository @Inject constructor(
                         suppressionReason = finalUpdated.suppressionReason
                     )
                     if (rowsUpdated > 0) {
-                        riskDao.upsertHistory(history)
-                        conflict?.let { riskDao.upsertConflict(it) }
+                        val historyRow = riskDao.upsertHistory(history)
+                        if (historyRow == -1L) {
+                            Log.w("PatientRiskRepo", "History record IGNORED due to ID conflict: ${history.id}")
+                        }
+                        conflict?.let {
+                            val conflictRow = riskDao.upsertConflict(it)
+                            if (conflictRow == -1L) {
+                                Log.w("PatientRiskRepo", "Conflict record IGNORED due to ID conflict: ${it.id}")
+                            }
+                        }
 
                         db.pendingPushDao().insert(PendingPushEntity(id = finalUpdated.id, collection = "patient_risks", documentId = finalUpdated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                         db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
@@ -245,7 +253,10 @@ class PatientRiskRepository @Inject constructor(
                         parentRevisionId = null,
                         sourceDeviceId = syncManager.deviceId
                     )
-                    riskDao.upsertHistory(history)
+                    val historyRow = riskDao.upsertHistory(history)
+                    if (historyRow == -1L) {
+                        Log.w("PatientRiskRepo", "History record IGNORED due to ID conflict: ${history.id}")
+                    }
 
                     db.pendingPushDao().insert(
                         PendingPushEntity(
@@ -442,7 +453,10 @@ class PatientRiskRepository @Inject constructor(
 
                 db.withTransaction {
                     riskDao.upsert(entity)
-                    riskDao.upsertHistory(history)
+                    val historyRow = riskDao.upsertHistory(history)
+                    if (historyRow == -1L) {
+                        Log.w("PatientRiskRepo", "History record IGNORED due to ID conflict: ${history.id}")
+                    }
                     db.pendingPushDao().insert(PendingPushEntity(id = entity.id, collection = "patient_risks", documentId = entity.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                     db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                 }

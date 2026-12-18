@@ -210,13 +210,29 @@ fun ClinicalTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(text = strings.dental_chart, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.text, fontSize = 14.sp)
-                            Text(
-                                text = strings.open_chart,
-                                color = LocalAppColors.current.primary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { onOpenChart() }
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isDoctor) {
+                                    Text(
+                                        text = "＋ إجراء عام",
+                                        color = LocalAppColors.current.primary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable {
+                                            procedureSheetTooth = 0
+                                        }
+                                    )
+                                }
+                                Text(
+                                    text = strings.open_chart,
+                                    color = LocalAppColors.current.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { onOpenChart() }
+                                )
+                            }
                         }
                         
                         Spacer(Modifier.height(16.dp))
@@ -287,12 +303,44 @@ fun ClinicalTab(
                                             .background(procColor, CircleShape)
                                     )
                                     Column {
-                                        Text(
-                                            text = "Tooth #${record.toothNumber} · ${record.procedureType.name.replace("_", " ")}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LocalAppColors.current.text
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (record.toothNumber == 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    color = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                                                ) {
+                                                    Text(
+                                                        text = "عام",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = LocalAppColors.current.primary,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            } else {
+                                                Surface(
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    color = LocalAppColors.current.surfaceAlt
+                                                ) {
+                                                    Text(
+                                                        text = "سن ${record.toothNumber}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = LocalAppColors.current.textMuted,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = record.procedureType.name.replace("_", " "),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                        }
                                         val summaryText = formatRecordDetailsSummary(record, isArabic)
                                         if (summaryText.isNotBlank()) {
                                             Text(

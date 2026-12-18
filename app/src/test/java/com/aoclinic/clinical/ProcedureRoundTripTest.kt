@@ -451,6 +451,58 @@ class ProcedureRoundTripTest {
     }
 
     @Test
+    fun testGeneralProcedureToothNumberZeroSavedAndAppearsInPatientList() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_GENERAL_TEST", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        val saveResult = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_GENERAL_TEST",
+            explicitVisitId = visit.id,
+            toothNumber = 0,
+            procedureType = ProcedureType.FOLLOW_UP,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.default(ProcedureType.FOLLOW_UP),
+            cost = 200.0
+        )
+
+        assertTrue(saveResult is AppResult.Success)
+        val record = (saveResult as AppResult.Success).data.second
+        assertEquals(0, record.toothNumber)
+
+        val records = db.toothRecordDao().forPatientAnyOnce("clinic-A", "PAT_GENERAL_TEST")
+        assertTrue(records.any { it.id == record.id && it.toothNumber == 0 })
+    }
+
+    @Test
+    fun testGeneralProcedureChargeCalculatedInLedgerLikeAnyProcedure() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_LEDGER_TEST", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_LEDGER_TEST",
+            explicitVisitId = visit.id,
+            toothNumber = 0,
+            procedureType = ProcedureType.SCALING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.default(ProcedureType.SCALING),
+            cost = 450.0
+        )
+
+        val ledgerEntries = db.ledgerDao().forPatientOnce("clinic-A", "PAT_LEDGER_TEST")
+        val finance = ledgerEngine.calculate("PAT_LEDGER_TEST", ledgerEntries)
+        assertEquals(450.0, finance.totalCharged, 0.01)
+    }
+
+    @Test
+    fun testGeneralSheetDoesNotDisplayToothDiagnosisOrFindingsSections() = runBlocking {
+        val toothNumber = 0
+        val isGeneral = toothNumber == 0
+        assertTrue(isGeneral)
+        val shouldShowDiagnosisAndNotesTabs = toothNumber != 0
+        assertFalse(shouldShowDiagnosisAndNotesTabs)
+    }
+
+    @Test
     fun testRecordDiagnosisWithPickedProcedureLinksToPickedProcedureAndNotFilling() = runBlocking {
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
         diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"))

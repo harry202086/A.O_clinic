@@ -71,7 +71,7 @@ fun ToothProcedureSheet(
         }
     }
     var complaint by remember { mutableStateOf("") }
-    var selectedSheetTab by remember { mutableStateOf(0) }
+    var selectedSheetTab by remember(toothNumber) { mutableStateOf(if (toothNumber == 0) 1 else 0) }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
     var suggestedProcMap by remember { mutableStateOf<Map<String, ProcedureType?>>(emptyMap()) }
     var procSearchQuery by remember { mutableStateOf("") }
@@ -143,8 +143,9 @@ fun ToothProcedureSheet(
             ) {
                 // a) HEADER
                 item {
-                    val toothName = remember(toothNumber) { ToothInspectorIndex.getToothDisplayName(toothNumber) }
-                    val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: "INTACT"
+                    val isGeneral = toothNumber == 0
+                    val toothName = remember(toothNumber) { if (isGeneral) "إجراء عام" else ToothInspectorIndex.getToothDisplayName(toothNumber) }
+                    val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: if (isGeneral) "GENERAL" else "INTACT"
                     val stateChip = @Composable {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -163,51 +164,52 @@ fun ToothProcedureSheet(
                     Surface(shape = RoundedCornerShape(16.dp), color = LocalAppColors.current.surfaceAlt, border = BorderStroke(1.dp, LocalAppColors.current.outline)) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Box(Modifier.size(56.dp).background(LocalAppColors.current.primary.copy(alpha = 0.12f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                                Text("$toothNumber", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.primary)
+                                Text(if (isGeneral) "عام" else "$toothNumber", fontSize = if (isGeneral) 16.sp else 22.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.primary)
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(toothName, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                                Text("FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                                Text(if (isGeneral) "إجراء عام · بدون تخصيص سن" else "FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                             }
                             stateChip()
                         }
                     }
                 }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.weight(1f).clickable { selectedSheetTab = 0 },
-                            shape = RoundedCornerShape(10.dp),
-                            color = LocalAppColors.current.surfaceAlt,
-                            border = BorderStroke(1.dp, if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.outline)
+                if (toothNumber != 0) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            val locale = remember { Locale.getDefault() }
-                            val diagText = if (selectedNames.isNotEmpty()) {
-                                String.format(locale, L.chartGroup.diagnosis_count, selectedNames.size)
-                            } else {
-                                L.chartGroup.diagnosis_title
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { selectedSheetTab = 0 },
+                                shape = RoundedCornerShape(10.dp),
+                                color = LocalAppColors.current.surfaceAlt,
+                                border = BorderStroke(1.dp, if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.outline)
+                            ) {
+                                val locale = remember { Locale.getDefault() }
+                                val diagText = if (selectedNames.isNotEmpty()) {
+                                    String.format(locale, L.chartGroup.diagnosis_count, selectedNames.size)
+                                } else {
+                                    L.chartGroup.diagnosis_title
+                                }
+                                Text(
+                                    text = diagText,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.textMuted
+                                )
                             }
-                            Text(
-                                text = diagText,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                textAlign = TextAlign.Center,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedSheetTab == 0) LocalAppColors.current.primary else LocalAppColors.current.textMuted
-                            )
-                        }
-                        Surface(
-                            modifier = Modifier.weight(1f).clickable { selectedSheetTab = 1 },
-                            shape = RoundedCornerShape(10.dp),
-                            color = LocalAppColors.current.surfaceAlt,
-                            border = BorderStroke(1.dp, if (selectedSheetTab == 1) LocalAppColors.current.primary else LocalAppColors.current.outline)
-                        ) {
-                            Text(
-                                text = L.chartGroup.procedures,
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { selectedSheetTab = 1 },
+                                shape = RoundedCornerShape(10.dp),
+                                color = LocalAppColors.current.surfaceAlt,
+                                border = BorderStroke(1.dp, if (selectedSheetTab == 1) LocalAppColors.current.primary else LocalAppColors.current.outline)
+                            ) {
+                                Text(
+                                    text = L.chartGroup.procedures,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 12.sp,
@@ -217,8 +219,9 @@ fun ToothProcedureSheet(
                         }
                     }
                 }
+                }
 
-                if (selectedSheetTab == 0) {
+                if (selectedSheetTab == 0 && toothNumber != 0) {
                     // Charting Actions Row (Caries, Existing Resto, Missing)
                     item {
                         Row(

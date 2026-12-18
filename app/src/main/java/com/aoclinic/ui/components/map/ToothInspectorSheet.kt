@@ -156,21 +156,21 @@ fun ToothInspectorSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "$toothNumber",
-                            fontSize = 18.sp,
+                            text = if (toothNumber == 0) "عام" else "$toothNumber",
+                            fontSize = if (toothNumber == 0) 14.sp else 18.sp,
                             fontWeight = FontWeight.Black,
                             color = LocalAppColors.current.primary
                         )
                     }
                     Column {
                         Text(
-                            text = "TOOTH #$toothNumber",
+                            text = if (toothNumber == 0) "GENERAL PROCEDURE" else "TOOTH #$toothNumber",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = LocalAppColors.current.text
                         )
                         Text(
-                            text = ToothInspectorIndex.getToothDisplayName(toothNumber),
+                            text = if (toothNumber == 0) "إجراء عام" else ToothInspectorIndex.getToothDisplayName(toothNumber),
                             fontSize = 12.sp,
                             color = LocalAppColors.current.textMuted
                         )

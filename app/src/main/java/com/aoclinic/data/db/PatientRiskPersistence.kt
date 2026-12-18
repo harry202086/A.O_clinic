@@ -192,7 +192,7 @@ interface PatientRiskDao {
         suppressionReason: String?
     ): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun upsertHistory(history: PatientRiskHistoryEntity): Long
 
     @Query("SELECT * FROM patient_risk_history WHERE clinicId = :clinicId AND id = :id LIMIT 1")
@@ -204,7 +204,7 @@ interface PatientRiskDao {
     @Query("SELECT * FROM patient_risk_history WHERE clinicId = :clinicId AND riskId = :riskId ORDER BY timestamp ASC")
     suspend fun historyForRiskOnce(clinicId: String, riskId: String): List<PatientRiskHistoryEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun upsertConflict(conflict: PatientRiskConflictEntity): Long
 
     @Query("SELECT * FROM patient_risk_conflicts WHERE clinicId = :clinicId AND riskId = :riskId AND conflictState = 'PENDING'")

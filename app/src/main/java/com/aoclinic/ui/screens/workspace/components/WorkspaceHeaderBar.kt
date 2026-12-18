@@ -143,7 +143,7 @@ fun WorkspaceHeaderBar(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = if (units.size > 1) "Teeth #${units.joinToString(", ")}" else "Tooth #$toothNumber",
+                        text = if (toothNumber == 0) "عام" else if (units.size > 1) "Teeth #${units.joinToString(", ")}" else "Tooth #$toothNumber",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,

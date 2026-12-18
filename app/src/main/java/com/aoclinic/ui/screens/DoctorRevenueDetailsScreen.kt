@@ -205,7 +205,7 @@ fun DoctorRevenueDetailsScreen(doctorUid: String, onBack: () -> Unit) {
                                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(case.patientName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = LocalAppColors.current.text)
-                                        Text("${case.procedureName} (Tooth #${case.toothNumber})", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary)
+                                        Text(if (case.toothNumber == 0) "${case.procedureName} (عام)" else "${case.procedureName} (Tooth #${case.toothNumber})", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.primary)
                                     }
                                     Surface(color = LocalAppColors.current.success.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
                                         Text(case.status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.success)

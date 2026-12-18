@@ -216,7 +216,7 @@ fun LabOrderCreateSheet(
                                                 fontSize = 13.sp
                                             )
                                             Text(
-                                                "السن: #${proc.toothNumber} • ${df.format(Date(proc.updatedAt))}",
+                                                "السن: ${if (proc.toothNumber == 0) "عام" else "#${proc.toothNumber}"} • ${df.format(Date(proc.updatedAt))}",
                                                 color = LocalAppColors.current.textMuted,
                                                 fontSize = 11.sp
                                             )
