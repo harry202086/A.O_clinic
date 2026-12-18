@@ -77,7 +77,8 @@ class PatientRiskRepository @Inject constructor(
         updated: PatientRiskEntity,
         history: PatientRiskHistoryEntity,
         auditLog: AuditLogEntity? = null,
-        conflict: PatientRiskConflictEntity? = null
+        conflict: PatientRiskConflictEntity? = null,
+        retryCount: Int = 0
     ): AppResult<PatientRiskEntity> {
         val now = clock.now()
         val clinicId = existing.clinicId
@@ -89,8 +90,9 @@ class PatientRiskRepository @Inject constructor(
         )
         return try {
             withContext(NonCancellable) {
+                var rowsUpdated = 0
                 db.withTransaction {
-                    val rowsUpdated = riskDao.updateConditional(
+                    rowsUpdated = riskDao.updateConditional(
                         id = riskId,
                         clinicId = clinicId,
                         expectedVersion = existing.version,
@@ -119,23 +121,37 @@ class PatientRiskRepository @Inject constructor(
                         isSuppressed = finalUpdated.isSuppressed,
                         suppressionReason = finalUpdated.suppressionReason
                     )
-                    if (rowsUpdated == 0) {
-                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Risk record has been modified concurrently.")
+                    if (rowsUpdated > 0) {
+                        riskDao.upsertHistory(history)
+                        conflict?.let { riskDao.upsertConflict(it) }
+
+                        db.pendingPushDao().insert(PendingPushEntity(id = finalUpdated.id, collection = "patient_risks", documentId = finalUpdated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                        db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                        auditLog?.let { db.auditLogDao().insert(it) }
                     }
-
-                    riskDao.upsertHistory(history)
-                    conflict?.let { riskDao.upsertConflict(it) }
-
-                    db.pendingPushDao().insert(PendingPushEntity(id = finalUpdated.id, collection = "patient_risks", documentId = finalUpdated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
-                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
-                    auditLog?.let { db.auditLogDao().insert(it) }
                 }
-                executePostCommitSync(
-                    patientId = finalUpdated.patientId,
-                    shouldReevaluate = finalUpdated.actorId != "SYSTEM_EVALUATOR",
-                    entityPush = { syncManager.pushPatientRisk(finalUpdated) },
-                    auditLogToPush = auditLog
-                )
+
+                if (rowsUpdated == 0) {
+                    if (retryCount == 0) {
+                        val freshCurrent = riskDao.getByIdOnce(clinicId, riskId)
+                        if (freshCurrent != null) {
+                            val freshHistory = history.copy(id = java.util.UUID.randomUUID().toString(), parentRevisionId = freshCurrent.revisionId)
+                            return@withContext performConditionalUpdate(freshCurrent, updated, freshHistory, auditLog, conflict, retryCount = 1)
+                        }
+                    }
+                    throw IllegalStateException("CONFLICT_STALE_UPDATE: Risk record has been modified concurrently.")
+                }
+
+                try {
+                    executePostCommitSync(
+                        patientId = finalUpdated.patientId,
+                        shouldReevaluate = finalUpdated.actorId != "SYSTEM_EVALUATOR",
+                        entityPush = { syncManager.pushPatientRisk(finalUpdated) },
+                        auditLogToPush = auditLog
+                    )
+                } catch (syncEx: Exception) {
+                    Log.e("PatientRiskRepo", "Post commit sync failed after risk update: ${syncEx.message}", syncEx)
+                }
             }
             AppResult.Success(finalUpdated)
         } catch (e: Exception) {
