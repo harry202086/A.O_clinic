@@ -232,6 +232,7 @@ data class ProcedureStrings(
     val open_visit_exists: String,
     val open_visit_exists_msg: String,
     val start_new: String,
+    val continue_visit: String,
     val multiple_open_encounters: String,
     val multiple_open_encounters_msg: String,
     val encounter_details: String,

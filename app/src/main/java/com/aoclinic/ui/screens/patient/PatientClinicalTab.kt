@@ -358,7 +358,7 @@ fun ClinicalTab(
                     showVisitDialog = false
                     onOpenChart()
                 }) {
-                    Text(strings.general.confirm, color = LocalAppColors.current.primary)
+                    Text(procL.continue_visit, color = LocalAppColors.current.primary)
                 }
             },
             dismissButton = {
