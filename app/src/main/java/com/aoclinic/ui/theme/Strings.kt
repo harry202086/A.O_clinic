@@ -261,7 +261,18 @@ data class ProcedureStrings(
     val frequency: String,
     val duration: String,
     val patient_notes: String,
-    val save_prescription: String
+    val save_prescription: String,
+    val rx_marker: String,
+    val prescription_label: String,
+    val visit_prefix: String,
+    val no_other_procedures: String,
+    val no_medications_prompt: String,
+    val drug_name_hint: String,
+    val visit_records_load_error: String,
+    val tmpl_surgical_extraction: String,
+    val tmpl_pain_endo: String,
+    val tmpl_pediatric: String,
+    val tmpl_pregnancy_safe: String
 )
 
 data class ChartStrings(
@@ -976,6 +987,17 @@ class AppStrings(
     val duration: String get() = procedureGroup.duration
     val patient_notes: String get() = procedureGroup.patient_notes
     val save_prescription: String get() = procedureGroup.save_prescription
+    val rx_marker: String get() = procedureGroup.rx_marker
+    val prescription_label: String get() = procedureGroup.prescription_label
+    val visit_prefix: String get() = procedureGroup.visit_prefix
+    val no_other_procedures: String get() = procedureGroup.no_other_procedures
+    val no_medications_prompt: String get() = procedureGroup.no_medications_prompt
+    val drug_name_hint: String get() = procedureGroup.drug_name_hint
+    val visit_records_load_error: String get() = procedureGroup.visit_records_load_error
+    val tmpl_surgical_extraction: String get() = procedureGroup.tmpl_surgical_extraction
+    val tmpl_pain_endo: String get() = procedureGroup.tmpl_pain_endo
+    val tmpl_pediatric: String get() = procedureGroup.tmpl_pediatric
+    val tmpl_pregnancy_safe: String get() = procedureGroup.tmpl_pregnancy_safe
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

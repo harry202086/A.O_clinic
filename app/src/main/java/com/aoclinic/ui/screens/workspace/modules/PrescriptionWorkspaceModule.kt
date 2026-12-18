@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.ui.screens.workspace.VisitRecordsState
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -42,11 +44,16 @@ fun PrescriptionWorkspaceModule(
     details: ProcedureDetails.PrescriptionDetails,
     readOnly: Boolean,
     visit: VisitEntity? = null,
-    visitRecords: List<ToothRecordEntity> = emptyList(),
+    visitRecordsState: VisitRecordsState = VisitRecordsState.Loading,
+    onRetryLoadVisitRecords: () -> Unit = {},
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit
 ) {
     val strings = LocalStrings.current
     var showLinkDialog by remember { mutableStateOf(false) }
+
+    val visitRecords = remember(visitRecordsState) {
+        if (visitRecordsState is VisitRecordsState.Loaded) visitRecordsState.records else emptyList()
+    }
 
     val commonEgyptianDrugs = remember {
         listOf(
@@ -64,10 +71,10 @@ fun PrescriptionWorkspaceModule(
         )
     }
 
-    val templates = remember {
+    val templates = remember(strings) {
         listOf(
             PrescriptionTemplate(
-                "روشتة خلع جراحي",
+                strings.procedureGroup.tmpl_surgical_extraction,
                 listOf(
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin 1g", "1 tab", "every 12 hours", "5 days"),
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Cataflam 50mg", "1 tab", "every 8 hours after meals", "3 days"),
@@ -76,7 +83,7 @@ fun PrescriptionWorkspaceModule(
                 )
             ),
             PrescriptionTemplate(
-                "روشتة ألم وأندو",
+                strings.procedureGroup.tmpl_pain_endo,
                 listOf(
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Hibiotic 1g", "1 tab", "every 12 hours", "7 days"),
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Flagyl 500mg", "1 tab", "every 8 hours", "5 days"),
@@ -84,14 +91,14 @@ fun PrescriptionWorkspaceModule(
                 )
             ),
             PrescriptionTemplate(
-                "روشتة أطفال",
+                strings.procedureGroup.tmpl_pediatric,
                 listOf(
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Curam Syrup 228mg", "5 ml", "every 12 hours", "5 days"),
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Cetal Syrup", "5 ml", "every 8 hours as needed", "3 days")
                 )
             ),
             PrescriptionTemplate(
-                "روشتة حوامل آمنة",
+                strings.procedureGroup.tmpl_pregnancy_safe,
                 listOf(
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Paramol 500mg", "1 tab", "every 8 hours as needed", "3 days"),
                     ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil 500mg", "1 cap", "every 8 hours", "5 days")
@@ -104,9 +111,9 @@ fun PrescriptionWorkspaceModule(
         visit?.visitDate?.let { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(it)) } ?: ""
     }
     val visitChipLabel = if (visit != null && visit.id.isNotBlank()) {
-        "زيارة #${visit.id.take(4)}${if (timeStr.isNotBlank()) " · $timeStr" else ""}"
+        "${strings.procedureGroup.visit_prefix}${visit.id.take(4)}${if (timeStr.isNotBlank()) " · $timeStr" else ""}"
     } else {
-        "زيارة"
+        strings.procedureGroup.visit_prefix.replace("#", "").trim()
     }
 
     val linkedRecord = remember(details.linkedProcedureId, visitRecords) {
@@ -120,10 +127,18 @@ fun PrescriptionWorkspaceModule(
             text = {
                 val eligibleProcs = visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
                 if (eligibleProcs.isEmpty()) {
-                    Text("No other procedures in this visit.")
+                    Text(strings.procedureGroup.no_other_procedures)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         eligibleProcs.forEach { rec ->
+                            val procToothLabel = if (rec.procedureType == ProcedureType.DRUG_PRESCRIPTION) {
+                                "${strings.procedureGroup.rx_marker} ${strings.procedureGroup.prescription_label}"
+                            } else if (rec.toothNumber == 0) {
+                                strings.procedureGroup.general_badge
+                            } else {
+                                "${strings.procedureGroup.tooth_number} ${rec.toothNumber}"
+                            }
+
                             Surface(
                                 onClick = {
                                     onDetailsChange(details.copy(linkedProcedureId = rec.id))
@@ -139,7 +154,7 @@ fun PrescriptionWorkspaceModule(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(text = rec.procedureType.name.replace("_", " "), fontWeight = FontWeight.Bold)
-                                    Text(text = "Tooth #${rec.toothNumber}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                    Text(text = procToothLabel, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                 }
                             }
                         }
@@ -162,6 +177,33 @@ fun PrescriptionWorkspaceModule(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Explicit Error Banner for Visit Records Load Failure
+        if (visitRecordsState is VisitRecordsState.Failed) {
+            Surface(
+                color = LocalAppColors.current.danger.copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.procedureGroup.visit_records_load_error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalAppColors.current.danger
+                    )
+                    TextButton(onClick = onRetryLoadVisitRecords) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(strings.general.retry)
+                    }
+                }
+            }
+        }
+
         // Header
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -317,7 +359,7 @@ fun PrescriptionWorkspaceModule(
 
             if (details.drugs.isEmpty()) {
                 Text(
-                    text = "No medications added yet. Click 'Add Medicine' or choose a quick template above.",
+                    text = strings.procedureGroup.no_medications_prompt,
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalAppColors.current.textMuted
                 )
@@ -367,12 +409,12 @@ fun PrescriptionWorkspaceModule(
                                 onDetailsChange(details.copy(drugs = updated))
                             },
                             enabled = !readOnly,
-                            label = { Text("Drug Name & Strength") },
+                            label = { Text(strings.procedureGroup.drug_name_hint) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp)
                         )
 
-                        // Three fields side by side: الجرعة / التكرار / المدة
+                        // Three fields side by side: Dose / Frequency / Duration
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -421,7 +463,7 @@ fun PrescriptionWorkspaceModule(
             }
         }
 
-        // Notes section: ملاحظات للمريض
+        // Notes section
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = strings.patient_notes,

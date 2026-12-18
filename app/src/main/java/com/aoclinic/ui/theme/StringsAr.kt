@@ -155,7 +155,18 @@ val ArabicStrings = AppStrings(
         frequency = "التكرار",
         duration = "المدة",
         patient_notes = "ملاحظات للمريض",
-        save_prescription = "حفظ الروشتة"
+        save_prescription = "حفظ الروشتة",
+        rx_marker = "Rx",
+        prescription_label = "روشتة",
+        visit_prefix = "زيارة #",
+        no_other_procedures = "لا توجد إجراءات أخرى في هذه الزيارة.",
+        no_medications_prompt = "لم تتم إضافة أدوية بعد. اضغط على '＋ دواء' أو اختر روشتة جاهزة أعلاه.",
+        drug_name_hint = "اسم الدواء والتركيز",
+        visit_records_load_error = "مش قادر أجيب إجراءات الزيارة",
+        tmpl_surgical_extraction = "روشتة خلع جراحي",
+        tmpl_pain_endo = "روشتة ألم وأندو",
+        tmpl_pediatric = "روشتة أطفال",
+        tmpl_pregnancy_safe = "روشتة حوامل آمنة"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

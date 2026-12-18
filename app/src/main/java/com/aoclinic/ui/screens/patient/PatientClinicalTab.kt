@@ -958,8 +958,8 @@ fun ActiveEncounterCard(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 modifier = Modifier.width(60.dp)
                                             ) {
-                                                Text("Rx", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
-                                                Text("روشتة", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                                Text(strings.procedureGroup.rx_marker, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
+                                                Text(strings.procedureGroup.prescription_label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                                             }
                                         } else {
                                             Text(

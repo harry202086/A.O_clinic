@@ -142,7 +142,8 @@ fun ProcedureWorkspaceScreen(
                 details = details,
                 readOnly = readOnly,
                 visit = uiState.visit,
-                visitRecords = uiState.visitRecords,
+                visitRecordsState = uiState.visitRecordsState,
+                onRetryLoadVisitRecords = { vm.loadVisitRecords() },
                 onDetailsChange = { vm.updateProcedureDetails(it) }
             )
             is ProcedureDetails.ReferralDetails -> ReferralWorkspaceModule(

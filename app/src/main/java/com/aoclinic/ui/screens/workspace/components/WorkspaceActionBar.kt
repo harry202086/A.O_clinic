@@ -103,7 +103,7 @@ fun WorkspaceActionBar(
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
-                                text = if (isPrescription) strings.save_prescription else "Save Active",
+                                text = if (isPrescription) strings.save_prescription else strings.procedureGroup.save_active,
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                                 softWrap = false

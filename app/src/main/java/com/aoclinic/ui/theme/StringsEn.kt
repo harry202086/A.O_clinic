@@ -155,7 +155,18 @@ val EnglishStrings = AppStrings(
         frequency = "Frequency",
         duration = "Duration",
         patient_notes = "Patient Notes",
-        save_prescription = "Save Prescription"
+        save_prescription = "Save Prescription",
+        rx_marker = "Rx",
+        prescription_label = "Prescription",
+        visit_prefix = "Visit #",
+        no_other_procedures = "No other procedures in this visit.",
+        no_medications_prompt = "No medications added yet. Click 'Add Medicine' or choose a quick template above.",
+        drug_name_hint = "Drug Name & Strength",
+        visit_records_load_error = "Unable to load visit procedures",
+        tmpl_surgical_extraction = "Surgical Extraction",
+        tmpl_pain_endo = "Pain & Endo",
+        tmpl_pediatric = "Pediatric",
+        tmpl_pregnancy_safe = "Pregnancy Safe"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",
