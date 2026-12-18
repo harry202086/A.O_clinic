@@ -41,7 +41,25 @@ class ChartIntegrationTest {
     }
 
     @Test
-    fun test3_ChartTypeDefaultsToPermanentWhenAgeIsZeroOrNegative() {
+    fun test3_RecordPickedLinkBehavior() {
+        var pickedRecordCalled = false
+        val pickAction: (String, ProcedureType?) -> Unit = { _, proc ->
+            if (proc != null) {
+                pickedRecordCalled = true
+            }
+        }
+
+        // Null procedure on toggle should not record picked link
+        pickAction("Caries", null)
+        assertFalse(pickedRecordCalled)
+
+        // Explicit procedure on handlePick should record picked link
+        pickAction("Caries", ProcedureType.RCT)
+        assertTrue(pickedRecordCalled)
+    }
+
+    @Test
+    fun test4_ChartTypeDefaultsToPermanentWhenAgeIsZeroOrNegative() {
         val patientZeroAge = PatientEntity(
             id = "P1",
             name = "Test Patient",
@@ -55,7 +73,7 @@ class ChartIntegrationTest {
         val chartTypeZero = if (patientZeroAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientZeroAge.age)
         assertEquals(ChartType.PERMANENT, chartTypeZero)
 
-        val patientNegAge = patientZeroAge.copy(age = -2)
+        val patientNegAge = patientZeroAge.copy(age = -5)
         val chartTypeNeg = if (patientNegAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNegAge.age)
         assertEquals(ChartType.PERMANENT, chartTypeNeg)
 

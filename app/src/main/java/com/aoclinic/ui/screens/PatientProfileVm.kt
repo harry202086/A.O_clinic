@@ -817,6 +817,14 @@ class PatientProfileVm @Inject constructor(
         return clinicalActionHandler.getBestSuggestedProcedure(cid, diagnosisNames)
     }
 
+    fun recordPickedLink(diagnosisName: String, procedureType: ProcedureType) {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            clinicalActionHandler.recordPickedLink(cid, diagnosisName, procedureType)
+        }
+    }
+
     fun getPriceForProcedure(type: ProcedureType) = priceForProc.value[type] ?: 0.0
     val clinicId: String get() = sessionManager.session.value.activeClinicId
 

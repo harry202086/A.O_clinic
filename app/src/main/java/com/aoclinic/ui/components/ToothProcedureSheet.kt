@@ -53,6 +53,7 @@ fun ToothProcedureSheet(
     onOpenExistingRecord: (ToothRecordEntity) -> Unit,
     initialDiagnosisNames: List<String>? = null,
     onSaveDiagnoses: (toothNumber: Int, names: List<String>, procedure: ProcedureType?) -> Unit = { _, _, _ -> },
+    onRecordPickedLink: (name: String, procedure: ProcedureType) -> Unit = { _, _ -> },
     onAddDiagnosisToCatalog: (name: String) -> Unit = {},
     suggestedProcedureProvider: suspend (Set<String>) -> ProcedureType? = { null },
     loadPriceFor: (ProcedureType) -> Unit = {},
@@ -109,6 +110,9 @@ fun ToothProcedureSheet(
     fun handlePick(type: ProcedureType) {
         if (selectedNames.isNotEmpty()) {
             onSaveDiagnoses(toothNumber, selectedNames.toList(), type)
+            selectedNames.forEach { name ->
+                onRecordPickedLink(name, type)
+            }
         }
         onPickProcedure(type, complaint)
     }

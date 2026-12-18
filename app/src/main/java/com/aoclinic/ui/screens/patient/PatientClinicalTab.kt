@@ -452,9 +452,10 @@ fun ClinicalTab(
     // ── SHEET 3: PROCEDURE PICKER ──
     if (procedureSheetTooth != null) {
         val toothNum = procedureSheetTooth!!
-        var savedDiagnosisNames by remember { mutableStateOf<List<String>>(emptyList()) }
+        var savedDiagnosisNames by remember { mutableStateOf<List<String>?>(null) }
         LaunchedEffect(procedureSheetTooth) {
-            savedDiagnosisNames = procedureSheetTooth?.let { vm.toothDiagnosisNames(it) } ?: emptyList()
+            savedDiagnosisNames = null
+            savedDiagnosisNames = procedureSheetTooth?.let { vm.toothDiagnosisNames(it) }
         }
         val findings = remember(uiState.canonicalFindings, toothNum) {
             uiState.canonicalFindings.filter { findingBelongsToTooth(it.siteJson, toothNum) }
@@ -473,6 +474,9 @@ fun ClinicalTab(
             initialDiagnosisNames = savedDiagnosisNames,
             onSaveDiagnoses = { tNum, names, proc ->
                 vm.setToothDiagnoses(tNum, names, proc)
+            },
+            onRecordPickedLink = { name, proc ->
+                vm.recordPickedLink(name, proc)
             },
             onPickProcedure = { type, complaint ->
                 procedureSheetTooth = null

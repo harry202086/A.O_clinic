@@ -26,6 +26,7 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.data.db.CanonicalClinicalFindingEntity
 import com.aoclinic.data.db.CanonicalToothStateEntity
 import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
+import com.aoclinic.data.db.ToothDiagnosisEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.domain.*
@@ -92,6 +93,7 @@ fun ChartScreen(
     LaunchedEffect(error) {
         error?.let {
             snackbarHostState.showSnackbar(it.message ?: "Database Error")
+            vm.clearError()
         }
     }
 
@@ -212,9 +214,12 @@ fun ChartScreen(
             val allStates = toothStatesFlow.collectAsState(emptyList()).value
             val catalog = vm.catalog.collectAsState().value
             val priceMap = vm.priceForProc.collectAsState().value
-            val diagnosesFlow = remember(patientId, tNum) { vm.observeToothDiagnoses(patientId, tNum) }
-            val toothDiagnoses = diagnosesFlow.collectAsState(emptyList()).value
-            val savedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName } }
+            val diagnosesFlowState = remember(patientId, tNum) { vm.observeToothDiagnoses(patientId, tNum) }.collectAsState(initial = null as List<ToothDiagnosisEntity>?)
+            val toothDiagnoses = diagnosesFlowState.value
+            val savedDiagNames = remember(toothDiagnoses) {
+                if (toothDiagnoses == null) null
+                else toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName }
+            }
 
             ToothProcedureSheet(
                 toothNumber = tNum,
@@ -226,6 +231,9 @@ fun ChartScreen(
                 initialDiagnosisNames = savedDiagNames,
                 onSaveDiagnoses = { tNumArg, names, proc ->
                     vm.setToothDiagnoses(patientId, tNumArg, names, proc)
+                },
+                onRecordPickedLink = { name, proc ->
+                    vm.recordPickedLink(name, proc)
                 },
                 onPickProcedure = { type, complaint ->
                     selectedTooth = null

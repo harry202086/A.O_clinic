@@ -148,6 +148,14 @@ class ChartVm @Inject constructor(
         return clinicalActionHandler.getBestSuggestedProcedure(cid, diagnosisNames)
     }
 
+    fun recordPickedLink(diagnosisName: String, procedureType: ProcedureType) {
+        val cid = sessionManager.session.value.activeClinicId
+        if (cid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            clinicalActionHandler.recordPickedLink(cid, diagnosisName, procedureType)
+        }
+    }
+
     fun chartCariesFinding(toothNumber: Int, surfaces: List<String>, notes: String, existingId: String? = null) {
         val pid = _patientId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {

@@ -35,6 +35,11 @@ class ClinicalActionHandler @Inject constructor(
         return diagnosisRepo.getBestSuggestedProcedure(clinicId, diagnosisNames)
     }
 
+    suspend fun recordPickedLink(clinicId: String, diagnosisName: String, procedureType: ProcedureType) {
+        if (clinicId.isBlank() || diagnosisName.isBlank()) return
+        diagnosisRepo.recordPickedLink(clinicId, diagnosisName, procedureType)
+    }
+
     suspend fun chartCariesFinding(patientId: String, toothNumber: Int, surfaces: List<String>, notes: String, existingId: String? = null) {
         val details = ProcedureDetails.FillingDetails(
             surfaces = surfaces,

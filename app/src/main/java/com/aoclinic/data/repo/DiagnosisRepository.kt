@@ -181,4 +181,23 @@ class DiagnosisRepository @Inject constructor(
             )
         )
     }
+
+    suspend fun recordPickedLink(clinicId: String, diagnosisName: String, procedureType: ProcedureType) = runInTx {
+        val now = System.currentTimeMillis()
+        linkDao.recordLink(clinicId, diagnosisName, procedureType.name)
+        linkDao.getByIdOnce("${clinicId}_${diagnosisName.lowercase().replace(" ", "_")}_${procedureType.name.lowercase()}")?.let { link ->
+            insertPending(
+                PendingPushEntity(
+                    id = link.id,
+                    collection = "diagnosis_procedure_links",
+                    documentId = link.id,
+                    clinicId = clinicId,
+                    dataJson = "",
+                    createdAt = now,
+                    isDelete = false
+                )
+            )
+        }
+        Unit
+    }
 }
