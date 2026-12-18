@@ -453,7 +453,8 @@ class ProcedureRoundTripTest {
     @Test
     fun testRecordDiagnosisWithPickedProcedureLinksToPickedProcedureAndNotFilling() = runBlocking {
         val diagRepo = DiagnosisRepository(db.clinicDiagnosisCatalogDao(), db.toothDiagnosisDao(), db.diagnosisProcedureLinkDao())
-        diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"), ProcedureType.RCT)
+        diagRepo.setDiagnoses("clinic-A", "PAT_1", 16, listOf("Irreversible Pulpitis"), null)
+        diagRepo.recordPickedLink("clinic-A", "Irreversible Pulpitis", ProcedureType.RCT)
 
         val bestLink = db.diagnosisProcedureLinkDao().getBestLinkForDiagnoses("clinic-A", listOf("Irreversible Pulpitis"))
         assertNotNull(bestLink)

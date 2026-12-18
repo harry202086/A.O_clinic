@@ -82,8 +82,9 @@ class SixTablesOutboxAndCanalsSyncTest {
             patientId = patientId,
             toothNumber = 16,
             names = listOf("Pulpitis"),
-            procedure = ProcedureType.RCT
+            procedure = null
         )
+        diagnosisRepo.recordPickedLink(clinicId, "Pulpitis", ProcedureType.RCT)
 
         val pending = db.pendingPushDao().getAll()
         val collections = pending.map { it.collection }.toSet()

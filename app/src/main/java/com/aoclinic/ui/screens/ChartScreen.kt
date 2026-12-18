@@ -92,8 +92,10 @@ fun ChartScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(error) {
         error?.let {
-            snackbarHostState.showSnackbar(it.message ?: "Database Error")
             vm.clearError()
+            try {
+                snackbarHostState.showSnackbar(it.message ?: "Database Error")
+            } catch (_: Exception) {}
         }
     }
 
