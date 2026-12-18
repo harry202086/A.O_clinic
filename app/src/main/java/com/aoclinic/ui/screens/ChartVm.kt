@@ -8,7 +8,6 @@ import com.aoclinic.data.repo.ClinicalMediaRepository
 import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.data.repo.PatientRepository
-import com.aoclinic.data.repo.PriceListRepository
 import com.aoclinic.data.repo.ToothRecordRepository
 import com.aoclinic.domain.*
 import com.aoclinic.domain.pricing.PriceVariantResolver
@@ -34,7 +33,7 @@ class ChartVm @Inject constructor(
     private val toothRecordRepo: ToothRecordRepository,
     private val mediaRepo: ClinicalMediaRepository,
     private val diagnosisRepo: DiagnosisRepository,
-    private val priceRepo: PriceListRepository,
+    private val clinicalActionHandler: ClinicalActionHandler,
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
     private val media: MediaStoreManager,
@@ -59,7 +58,7 @@ class ChartVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val cid = sessionManager.session.value.activeClinicId
             if (cid.isBlank()) return@launch
-            val price = priceRepo.getDefaultPrice(cid, type, variant)
+            val price = clinicalActionHandler.getDefaultPrice(cid, type, variant)
             withContext(Dispatchers.Main) {
                 priceForProc.value = priceForProc.value + (type to price)
             }
@@ -114,7 +113,7 @@ class ChartVm @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                diagnosisRepo.setDiagnoses(cid, patientId, toothNumber, names, procedure)
+                clinicalActionHandler.setToothDiagnoses(cid, patientId, toothNumber, names, procedure)
                 _error.value = null
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -128,7 +127,7 @@ class ChartVm @Inject constructor(
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank() || name.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            diagnosisRepo.addToCatalog(cid, name)
+            clinicalActionHandler.addDiagnosisToCatalog(cid, name)
         }
     }
 
@@ -136,65 +135,33 @@ class ChartVm @Inject constructor(
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            priceRepo.seedDiagnoses(cid)
+            clinicalActionHandler.seedDiagnoses(cid)
         }
     }
 
     suspend fun getBestSuggestedProcedure(diagnosisNames: Set<String>): ProcedureType? {
         val cid = sessionManager.session.value.activeClinicId
-        if (cid.isBlank() || diagnosisNames.isEmpty()) return null
-        return diagnosisRepo.getBestSuggestedProcedure(cid, diagnosisNames)
+        return clinicalActionHandler.getBestSuggestedProcedure(cid, diagnosisNames)
     }
 
     fun chartCariesFinding(toothNumber: Int, surfaces: List<String>, notes: String, existingId: String? = null) {
         val pid = _patientId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val details = ProcedureDetails.FillingDetails(
-                surfaces = surfaces,
-                notes = notes
-            )
-            clinicalRepo.saveClinicalFinding(
-                patientId = pid,
-                toothNumber = toothNumber,
-                findingType = FindingType.CARIES,
-                description = notes.ifBlank { "Caries finding for tooth #$toothNumber" },
-                details = details,
-                existingRecordId = existingId
-            )
+            clinicalActionHandler.chartCariesFinding(pid, toothNumber, surfaces, notes, existingId)
         }
     }
 
     fun chartMissingCondition(toothNumber: Int, existingId: String? = null) {
         val pid = _patientId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val details = ProcedureDetails.GeneralProcedureDetails(notes = "Marked as Missing")
-            clinicalRepo.saveClinicalCondition(
-                patientId = pid,
-                toothNumber = toothNumber,
-                procedureType = ProcedureType.MISSING,
-                toothStateStatus = ToothStateStatus.MISSING,
-                details = details,
-                existingRecordId = existingId
-            )
+            clinicalActionHandler.chartMissingCondition(pid, toothNumber, existingId)
         }
     }
 
     fun chartExistingRestorationCondition(toothNumber: Int, material: FillingMaterial, surfaces: List<String>, notes: String, existingId: String? = null) {
         val pid = _patientId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val details = ProcedureDetails.FillingDetails(
-                material = material,
-                surfaces = surfaces,
-                notes = notes
-            )
-            clinicalRepo.saveClinicalCondition(
-                patientId = pid,
-                toothNumber = toothNumber,
-                procedureType = ProcedureType.EXISTING_RESTO,
-                toothStateStatus = ToothStateStatus.EXISTING_RESTO,
-                details = details,
-                existingRecordId = existingId
-            )
+            clinicalActionHandler.chartExistingRestorationCondition(pid, toothNumber, material, surfaces, notes, existingId)
         }
     }
 

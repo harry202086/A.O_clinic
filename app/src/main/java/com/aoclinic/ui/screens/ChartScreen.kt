@@ -89,19 +89,17 @@ fun ChartScreen(
         if (!selectedTeeth.contains(num)) selectedTeeth.add(num)
     }
     
+    val error by vm.error.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            snackbarHostState.showSnackbar(it.message ?: "Database Error")
+        }
+    }
+
     var manualChartType by remember { mutableStateOf<ChartType?>(null) }
     val chartType = remember(patient?.age, manualChartType) {
         manualChartType ?: if (patient == null || patient!!.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patient!!.age)
-    }
-
-    val selectedRecord = remember(selectedTooth, allRecords) {
-        allRecords.find { it.toothNumber == selectedTooth }
-    }
-
-    val groupSiblings = remember(selectedRecord, allRecords) {
-        selectedRecord?.groupId?.let { gid ->
-            allRecords.filter { it.groupId == gid }.map { it.toothNumber }.distinct().sorted()
-        } ?: emptyList()
     }
 
     if (patient == null) {
@@ -109,6 +107,7 @@ fun ChartScreen(
     } else {
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 DetailTopBar(
                     title = L.dental_chart,

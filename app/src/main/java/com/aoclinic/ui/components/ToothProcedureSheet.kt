@@ -52,7 +52,7 @@ fun ToothProcedureSheet(
     onPickProcedure: (ProcedureType, String) -> Unit,
     onOpenExistingRecord: (ToothRecordEntity) -> Unit,
     initialDiagnosisNames: List<String> = emptyList(),
-    onSaveDiagnoses: (toothNumber: Int, names: List<String>, procedure: ProcedureType) -> Unit = { _, _, _ -> },
+    onSaveDiagnoses: (toothNumber: Int, names: List<String>, procedure: ProcedureType?) -> Unit = { _, _, _ -> },
     onAddDiagnosisToCatalog: (name: String) -> Unit = {},
     suggestedProcedureProvider: suspend (Set<String>) -> ProcedureType? = { null },
     loadPriceFor: (ProcedureType) -> Unit = {},
@@ -63,6 +63,13 @@ fun ToothProcedureSheet(
     onChartMissing: (Int) -> Unit = {}
 ) {
     var selectedNames by remember(initialDiagnosisNames) { mutableStateOf(initialDiagnosisNames.toSet()) }
+    var isInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(initialDiagnosisNames) {
+        if (!isInitialized && initialDiagnosisNames.isNotEmpty()) {
+            selectedNames = initialDiagnosisNames.toSet()
+        }
+        isInitialized = true
+    }
     var complaint by remember { mutableStateOf("") }
     var selectedSheetTab by remember { mutableStateOf(0) }
     var suggestedProc by remember { mutableStateOf<ProcedureType?>(null) }
@@ -110,7 +117,9 @@ fun ToothProcedureSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = {
-            onSaveDiagnoses(toothNumber, selectedNames.toList(), suggestedProc ?: ProcedureType.FILLING)
+            if (isInitialized) {
+                onSaveDiagnoses(toothNumber, selectedNames.toList(), suggestedProc)
+            }
             onDismiss()
         },
         sheetState = sheetState,
@@ -248,23 +257,38 @@ fun ToothProcedureSheet(
 
                     // c) DIAGNOSIS (Multi-Select)
                     item {
-                        ToothDiagnosisSection(
-                            catalog = catalog,
-                            selectedNames = selectedNames,
-                            onToggle = { name ->
-                                val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
-                                selectedNames = next
-                                onSaveDiagnoses(toothNumber, next.toList(), suggestedProc ?: ProcedureType.FILLING)
-                            },
-                            onAddOther = { customName ->
-                                val next = selectedNames + customName
-                                selectedNames = next
-                                onAddDiagnosisToCatalog(customName)
-                                onSaveDiagnoses(toothNumber, next.toList(), suggestedProc ?: ProcedureType.FILLING)
-                            },
-                            suggestedProcMap = suggestedProcMap,
-                            onRetrySeedCatalog = onRetrySeedCatalog
-                        )
+                        if (!isInitialized) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        } else {
+                            ToothDiagnosisSection(
+                                catalog = catalog,
+                                selectedNames = selectedNames,
+                                onToggle = { name ->
+                                    val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
+                                    selectedNames = next
+                                    if (isInitialized) {
+                                        onSaveDiagnoses(toothNumber, next.toList(), suggestedProc)
+                                    }
+                                },
+                                onAddOther = { customName ->
+                                    val next = selectedNames + customName
+                                    selectedNames = next
+                                    onAddDiagnosisToCatalog(customName)
+                                    if (isInitialized) {
+                                        onSaveDiagnoses(toothNumber, next.toList(), suggestedProc)
+                                    }
+                                },
+                                suggestedProcMap = suggestedProcMap,
+                                onRetrySeedCatalog = onRetrySeedCatalog
+                            )
+                        }
                     }
 
                     // d) SUGGESTED PROCEDURE

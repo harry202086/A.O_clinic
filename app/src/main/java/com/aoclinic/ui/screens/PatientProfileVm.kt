@@ -118,6 +118,7 @@ class PatientProfileVm @Inject constructor(
     private val surgicalHistoryRepo: PatientSurgicalHistoryRepository,
     private val accessPolicy: AccessPolicy,
     private val diagRepo: DiagnosisRepository,
+    private val clinicalActionHandler: ClinicalActionHandler,
     private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -762,7 +763,7 @@ class PatientProfileVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val cid = sessionManager.session.value.activeClinicId
             if (cid.isBlank()) return@launch
-            val price = priceRepo.getDefaultPrice(cid, type, variant)
+            val price = clinicalActionHandler.getDefaultPrice(cid, type, variant)
             withContext(Dispatchers.Main) {
                 priceForProc.value = priceForProc.value + (type to price)
             }
@@ -778,14 +779,14 @@ class PatientProfileVm @Inject constructor(
             .map { it.diagnosisName }
     }
 
-    fun setToothDiagnoses(toothNumber: Int, names: List<String>, procedure: ProcedureType) {
+    fun setToothDiagnoses(toothNumber: Int, names: List<String>, procedure: ProcedureType? = null) {
         val cid = sessionManager.session.value.activeClinicId
         val pid = _patientId.value ?: return
         if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
             _error.value = null
             try {
-                diagRepo.setDiagnoses(cid, pid, toothNumber, names, procedure)
+                clinicalActionHandler.setToothDiagnoses(cid, pid, toothNumber, names, procedure)
                 _error.value = null
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -799,7 +800,7 @@ class PatientProfileVm @Inject constructor(
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank() || name.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            diagRepo.addToCatalog(cid, name)
+            clinicalActionHandler.addDiagnosisToCatalog(cid, name)
         }
     }
 
@@ -807,14 +808,13 @@ class PatientProfileVm @Inject constructor(
         val cid = sessionManager.session.value.activeClinicId
         if (cid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            priceRepo.seedDiagnoses(cid)
+            clinicalActionHandler.seedDiagnoses(cid)
         }
     }
 
     suspend fun getBestSuggestedProcedure(diagnosisNames: Set<String>): ProcedureType? {
         val cid = sessionManager.session.value.activeClinicId
-        if (cid.isBlank() || diagnosisNames.isEmpty()) return null
-        return diagRepo.getBestSuggestedProcedure(cid, diagnosisNames)
+        return clinicalActionHandler.getBestSuggestedProcedure(cid, diagnosisNames)
     }
 
     fun getPriceForProcedure(type: ProcedureType) = priceForProc.value[type] ?: 0.0
