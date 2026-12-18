@@ -50,6 +50,9 @@ class ChartVm @Inject constructor(
     private val _manualChartType = MutableStateFlow<ChartType?>(null)
     val manualChartType = _manualChartType.asStateFlow()
 
+    private val _error = MutableStateFlow<AppError?>(null)
+    val error: StateFlow<AppError?> = _error.asStateFlow()
+
     val priceForProc = MutableStateFlow<Map<ProcedureType, Double>>(emptyMap())
 
     fun loadPriceFor(type: ProcedureType, variant: String = PriceVariantResolver.DEFAULT) {
@@ -103,11 +106,21 @@ class ChartVm @Inject constructor(
         return diagnosisRepo.observeToothDiagnoses(cid, patientId, toothNumber)
     }
 
-    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType) {
+    fun setToothDiagnoses(patientId: String, toothNumber: Int, names: List<String>, procedure: ProcedureType? = null) {
         val cid = sessionManager.session.value.activeClinicId
-        if (cid.isBlank()) return
+        if (cid.isBlank()) {
+            _error.value = AppError.DatabaseError("Active clinic ID is blank")
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            diagnosisRepo.setDiagnoses(cid, patientId, toothNumber, names, procedure)
+            try {
+                diagnosisRepo.setDiagnoses(cid, patientId, toothNumber, names, procedure)
+                _error.value = null
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _error.value = AppError.DatabaseError(e.message ?: "Failed to save diagnoses", e)
+                }
+            }
         }
     }
 

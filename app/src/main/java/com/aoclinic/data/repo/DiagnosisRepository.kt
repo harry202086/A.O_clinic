@@ -61,7 +61,7 @@ class DiagnosisRepository @Inject constructor(
         patientId: String,
         toothNumber: Int,
         names: List<String>,
-        procedure: ProcedureType
+        procedure: ProcedureType? = null
     ) = runInTx {
         val existing = toothDiagnosisDao.getPatientDiagnosesOnce(clinicId, patientId)
             .filter { it.toothNumber == toothNumber && !it.isDeleted }
@@ -139,19 +139,21 @@ class DiagnosisRepository @Inject constructor(
                 )
             )
 
-            linkDao.recordLink(clinicId, name, procedure.name)
-            linkDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}_${procedure.name.lowercase()}")?.let { link ->
-                insertPending(
-                    PendingPushEntity(
-                        id = link.id,
-                        collection = "diagnosis_procedure_links",
-                        documentId = link.id,
-                        clinicId = clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
+            if (procedure != null) {
+                linkDao.recordLink(clinicId, name, procedure.name)
+                linkDao.getByIdOnce("${clinicId}_${name.lowercase().replace(" ", "_")}_${procedure.name.lowercase()}")?.let { link ->
+                    insertPending(
+                        PendingPushEntity(
+                            id = link.id,
+                            collection = "diagnosis_procedure_links",
+                            documentId = link.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
                     )
-                )
+                }
             }
         }
     }
