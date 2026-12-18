@@ -32,6 +32,10 @@ import java.util.Calendar
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
+fun calculateVisitProcedureCount(records: List<ToothRecordEntity>, visitId: String): Int {
+    return records.count { it.visitId == visitId && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+}
+
 enum class EncounterResolutionStatus {
     NO_ACTIVE_ENCOUNTER,
     ACTIVE,
@@ -603,7 +607,7 @@ class PatientProfileVm @Inject constructor(
         } else null
 
         val activeEncounterModel = if (apptMatchedVisit != null) {
-            val procCount = core.records.count { it.visitId == apptMatchedVisit.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+            val procCount = calculateVisitProcedureCount(core.records, apptMatchedVisit.visit.id)
             ActiveEncounterUiModel(
                 status = EncounterResolutionStatus.ACTIVE,
                 activeVisitWithFinance = apptMatchedVisit,
@@ -630,7 +634,7 @@ class PatientProfileVm @Inject constructor(
                 }
                 todayOpenVisits.size == 1 -> {
                     val single = todayOpenVisits.first()
-                    val procCount = core.records.count { it.visitId == single.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+                    val procCount = calculateVisitProcedureCount(core.records, single.visit.id)
                     val appt = matchedAppt ?: extra.appointments.find { it.id == single.visit.objectiveId }
                     ActiveEncounterUiModel(
                         status = EncounterResolutionStatus.ACTIVE,
@@ -649,7 +653,7 @@ class PatientProfileVm @Inject constructor(
                 else -> {
                     val singleOpen = openVisits.singleOrNull()
                     if (singleOpen != null) {
-                        val procCount = core.records.count { it.visitId == singleOpen.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+                        val procCount = calculateVisitProcedureCount(core.records, singleOpen.visit.id)
                         val appt = matchedAppt ?: extra.appointments.find { it.id == singleOpen.visit.objectiveId }
                         ActiveEncounterUiModel(
                             status = EncounterResolutionStatus.ACTIVE,

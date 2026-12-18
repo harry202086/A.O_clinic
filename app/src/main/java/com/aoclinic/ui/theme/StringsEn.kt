@@ -166,7 +166,11 @@ val EnglishStrings = AppStrings(
         tmpl_surgical_extraction = "Surgical Extraction",
         tmpl_pain_endo = "Pain & Endo",
         tmpl_pediatric = "Pediatric",
-        tmpl_pregnancy_safe = "Pregnancy Safe"
+        tmpl_pregnancy_safe = "Pregnancy Safe",
+        tooth_prefix = "Tooth #",
+        prescription_prefix = "PRESCRIPTION:",
+        procedure_prefix = "PROCEDURE:",
+        loading_visit_procedures = "Loading visit procedures..."
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

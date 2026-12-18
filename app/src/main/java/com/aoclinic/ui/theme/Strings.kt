@@ -272,7 +272,11 @@ data class ProcedureStrings(
     val tmpl_surgical_extraction: String,
     val tmpl_pain_endo: String,
     val tmpl_pediatric: String,
-    val tmpl_pregnancy_safe: String
+    val tmpl_pregnancy_safe: String,
+    val tooth_prefix: String,
+    val prescription_prefix: String,
+    val procedure_prefix: String,
+    val loading_visit_procedures: String
 )
 
 data class ChartStrings(
@@ -998,6 +1002,10 @@ class AppStrings(
     val tmpl_pain_endo: String get() = procedureGroup.tmpl_pain_endo
     val tmpl_pediatric: String get() = procedureGroup.tmpl_pediatric
     val tmpl_pregnancy_safe: String get() = procedureGroup.tmpl_pregnancy_safe
+    val tooth_prefix: String get() = procedureGroup.tooth_prefix
+    val prescription_prefix: String get() = procedureGroup.prescription_prefix
+    val procedure_prefix: String get() = procedureGroup.procedure_prefix
+    val loading_visit_procedures: String get() = procedureGroup.loading_visit_procedures
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

@@ -166,7 +166,11 @@ val ArabicStrings = AppStrings(
         tmpl_surgical_extraction = "روشتة خلع جراحي",
         tmpl_pain_endo = "روشتة ألم وأندو",
         tmpl_pediatric = "روشتة أطفال",
-        tmpl_pregnancy_safe = "روشتة حوامل آمنة"
+        tmpl_pregnancy_safe = "روشتة حوامل آمنة",
+        tooth_prefix = "سن #",
+        prescription_prefix = "روشتة:",
+        procedure_prefix = "إجراء:",
+        loading_visit_procedures = "جارٍ تحميل إجراءات الزيارة..."
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

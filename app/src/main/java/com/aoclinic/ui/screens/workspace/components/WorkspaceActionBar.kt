@@ -20,6 +20,42 @@ import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
+data class WorkspaceActionBarConfig(
+    val isPrescription: Boolean,
+    val showSaveButton: Boolean,
+    val saveLabel: String,
+    val showCompleteButton: Boolean,
+    val showCancelButton: Boolean,
+    val showReactivateButton: Boolean
+)
+
+fun resolveWorkspaceActionBarConfig(
+    procedureType: ProcedureType,
+    recordStatus: RecordStatus?,
+    canCancelCompleted: Boolean,
+    saveActiveLabel: String,
+    savePrescriptionLabel: String
+): WorkspaceActionBarConfig {
+    val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
+    val isCancelled = recordStatus == RecordStatus.CANCELLED
+
+    val showReactivate = !isPrescription && isCancelled
+    val showSave = true
+    val saveLabelText = if (isPrescription) savePrescriptionLabel else saveActiveLabel
+
+    val showComplete = !isPrescription && !isCancelled && recordStatus != RecordStatus.COMPLETED
+    val showCancel = !isPrescription && !isCancelled && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)
+
+    return WorkspaceActionBarConfig(
+        isPrescription = isPrescription,
+        showSaveButton = showSave,
+        saveLabel = saveLabelText,
+        showCompleteButton = showComplete,
+        showCancelButton = showCancel,
+        showReactivateButton = showReactivate
+    )
+}
+
 @Composable
 fun WorkspaceActionBar(
     recordStatus: RecordStatus?,
@@ -35,7 +71,15 @@ fun WorkspaceActionBar(
     onReactivate: () -> Unit
 ) {
     val strings = LocalStrings.current
-    val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
+    val config = remember(procedureType, recordStatus, canCancelCompleted, strings) {
+        resolveWorkspaceActionBarConfig(
+            procedureType = procedureType,
+            recordStatus = recordStatus,
+            canCancelCompleted = canCancelCompleted,
+            saveActiveLabel = strings.procedureGroup.save_active,
+            savePrescriptionLabel = strings.save_prescription
+        )
+    }
 
     var showCancelDialog by remember { mutableStateOf(false) }
     var retainedText by remember { mutableStateOf("") }
@@ -53,7 +97,7 @@ fun WorkspaceActionBar(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // COMPLETED Cancellation Block Info Message (only when COMPLETED and !canCancelCompleted)
-            if (!isPrescription && recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
+            if (!config.isPrescription && recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
                 Surface(
                     color = LocalAppColors.current.surfaceAlt,
                     shape = MaterialTheme.shapes.small
@@ -72,7 +116,7 @@ fun WorkspaceActionBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!isPrescription && recordStatus == RecordStatus.CANCELLED) {
+                if (config.showReactivateButton) {
                     // Reactivate Button
                     Button(
                         onClick = onReactivate,
@@ -87,31 +131,33 @@ fun WorkspaceActionBar(
                     }
                 } else {
                     // Primary Save Active / Save Prescription Button
-                    Button(
-                        onClick = {
-                            Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_ACTIVE")
-                            onSaveActive()
-                        },
-                        enabled = !isLoading && (canCreate || canEdit),
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = LocalAppColors.current.onPrimary)
-                        } else {
-                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text(
-                                text = if (isPrescription) strings.save_prescription else strings.procedureGroup.save_active,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                    if (config.showSaveButton) {
+                        Button(
+                            onClick = {
+                                Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_ACTIVE")
+                                onSaveActive()
+                            },
+                            enabled = !isLoading && (canCreate || canEdit),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = LocalAppColors.current.onPrimary)
+                            } else {
+                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = config.saveLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
 
-                    if (!isPrescription) {
+                    if (config.showCompleteButton) {
                         // Complete Procedure Button
                         Button(
                             onClick = {
@@ -132,7 +178,7 @@ fun WorkspaceActionBar(
             }
 
             // Full-width Cancel procedure OutlinedButton after the Row closes
-            if (!isPrescription && recordStatus != RecordStatus.CANCELLED && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)) {
+            if (config.showCancelButton) {
                 OutlinedButton(
                     onClick = { showCancelDialog = true },
                     enabled = !isLoading && canDelete,

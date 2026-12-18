@@ -5,6 +5,8 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.screens.calculateVisitProcedureCount
+import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +22,7 @@ class PrescriptionFeatureTest {
             ToothRecordEntity(id = "R2", clinicId = "C1", visitId = "V1", toothNumber = 26, procedureType = ProcedureType.RCT),
             ToothRecordEntity(id = "R3", clinicId = "C1", visitId = "V1", toothNumber = 0, procedureType = ProcedureType.DRUG_PRESCRIPTION)
         )
-        val procCount = records.count { it.visitId == "V1" && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+        val procCount = calculateVisitProcedureCount(records, "V1")
         assertEquals(2, procCount)
     }
 
@@ -44,16 +46,18 @@ class PrescriptionFeatureTest {
 
     @Test
     fun testActionBarGatingForDrugPrescription() {
-        val procedureType = ProcedureType.DRUG_PRESCRIPTION
-        val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
-        val recordStatus = RecordStatus.ACTIVE
+        val config = resolveWorkspaceActionBarConfig(
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            recordStatus = RecordStatus.ACTIVE,
+            canCancelCompleted = false,
+            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
+            savePrescriptionLabel = EnglishStrings.save_prescription
+        )
 
-        val showCompleteButton = !isPrescription && recordStatus != RecordStatus.COMPLETED
-        val showCancelButton = !isPrescription && recordStatus != RecordStatus.CANCELLED
-        val saveLabel = if (isPrescription) EnglishStrings.save_prescription else EnglishStrings.procedureGroup.save_active
-
-        assertFalse("Complete button must be hidden for DRUG_PRESCRIPTION", showCompleteButton)
-        assertFalse("Cancel button must be hidden for DRUG_PRESCRIPTION", showCancelButton)
-        assertEquals("Save Prescription", saveLabel)
+        assertTrue(config.isPrescription)
+        assertTrue(config.showSaveButton)
+        assertFalse("Complete button must be hidden for DRUG_PRESCRIPTION", config.showCompleteButton)
+        assertFalse("Cancel button must be hidden for DRUG_PRESCRIPTION", config.showCancelButton)
+        assertEquals("Save Prescription", config.saveLabel)
     }
 }
