@@ -101,7 +101,7 @@ fun ChartScreen(
 
     var manualChartType by remember { mutableStateOf<ChartType?>(null) }
     val chartType = remember(patient?.age, manualChartType) {
-        manualChartType ?: if (patient == null || patient!!.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patient!!.age)
+        resolveChartType(patient, manualChartType)
     }
 
     if (patient == null) {

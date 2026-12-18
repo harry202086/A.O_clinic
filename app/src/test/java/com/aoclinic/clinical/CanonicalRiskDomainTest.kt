@@ -133,11 +133,14 @@ class CanonicalRiskDomainTest {
 
     @Test
     fun testD_CurrentStatePlusImmutableHistory() = runBlocking {
-        val risk = (riskRepo.createRisk("PAT_1", "Anaphylaxis Risk") as AppResult.Success).data
-        riskRepo.modifyRisk(risk.id, "Anaphylaxis Risk Severe", "SEVERE", "ALLERGIC", "Updated notes")
+        val createRes = riskRepo.createRisk("PAT_1", "Anaphylaxis Risk")
+        assertTrue("Create risk failed: $createRes", createRes is AppResult.Success)
+        val risk = (createRes as AppResult.Success).data
+        val modRes = riskRepo.modifyRisk(risk.id, "Anaphylaxis Risk Severe", "SEVERE", "ALLERGIC", "Updated notes")
+        assertTrue("Modify risk failed: $modRes", modRes is AppResult.Success)
 
         val history = db.patientRiskDao().historyForRiskOnce("clinic-A", risk.id)
-        assertTrue(history.size >= 2)
+        assertTrue("Expected history size >= 2 but was ${history.size}", history.size >= 2)
         assertEquals("CREATED", history[0].eventType)
         assertEquals("MODIFIED", history[1].eventType)
     }

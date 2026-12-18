@@ -8,7 +8,7 @@ import com.aoclinic.data.db.ToothDiagnosisEntity
 import com.aoclinic.data.repo.DiagnosisRepository
 import com.aoclinic.domain.ChartType
 import com.aoclinic.domain.ProcedureType
-import com.aoclinic.domain.getChartTypeByAge
+import com.aoclinic.domain.resolveChartType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -102,15 +102,15 @@ class ChartIntegrationTest {
             createdAt = 0L,
             updatedAt = 0L
         )
-        val chartTypeZero = if (patientZeroAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientZeroAge.age)
+        val chartTypeZero = resolveChartType(patientZeroAge)
         assertEquals(ChartType.PERMANENT, chartTypeZero)
 
         val patientNegAge = patientZeroAge.copy(age = -5)
-        val chartTypeNeg = if (patientNegAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNegAge.age)
+        val chartTypeNeg = resolveChartType(patientNegAge)
         assertEquals(ChartType.PERMANENT, chartTypeNeg)
 
         val patientNormalAge = patientZeroAge.copy(age = 8)
-        val chartTypeNormal = if (patientNormalAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNormalAge.age)
+        val chartTypeNormal = resolveChartType(patientNormalAge)
         assertEquals(ChartType.MIXED, chartTypeNormal)
     }
 }

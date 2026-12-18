@@ -1,5 +1,6 @@
 package com.aoclinic.domain
 
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.data.db.ToothRecordEntity
@@ -744,6 +745,10 @@ fun getChartTypeByAge(age: Int): ChartType {
         age <= 12 -> ChartType.MIXED
         else -> ChartType.PERMANENT
     }
+}
+
+fun resolveChartType(patient: PatientEntity?, manualChartType: ChartType? = null): ChartType {
+    return manualChartType ?: if (patient == null || patient.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patient.age)
 }
 
 fun toothTypeUniversal(n: Int): ToothType {
