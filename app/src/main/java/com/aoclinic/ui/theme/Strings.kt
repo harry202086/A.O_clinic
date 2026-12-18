@@ -244,7 +244,13 @@ data class ProcedureStrings(
     val fully_settled: String,
     val remaining_patient_debt_format: String,
     val save_changes: String,
-    val encounter_closed_readonly: String
+    val encounter_closed_readonly: String,
+    val general_procedure: String,
+    val general_badge: String,
+    val general_procedure_subtitle: String,
+    val general_procedure_uppercase: String,
+    val add_general_procedure: String,
+    val general_parenthetical: String
 )
 
 data class ChartStrings(

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.*
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,8 +36,10 @@ fun RestorativeWorkspaceModule(
     onUpdateLabCost: (String, Double?) -> Unit = { _, _ -> },
     onResendRemake: (String, Long) -> Unit = { _, _ -> }
 ) {
-    val isAnterior = toothNumber % 10 <= 3
+    val isAnterior = toothNumber > 0 && toothNumber % 10 <= 3
     val applicableSurfaces = if (isAnterior) listOf("M", "D", "B", "L", "I") else listOf("M", "O", "D", "B", "L")
+    val L = LocalStrings.current
+    val toothStr = if (toothNumber == 0) L.procedureGroup.general_badge else "Tooth #$toothNumber"
 
     when (procedureType) {
         ProcedureType.CARIES -> {
@@ -53,7 +56,7 @@ fun RestorativeWorkspaceModule(
                     badgeText = fillDetails.cariesDepth.label,
                     defaultExpanded = true
                 ) {
-                    Text(text = "Involved Surfaces (Tooth #$toothNumber)", style = MaterialTheme.typography.labelMedium)
+                    Text(text = "Involved Surfaces ($toothStr)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -123,7 +126,7 @@ fun RestorativeWorkspaceModule(
                     badgeText = fillDetails.material.label,
                     defaultExpanded = true
                 ) {
-                    Text(text = "Restoration Surfaces (Tooth #$toothNumber)", style = MaterialTheme.typography.labelMedium)
+                    Text(text = "Restoration Surfaces ($toothStr)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -216,7 +219,7 @@ fun RestorativeWorkspaceModule(
                     badgeText = procedureType.name,
                     defaultExpanded = true
                 ) {
-                    Text(text = "Indirect restoration for ${procedureType.name} on Tooth #$toothNumber. Ensure lab order is linked.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                    Text(text = "Indirect restoration for ${procedureType.name} on $toothStr. Ensure lab order is linked.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                 }
 
                 WorkflowAccordionCard(
@@ -440,7 +443,7 @@ fun RestorativeWorkspaceModule(
                     badgeText = "${fillDetails.surfaces.size} Surfaces",
                     defaultExpanded = true
                 ) {
-                    Text(text = "Involved Surfaces (Tooth #$toothNumber)", style = MaterialTheme.typography.labelMedium)
+                    Text(text = "Involved Surfaces ($toothStr)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),

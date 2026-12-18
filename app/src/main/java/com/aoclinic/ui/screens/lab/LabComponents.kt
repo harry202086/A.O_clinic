@@ -215,8 +215,9 @@ fun LabOrderCreateSheet(
                                                 color = if (isSelected) LocalAppColors.current.primary else LocalAppColors.current.text,
                                                 fontSize = 13.sp
                                             )
+                                            val L = LocalStrings.current
                                             Text(
-                                                "السن: ${if (proc.toothNumber == 0) "عام" else "#${proc.toothNumber}"} • ${df.format(Date(proc.updatedAt))}",
+                                                "${L.procedureGroup.tooth_number}: ${if (proc.toothNumber == 0) L.procedureGroup.general_badge else "#${proc.toothNumber}"} • ${df.format(Date(proc.updatedAt))}",
                                                 color = LocalAppColors.current.textMuted,
                                                 fontSize = 11.sp
                                             )
@@ -385,6 +386,7 @@ fun LabOrderDetailsSheet(
 
     val df = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH) }
     val dfShort = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
+    val L = LocalStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -509,7 +511,7 @@ fun LabOrderDetailsSheet(
                                 is LabPrescriptionSnapshot.Bridge -> {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("نطاق الجسر (Span):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                        Text(snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(if (snap.toothNumbers == "0" || snap.toothNumbers.isBlank()) L.procedureGroup.general_badge else snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("المادة (Material):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
@@ -517,7 +519,7 @@ fun LabOrderDetailsSheet(
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("الوحدات والأدوار:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                        Text(snap.units.joinToString(" • ") { "${it.toothNumber} (${it.role.label})" }, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(snap.units.joinToString(" • ") { "${if (it.toothNumber == 0) L.procedureGroup.general_badge else it.toothNumber} (${it.role.label})" }, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                     if (snap.ponticDesign.isNotBlank()) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -533,7 +535,7 @@ fun LabOrderDetailsSheet(
                                 is LabPrescriptionSnapshot.Crown -> {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("السن (Tooth):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                        Text(snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(if (snap.toothNumbers == "0" || snap.toothNumbers.isBlank()) L.procedureGroup.general_badge else snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("المادة (Material):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
@@ -547,7 +549,7 @@ fun LabOrderDetailsSheet(
                                 is LabPrescriptionSnapshot.Veneer -> {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("الأسنان (Teeth):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                        Text(snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(if (snap.toothNumbers == "0" || snap.toothNumbers.isBlank()) L.procedureGroup.general_badge else snap.toothNumbers, color = LocalAppColors.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("المادة (Material):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)

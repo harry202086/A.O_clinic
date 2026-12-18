@@ -513,4 +513,39 @@ class ProcedureRoundTripTest {
         assertEquals("RCT", bestLink!!.procedureType)
         assertNotEquals("FILLING", bestLink.procedureType)
     }
+
+    @Test
+    fun testGeneralSheetProceduresListAndScalingPickSavesZeroTooth() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_GENERAL_PROC", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        val saveResult = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_GENERAL_PROC",
+            explicitVisitId = visit.id,
+            toothNumber = 0,
+            procedureType = ProcedureType.SCALING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.default(ProcedureType.SCALING),
+            cost = 300.0
+        )
+
+        assertTrue(saveResult is AppResult.Success)
+        val record = (saveResult as AppResult.Success).data.second
+        assertEquals(0, record.toothNumber)
+        assertEquals(ProcedureType.SCALING, record.procedureType)
+    }
+
+    @Test
+    fun testEnglishStringsHaveNoArabicText() = runBlocking {
+        val enStrings = com.aoclinic.ui.theme.EnglishStrings
+        val arabicRegex = Regex("[\\p{InArabic}]")
+        
+        val procGroup = enStrings.procedureGroup
+        val fields = procGroup.javaClass.declaredFields
+        for (field in fields) {
+            field.isAccessible = true
+            val value = field.get(procGroup) as? String ?: continue
+            assertFalse("English string '${field.name}' contains Arabic text: '$value'", arabicRegex.containsMatchIn(value))
+        }
+    }
 }

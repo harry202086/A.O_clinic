@@ -216,7 +216,7 @@ fun ClinicalTab(
                             ) {
                                 if (isDoctor) {
                                     Text(
-                                        text = "＋ إجراء عام",
+                                        text = strings.procedureGroup.add_general_procedure,
                                         color = LocalAppColors.current.primary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
@@ -313,7 +313,7 @@ fun ClinicalTab(
                                                     color = LocalAppColors.current.primary.copy(alpha = 0.15f)
                                                 ) {
                                                     Text(
-                                                        text = "عام",
+                                                        text = strings.procedureGroup.general_badge,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = LocalAppColors.current.primary,
@@ -326,7 +326,7 @@ fun ClinicalTab(
                                                     color = LocalAppColors.current.surfaceAlt
                                                 ) {
                                                     Text(
-                                                        text = "سن ${record.toothNumber}",
+                                                        text = "${strings.procedureGroup.tooth_number} ${record.toothNumber}",
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = LocalAppColors.current.textMuted,

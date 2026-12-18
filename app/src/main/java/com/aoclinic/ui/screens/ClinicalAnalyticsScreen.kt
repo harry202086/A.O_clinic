@@ -198,9 +198,11 @@ fun ClinicalAnalyticsScreen(
                             if (snapshot.proceduresByTooth.isNotEmpty()) {
                                 HorizontalDivider(color = LocalAppColors.current.outline, thickness = 0.5.dp)
                                 Text("Most Treated Teeth", style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted)
+                                val L = LocalStrings.current
                                 snapshot.proceduresByTooth.entries.take(5).forEach { (tooth, count) ->
+                                    val toothStr = if (tooth == "0" || tooth == "0") L.procedureGroup.general_badge else "Tooth #$tooth"
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Tooth #$tooth", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                        Text(toothStr, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                         Text("$count procedures", style = MonoStyle.copy(color = LocalAppColors.current.success, fontWeight = FontWeight.Bold))
                                     }
                                 }

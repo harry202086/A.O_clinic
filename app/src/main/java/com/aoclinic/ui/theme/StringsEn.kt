@@ -138,7 +138,13 @@ val EnglishStrings = AppStrings(
         fully_settled = "Fully Settled ✓",
         remaining_patient_debt_format = "Remaining Patient Debt: %1\$d EGP",
         save_changes = "Save Changes",
-        encounter_closed_readonly = "This encounter is closed (Read-Only)."
+        encounter_closed_readonly = "This encounter is closed (Read-Only).",
+        general_procedure = "General Procedure",
+        general_badge = "General",
+        general_procedure_subtitle = "General Procedure · No Tooth Context",
+        general_procedure_uppercase = "GENERAL PROCEDURE",
+        add_general_procedure = "＋ General Procedure",
+        general_parenthetical = "(General)"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

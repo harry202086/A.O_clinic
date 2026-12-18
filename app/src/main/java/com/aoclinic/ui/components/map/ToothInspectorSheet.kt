@@ -156,7 +156,7 @@ fun ToothInspectorSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (toothNumber == 0) "عام" else "$toothNumber",
+                            text = if (toothNumber == 0) L.procedureGroup.general_badge else "$toothNumber",
                             fontSize = if (toothNumber == 0) 14.sp else 18.sp,
                             fontWeight = FontWeight.Black,
                             color = LocalAppColors.current.primary
@@ -164,13 +164,13 @@ fun ToothInspectorSheet(
                     }
                     Column {
                         Text(
-                            text = if (toothNumber == 0) "GENERAL PROCEDURE" else "TOOTH #$toothNumber",
+                            text = if (toothNumber == 0) L.procedureGroup.general_procedure_uppercase else "TOOTH #$toothNumber",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = LocalAppColors.current.text
                         )
                         Text(
-                            text = if (toothNumber == 0) "إجراء عام" else ToothInspectorIndex.getToothDisplayName(toothNumber),
+                            text = if (toothNumber == 0) L.procedureGroup.general_procedure else ToothInspectorIndex.getToothDisplayName(toothNumber),
                             fontSize = 12.sp,
                             color = LocalAppColors.current.textMuted
                         )

@@ -144,7 +144,7 @@ fun ToothProcedureSheet(
                 // a) HEADER
                 item {
                     val isGeneral = toothNumber == 0
-                    val toothName = remember(toothNumber) { if (isGeneral) "إجراء عام" else ToothInspectorIndex.getToothDisplayName(toothNumber) }
+                    val toothName = remember(toothNumber) { if (isGeneral) L.procedureGroup.general_procedure else ToothInspectorIndex.getToothDisplayName(toothNumber) }
                     val currentState = toothRecords.firstOrNull { !it.isDeleted }?.procedureType?.name ?: if (isGeneral) "GENERAL" else "INTACT"
                     val stateChip = @Composable {
                         Surface(
@@ -164,11 +164,11 @@ fun ToothProcedureSheet(
                     Surface(shape = RoundedCornerShape(16.dp), color = LocalAppColors.current.surfaceAlt, border = BorderStroke(1.dp, LocalAppColors.current.outline)) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Box(Modifier.size(56.dp).background(LocalAppColors.current.primary.copy(alpha = 0.12f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                                Text(if (isGeneral) "عام" else "$toothNumber", fontSize = if (isGeneral) 16.sp else 22.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.primary)
+                                Text(if (isGeneral) L.procedureGroup.general_badge else "$toothNumber", fontSize = if (isGeneral) 16.sp else 22.sp, fontWeight = FontWeight.ExtraBold, color = LocalAppColors.current.primary)
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(toothName, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                                Text(if (isGeneral) "إجراء عام · بدون تخصيص سن" else "FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                                Text(if (isGeneral) L.procedureGroup.general_procedure_subtitle else "FDI $toothNumber · QUADRANT ${spec.quadrant} · ${if (spec.isDeciduous) "PRIMARY" else "PERMANENT"}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
                             }
                             stateChip()
                         }
@@ -535,6 +535,242 @@ fun ToothProcedureSheet(
                 }
 
                 if (selectedSheetTab == 1) {
+                    // d) SUGGESTED PROCEDURE
+                    item {
+                        val sProc = suggestedProc
+                        if (sProc != null) {
+                            val catColor = sProc.toChartCategory().getChartColors().second
+                            val price = priceForProc[sProc] ?: 0.0
+                            val priceStr = if (price > 0) "EGP ${price.toInt()}" else "—"
+                            val categoryName = sProc.toChartCategory().name
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "SUGGESTED PROCEDURE",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = LocalAppColors.current.textMuted,
+                                    letterSpacing = 1.sp
+                                )
+
+                                Card(
+                                    onClick = { handlePick(sProc) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                                    border = BorderStroke(1.dp, catColor.copy(alpha = 0.4f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .background(catColor, CircleShape)
+                                                )
+                                                Text(
+                                                    text = categoryName.uppercase(),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = catColor.copy(alpha = 0.15f)
+                                            ) {
+                                                Text(
+                                                    text = "SUGGESTED",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = catColor,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Text(
+                                            text = getLocalizedProcedureName(sProc, L),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LocalAppColors.current.text
+                                        )
+
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = priceStr,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                                Text(
+                                                    text = "PRICE LIST",
+                                                    fontSize = 10.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Spacer(modifier = Modifier.width(1.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Open workspace",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = LocalAppColors.current.primary
+                                                )
+                                                Icon(
+                                                    Icons.Rounded.ArrowForward,
+                                                    contentDescription = "Go",
+                                                    tint = LocalAppColors.current.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // e) ALL PROCEDURES
+                    item {
+                        SectionCard(title = "ALL PROCEDURES") {
+                            OutlinedTextField(
+                                value = procSearchQuery,
+                                onValueChange = { procSearchQuery = it },
+                                placeholder = { Text(L.chartGroup.search_procedure, fontSize = 13.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                singleLine = true
+                            )
+
+                            val allTypes = remember {
+                                ProcedureType.entries.filter {
+                                    it != ProcedureType.CARIES && it != ProcedureType.MISSING &&
+                                    it != ProcedureType.EXISTING_PROSTHO && it != ProcedureType.EXISTING_RESTO
+                                }
+                            }
+
+                            val filteredTypes = allTypes.filter { type ->
+                                val locName = getLocalizedProcedureName(type, L)
+                                matchArabicOrEnglish(locName, procSearchQuery) || matchArabicOrEnglish(type.name, procSearchQuery)
+                            }
+
+                            val grouped = filteredTypes.groupBy { it.toChartCategory() }
+                            val isSearching = procSearchQuery.isNotBlank()
+
+                            grouped.forEach { (category, types) ->
+                                val isExpanded = isSearching || expandedCategory == category
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            if (!isSearching) {
+                                                expandedCategory = if (expandedCategory == category) null else category
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = LocalAppColors.current.surfaceAlt,
+                                        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = category.name,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Text(
+                                                text = if (isExpanded) "▲" else "▼",
+                                                fontSize = 10.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                    }
+
+                                    if (isExpanded) {
+                                        types.forEach { type ->
+                                            val price = priceForProc[type] ?: 0.0
+                                            val priceStr = if (price > 0) "EGP ${price.toInt()}" else "-"
+                                            Surface(
+                                                onClick = { handlePick(type) },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = LocalAppColors.current.surfaceAlt,
+                                                border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(8.dp)
+                                                                .background(category.getChartColors().second, CircleShape)
+                                                        )
+                                                        Text(
+                                                            text = getLocalizedProcedureName(type, L),
+                                                            fontSize = 13.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = LocalAppColors.current.text
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = priceStr,
+                                                        fontSize = 12.sp,
+                                                        color = LocalAppColors.current.textMuted
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         SectionCard(title = "OPEN PROCEDURES") {
                             if (openRecords.isEmpty()) {

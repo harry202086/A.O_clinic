@@ -136,7 +136,7 @@ fun AnatomicalTooth(
             if (!state.isMissing) {
                 Image(
                     painter = painterResource(id = toothDrawableRes),
-                    contentDescription = "Tooth #${state.toothNumber}",
+                    contentDescription = if (state.toothNumber == 0) "General" else "Tooth #${state.toothNumber}",
                     colorFilter = ColorFilter.tint(toothColor),
                     modifier = Modifier
                         .fillMaxSize()

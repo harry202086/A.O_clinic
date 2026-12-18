@@ -138,7 +138,13 @@ val ArabicStrings = AppStrings(
         fully_settled = "مسدد بالكامل ✓",
         remaining_patient_debt_format = "المتبقي على حساب المريض: %1\$d ج.م",
         save_changes = "حفظ التعديلات",
-        encounter_closed_readonly = "هذه الزيارة مغلقة (قراءة فقط)."
+        encounter_closed_readonly = "هذه الزيارة مغلقة (قراءة فقط).",
+        general_procedure = "إجراء عام",
+        general_badge = "عام",
+        general_procedure_subtitle = "إجراء عام · بدون تخصيص سن",
+        general_procedure_uppercase = "إجراء عام",
+        add_general_procedure = "＋ إجراء عام",
+        general_parenthetical = "(عام)"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

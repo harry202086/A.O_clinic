@@ -75,32 +75,36 @@ fun HistoryTabTimelineRow(
     onOpenAppointment: () -> Unit = {}
 ) {
     val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
+    val L = LocalStrings.current
 
     val (color, title, subtitle, clickAction) = when (entry) {
         is TimelineEntry.ProcedureEntry -> {
             val rec = entry.record
+            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
             Tuple4(
                 rec.procedureType.toChartCategory().resolvedColor(),
                 "PROCEDURE: ${rec.procedureType.name.replace("_", " ")}",
-                "Tooth #${rec.toothNumber} • Visit #${rec.visitId.take(4)} • ${rec.status}",
+                "$toothStr • Visit #${rec.visitId.take(4)} • ${rec.status}",
                 { onOpenProcedure(rec.visitId, rec.toothNumber, rec.procedureType.name, rec.id) }
             )
         }
         is TimelineEntry.FindingEntry -> {
             val rec = entry.record
+            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
             Tuple4(
                 warning,
                 "FINDING: ${rec.procedureType.name.replace("_", " ")}",
-                "Tooth #${rec.toothNumber} • Clinical Observation",
+                "$toothStr • Clinical Observation",
                 {}
             )
         }
         is TimelineEntry.ConditionEntry -> {
             val rec = entry.record
+            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
             Tuple4(
                 success,
                 "CONDITION: ${rec.procedureType.name.replace("_", " ")}",
-                "Tooth #${rec.toothNumber} • Clinical State",
+                "$toothStr • Clinical State",
                 {}
             )
         }
@@ -125,19 +129,21 @@ fun HistoryTabTimelineRow(
         }
         is TimelineEntry.ExaminationEntry -> {
             val rec = entry.record
+            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
             Tuple4(
                 primary,
                 "EXAM: ${rec.procedureType.name.replace("_", " ")}",
-                "Tooth #${rec.toothNumber} • Assessment",
+                "$toothStr • Assessment",
                 {}
             )
         }
         is TimelineEntry.DiagnosticEntry -> {
             val rec = entry.record
+            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
             Tuple4(
                 primary,
                 "DIAGNOSTIC: ${rec.procedureType.name.replace("_", " ")}",
-                "Tooth #${rec.toothNumber} • Diagnostic Procedure",
+                "$toothStr • Diagnostic Procedure",
                 {}
             )
         }

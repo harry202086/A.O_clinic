@@ -16,6 +16,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.ProsthoMaterial
 import com.aoclinic.domain.UnitRole
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -443,13 +444,15 @@ fun ProsthodonticWorkspaceModule(
                 }
 
                 if (prosthDetails.units.isNotEmpty() && !isVeneer) {
+                    val L = LocalStrings.current
                     WorkflowAccordionCard(stageNumber = 2, title = "Unit Mapping & Roles", badgeText = "${prosthDetails.units.size} Units", defaultExpanded = false) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             prosthDetails.units.forEachIndexed { index, unit ->
+                                val unitToothStr = if (unit.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${unit.toothNumber}"
                                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface)) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Tooth #${unit.toothNumber}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(unitToothStr, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                             Text("Role: ${unit.role.label}", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary)
                                         }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -474,10 +477,12 @@ fun ProsthodonticWorkspaceModule(
                 }
 
                 WorkflowAccordionCard(stageNumber = if (isVeneer || prosthDetails.units.isEmpty()) 2 else 3, title = "Preparation & Impression", badgeText = if (prosthDetails.units.all { it.isPrepared }) "Prepped" else "In Progress", defaultExpanded = false) {
+                    val L = LocalStrings.current
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         prosthDetails.units.forEachIndexed { index, unit ->
+                            val unitToothStr = if (unit.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${unit.toothNumber}"
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Text("Tooth #${unit.toothNumber}")
+                                Text(unitToothStr)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(
                                         selected = unit.isPrepared,

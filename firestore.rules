@@ -121,6 +121,45 @@ service cloud.firestore {
       allow delete: if isClinicOwner(clinicId);
     }
 
+    match /clinics/{clinicId}/tooth_diagnoses/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isOwnerOrSpecialist(clinicId);
+    }
+
+    match /clinics/{clinicId}/clinic_diagnosis_catalog/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/diagnosis_procedure_links/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == resource.data.clinicId && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/clinical_procedures/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/treatment_sessions/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
+    match /clinics/{clinicId}/canals/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId);
+      allow delete: if isClinicOwner(clinicId);
+    }
+
     match /clinics/{clinicId}/ledger_entries/{documentId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isClinicMember(clinicId)
