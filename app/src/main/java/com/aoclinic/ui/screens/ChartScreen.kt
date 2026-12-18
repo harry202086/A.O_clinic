@@ -31,6 +31,7 @@ import com.aoclinic.ui.components.clinical.ToothDiagnosisSection
 import com.aoclinic.ui.components.clinical.ToothFindingsSection
 import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.domain.*
+import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import java.text.SimpleDateFormat
@@ -90,7 +91,7 @@ fun ChartScreen(
     
     var manualChartType by remember { mutableStateOf<ChartType?>(null) }
     val chartType = remember(patient?.age, manualChartType) {
-        manualChartType ?: if (patient == null) ChartType.PERMANENT else getChartTypeByAge(patient!!.age)
+        manualChartType ?: if (patient == null || patient!!.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patient!!.age)
     }
 
     val selectedRecord = remember(selectedTooth, allRecords) {
@@ -185,57 +186,6 @@ fun ChartScreen(
                     Spacer(Modifier.weight(1f))
 
                     AnimatedVisibility(
-                        visible = selectedTooth != null,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut()
-                    ) {
-                        val tNum = selectedTooth ?: 0
-                        val findingsFlow = remember(patientId) { vm.observeFindings(patientId) }
-                        val allFindings = findingsFlow.collectAsState(emptyList()).value
-                        val toothFindings = remember(allFindings, tNum) { allFindings.filter { findingBelongsToTooth(it.siteJson, tNum) } }
-                        val toothStatesFlow = remember(patientId) { vm.observeToothStates(patientId) }
-                        val allStates = toothStatesFlow.collectAsState(emptyList()).value
-                        val catalog = vm.catalog.collectAsState().value
-                        val diagnosesFlow = remember(patientId, tNum) { vm.observeToothDiagnoses(patientId, tNum) }
-                        val toothDiagnoses = diagnosesFlow.collectAsState(emptyList()).value
-                        val savedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName }.toSet() }
-
-                        var localDiagNames by remember(tNum, savedDiagNames) { mutableStateOf(savedDiagNames) }
-
-                        SelectedToothPanel(
-                            toothNumber = tNum,
-                            record = selectedRecord,
-                            historicalRecords = allRecords.filter { it.toothNumber == selectedTooth && !it.isDeleted && it.id != selectedRecord?.id },
-                            groupTeeth = groupSiblings,
-                            findings = toothFindings,
-                            toothStates = allStates,
-                            catalog = catalog,
-                            selectedDiagnoses = localDiagNames,
-                            onToggleDiagnosis = { name ->
-                                localDiagNames = if (localDiagNames.contains(name)) localDiagNames - name else localDiagNames + name
-                            },
-                            onAddDiagnosisToCatalog = { name ->
-                                vm.addDiagnosisToCatalog(name)
-                            },
-                            onOpenProcedure = { type -> 
-                                selectedRecord?.let { onEditProcedure(it.visitId, it.toothNumber, type) }
-                            },
-                            onAddProcedure = { typeStr ->
-                                if (typeStr == null) {
-                                    showProcedurePicker = true
-                                } else {
-                                    val typeEnum = try { ProcedureType.valueOf(typeStr) } catch (_: Exception) { ProcedureType.FILLING }
-                                    if (localDiagNames.isNotEmpty()) {
-                                        vm.setToothDiagnoses(patientId, tNum, localDiagNames.toList(), typeEnum)
-                                    }
-                                    val contextId = vm.registerContext(typeEnum, listOf(tNum))
-                                    onAddProcedure(tNum, typeStr, contextId)
-                                }
-                            }
-                        )
-                    }
-
-                    AnimatedVisibility(
                         visible = multiSelectMode,
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()
@@ -254,6 +204,56 @@ fun ChartScreen(
                     }
                 }
             }
+        }
+
+        if (selectedTooth != null) {
+            val tNum = selectedTooth!!
+            val findingsFlow = remember(patientId) { vm.observeFindings(patientId) }
+            val allFindings = findingsFlow.collectAsState(emptyList()).value
+            val toothFindings = remember(allFindings, tNum) { allFindings.filter { findingBelongsToTooth(it.siteJson, tNum) } }
+            val toothStatesFlow = remember(patientId) { vm.observeToothStates(patientId) }
+            val allStates = toothStatesFlow.collectAsState(emptyList()).value
+            val catalog = vm.catalog.collectAsState().value
+            val priceMap = vm.priceForProc.collectAsState().value
+            val diagnosesFlow = remember(patientId, tNum) { vm.observeToothDiagnoses(patientId, tNum) }
+            val toothDiagnoses = diagnosesFlow.collectAsState(emptyList()).value
+            val savedDiagNames = remember(toothDiagnoses) { toothDiagnoses.filter { !it.isDeleted }.map { it.diagnosisName } }
+
+            ToothProcedureSheet(
+                toothNumber = tNum,
+                findings = toothFindings,
+                canonicalToothStates = allStates,
+                toothRecords = allRecords.filter { it.toothNumber == tNum },
+                catalog = catalog,
+                onDismiss = { selectedTooth = null },
+                initialDiagnosisNames = savedDiagNames,
+                onSaveDiagnoses = { tNumArg, names, proc ->
+                    vm.setToothDiagnoses(patientId, tNumArg, names, proc)
+                },
+                onPickProcedure = { type, complaint ->
+                    selectedTooth = null
+                    val contextId = vm.registerContext(type, listOf(tNum))
+                    onAddProcedure(tNum, type.name, contextId)
+                },
+                onOpenExistingRecord = { record ->
+                    selectedTooth = null
+                    onEditProcedure(record.visitId, record.toothNumber, record.procedureType.name)
+                },
+                onAddDiagnosisToCatalog = { name ->
+                    vm.addDiagnosisToCatalog(name)
+                },
+                suggestedProcedureProvider = { names ->
+                    vm.getBestSuggestedProcedure(names)
+                },
+                loadPriceFor = { type ->
+                    vm.loadPriceFor(type, PriceVariantResolver.forTooth(type, tNum))
+                },
+                priceForProc = priceMap,
+                onRetrySeedCatalog = { vm.retrySeedDiagnoses() },
+                onChartCaries = { tn, surfaces, notes -> vm.chartCariesFinding(tn, surfaces, notes) },
+                onChartExistingResto = { tn, mat, surfaces, notes -> vm.chartExistingRestorationCondition(tn, mat, surfaces, notes) },
+                onChartMissing = { tn -> vm.chartMissingCondition(tn) }
+            )
         }
 
         if (showTypeSheet) {
@@ -525,206 +525,6 @@ fun ChartLegendItem(label: String, color: Color) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 9.sp, color = textMuted)
-    }
-}
-
-@Composable
-fun SelectedToothPanel(
-    toothNumber: Int,
-    record: ToothRecordEntity?,
-    historicalRecords: List<ToothRecordEntity> = emptyList(),
-    groupTeeth: List<Int> = emptyList(),
-    findings: List<CanonicalClinicalFindingEntity> = emptyList(),
-    toothStates: List<CanonicalToothStateEntity> = emptyList(),
-    catalog: List<ClinicDiagnosisCatalogEntity> = emptyList(),
-    selectedDiagnoses: Set<String> = emptySet(),
-    onToggleDiagnosis: (String) -> Unit = {},
-    onAddDiagnosisToCatalog: (String) -> Unit = {},
-    onOpenProcedure: (String) -> Unit,
-    onAddProcedure: (String?) -> Unit
-) {
-    val L = LocalStrings.current
-    val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
-    val scrollState = rememberScrollState()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 540.dp)
-            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .background(surfaceAlt)
-            .border(0.5.dp, outline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .verticalScroll(scrollState)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = String.format(Locale.getDefault(), L.tooth_label, toothNumber),
-            style = MonoStyle.copy(fontSize = 10.sp, color = textMuted)
-        )
-
-        ToothFindingsSection(
-            findings = findings,
-            toothStates = toothStates,
-            toothNumber = toothNumber
-        )
-
-        ToothDiagnosisSection(
-            catalog = catalog,
-            selectedNames = selectedDiagnoses,
-            onToggle = onToggleDiagnosis,
-            onAddOther = onAddDiagnosisToCatalog
-        )
-
-        if (record != null) {
-            Text(
-                text = L.current_clinical_state,
-                style = MonoStyle.copy(fontSize = 9.sp, color = textMuted, letterSpacing = 1.5.sp)
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    StatusBadge(
-                        style = when(record.status) {
-                            RecordStatus.COMPLETED -> BadgeStyle.COMPLETED
-                            RecordStatus.ACTIVE -> BadgeStyle.IN_PROGRESS
-                            else -> BadgeStyle.PLANNED
-                        },
-                        label = when(record.status) {
-                            RecordStatus.COMPLETED -> L.completed
-                            RecordStatus.ACTIVE -> L.in_progress
-                            else -> L.planned
-                        }
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = getLocalizedProcedureName(record.procedureType, L),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = text
-                    )
-                }
-                
-                Column(horizontalAlignment = Alignment.End) {
-                    MoneyText(record.cost, style = androidx.compose.ui.text.TextStyle(color = success, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                    Text(
-                        text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(if (record.creationTimestamp > 0L) record.creationTimestamp else record.updatedAt)),
-                        fontSize = 9.sp,
-                        color = textMuted
-                    )
-                }
-            }
-            
-            if (groupTeeth.size > 1) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = surfaceAlt,
-                    border = BorderStroke(1.dp, outline)
-                ) {
-                    val procName = getLocalizedProcedureName(record.procedureType, L)
-                    Text(
-                        text = String.format(Locale.getDefault(), L.multi_unit_format, groupTeeth.size, procName, groupTeeth.joinToString(", ")),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 11.sp,
-                        color = primary
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                AOClinicButton(
-                    text = L.edit_procedure,
-                    variant = ButtonVariant.GHOST,
-                    onClick = { onOpenProcedure(record.procedureType.name) },
-                    modifier = Modifier.weight(1f)
-                )
-                AOClinicButton(
-                    text = L.add_procedure,
-                    variant = ButtonVariant.PRIMARY,
-                    onClick = { onAddProcedure(null) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    L.quick_add,
-                    color = textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val common = listOf(ProcedureType.FILLING, ProcedureType.RCT, ProcedureType.EXTRACTION)
-                    common.forEach { type ->
-                        Surface(
-                            onClick = { onAddProcedure(type.name) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = surfaceAlt,
-                            border = BorderStroke(0.5.dp, outline)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(Modifier.size(8.dp).background(type.toChartCategory().resolvedColor(), CircleShape))
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = getLocalizedProcedureName(type, L),
-                                    color = text,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                }
-                
-                AOClinicButton(
-                    text = L.more_procedures,
-                    variant = ButtonVariant.PRIMARY,
-                    onClick = { onAddProcedure(null) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        if (historicalRecords.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = L.historical_procedures,
-                style = MonoStyle.copy(fontSize = 9.sp, color = textMuted, letterSpacing = 1.5.sp)
-            )
-            historicalRecords.forEach { hist ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(surfaceAlt)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = getLocalizedProcedureName(hist.procedureType, L),
-                            color = text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${hist.status.name} • ${SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(if (hist.creationTimestamp > 0L) hist.creationTimestamp else hist.updatedAt))}",
-                            color = textMuted,
-                            fontSize = 10.sp
-                        )
-                    }
-                    MoneyText(hist.cost, style = TextStyle(color = textMuted, fontSize = 12.sp))
-                }
-            }
-        }
     }
 }
 

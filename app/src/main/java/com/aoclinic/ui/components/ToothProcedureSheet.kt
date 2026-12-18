@@ -107,8 +107,13 @@ fun ToothProcedureSheet(
         onPickProcedure(type, complaint)
     }
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onSaveDiagnoses(toothNumber, selectedNames.toList(), suggestedProc ?: ProcedureType.FILLING)
+            onDismiss()
+        },
+        sheetState = sheetState,
         containerColor = LocalAppColors.current.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         tonalElevation = 0.dp
@@ -121,7 +126,6 @@ fun ToothProcedureSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -250,11 +254,13 @@ fun ToothProcedureSheet(
                             onToggle = { name ->
                                 val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
                                 selectedNames = next
+                                onSaveDiagnoses(toothNumber, next.toList(), suggestedProc ?: ProcedureType.FILLING)
                             },
                             onAddOther = { customName ->
                                 val next = selectedNames + customName
                                 selectedNames = next
                                 onAddDiagnosisToCatalog(customName)
+                                onSaveDiagnoses(toothNumber, next.toList(), suggestedProc ?: ProcedureType.FILLING)
                             },
                             suggestedProcMap = suggestedProcMap,
                             onRetrySeedCatalog = onRetrySeedCatalog
