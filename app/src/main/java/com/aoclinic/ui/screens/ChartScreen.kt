@@ -27,8 +27,6 @@ import com.aoclinic.data.db.CanonicalClinicalFindingEntity
 import com.aoclinic.data.db.CanonicalToothStateEntity
 import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.ToothRecordEntity
-import com.aoclinic.ui.components.clinical.ToothDiagnosisSection
-import com.aoclinic.ui.components.clinical.ToothFindingsSection
 import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.domain.*
 import com.aoclinic.domain.pricing.PriceVariantResolver

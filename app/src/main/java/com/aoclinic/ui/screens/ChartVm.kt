@@ -52,6 +52,10 @@ class ChartVm @Inject constructor(
     private val _error = MutableStateFlow<AppError?>(null)
     val error: StateFlow<AppError?> = _error.asStateFlow()
 
+    fun clearError() {
+        _error.value = null
+    }
+
     val priceForProc = MutableStateFlow<Map<ProcedureType, Double>>(emptyMap())
 
     fun loadPriceFor(type: ProcedureType, variant: String = PriceVariantResolver.DEFAULT) {

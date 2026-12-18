@@ -51,7 +51,7 @@ fun ToothProcedureSheet(
     onDismiss: () -> Unit,
     onPickProcedure: (ProcedureType, String) -> Unit,
     onOpenExistingRecord: (ToothRecordEntity) -> Unit,
-    initialDiagnosisNames: List<String> = emptyList(),
+    initialDiagnosisNames: List<String>? = null,
     onSaveDiagnoses: (toothNumber: Int, names: List<String>, procedure: ProcedureType?) -> Unit = { _, _, _ -> },
     onAddDiagnosisToCatalog: (name: String) -> Unit = {},
     suggestedProcedureProvider: suspend (Set<String>) -> ProcedureType? = { null },
@@ -62,13 +62,12 @@ fun ToothProcedureSheet(
     onChartExistingResto: (Int, FillingMaterial, List<String>, String) -> Unit = { _, _, _, _ -> },
     onChartMissing: (Int) -> Unit = {}
 ) {
-    var selectedNames by remember(initialDiagnosisNames) { mutableStateOf(initialDiagnosisNames.toSet()) }
-    var isInitialized by remember { mutableStateOf(false) }
+    var selectedNames by remember(initialDiagnosisNames) { mutableStateOf(initialDiagnosisNames?.toSet() ?: emptySet()) }
+    val isInitialized = initialDiagnosisNames != null
     LaunchedEffect(initialDiagnosisNames) {
-        if (!isInitialized && initialDiagnosisNames.isNotEmpty()) {
+        if (initialDiagnosisNames != null) {
             selectedNames = initialDiagnosisNames.toSet()
         }
-        isInitialized = true
     }
     var complaint by remember { mutableStateOf("") }
     var selectedSheetTab by remember { mutableStateOf(0) }
@@ -118,7 +117,7 @@ fun ToothProcedureSheet(
     ModalBottomSheet(
         onDismissRequest = {
             if (isInitialized) {
-                onSaveDiagnoses(toothNumber, selectedNames.toList(), suggestedProc)
+                onSaveDiagnoses(toothNumber, selectedNames.toList(), null)
             }
             onDismiss()
         },
@@ -274,7 +273,7 @@ fun ToothProcedureSheet(
                                     val next = if (selectedNames.contains(name)) selectedNames - name else selectedNames + name
                                     selectedNames = next
                                     if (isInitialized) {
-                                        onSaveDiagnoses(toothNumber, next.toList(), suggestedProc)
+                                        onSaveDiagnoses(toothNumber, next.toList(), null)
                                     }
                                 },
                                 onAddOther = { customName ->
@@ -282,7 +281,7 @@ fun ToothProcedureSheet(
                                     selectedNames = next
                                     onAddDiagnosisToCatalog(customName)
                                     if (isInitialized) {
-                                        onSaveDiagnoses(toothNumber, next.toList(), suggestedProc)
+                                        onSaveDiagnoses(toothNumber, next.toList(), null)
                                     }
                                 },
                                 suggestedProcMap = suggestedProcMap,

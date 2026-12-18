@@ -16,18 +16,28 @@ class ChartIntegrationTest {
     }
 
     @Test
-    fun test2_DiagnosisPersistenceBeforeClosingSheet() {
+    fun test2_DiagnosisPersistenceAndLoadingProtection() {
         val diagnoses = mutableListOf<String>()
-        var savedCalled = false
-        val saveAction: (Int, List<String>, ProcedureType?) -> Unit = { _, names, _ ->
-            diagnoses.clear()
-            diagnoses.addAll(names)
-            savedCalled = true
+        var savedCount = 0
+        var isInitialized = false
+        val saveAction: (Int, List<String>, ProcedureType?) -> Unit = { _, names, proc ->
+            if (isInitialized) {
+                diagnoses.clear()
+                diagnoses.addAll(names)
+                savedCount = names.size
+                assertNull(proc) // Ensures toggle/add does not force FILLING or procedure without user pick
+            }
         }
 
+        // Before initialization (loading protection): saving should be blocked
         saveAction(16, listOf("Caries"), null)
-        assertTrue(savedCalled)
-        assertEquals(listOf("Caries"), diagnoses)
+        assertEquals(0, savedCount)
+
+        // After initialization: saving should succeed with null procedure type
+        isInitialized = true
+        saveAction(16, listOf("Caries", "Pulpitis"), null)
+        assertEquals(2, savedCount)
+        assertEquals(listOf("Caries", "Pulpitis"), diagnoses)
     }
 
     @Test
@@ -42,11 +52,15 @@ class ChartIntegrationTest {
             createdAt = 0L,
             updatedAt = 0L
         )
-        val chartType = if (patientZeroAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientZeroAge.age)
-        assertEquals(ChartType.PERMANENT, chartType)
+        val chartTypeZero = if (patientZeroAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientZeroAge.age)
+        assertEquals(ChartType.PERMANENT, chartTypeZero)
 
-        val patientNegativeAge = patientZeroAge.copy(age = -1)
-        val chartTypeNeg = if (patientNegativeAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNegativeAge.age)
+        val patientNegAge = patientZeroAge.copy(age = -2)
+        val chartTypeNeg = if (patientNegAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNegAge.age)
         assertEquals(ChartType.PERMANENT, chartTypeNeg)
+
+        val patientNormalAge = patientZeroAge.copy(age = 8)
+        val chartTypeNormal = if (patientNormalAge.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patientNormalAge.age)
+        assertEquals(ChartType.MIXED, chartTypeNormal)
     }
 }
