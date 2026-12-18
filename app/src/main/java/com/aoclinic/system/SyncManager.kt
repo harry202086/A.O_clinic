@@ -200,7 +200,7 @@ class SyncManager @Inject constructor(
         // 3. Outbox pending push kick trigger
         applicationScope.launch {
             pendingPushDao.countPendingFlow()
-                .debounce(1500L)
+                .debounce(300L)
                 .distinctUntilChanged()
                 .collect { count ->
                     if (count > 0 && isOnline && !currentActiveClinicId.isNullOrBlank() && !isRestoreQuiesced.get()) {

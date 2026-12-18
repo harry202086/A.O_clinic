@@ -157,7 +157,7 @@ service cloud.firestore {
     match /clinics/{clinicId}/canals/{documentId} {
       allow read: if isClinicMember(clinicId);
       allow create, update: if isOwnerOrSpecialist(clinicId);
-      allow delete: if isClinicOwner(clinicId);
+      allow delete: if isOwnerOrSpecialist(clinicId);
     }
 
     match /clinics/{clinicId}/ledger_entries/{documentId} {

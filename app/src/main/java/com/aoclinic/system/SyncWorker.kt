@@ -1,6 +1,7 @@
 package com.aoclinic.system
 
 import android.content.Context
+import android.os.Build
 import androidx.hilt.work.HiltWorker
 import androidx.work.*
 import com.aoclinic.data.repo.AppointmentRepository
@@ -282,14 +283,16 @@ class SyncWorker @AssistedInject constructor(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
-            val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            val builder = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(constraints)
-                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "sync_push_now",
-                ExistingWorkPolicy.KEEP,
-                request
+                ExistingWorkPolicy.REPLACE,
+                builder.build()
             )
         }
 
