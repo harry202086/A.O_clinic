@@ -603,7 +603,7 @@ class PatientProfileVm @Inject constructor(
         } else null
 
         val activeEncounterModel = if (apptMatchedVisit != null) {
-            val procCount = core.records.count { it.visitId == apptMatchedVisit.visit.id && !it.isDeleted }
+            val procCount = core.records.count { it.visitId == apptMatchedVisit.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
             ActiveEncounterUiModel(
                 status = EncounterResolutionStatus.ACTIVE,
                 activeVisitWithFinance = apptMatchedVisit,
@@ -630,7 +630,7 @@ class PatientProfileVm @Inject constructor(
                 }
                 todayOpenVisits.size == 1 -> {
                     val single = todayOpenVisits.first()
-                    val procCount = core.records.count { it.visitId == single.visit.id && !it.isDeleted }
+                    val procCount = core.records.count { it.visitId == single.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
                     val appt = matchedAppt ?: extra.appointments.find { it.id == single.visit.objectiveId }
                     ActiveEncounterUiModel(
                         status = EncounterResolutionStatus.ACTIVE,
@@ -649,7 +649,7 @@ class PatientProfileVm @Inject constructor(
                 else -> {
                     val singleOpen = openVisits.singleOrNull()
                     if (singleOpen != null) {
-                        val procCount = core.records.count { it.visitId == singleOpen.visit.id && !it.isDeleted }
+                        val procCount = core.records.count { it.visitId == singleOpen.visit.id && !it.isDeleted && it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
                         val appt = matchedAppt ?: extra.appointments.find { it.id == singleOpen.visit.objectiveId }
                         ActiveEncounterUiModel(
                             status = EncounterResolutionStatus.ACTIVE,

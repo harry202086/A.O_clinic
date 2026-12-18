@@ -250,7 +250,18 @@ data class ProcedureStrings(
     val general_procedure_subtitle: String,
     val general_procedure_uppercase: String,
     val add_general_procedure: String,
-    val general_parenthetical: String
+    val general_parenthetical: String,
+    val new_prescription: String,
+    val prescription_saved_visit_notice: String,
+    val link_procedure: String,
+    val ready_prescriptions: String,
+    val medicines: String,
+    val add_medicine: String,
+    val dose: String,
+    val frequency: String,
+    val duration: String,
+    val patient_notes: String,
+    val save_prescription: String
 )
 
 data class ChartStrings(
@@ -954,6 +965,17 @@ class AppStrings(
     val quick_session: String get() = procedureGroup.quick_session
     val recorded_on_closed_visit: String get() = procedureGroup.recorded_on_closed_visit
     val unpriced: String get() = procedureGroup.unpriced
+    val new_prescription: String get() = procedureGroup.new_prescription
+    val prescription_saved_visit_notice: String get() = procedureGroup.prescription_saved_visit_notice
+    val link_procedure: String get() = procedureGroup.link_procedure
+    val ready_prescriptions: String get() = procedureGroup.ready_prescriptions
+    val medicines: String get() = procedureGroup.medicines
+    val add_medicine: String get() = procedureGroup.add_medicine
+    val dose: String get() = procedureGroup.dose
+    val frequency: String get() = procedureGroup.frequency
+    val duration: String get() = procedureGroup.duration
+    val patient_notes: String get() = procedureGroup.patient_notes
+    val save_prescription: String get() = procedureGroup.save_prescription
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

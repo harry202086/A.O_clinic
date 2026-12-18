@@ -144,7 +144,18 @@ val EnglishStrings = AppStrings(
         general_procedure_subtitle = "General Procedure · No Tooth Context",
         general_procedure_uppercase = "GENERAL PROCEDURE",
         add_general_procedure = "＋ General Procedure",
-        general_parenthetical = "(General)"
+        general_parenthetical = "(General)",
+        new_prescription = "New Prescription",
+        prescription_saved_visit_notice = "Saved on visit · Not on tooth",
+        link_procedure = "＋ Link Procedure",
+        ready_prescriptions = "Ready Prescriptions",
+        medicines = "Medicines",
+        add_medicine = "＋ Medicine",
+        dose = "Dose",
+        frequency = "Frequency",
+        duration = "Duration",
+        patient_notes = "Patient Notes",
+        save_prescription = "Save Prescription"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

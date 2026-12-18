@@ -141,6 +141,8 @@ fun ProcedureWorkspaceScreen(
             is ProcedureDetails.PrescriptionDetails -> PrescriptionWorkspaceModule(
                 details = details,
                 readOnly = readOnly,
+                visit = uiState.visit,
+                visitRecords = uiState.visitRecords,
                 onDetailsChange = { vm.updateProcedureDetails(it) }
             )
             is ProcedureDetails.ReferralDetails -> ReferralWorkspaceModule(

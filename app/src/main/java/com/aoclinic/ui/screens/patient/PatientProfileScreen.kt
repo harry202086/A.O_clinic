@@ -347,6 +347,7 @@ fun PatientProfileScreen(
                                     isDoctor = isDoctor,
                                     onOpenChart = onOpenChart,
                                     onOpenProcedure = onOpenProcedure,
+                                    onOpenPrescription = onOpenPrescription,
                                     onAddPayment = { showQuickPayment = true }
                                 )
                                 2 -> PatientHistoryTab(

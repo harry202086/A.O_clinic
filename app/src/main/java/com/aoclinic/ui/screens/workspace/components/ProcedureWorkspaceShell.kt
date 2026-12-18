@@ -90,6 +90,7 @@ fun ProcedureWorkspaceShell(
         bottomBar = {
             WorkspaceActionBar(
                 recordStatus = uiState.currentRecord?.status,
+                procedureType = uiState.canonicalContext?.procedureType ?: uiState.currentRecord?.procedureType ?: ProcedureType.FILLING,
                 canCreate = uiState.canCreate,
                 canEdit = uiState.canEdit,
                 canDelete = uiState.canDelete,

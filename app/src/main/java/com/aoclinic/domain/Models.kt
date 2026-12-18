@@ -863,6 +863,7 @@ sealed class ProcedureDetails {
     data class PrescriptionDetails(
         val drugs: List<DrugEntry> = emptyList(),
         val notes: String = "",
+        val linkedProcedureId: String = "",
         override val xRayImages: List<String> = emptyList(),
         override val sessions: List<TreatmentSession> = emptyList()
     ) : ProcedureDetails() {

@@ -80,10 +80,12 @@ fun HistoryTabTimelineRow(
     val (color, title, subtitle, clickAction) = when (entry) {
         is TimelineEntry.ProcedureEntry -> {
             val rec = entry.record
-            val toothStr = if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
+            val isRx = rec.procedureType == ProcedureType.DRUG_PRESCRIPTION
+            val toothStr = if (isRx) "Rx روشتة" else if (rec.toothNumber == 0) L.procedureGroup.general_badge else "Tooth #${rec.toothNumber}"
+            val title = if (isRx) "PRESCRIPTION: روشتة" else "PROCEDURE: ${rec.procedureType.name.replace("_", " ")}"
             Tuple4(
                 rec.procedureType.toChartCategory().resolvedColor(),
-                "PROCEDURE: ${rec.procedureType.name.replace("_", " ")}",
+                title,
                 "$toothStr • Visit #${rec.visitId.take(4)} • ${rec.status}",
                 { onOpenProcedure(rec.visitId, rec.toothNumber, rec.procedureType.name, rec.id) }
             )

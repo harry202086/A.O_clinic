@@ -65,6 +65,7 @@ fun ClinicalTab(
     isDoctor: Boolean = true,
     onOpenChart: () -> Unit,
     onOpenProcedure: (String, Int, String, String?) -> Unit,
+    onOpenPrescription: () -> Unit = {},
     onAddPayment: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -189,7 +190,8 @@ fun ClinicalTab(
                     },
                     onFinalizeEncounter = { visitId ->
                         vm.finalizeVisit(visitId)
-                    }
+                    },
+                    onOpenPrescription = onOpenPrescription
                 )
             }
 
@@ -222,6 +224,15 @@ fun ClinicalTab(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.clickable {
                                             procedureSheetTooth = 0
+                                        }
+                                    )
+                                    Text(
+                                        text = strings.new_prescription,
+                                        color = LocalAppColors.current.primary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable {
+                                            onOpenPrescription()
                                         }
                                     )
                                 }
@@ -727,7 +738,8 @@ fun ActiveEncounterCard(
     onEditComplaint: (String) -> Unit,
     onOpenProcedure: (String, Int, String, String?) -> Unit,
     onOpenDetails: (VisitWithCalculatedFinance) -> Unit,
-    onFinalizeEncounter: (String) -> Unit
+    onFinalizeEncounter: (String) -> Unit,
+    onOpenPrescription: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -940,17 +952,29 @@ fun ActiveEncounterCard(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(
-                                            text = record.toothNumber.toString(),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = LocalAppColors.current.primary,
-                                            modifier = Modifier.width(32.dp)
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        if (record.procedureType == ProcedureType.DRUG_PRESCRIPTION) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.width(60.dp)
+                                            ) {
+                                                Text("Rx", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
+                                                Text("روشتة", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                            }
+                                        } else {
                                             Text(
-                                                text = record.procedureType.name.replace("_", " ").lowercase(),
+                                                text = record.toothNumber.toString(),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = LocalAppColors.current.primary,
+                                                modifier = Modifier.width(32.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            val procName = if (record.procedureType == ProcedureType.DRUG_PRESCRIPTION) strings.chartGroup.drug_prescription else record.procedureType.name.replace("_", " ").lowercase()
+                                            Text(
+                                                text = procName,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = LocalAppColors.current.text

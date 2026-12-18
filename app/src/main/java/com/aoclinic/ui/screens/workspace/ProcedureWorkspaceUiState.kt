@@ -56,5 +56,6 @@ data class ProcedureWorkspaceUiState(
     val findings: List<CanonicalClinicalFindingEntity> = emptyList(),
     val toothStates: List<CanonicalToothStateEntity> = emptyList(),
     val diagnosisNames: List<String> = emptyList(),
-    val diagnosisLoadError: Boolean = false
+    val diagnosisLoadError: Boolean = false,
+    val visitRecords: List<ToothRecordEntity> = emptyList()
 )

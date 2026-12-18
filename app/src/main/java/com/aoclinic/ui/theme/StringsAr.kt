@@ -144,7 +144,18 @@ val ArabicStrings = AppStrings(
         general_procedure_subtitle = "إجراء عام · بدون تخصيص سن",
         general_procedure_uppercase = "إجراء عام",
         add_general_procedure = "＋ إجراء عام",
-        general_parenthetical = "(عام)"
+        general_parenthetical = "(عام)",
+        new_prescription = "روشتة جديدة",
+        prescription_saved_visit_notice = "بتتحفظ على الزيارة · مش على سن",
+        link_procedure = "＋ ربط بإجراء",
+        ready_prescriptions = "روشتات جاهزة",
+        medicines = "الأدوية",
+        add_medicine = "＋ دواء",
+        dose = "الجرعة",
+        frequency = "التكرار",
+        duration = "المدة",
+        patient_notes = "ملاحظات للمريض",
+        save_prescription = "حفظ الروشتة"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

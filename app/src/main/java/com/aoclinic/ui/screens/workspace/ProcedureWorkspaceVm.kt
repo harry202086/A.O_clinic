@@ -408,6 +408,10 @@ class ProcedureWorkspaceVm @Inject constructor(
                     emptyList()
                 }
 
+                val visitRecords = runCatching {
+                    toothRecordRepo.toothRecordsFlow(targetVisit.id).firstOrNull() ?: emptyList()
+                }.getOrDefault(emptyList())
+
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_STATE_EMIT")
                 _uiState.update { 
                     it.copy(
@@ -429,6 +433,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         toothStates = toothStates,
                         diagnosisNames = currentDiagnoses,
                         diagnosisLoadError = diagError,
+                        visitRecords = visitRecords,
                         isLoading = false
                     )
                 }

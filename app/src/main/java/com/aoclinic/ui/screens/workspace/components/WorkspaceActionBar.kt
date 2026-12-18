@@ -15,12 +15,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
 fun WorkspaceActionBar(
     recordStatus: RecordStatus?,
+    procedureType: ProcedureType = ProcedureType.FILLING,
     canCreate: Boolean,
     canEdit: Boolean,
     canDelete: Boolean,
@@ -31,6 +34,9 @@ fun WorkspaceActionBar(
     onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit
 ) {
+    val strings = LocalStrings.current
+    val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
+
     var showCancelDialog by remember { mutableStateOf(false) }
     var retainedText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
@@ -47,7 +53,7 @@ fun WorkspaceActionBar(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // COMPLETED Cancellation Block Info Message (only when COMPLETED and !canCancelCompleted)
-            if (recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
+            if (!isPrescription && recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
                 Surface(
                     color = LocalAppColors.current.surfaceAlt,
                     shape = MaterialTheme.shapes.small
@@ -66,7 +72,7 @@ fun WorkspaceActionBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (recordStatus == RecordStatus.CANCELLED) {
+                if (!isPrescription && recordStatus == RecordStatus.CANCELLED) {
                     // Reactivate Button
                     Button(
                         onClick = onReactivate,
@@ -80,7 +86,7 @@ fun WorkspaceActionBar(
                         Text("Reactivate", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 } else {
-                    // Primary Save Active Button
+                    // Primary Save Active / Save Prescription Button
                     Button(
                         onClick = {
                             Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_ACTIVE")
@@ -96,30 +102,37 @@ fun WorkspaceActionBar(
                         } else {
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(2.dp))
-                            Text("Save Active", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            Text(
+                                text = if (isPrescription) strings.save_prescription else "Save Active",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
 
-                    // Complete Procedure Button
-                    Button(
-                        onClick = {
-                            Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_COMPLETE")
-                            onComplete()
-                        },
-                        enabled = !isLoading && canEdit && recordStatus != RecordStatus.COMPLETED,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text("Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    if (!isPrescription) {
+                        // Complete Procedure Button
+                        Button(
+                            onClick = {
+                                Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_COMPLETE")
+                                onComplete()
+                            },
+                            enabled = !isLoading && canEdit && recordStatus != RecordStatus.COMPLETED,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text("Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
 
             // Full-width Cancel procedure OutlinedButton after the Row closes
-            if (recordStatus != RecordStatus.CANCELLED && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)) {
+            if (!isPrescription && recordStatus != RecordStatus.CANCELLED && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)) {
                 OutlinedButton(
                     onClick = { showCancelDialog = true },
                     enabled = !isLoading && canDelete,

@@ -1,22 +1,30 @@
 package com.aoclinic.ui.screens.workspace.modules
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureDetails
-import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.domain.ProcedureType
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import java.text.SimpleDateFormat
+import java.util.*
 
 private data class QuickDrugPreset(
     val name: String,
@@ -33,8 +41,13 @@ private data class PrescriptionTemplate(
 fun PrescriptionWorkspaceModule(
     details: ProcedureDetails.PrescriptionDetails,
     readOnly: Boolean,
+    visit: VisitEntity? = null,
+    visitRecords: List<ToothRecordEntity> = emptyList(),
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit
 ) {
+    val strings = LocalStrings.current
+    var showLinkDialog by remember { mutableStateOf(false) }
+
     val commonEgyptianDrugs = remember {
         listOf(
             QuickDrugPreset("Augmentin 1g", "every 12 hours", "5 days"),
@@ -87,100 +100,224 @@ fun PrescriptionWorkspaceModule(
         )
     }
 
+    val timeStr = remember(visit?.visitDate) {
+        visit?.visitDate?.let { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(it)) } ?: ""
+    }
+    val visitChipLabel = if (visit != null && visit.id.isNotBlank()) {
+        "زيارة #${visit.id.take(4)}${if (timeStr.isNotBlank()) " · $timeStr" else ""}"
+    } else {
+        "زيارة"
+    }
+
+    val linkedRecord = remember(details.linkedProcedureId, visitRecords) {
+        visitRecords.find { it.id == details.linkedProcedureId }
+    }
+
+    if (showLinkDialog) {
+        AlertDialog(
+            onDismissRequest = { showLinkDialog = false },
+            title = { Text(strings.link_procedure, fontWeight = FontWeight.Bold) },
+            text = {
+                val eligibleProcs = visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
+                if (eligibleProcs.isEmpty()) {
+                    Text("No other procedures in this visit.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        eligibleProcs.forEach { rec ->
+                            Surface(
+                                onClick = {
+                                    onDetailsChange(details.copy(linkedProcedureId = rec.id))
+                                    showLinkDialog = false
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalAppColors.current.surfaceAlt,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = rec.procedureType.name.replace("_", " "), fontWeight = FontWeight.Bold)
+                                    Text(text = "Tooth #${rec.toothNumber}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showLinkDialog = false }) {
+                    Text(strings.general.cancel)
+                }
+            },
+            containerColor = LocalAppColors.current.surface
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1-CLICK TEMPLATES & EGYPTIAN DRUGS QUICK ACCESS
-        if (!readOnly) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
+        // Header
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = strings.new_prescription,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = LocalAppColors.current.text
+            )
+            Text(
+                text = strings.prescription_saved_visit_notice,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.textMuted
+            )
+        }
+
+        // Attachment row, chips
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // Visit chip (read-only)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = LocalAppColors.current.surfaceAlt,
+                border = BorderStroke(1.dp, LocalAppColors.current.outline)
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Text(
+                    text = visitChipLabel,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = LocalAppColors.current.text,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+
+            // Procedure chip or link chip
+            if (details.linkedProcedureId.isNotBlank() && linkedRecord != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = LocalAppColors.current.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.4f))
                 ) {
-                    Text(
-                        text = "⚡ روشتات نموذجية سريعة (1-Click Templates)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = LocalAppColors.current.primary
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(templates) { tmpl ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { onDetailsChange(details.copy(drugs = tmpl.drugs)) },
-                                label = { Text(tmpl.title, style = MaterialTheme.typography.labelMedium) }
+                        Text(
+                            text = linkedRecord.procedureType.name.replace("_", " "),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.primary
+                        )
+                        if (!readOnly) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Clear link",
+                                tint = LocalAppColors.current.primary,
+                                modifier = Modifier.size(14.dp).clickable {
+                                    onDetailsChange(details.copy(linkedProcedureId = ""))
+                                }
                             )
                         }
                     }
-
-                    Text(
-                        text = "💊 أدوية أسنان شائعة في مصر",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
+                }
+            } else {
+                if (!readOnly) {
+                    OutlinedButton(
+                        onClick = { showLinkDialog = true },
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        items(commonEgyptianDrugs) { preset ->
-                            AssistChip(
-                                onClick = {
-                                    val entry = ProcedureDetails.PrescriptionDetails.DrugEntry(
-                                        name = preset.name,
-                                        dose = "1",
-                                        frequency = preset.frequency,
-                                        duration = preset.duration
-                                    )
-                                    onDetailsChange(details.copy(drugs = details.drugs + entry))
-                                },
-                                label = { Text(preset.name, fontSize = 11.sp) }
-                            )
-                        }
+                        Text(strings.link_procedure, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        // STAGE 1: Medication Regimen
-        WorkflowAccordionCard(
-            stageNumber = 1,
-            title = "Medication Regimen",
-            badgeText = "${details.drugs.size} Drugs",
-            defaultExpanded = true
-        ) {
+        // Templates row
+        if (!readOnly) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.ready_prescriptions,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalAppColors.current.primary
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(templates) { tmpl ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { onDetailsChange(details.copy(drugs = tmpl.drugs)) },
+                            label = { Text(tmpl.title, style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Common Egyptian Drugs Presets
+        if (!readOnly) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(commonEgyptianDrugs) { preset ->
+                    AssistChip(
+                        onClick = {
+                            val entry = ProcedureDetails.PrescriptionDetails.DrugEntry(
+                                name = preset.name,
+                                dose = "1",
+                                frequency = preset.frequency,
+                                duration = preset.duration
+                            )
+                            onDetailsChange(details.copy(drugs = details.drugs + entry))
+                        },
+                        label = { Text(preset.name, fontSize = 11.sp) }
+                    )
+                }
+            }
+        }
+
+        // Drugs Section
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Prescribed Medications", style = MaterialTheme.typography.labelLarge)
-
+                Text(
+                    text = "${strings.medicines} (${details.drugs.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 if (!readOnly) {
                     Button(
                         onClick = {
                             val newDrug = ProcedureDetails.PrescriptionDetails.DrugEntry("", "", "", "")
                             onDetailsChange(details.copy(drugs = details.drugs + newDrug))
-                        }
+                        },
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Drug")
+                        Text(strings.add_medicine, fontSize = 12.sp)
                     }
                 }
             }
 
             if (details.drugs.isEmpty()) {
                 Text(
-                    text = "No medications added yet. Click 'Add Drug' or choose a quick template above.",
+                    text = "No medications added yet. Click 'Add Medicine' or choose a quick template above.",
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalAppColors.current.textMuted
                 )
@@ -189,7 +326,9 @@ fun PrescriptionWorkspaceModule(
             details.drugs.forEachIndexed { index, drug ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -200,16 +339,22 @@ fun PrescriptionWorkspaceModule(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Medication #${index + 1}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = String.format(Locale.US, "%02d", index + 1),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.primary
+                            )
                             if (!readOnly) {
                                 IconButton(
                                     onClick = {
                                         val updated = details.drugs.toMutableList()
                                         updated.removeAt(index)
                                         onDetailsChange(details.copy(drugs = updated))
-                                    }
+                                    },
+                                    modifier = Modifier.size(28.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = LocalAppColors.current.danger)
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = LocalAppColors.current.danger, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -223,9 +368,11 @@ fun PrescriptionWorkspaceModule(
                             },
                             enabled = !readOnly,
                             label = { Text("Drug Name & Strength") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp)
                         )
 
+                        // Three fields side by side: الجرعة / التكرار / المدة
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -238,8 +385,9 @@ fun PrescriptionWorkspaceModule(
                                     onDetailsChange(details.copy(drugs = updated))
                                 },
                                 enabled = !readOnly,
-                                label = { Text("Dose") },
-                                modifier = Modifier.weight(1f)
+                                label = { Text(strings.dose) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
                             )
 
                             OutlinedTextField(
@@ -250,8 +398,9 @@ fun PrescriptionWorkspaceModule(
                                     onDetailsChange(details.copy(drugs = updated))
                                 },
                                 enabled = !readOnly,
-                                label = { Text("Frequency") },
-                                modifier = Modifier.weight(1f)
+                                label = { Text(strings.frequency) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
                             )
 
                             OutlinedTextField(
@@ -262,8 +411,9 @@ fun PrescriptionWorkspaceModule(
                                     onDetailsChange(details.copy(drugs = updated))
                                 },
                                 enabled = !readOnly,
-                                label = { Text("Duration") },
-                                modifier = Modifier.weight(1f)
+                                label = { Text(strings.duration) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
                             )
                         }
                     }
@@ -271,20 +421,21 @@ fun PrescriptionWorkspaceModule(
             }
         }
 
-        // STAGE 2: Patient Instructions & Notes
-        WorkflowAccordionCard(
-            stageNumber = 2,
-            title = "Patient Instructions & Notes",
-            badgeText = if (details.notes.isNotBlank()) "Notes Added" else "Optional",
-            defaultExpanded = false
-        ) {
+        // Notes section: ملاحظات للمريض
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = strings.patient_notes,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
             OutlinedTextField(
                 value = details.notes,
                 onValueChange = { onDetailsChange(details.copy(notes = it)) },
                 enabled = !readOnly,
-                label = { Text("Special Patient Instructions & Warnings") },
+                label = { Text(strings.patient_notes) },
                 minLines = 3,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
             )
         }
     }
