@@ -273,6 +273,7 @@ data class ProcedureStrings(
     val tmpl_pain_endo: String,
     val tmpl_pediatric: String,
     val tmpl_pregnancy_safe: String,
+    val rx_default_dose: String,
     val tooth_prefix: String,
     val prescription_prefix: String,
     val procedure_prefix: String,
@@ -310,7 +311,8 @@ data class ProcedureStrings(
     val rx_templates_header: String,
     val rx_add_drug: String,
     val rx_notes_patient: String,
-    val rx_save_prescription: String
+    val rx_save_prescription: String,
+    val rx_closed_visit_notice: String
 )
 
 data class ChartStrings(
@@ -1074,6 +1076,7 @@ class AppStrings(
     val rx_add_drug: String get() = procedureGroup.rx_add_drug
     val rx_notes_patient: String get() = procedureGroup.rx_notes_patient
     val rx_save_prescription: String get() = procedureGroup.rx_save_prescription
+    val rx_closed_visit_notice: String get() = procedureGroup.rx_closed_visit_notice
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

@@ -98,7 +98,7 @@ fun ProcedureWorkspaceShell(
                 isLoading = uiState.isLoading,
                 onSaveActive = onSaveActive,
                 onComplete = onComplete,
-                onCancel = onCancel,
+                onCancel = { onCancel(0.0, "") },
                 onReactivate = onReactivate
             )
         }

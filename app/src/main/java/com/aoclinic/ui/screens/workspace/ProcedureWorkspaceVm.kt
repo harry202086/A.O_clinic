@@ -56,8 +56,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     private val labOrderRepository: LabOrderRepository,
     private val encounterRepo: EncounterRepository,
     private val appointmentDao: AppointmentDao,
-    private val mediaRepo: ClinicalMediaRepository,
-    private val mediaStoreManager: MediaStoreManager,
     private val sessionManager: SessionManager,
     private val accessPolicy: AccessPolicy,
     private val db: AppDatabase,
@@ -408,7 +406,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     emptyList()
                 }
 
-                loadVisitRecords(targetVisit.id)
+
 
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_STATE_EMIT")
                 _uiState.update { 
@@ -421,7 +419,6 @@ class ProcedureWorkspaceVm @Inject constructor(
                         availableVariants = variants,
                         selectedVariant = resolvedVariant,
                         resolvedCost = initialCost,
-                        isSavedRecord = existingRecord != null,
 
                         patientLabOrders = labOrders,
                         selectedLabOrderId = resolvedLabOrderId,
@@ -571,94 +568,7 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
-    fun generatePrescriptionPdf(
-        labels: PrescriptionPdfLabels,
-        onSuccess: (String) -> Unit,
-        onError: (String) -> Unit
-    ) {
-        val state = _uiState.value
-        val pat = state.patient
-        val vis = state.visit
-        val rec = state.currentRecord
-        val det = state.procedureDetails as? ProcedureDetails.PrescriptionDetails
-        if (pat == null || vis == null || rec == null || det == null) {
-            onError("Missing prescription context")
-            return
-        }
 
-        viewModelScope.launch {
-            var file: java.io.File? = null
-            try {
-                val cid = rec.clinicId.ifBlank { state.canonicalContext?.clinicId ?: currentClinicId ?: "" }
-                val vid = rec.visitId.ifBlank { vis.id }
-                val pid = vis.patientId.ifBlank { pat.id }
-                val rid = rec.id
-                val version = det.previousSends.size + 1
-
-                val fileName = buildPrescriptionPdfFileName(rid, version)
-                file = mediaStoreManager.fileForVisit(vid, fileName)
-
-                val session = sessionManager.session.value
-                val doctorName = session.actorName.takeIf { it.isNotBlank() }
-                val settings = withContext(Dispatchers.IO) {
-                    db.clinicSettingsDao().getSettingsOnce(cid)
-                }
-
-                val writer = PrescriptionPdfWriter()
-                val pdfDoc = writer.generatePdf(
-                    details = det,
-                    patientName = pat.name,
-                    visitDateMillis = vis.visitDate,
-                    clinicName = settings?.clinicName,
-                    doctorName = doctorName,
-                    labels = labels
-                )
-
-                withContext(Dispatchers.IO) {
-                    java.io.FileOutputStream(file).use { out ->
-                        pdfDoc.writeTo(out)
-                    }
-                }
-                pdfDoc.close()
-
-                val allMedia = withContext(Dispatchers.IO) {
-                    db.mediaDao().getByPatientIdOnce(cid, pid)
-                }
-                val existingMedia = allMedia.find { it.procedureId == rid && it.fileName == fileName }
-
-                val mediaEntity = if (existingMedia != null) {
-                    existingMedia.copy(
-                        updatedAt = System.currentTimeMillis()
-                    )
-                } else {
-                    MediaEntity(
-                        id = IdGenerator.media(),
-                        clinicId = cid,
-                        patientId = pid,
-                        visitId = vid,
-                        procedureId = rid,
-                        fileName = fileName,
-                        category = "General",
-                        isXRay = false,
-                        createdAt = System.currentTimeMillis()
-                    )
-                }
-
-                val res = mediaRepo.upsertMedia(mediaEntity)
-                if (res is AppResult.Success) {
-                    onSuccess(fileName)
-                } else {
-                    if (file.exists()) file.delete()
-                    val err = (res as? AppResult.Error)?.error?.message ?: "Failed to save PDF media"
-                    onError(err)
-                }
-            } catch (e: Exception) {
-                if (file != null && file.exists()) file.delete()
-                val err = e.message ?: "Failed to generate PDF"
-                onError(err)
-            }
-        }
-    }
 
     fun saveActiveProcedure(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val corr = "SAVE_" + java.util.UUID.randomUUID().toString().substring(0, 8)
@@ -805,7 +715,6 @@ class ProcedureWorkspaceVm @Inject constructor(
                                 currentRecord = savedRecord,
                                 procedureDetails = parsedDetails,
                                 showNextAppointmentPrompt = (status == RecordStatus.COMPLETED),
-                                isSavedRecord = true,
                                 isLoading = false
                             )
                         }
@@ -1118,26 +1027,6 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun dismissNextAppointmentPrompt() {
         _uiState.update { it.copy(showNextAppointmentPrompt = false) }
-    }
-
-    private suspend fun fetchVisitRecordsState(visitId: String): VisitRecordsState = withContext(Dispatchers.IO) {
-        try {
-            val recs = toothRecordRepo.toothRecordsFlow(visitId).firstOrNull() ?: emptyList()
-            VisitRecordsState.Loaded(recs)
-        } catch (e: Exception) {
-            Log.e("ProcedureWorkspaceVm", "Failed to load visit records for $visitId", e)
-            VisitRecordsState.Failed(e.message ?: "Failed to load visit records")
-        }
-    }
-
-    fun loadVisitRecords(explicitVisitId: String? = null) {
-        val visitId = explicitVisitId ?: _uiState.value.visit?.id
-        if (visitId.isNullOrBlank()) return
-        _uiState.update { it.copy(visitRecordsState = VisitRecordsState.Loading) }
-        viewModelScope.launch {
-            val state = fetchVisitRecordsState(visitId)
-            _uiState.update { it.copy(visitRecordsState = state) }
-        }
     }
 
     fun clearValidationError() {

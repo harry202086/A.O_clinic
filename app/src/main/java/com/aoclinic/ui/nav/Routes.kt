@@ -51,8 +51,8 @@ object Routes {
     const val MORE = "more"
     const val PRESCRIPTION = "prescription"
 
-    fun prescription(visitId: String = "current", recordId: String? = null): String {
-        var path = "$PRESCRIPTION?visitId=$visitId"
+    fun prescription(patientId: String, visitId: String = "current", recordId: String? = null): String {
+        var path = "$PRESCRIPTION/$patientId?visitId=$visitId"
         if (!recordId.isNullOrBlank()) path += "&recordId=$recordId"
         return path
     }
@@ -71,7 +71,7 @@ object Routes {
             return "procedure_view_only"
         }
         if (typeStr == "DRUG_PRESCRIPTION") {
-            return prescription(visitId, recordId)
+            return prescription(patientId ?: "", visitId, recordId)
         }
         return procedureWorkspace(visitId, tooth, typeStr, units, patientId, appointmentId, recordId, contextId)
     }

@@ -266,7 +266,7 @@ fun AppNavGraph(
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
                 },
                 onOpenPrescription = {
-                    navController.navigate(Routes.prescription("current"))
+                    navController.navigate(Routes.prescription(patientId = patientId, visitId = "current"))
                 },
                 onOpenProcedure = { visitId, tooth, type, recId -> 
                     Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId, recordId=$recId) timestamp=${System.currentTimeMillis()}")
@@ -396,7 +396,7 @@ fun AppNavGraph(
                 existingRecordId = recId,
                 contextId = ctxId,
                 onOpenPrescription = { visitId ->
-                    navController.navigate(Routes.prescription(visitId))
+                    navController.navigate(Routes.prescription(patientId = pId, visitId = visitId))
                 },
                 onOpenLabOrder = { order ->
                     navController.navigate("${Routes.LAB_ORDERS}?patientId=${order.patientId}&labOrderId=${order.id}")
@@ -406,15 +406,18 @@ fun AppNavGraph(
         }
 
         composable(
-            route = "${Routes.PRESCRIPTION}?visitId={visitId}&recordId={recordId}",
+            route = "${Routes.PRESCRIPTION}/{patientId}?visitId={visitId}&recordId={recordId}",
             arguments = listOf(
+                navArgument("patientId") { type = NavType.StringType },
                 navArgument("visitId") { type = NavType.StringType; defaultValue = "current" },
                 navArgument("recordId") { type = NavType.StringType; nullable = true; defaultValue = null }
             )
         ) { backStackEntry ->
+            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
             val visitId = backStackEntry.arguments?.getString("visitId") ?: "current"
             val recordId = backStackEntry.arguments?.getString("recordId")
             com.aoclinic.ui.screens.prescription.PrescriptionScreen(
+                patientId = patientId,
                 visitId = visitId,
                 recordId = recordId,
                 onBack = { navController.popBackStack() },

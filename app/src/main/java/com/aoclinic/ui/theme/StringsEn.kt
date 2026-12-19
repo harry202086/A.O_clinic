@@ -204,7 +204,9 @@ val EnglishStrings = AppStrings(
         rx_templates_header = "Templates",
         rx_add_drug = "Drug",
         rx_notes_patient = "Notes for Patient",
-        rx_save_prescription = "Save Prescription"
+        rx_save_prescription = "Save Prescription",
+        rx_closed_visit_notice = "Saved on a closed visit",
+        rx_default_dose = "1"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

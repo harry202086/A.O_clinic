@@ -204,7 +204,9 @@ val ArabicStrings = AppStrings(
         rx_templates_header = "روشتات جاهزة",
         rx_add_drug = "دواء",
         rx_notes_patient = "ملاحظات للمريض",
-        rx_save_prescription = "حفظ الروشتة"
+        rx_save_prescription = "حفظ الروشتة",
+        rx_closed_visit_notice = "تم الحفظ على زيارة مغلقة",
+        rx_default_dose = "١"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

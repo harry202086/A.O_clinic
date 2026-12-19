@@ -13,14 +13,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -31,7 +36,6 @@ import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.system.PrescriptionPdfLabels
-import com.aoclinic.ui.components.DetailTopBar
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -50,6 +54,7 @@ private data class PrescriptionTemplate(
 
 @Composable
 fun PrescriptionScreen(
+    patientId: String,
     visitId: String,
     recordId: String?,
     onBack: () -> Unit,
@@ -60,8 +65,8 @@ fun PrescriptionScreen(
     val context = LocalContext.current
     val uiState by vm.uiState.collectAsState()
 
-    LaunchedEffect(visitId, recordId) {
-        vm.init(visitId, recordId)
+    LaunchedEffect(patientId, visitId, recordId) {
+        vm.init(patientId, visitId, recordId)
     }
 
     val details = uiState.details
@@ -71,9 +76,11 @@ fun PrescriptionScreen(
 
     var showProcedurePicker by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
+    var selectedTemplateForConfirm by remember { mutableStateOf<PrescriptionTemplate?>(null) }
     var whatsappError by remember { mutableStateOf("") }
     var pdfStatusMessage by remember { mutableStateOf("") }
     var pdfErrorMsg by remember { mutableStateOf("") }
+    var actionHint by remember { mutableStateOf("") }
 
     val phoneRaw = patient?.phone ?: ""
     val normalizedPhone = remember(phoneRaw) { validateAndBuildWhatsAppNumber(phoneRaw) }
@@ -143,472 +150,575 @@ fun PrescriptionScreen(
     val timeStr = remember(visit?.visitDate) {
         visit?.visitDate?.let { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(it)) } ?: ""
     }
-    val visitChipLabel = if (visit != null && visit.id.isNotBlank()) {
-        "${strings.procedureGroup.visit_prefix}${visit.id.take(4)}${if (timeStr.isNotBlank()) " · $timeStr" else ""}"
-    } else {
-        strings.procedureGroup.visit_prefix.replace("#", "").trim()
-    }
+    val visitNum = visit?.id?.take(4) ?: "0000"
+    val visitChipLabel = "${strings.procedureGroup.visit_prefix}$visitNum · $timeStr"
 
     val eligibleProcs = visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
     val linkedProc = visitRecords.find { it.id == details.linkedProcedureId }
-
-    Scaffold(
-        containerColor = LocalAppColors.current.background,
-        topBar = {
-            DetailTopBar(
-                title = if (recordId.isNullOrBlank()) strings.procedureGroup.rx_new_title else strings.procedureGroup.rx_edit_title,
-                onBack = onBack,
-                badge = {
-                    Surface(
-                        color = LocalAppColors.current.primary.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.2f))
-                    ) {
-                        Text(
-                            text = strings.procedureGroup.rx_subtitle,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalAppColors.current.primary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        if (uiState.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Chip row: Visit chip and Linked Procedure chip / Link Procedure button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = LocalAppColors.current.surfaceAlt,
-                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                    ) {
-                        Text(
-                            text = visitChipLabel,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalAppColors.current.text
-                        )
-                    }
-
-                    if (linkedProc != null) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = LocalAppColors.current.primary.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, LocalAppColors.current.primary)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${linkedProc.procedureType.name} (Tooth #${linkedProc.toothNumber})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = LocalAppColors.current.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = "Unlink",
-                                    tint = LocalAppColors.current.primary,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable {
-                                            vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
-                                        }
-                                )
-                            }
-                        }
-                    } else if (eligibleProcs.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = { showProcedurePicker = true },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(strings.procedureGroup.rx_link_procedure, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-
-                // Templates row
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = strings.procedureGroup.rx_templates_header,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(templates) { tmpl ->
-                            OutlinedButton(
-                                onClick = {
-                                    val newDrugs = tmpl.drugs
-                                    vm.updateDetails(details.applyEdit(newDrugs = details.drugs + newDrugs))
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.primary)
-                            ) {
-                                Text(tmpl.title, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-
-                // Drugs Section Header & Count
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Medications (${details.drugs.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Button(
-                        onClick = {
-                            val newDrugs = details.drugs + ProcedureDetails.PrescriptionDetails.DrugEntry("", "1", "", "")
-                            vm.updateDetails(details.applyEdit(newDrugs = newDrugs))
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                    ) {
-                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(strings.procedureGroup.rx_add_drug)
-                    }
-                }
-
-                // Quick Presets Row
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(commonEgyptianDrugs) { preset ->
-                        Surface(
-                            modifier = Modifier.clickable {
-                                val newEntry = ProcedureDetails.PrescriptionDetails.DrugEntry(
-                                    name = preset.name,
-                                    dose = "1",
-                                    frequency = preset.frequency,
-                                    duration = preset.duration
-                                )
-                                vm.updateDetails(details.applyEdit(newDrugs = details.drugs + newEntry))
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            color = LocalAppColors.current.surfaceAlt,
-                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                        ) {
-                            Text(
-                                text = preset.name,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                }
-
-                // Drug Cards
-                details.drugs.forEachIndexed { index, drug ->
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
-                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "#${index + 1}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LocalAppColors.current.primary
-                                )
-                                IconButton(
-                                    onClick = {
-                                        val updated = details.drugs.toMutableList().apply { removeAt(index) }
-                                        vm.updateDetails(details.applyEdit(newDrugs = updated))
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Delete, null, tint = LocalAppColors.current.danger, modifier = Modifier.size(16.dp))
-                                }
-                            }
-
-                            OutlinedTextField(
-                                value = drug.name,
-                                onValueChange = { newName ->
-                                    val updated = details.drugs.toMutableList()
-                                    updated[index] = drug.copy(name = newName)
-                                    vm.updateDetails(details.applyEdit(newDrugs = updated))
-                                },
-                                label = { Text("Medication Name") },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = drug.dose,
-                                    onValueChange = { newDose ->
-                                        val updated = details.drugs.toMutableList()
-                                        updated[index] = drug.copy(dose = newDose)
-                                        vm.updateDetails(details.applyEdit(newDrugs = updated))
-                                    },
-                                    label = { Text("Dose") },
-                                    modifier = Modifier.weight(0.8f),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-
-                                OutlinedTextField(
-                                    value = drug.frequency,
-                                    onValueChange = { newFreq ->
-                                        val updated = details.drugs.toMutableList()
-                                        updated[index] = drug.copy(frequency = newFreq)
-                                        vm.updateDetails(details.applyEdit(newDrugs = updated))
-                                    },
-                                    label = { Text(strings.frequency) },
-                                    modifier = Modifier.weight(1.2f),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-
-                                OutlinedTextField(
-                                    value = drug.duration,
-                                    onValueChange = { newDur ->
-                                        val updated = details.drugs.toMutableList()
-                                        updated[index] = drug.copy(duration = newDur)
-                                        vm.updateDetails(details.applyEdit(newDrugs = updated))
-                                    },
-                                    label = { Text(strings.duration) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Notes Block
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = strings.procedureGroup.rx_notes_patient,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    OutlinedTextField(
-                        value = details.notes,
-                        onValueChange = { vm.updateDetails(details.applyEdit(newNotes = it)) },
-                        label = { Text(strings.procedureGroup.rx_notes_patient) },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                }
-
-                // Footer Actions: Save Prescription, Save PDF, Send WhatsApp
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            pdfStatusMessage = ""
-                            pdfErrorMsg = ""
-                            vm.savePrescription(
-                                onSuccess = { pdfStatusMessage = strings.save },
-                                onError = { err -> pdfErrorMsg = err }
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                    ) {
-                        Text(strings.procedureGroup.rx_save_prescription)
-                    }
-
-                    Button(
-                        onClick = {
-                            pdfStatusMessage = ""
-                            pdfErrorMsg = ""
-                            val isRtl = strings.procedureGroup.rx_pdf_title.any { it in '\u0600'..'\u06FF' }
-                            val labels = PrescriptionPdfLabels(
-                                title = strings.procedureGroup.rx_pdf_title,
-                                defaultClinic = strings.procedureGroup.rx_pdf_default_clinic,
-                                patientLabel = strings.procedureGroup.rx_pdf_patient_label,
-                                visitDateLabel = strings.procedureGroup.rx_pdf_visit_date_label,
-                                doctorLabel = strings.procedureGroup.rx_pdf_doctor_label,
-                                colNo = strings.procedureGroup.rx_pdf_col_no,
-                                colDrug = strings.procedureGroup.rx_pdf_col_drug,
-                                colDose = strings.procedureGroup.rx_pdf_col_dose,
-                                colFreq = strings.procedureGroup.rx_pdf_col_freq,
-                                colDur = strings.procedureGroup.rx_pdf_col_dur,
-                                notesLabel = strings.procedureGroup.rx_pdf_notes_label,
-                                isRtl = isRtl
-                            )
-                            vm.savePdf(
-                                labels,
-                                onSuccess = { fileName -> pdfStatusMessage = String.format(Locale.US, strings.procedureGroup.pdf_save_success, fileName) },
-                                onError = { err -> pdfErrorMsg = err.ifBlank { strings.procedureGroup.pdf_save_error } }
-                            )
-                        },
-                        enabled = uiState.isSaved,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.surfaceAlt),
-                        border = BorderStroke(1.dp, LocalAppColors.current.primary)
-                    ) {
-                        Text(strings.procedureGroup.save_pdf, color = LocalAppColors.current.primary)
-                    }
-
-                    Button(
-                        onClick = { showWhatsAppDialog = true },
-                        enabled = hasValidPhone,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                    ) {
-                        Text(strings.procedureGroup.send_whatsapp)
-                    }
-                }
-
-                if (!uiState.isSaved) {
-                    Text(
-                        text = strings.procedureGroup.rx_pdf_save_first_notice,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalAppColors.current.danger
-                    )
-                }
-
-                if (pdfStatusMessage.isNotBlank()) {
-                    Text(
-                        text = pdfStatusMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalAppColors.current.success
-                    )
-                }
-
-                if (pdfErrorMsg.isNotBlank()) {
-                    Text(
-                        text = pdfErrorMsg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalAppColors.current.danger
-                    )
-                }
-
-                if (details.sentAt.isNotBlank()) {
-                    Text(
-                        text = "${strings.procedureGroup.sent_notice_opened} ${details.sentAt.take(10)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalAppColors.current.textMuted
-                    )
-                }
-            }
-        }
-    }
-
-    if (showProcedurePicker) {
-        AlertDialog(
-            onDismissRequest = { showProcedurePicker = false },
-            title = { Text(strings.procedureGroup.rx_link_procedure) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    eligibleProcs.forEach { proc ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    vm.updateDetails(details.applyEdit(newLinkedProcedureId = proc.id))
-                                    showProcedurePicker = false
-                                },
-                            shape = RoundedCornerShape(8.dp),
-                            color = LocalAppColors.current.surfaceAlt
-                        ) {
-                            Text(
-                                text = "${proc.procedureType.name} (Tooth #${proc.toothNumber})",
-                                modifier = Modifier.padding(12.dp),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showProcedurePicker = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
 
     if (showWhatsAppDialog) {
         AlertDialog(
             onDismissRequest = { showWhatsAppDialog = false },
             title = { Text(strings.procedureGroup.send_whatsapp_dialog_title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(messageBody, style = MaterialTheme.typography.bodyMedium)
-                    if (whatsappError.isNotBlank()) {
-                        Text(whatsappError, color = LocalAppColors.current.danger, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            },
+            text = { Text(messageBody) },
             confirmButton = {
                 Button(
                     onClick = {
-                        val whatsappUrl = "https://wa.me/$normalizedPhone?text=${Uri.encode(messageBody)}"
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)).apply {
-                            putExtra(Intent.EXTRA_TEXT, messageBody)
-                        }
-                        try {
-                            context.startActivity(intent)
-                            val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                                timeZone = TimeZone.getTimeZone("UTC")
-                            }.format(Date())
-
-                            val sentDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
-                            vm.updateDetails(sentDetails)
-                            showWhatsAppDialog = false
-                            whatsappError = ""
-                        } catch (_: Exception) {
-                            whatsappError = strings.procedureGroup.whatsapp_launch_error
-                        }
+                        actionHint = ""
+                        showWhatsAppDialog = false
+                        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
+                        val updatedDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
+                        vm.updateDetails(updatedDetails)
+                        vm.savePrescription(
+                            onSuccess = {
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$normalizedPhone&text=${Uri.encode(messageBody)}"))
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    whatsappError = strings.procedureGroup.whatsapp_launch_error
+                                }
+                            },
+                            onError = { err ->
+                                val reverted = handlePrescriptionSend(updatedDetails, messageBody, success = false)
+                                vm.updateDetails(reverted)
+                                pdfErrorMsg = err
+                            }
+                        )
                     }
                 ) {
-                    Text("Send")
+                    Text(strings.general.confirm)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showWhatsAppDialog = false }) {
-                    Text("Cancel")
+                OutlinedButton(onClick = { showWhatsAppDialog = false }) {
+                    Text(strings.general.cancel)
                 }
             }
         )
     }
+
+    if (selectedTemplateForConfirm != null) {
+        AlertDialog(
+            onDismissRequest = { selectedTemplateForConfirm = null },
+            title = { Text(strings.procedureGroup.rx_templates_header) },
+            text = { Text(strings.procedureGroup.open_visit_exists_msg) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val tmpl = selectedTemplateForConfirm
+                        selectedTemplateForConfirm = null
+                        if (tmpl != null) {
+                            actionHint = ""
+                            vm.updateDetails(details.applyEdit(newDrugs = tmpl.drugs))
+                        }
+                    }
+                ) {
+                    Text(strings.general.confirm)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { selectedTemplateForConfirm = null }) {
+                    Text(strings.general.cancel)
+                }
+            }
+        )
+    }
+
+    Scaffold(
+        containerColor = LocalAppColors.current.background,
+        topBar = {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                color = LocalAppColors.current.background,
+                tonalElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = strings.general.back,
+                                modifier = Modifier.size(24.dp),
+                                tint = LocalAppColors.current.text
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (uiState.currentRecord == null) strings.procedureGroup.rx_new_title else strings.procedureGroup.rx_edit_title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.text
+                            )
+                            Text(
+                                text = patient?.name ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
+                    }
+
+                    AssistChip(
+                        onClick = {},
+                        label = {
+                            Text(
+                                text = visitChipLabel,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            Surface(
+                color = LocalAppColors.current.background,
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, LocalAppColors.current.outline)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            actionHint = ""
+                            pdfStatusMessage = ""
+                            pdfErrorMsg = ""
+                            vm.savePrescription(
+                                onSuccess = { pdfStatusMessage = strings.general.save },
+                                onError = { err -> pdfErrorMsg = err }
+                            )
+                        },
+                        enabled = !uiState.isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(26.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                    ) {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = LocalAppColors.current.onPrimary
+                            )
+                        } else {
+                            Text(
+                                text = strings.procedureGroup.rx_save_prescription,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!uiState.isSaved) {
+                                    actionHint = strings.procedureGroup.rx_pdf_save_first_notice
+                                } else {
+                                    actionHint = ""
+                                    pdfStatusMessage = ""
+                                    pdfErrorMsg = ""
+                                    val isRtl = strings.procedureGroup.rx_pdf_title.any { it in '\u0600'..'\u06FF' }
+                                    val labels = PrescriptionPdfLabels(
+                                        title = strings.procedureGroup.rx_pdf_title,
+                                        defaultClinic = strings.procedureGroup.rx_pdf_default_clinic,
+                                        patientLabel = strings.procedureGroup.rx_pdf_patient_label,
+                                        visitDateLabel = strings.procedureGroup.rx_pdf_visit_date_label,
+                                        doctorLabel = strings.procedureGroup.rx_pdf_doctor_label,
+                                        colNo = strings.procedureGroup.rx_pdf_col_no,
+                                        colDrug = strings.procedureGroup.rx_pdf_col_drug,
+                                        colDose = strings.procedureGroup.rx_pdf_col_dose,
+                                        colFreq = strings.procedureGroup.rx_pdf_col_freq,
+                                        colDur = strings.procedureGroup.rx_pdf_col_dur,
+                                        notesLabel = strings.procedureGroup.rx_pdf_notes_label,
+                                        isRtl = isRtl
+                                    )
+                                    vm.savePdf(
+                                        labels,
+                                        onSuccess = { fileName -> pdfStatusMessage = String.format(Locale.US, strings.procedureGroup.pdf_save_success, fileName) },
+                                        onError = { err -> pdfErrorMsg = err.ifBlank { strings.procedureGroup.pdf_save_error } }
+                                    )
+                                }
+                            },
+                            enabled = !uiState.isSaving,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                        ) {
+                            Text(text = strings.procedureGroup.save_pdf, fontSize = 14.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (!uiState.isSaved) {
+                                    actionHint = strings.procedureGroup.rx_pdf_save_first_notice
+                                } else {
+                                    actionHint = ""
+                                    showWhatsAppDialog = true
+                                }
+                            },
+                            enabled = !uiState.isSaving && hasValidPhone,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                        ) {
+                            Text(text = strings.procedureGroup.send_whatsapp, fontSize = 14.sp)
+                        }
+                    }
+
+                    val activeNotice = when {
+                        actionHint.isNotBlank() -> actionHint
+                        pdfStatusMessage.isNotBlank() -> pdfStatusMessage
+                        pdfErrorMsg.isNotBlank() -> pdfErrorMsg
+                        uiState.isClosedVisit -> strings.procedureGroup.rx_closed_visit_notice
+                        details.sentAt.isNotBlank() -> "${strings.procedureGroup.sent_notice_opened} ${details.sentAt.take(10)}"
+                        else -> ""
+                    }
+
+                    if (activeNotice.isNotBlank()) {
+                        Text(
+                            text = activeNotice,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { actionHint = "" },
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when {
+                                pdfErrorMsg.isNotBlank() || actionHint.isNotBlank() -> LocalAppColors.current.danger
+                                pdfStatusMessage.isNotBlank() -> LocalAppColors.current.success
+                                else -> LocalAppColors.current.textMuted
+                            },
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        },
+        content = { padding ->
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .padding(padding)
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .padding(padding)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Link Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (linkedProc != null) {
+                            InputChip(
+                                selected = true,
+                                onClick = {},
+                                label = { Text("${linkedProc.procedureType.name}", fontSize = 13.sp) },
+                                trailingIcon = {
+                                    IconButton(
+                                        onClick = {
+                                            actionHint = ""
+                                            vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = strings.general.close, modifier = Modifier.size(16.dp))
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
+                            )
+                        } else if (eligibleProcs.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    actionHint = ""
+                                    showProcedurePicker = true
+                                },
+                                modifier = Modifier.height(32.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.procedureGroup.rx_link_procedure, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // Templates Section
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = strings.procedureGroup.rx_templates_header,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.text
+                        )
+                        LazyRow(
+                            modifier = Modifier.height(40.dp),
+                            contentPadding = PaddingValues(horizontal = 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(templates) { tmpl ->
+                                OutlinedButton(
+                                    onClick = {
+                                        actionHint = ""
+                                        if (details.drugs.isNotEmpty()) {
+                                            selectedTemplateForConfirm = tmpl
+                                        } else {
+                                            vm.updateDetails(details.applyEdit(newDrugs = tmpl.drugs))
+                                        }
+                                    },
+                                    modifier = Modifier.height(40.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Text(tmpl.title, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    // Drugs Section Header & Presets
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = strings.procedureGroup.medicines,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.text
+                                )
+                                Text(
+                                    text = "(${details.drugs.size})",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 13.sp,
+                                    color = LocalAppColors.current.textMuted
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    actionHint = ""
+                                    val newDrugs = details.drugs + ProcedureDetails.PrescriptionDetails.DrugEntry("", strings.procedureGroup.rx_default_dose, "", "")
+                                    vm.updateDetails(details.applyEdit(newDrugs = newDrugs))
+                                },
+                                modifier = Modifier.height(40.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.procedureGroup.rx_add_drug, fontSize = 14.sp)
+                            }
+                        }
+
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(commonEgyptianDrugs) { preset ->
+                                AssistChip(
+                                    onClick = {
+                                        actionHint = ""
+                                        val newEntry = ProcedureDetails.PrescriptionDetails.DrugEntry(
+                                            name = preset.name,
+                                            dose = strings.procedureGroup.rx_default_dose,
+                                            frequency = preset.frequency,
+                                            duration = preset.duration
+                                        )
+                                        vm.updateDetails(details.applyEdit(newDrugs = details.drugs + newEntry))
+                                    },
+                                    label = { Text(preset.name, fontSize = 12.sp) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = AssistChipDefaults.assistChipColors(containerColor = LocalAppColors.current.surfaceAlt),
+                                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                                )
+                            }
+                        }
+
+                        // Drug Cards Column
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            details.drugs.forEachIndexed { index, drug ->
+                                Card(
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
+                                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = String.format(Locale.getDefault(), "%02d", index + 1),
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 12.sp,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    actionHint = ""
+                                                    val updated = details.drugs.toMutableList().apply { removeAt(index) }
+                                                    vm.updateDetails(details.applyEdit(newDrugs = updated))
+                                                },
+                                                modifier = Modifier.size(20.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Delete,
+                                                    contentDescription = strings.general.delete,
+                                                    tint = LocalAppColors.current.danger,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+
+                                        OutlinedTextField(
+                                            value = drug.name,
+                                            onValueChange = { newName ->
+                                                actionHint = ""
+                                                val updated = details.drugs.toMutableList()
+                                                updated[index] = drug.copy(name = newName)
+                                                vm.updateDetails(details.applyEdit(newDrugs = updated))
+                                            },
+                                            label = { Text(strings.procedureGroup.drug_name_hint, fontSize = 11.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            textStyle = LocalTextStyle.current.copy(fontSize = 15.sp)
+                                        )
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = drug.dose,
+                                                onValueChange = { newDose ->
+                                                    actionHint = ""
+                                                    val updated = details.drugs.toMutableList()
+                                                    updated[index] = drug.copy(dose = newDose)
+                                                    vm.updateDetails(details.applyEdit(newDrugs = updated))
+                                                },
+                                                label = { Text(strings.procedureGroup.dose, fontSize = 11.sp) },
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                                            )
+
+                                            OutlinedTextField(
+                                                value = drug.frequency,
+                                                onValueChange = { newFreq ->
+                                                    actionHint = ""
+                                                    val updated = details.drugs.toMutableList()
+                                                    updated[index] = drug.copy(frequency = newFreq)
+                                                    vm.updateDetails(details.applyEdit(newDrugs = updated))
+                                                },
+                                                label = { Text(strings.procedureGroup.frequency, fontSize = 11.sp) },
+                                                singleLine = false,
+                                                minLines = 1,
+                                                maxLines = 2,
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                                            )
+
+                                            OutlinedTextField(
+                                                value = drug.duration,
+                                                onValueChange = { newDur ->
+                                                    actionHint = ""
+                                                    val updated = details.drugs.toMutableList()
+                                                    updated[index] = drug.copy(duration = newDur)
+                                                    vm.updateDetails(details.applyEdit(newDrugs = updated))
+                                                },
+                                                label = { Text(strings.procedureGroup.duration, fontSize = 11.sp) },
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Notes Section
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = strings.procedureGroup.rx_notes_patient,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.text
+                        )
+                        OutlinedTextField(
+                            value = details.notes,
+                            onValueChange = { newNotes ->
+                                actionHint = ""
+                                vm.updateDetails(details.applyEdit(newNotes = newNotes))
+                            },
+                            label = { Text(strings.procedureGroup.rx_notes_patient, fontSize = 11.sp) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 120.dp),
+                            minLines = 5,
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                        )
+                    }
+                }
+            }
+        }
+    )
 }

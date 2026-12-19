@@ -1,6 +1,6 @@
 package com.aoclinic.workspace
 
-import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.*
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
@@ -8,14 +8,20 @@ import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.domain.handlePrescriptionSend
+import com.aoclinic.domain.AppResult
 import com.aoclinic.system.PrescriptionPdfWriter
 import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.system.buildPrescriptionPdfFileName
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.ClinicSession
+import com.aoclinic.system.SessionState
+import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.prescription.PrescriptionVm
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
-import com.aoclinic.data.db.AppDatabase
+import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -29,6 +35,15 @@ import org.robolectric.annotation.Implements
 import android.graphics.pdf.PdfDocument
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import io.mockk.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceUntilIdle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,9 +84,23 @@ class ShadowPdfDocument {
     fun getPages(): List<PdfDocument.PageInfo> = pageList
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowPdfDocument::class])
 class PrescriptionFeatureTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        unmockkAll()
+    }
 
     @Test
     fun testProcedureCountExcludesDrugPrescription() {
@@ -112,11 +141,10 @@ class PrescriptionFeatureTest {
             savePrescriptionLabel = EnglishStrings.save_prescription
         )
 
-        assertTrue(config.isPrescription)
         assertTrue(config.showSaveButton)
         assertFalse("Complete button must be hidden for DRUG_PRESCRIPTION", config.showCompleteButton)
         assertFalse("Cancel button must be hidden for DRUG_PRESCRIPTION", config.showCancelButton)
-        assertEquals("Save Prescription", config.saveLabel)
+        assertEquals(EnglishStrings.procedureGroup.save_active, config.saveLabel)
     }
 
     @Test
@@ -234,12 +262,10 @@ class PrescriptionFeatureTest {
         )
         val msg = "Test message"
 
-        // Success path sets sentAt and sentText
         val successResult = handlePrescriptionSend(details, msg, success = true, timestamp = "2026-12-19T12:00:00Z")
         assertEquals("2026-12-19T12:00:00Z", successResult.sentAt)
         assertEquals(msg, successResult.sentText)
 
-        // Failure path leaves both blank
         val failureResult = handlePrescriptionSend(details, msg, success = false)
         assertEquals("", failureResult.sentAt)
         assertEquals("", failureResult.sentText)
@@ -294,9 +320,128 @@ class PrescriptionFeatureTest {
     }
 
     @Test
-    fun testPrescriptionVmReference() {
-        val vmClass = PrescriptionViewModelTestDummy::class.java
-        assertNotNull(vmClass)
+    fun testPrescriptionVmLoadWithRecordIdLoadsRecord() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val toothRecordDao = mockk<ToothRecordDao>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        val patientDao = mockk<PatientDao>(relaxed = true)
+
+        every { dbMock.toothRecordDao() } returns toothRecordDao
+        every { dbMock.visitDao() } returns visitDao
+        every { dbMock.patientDao() } returns patientDao
+
+        val record = ToothRecordEntity(id = "REC_1", clinicId = "clinic-A", visitId = "VIS_1", procedureType = ProcedureType.DRUG_PRESCRIPTION, detailsJson = ProcedureSerializer.encode(ProcedureDetails.PrescriptionDetails(drugs = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil", "1", "q12h", "5d")))))
+        val visit = VisitEntity(id = "VIS_1", clinicId = "clinic-A", patientId = "PAT_1", visitDate = 1000L)
+        val patient = PatientEntity(id = "PAT_1", clinicId = "clinic-A", name = "John Doe")
+
+        coEvery { toothRecordDao.getByIdOnce("REC_1") } returns record
+        coEvery { visitDao.getByIdOnce("VIS_1") } returns visit
+        coEvery { patientDao.getByIdOnce("clinic-A", "PAT_1") } returns patient
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_1") } returns listOf(record)
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = mockk(relaxed = true),
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_1", null, "REC_1")
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertNotNull(state.currentRecord)
+        assertEquals("REC_1", state.currentRecord?.id)
+        assertEquals(1, state.details.drugs.size)
+        assertEquals("Amoxil", state.details.drugs[0].name)
+    }
+
+    @Test
+    fun testPrescriptionVmLoadWithOnlyPatientIdResolvesPatientVisitOnly() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val toothRecordDao = mockk<ToothRecordDao>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        val patientDao = mockk<PatientDao>(relaxed = true)
+
+        every { dbMock.toothRecordDao() } returns toothRecordDao
+        every { dbMock.visitDao() } returns visitDao
+        every { dbMock.patientDao() } returns patientDao
+
+        val patient = PatientEntity(id = "PAT_A", clinicId = "clinic-A", name = "Patient A")
+        val visitA = VisitEntity(id = "VIS_A", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L)
+
+        coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patient
+        coEvery { visitDao.getByPatientIdOnce("PAT_A") } returns listOf(visitA)
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = mockk(relaxed = true),
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_A", "current", null)
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertNotNull(state.visit)
+        assertEquals("VIS_A", state.visit?.id)
+        assertEquals("PAT_A", state.visit?.patientId)
+    }
+
+    @Test
+    fun testPrescriptionVmSavingTwiceInFlightPreventsDoubleSave() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val toothRecordDao = mockk<ToothRecordDao>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        val patientDao = mockk<PatientDao>(relaxed = true)
+
+        every { dbMock.toothRecordDao() } returns toothRecordDao
+        every { dbMock.visitDao() } returns visitDao
+        every { dbMock.patientDao() } returns patientDao
+
+        val patient = PatientEntity(id = "PAT_A", clinicId = "clinic-A", name = "Patient A")
+        val visitA = VisitEntity(id = "VIS_A", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L)
+
+        coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patient
+        coEvery { visitDao.getByPatientIdOnce("PAT_A") } returns listOf(visitA)
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
+
+        val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
+        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            AppResult.Success(Pair(visitA, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_A", procedureType = ProcedureType.DRUG_PRESCRIPTION)))
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = saveUseCase,
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_A", "current", null)
+        advanceUntilIdle()
+
+        vm.savePrescription(onSuccess = {}, onError = {})
+        vm.savePrescription(onSuccess = {}, onError = {})
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -344,5 +489,3 @@ class PrescriptionFeatureTest {
         doc2.close()
     }
 }
-
-class PrescriptionViewModelTestDummy

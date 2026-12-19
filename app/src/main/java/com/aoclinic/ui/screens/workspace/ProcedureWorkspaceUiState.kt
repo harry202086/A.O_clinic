@@ -4,12 +4,6 @@ import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 
-sealed interface VisitRecordsState {
-    data object Loading : VisitRecordsState
-    data class Loaded(val records: List<ToothRecordEntity>) : VisitRecordsState
-    data class Failed(val message: String) : VisitRecordsState
-}
-
 data class ProcedureEncounterConflictState(
     val patientId: String,
     val candidateAppointments: List<AppointmentEntity>
@@ -40,8 +34,7 @@ data class ProcedureWorkspaceUiState(
     val canEdit: Boolean = false,
     val canDelete: Boolean = false,
     val canCancelCompleted: Boolean = false,
-    val isSavedRecord: Boolean = false,
-    
+
     // Conflict States
     val encounterConflict: ProcedureEncounterConflictState? = null,
     val caseConflict: ProcedureWorkspaceConflictState? = null,
@@ -63,6 +56,5 @@ data class ProcedureWorkspaceUiState(
     val findings: List<CanonicalClinicalFindingEntity> = emptyList(),
     val toothStates: List<CanonicalToothStateEntity> = emptyList(),
     val diagnosisNames: List<String> = emptyList(),
-    val diagnosisLoadError: Boolean = false,
-    val visitRecordsState: VisitRecordsState = VisitRecordsState.Loading
+    val diagnosisLoadError: Boolean = false
 )
