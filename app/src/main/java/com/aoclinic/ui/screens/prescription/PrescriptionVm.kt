@@ -315,13 +315,6 @@ class PrescriptionVm @Inject constructor(
                 val fileName = buildPrescriptionPdfFileName(rid, version)
                 file = mediaStoreManager.fileForVisit(vid, fileName)
 
-                for (med in prescriptionMedia) {
-                    val vMatch = Regex("""_v(\d+)\.pdf$""").find(med.fileName)
-                    val vNum = vMatch?.groupValues?.get(1) ?: "1"
-                    val updatedMed = med.copy(category = "Prescription (Older v$vNum)")
-                    mediaRepo.upsertMedia(updatedMed)
-                }
-
                 val session = sessionManager.session.value
                 val doctorName = session.actorName.takeIf { it.isNotBlank() }
                 val settings = db.clinicSettingsDao().getSettingsOnce(cid)
@@ -352,12 +345,17 @@ class PrescriptionVm @Inject constructor(
                     category = "Prescription (Current)",
                     annotationsJson = encodedCurrentDet,
                     isXRay = false,
-                    createdAt = now,
-                    version = version.toLong()
+                    createdAt = now
                 )
 
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {
+                    for (med in prescriptionMedia) {
+                        val vMatch = Regex("""_v(\d+)\.pdf$""").find(med.fileName)
+                        val vNum = vMatch?.groupValues?.get(1) ?: "1"
+                        val updatedMed = med.copy(category = "Prescription (Older v$vNum)")
+                        mediaRepo.upsertMedia(updatedMed)
+                    }
                     _uiState.update { it.copy(pdfErrorKey = null) }
                     onSuccess(fileName)
                 } else {

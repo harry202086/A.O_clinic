@@ -490,15 +490,17 @@ class PrescriptionFeatureTest {
 
         val patientA = PatientEntity(id = "PAT_A", clinicId = "clinic-A", name = "Patient A")
         val closedVisit = VisitEntity(id = "VIS_CLOSED", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L, isClosed = true)
+        val existingRecord = ToothRecordEntity(id = "REC_EXISTING", clinicId = "clinic-A", visitId = "VIS_CLOSED", procedureType = ProcedureType.DRUG_PRESCRIPTION, status = RecordStatus.COMPLETED)
 
         coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patientA
         coEvery { visitDao.getByIdOnce("VIS_CLOSED") } returns closedVisit
-        coEvery { toothRecordDao.getByVisitIdOnce("VIS_CLOSED") } returns emptyList()
+        coEvery { toothRecordDao.getByIdOnce("REC_EXISTING") } returns existingRecord
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_CLOSED") } returns listOf(existingRecord)
 
         val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
         val statusSlot = slot<RecordStatus>()
         coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), capture(statusSlot), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            AppResult.Success(Pair(closedVisit, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_CLOSED", procedureType = ProcedureType.DRUG_PRESCRIPTION, status = RecordStatus.ACTIVE)))
+            AppResult.Success(Pair(closedVisit, existingRecord))
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
         every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
@@ -512,7 +514,7 @@ class PrescriptionFeatureTest {
             sessionManager = sessionManager
         )
 
-        vm.init("PAT_A", "VIS_CLOSED", null)
+        vm.init("PAT_A", "VIS_CLOSED", "REC_EXISTING")
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.isClosedVisit)
@@ -522,8 +524,7 @@ class PrescriptionFeatureTest {
         advanceUntilIdle()
 
         assertTrue(saved)
-        assertEquals(RecordStatus.ACTIVE, statusSlot.captured)
-        assertEquals(RecordStatus.ACTIVE, statusSlot.captured)
+        assertEquals(RecordStatus.COMPLETED, statusSlot.captured)
     }
 
     @Test

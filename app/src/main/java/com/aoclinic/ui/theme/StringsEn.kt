@@ -215,7 +215,21 @@ val EnglishStrings = AppStrings(
         rx_err_pdf_gen_failed = "Failed to generate PDF",
         rx_saved_confirmation = "Prescription saved successfully",
         rx_new_visit_on_save = "New visit on save",
-        rx_whatsapp_launch_failed = "Failed to launch WhatsApp"
+        rx_whatsapp_launch_failed = "Failed to launch WhatsApp",
+        pdf_current_badge = "Current",
+        pdf_older_badge = "Older",
+        rx_recording_notice = "Recorded on visit and patient file",
+        completed_cancel_info = "Completed clinical procedures cannot be cancelled directly. To make financial adjustments, use the Patient Financial Ledger.",
+        reactivate = "Reactivate",
+        complete = "Complete",
+        cancel_procedure = "Cancel procedure",
+        cancel_procedure_title = "Cancel Procedure",
+        cancel_procedure_desc = "The paid amount becomes patient credit. The retained amount stays as clinic income.",
+        retained_amount_hint = "Retained amount (materials / lab cost)",
+        reason_required = "Reason (required)",
+        reason = "Reason",
+        confirm_cancellation = "Confirm Cancellation",
+        keep_procedure = "Keep Procedure"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

@@ -365,20 +365,6 @@ fun PrescriptionScreen(
                             )
                         }
                     }
-
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = visitChipLabel,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp
-                            )
-                        },
-                        modifier = Modifier.height(28.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                    )
                 }
             }
         },
@@ -541,6 +527,15 @@ fun PrescriptionScreen(
                             fontSize = 12.sp
                         )
                     }
+
+                    Text(
+                        text = strings.procedureGroup.rx_recording_notice,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalAppColors.current.textMuted,
+                        fontSize = 11.sp
+                    )
                 }
             }
         },
@@ -579,57 +574,86 @@ fun PrescriptionScreen(
                         }
                     }
 
-                    // Link Row
+                    // Visit Row with Procedure Link Chip
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (linkedProc != null) {
-                            InputChip(
-                                selected = true,
-                                onClick = {},
-                                label = { Text(getLocalizedProcedureName(linkedProc.procedureType, strings), fontSize = 13.sp) },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = {
-                                            actionHint = ""
-                                            vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
-                                        },
-                                        modifier = Modifier.size(16.dp)
-                                    ) {
-                                        Icon(Icons.Filled.Close, contentDescription = strings.general.close, modifier = Modifier.size(16.dp))
-                                    }
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
-                            )
-                        } else {
-                            OutlinedButton(
-                                onClick = {
-                                    actionHint = ""
-                                    showProcedurePicker = true
-                                },
-                                modifier = Modifier.height(32.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(strings.procedureGroup.rx_link_procedure, fontSize = 13.sp)
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = visitChipLabel,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp
+                                )
+                            },
+                            modifier = Modifier.height(32.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                        )
+                        if (eligibleProcs.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            if (linkedProc != null) {
+                                InputChip(
+                                    selected = true,
+                                    onClick = {},
+                                    label = { Text(getLocalizedProcedureName(linkedProc.procedureType, strings), fontSize = 13.sp) },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = {
+                                                actionHint = ""
+                                                vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Close, contentDescription = strings.general.close, modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
+                                )
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        actionHint = ""
+                                        showProcedurePicker = true
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(strings.procedureGroup.rx_link_procedure, fontSize = 13.sp)
+                                }
                             }
                         }
                     }
 
                     // Templates Section
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = strings.procedureGroup.rx_templates_header,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = LocalAppColors.current.text
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.procedureGroup.rx_templates_header,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.text
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "(${templates.size})",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
                         LazyRow(
                             modifier = Modifier.height(40.dp),
                             contentPadding = PaddingValues(horizontal = 0.dp),
@@ -663,13 +687,14 @@ fun PrescriptionScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = strings.procedureGroup.medicines,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = LocalAppColors.current.text
                                 )
+                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "(${details.drugs.size})",
                                     fontFamily = FontFamily.Monospace,
@@ -721,7 +746,7 @@ fun PrescriptionScreen(
                             details.drugs.forEachIndexed { index, drug ->
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
+                                    colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
                                     border = BorderStroke(1.dp, LocalAppColors.current.outline)
                                 ) {
                                     Column(

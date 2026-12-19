@@ -215,7 +215,21 @@ val ArabicStrings = AppStrings(
         rx_err_pdf_gen_failed = "فشل في إنشاء ملف PDF",
         rx_saved_confirmation = "تم حفظ الروشتة بنجاح",
         rx_new_visit_on_save = "زيارة جديدة عند الحفظ",
-        rx_whatsapp_launch_failed = "تعذر فتح تطبيق واتساب"
+        rx_whatsapp_launch_failed = "تعذر فتح تطبيق واتساب",
+        pdf_current_badge = "الحالي",
+        pdf_older_badge = "سابق",
+        rx_recording_notice = "تسجل في الزيارة وملف المريض",
+        completed_cancel_info = "لا يمكن إلغاء الإجراءات المكتملة مباشرة. لإجراء تعديلات مالية، استخدم سجل مريض العيادة.",
+        reactivate = "إعادة تفعيل",
+        complete = "إكمال",
+        cancel_procedure = "إلغاء الإجراء",
+        cancel_procedure_title = "إلغاء الإجراء",
+        cancel_procedure_desc = "المبلغ المدفوع يصبح رصيدًا للمريض. المبلغ المحتفظ به يبقى كدخل للعيادة.",
+        retained_amount_hint = "المبلغ المحتفظ به (تكلفة المواد / المعمل)",
+        reason_required = "السبب (مطلوب)",
+        reason = "السبب",
+        confirm_cancellation = "تأكيد الإلغاء",
+        keep_procedure = "البقاء على الإجراء"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

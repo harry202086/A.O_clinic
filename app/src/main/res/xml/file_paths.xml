@@ -4,5 +4,5 @@
     <external-cache-path name="external_cache_files" path="." />
     <files-path name="files" path="." />
     <external-files-path name="external_files_app" path="." />
-    <external-path name="external_files" path="." />
+    <external-path name="external_files" path="AO_Clinic_Data/" />
 </paths>

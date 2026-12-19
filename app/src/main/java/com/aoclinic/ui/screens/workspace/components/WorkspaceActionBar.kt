@@ -107,7 +107,7 @@ fun WorkspaceActionBar(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = "Completed clinical procedures cannot be cancelled directly. To make financial adjustments, use the Patient Financial Ledger.",
+                        text = strings.procedureGroup.completed_cancel_info,
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalAppColors.current.textMuted
@@ -131,7 +131,7 @@ fun WorkspaceActionBar(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reactivate", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(strings.procedureGroup.reactivate, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 } else {
                     // Primary Save Active / Save Prescription Button
@@ -175,7 +175,7 @@ fun WorkspaceActionBar(
                         ) {
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(2.dp))
-                            Text("Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            Text(strings.procedureGroup.complete, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -191,7 +191,7 @@ fun WorkspaceActionBar(
                 ) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Cancel procedure")
+                    Text(strings.procedureGroup.cancel_procedure)
                 }
             }
         }
@@ -201,21 +201,21 @@ fun WorkspaceActionBar(
     if (showCancelDialog) {
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
-            title = { Text("Cancel Procedure", fontWeight = FontWeight.Bold) },
+            title = { Text(strings.procedureGroup.cancel_procedure_title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("The paid amount becomes patient credit. The retained amount stays as clinic income.")
+                    Text(strings.procedureGroup.cancel_procedure_desc)
                     OutlinedTextField(
                         value = retainedText,
                         onValueChange = { if (it.all { c -> c.isDigit() }) retainedText = it },
-                        label = { Text("Retained amount (materials / lab cost)") },
+                        label = { Text(strings.procedureGroup.retained_amount_hint) },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = noteText,
                         onValueChange = { noteText = it },
-                        label = { Text(if (recordStatus == RecordStatus.COMPLETED) "Reason (required)" else "Reason") },
+                        label = { Text(if (recordStatus == RecordStatus.COMPLETED) strings.procedureGroup.reason_required else strings.procedureGroup.reason) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -233,12 +233,12 @@ fun WorkspaceActionBar(
                     enabled = recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger)
                 ) {
-                    Text("Confirm Cancellation")
+                    Text(strings.procedureGroup.confirm_cancellation)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCancelDialog = false }) {
-                    Text("Keep Procedure")
+                    Text(strings.procedureGroup.keep_procedure)
                 }
             }
         )

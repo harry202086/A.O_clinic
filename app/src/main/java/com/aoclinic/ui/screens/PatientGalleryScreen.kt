@@ -228,6 +228,29 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
                         maxLines = 2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    val pdfBadge = when {
+                        media.category.contains("Current", true) -> L.procedureGroup.pdf_current_badge
+                        media.category.contains("Older", true) -> {
+                            val match = Regex("""_v(\d+)\.pdf$""").find(media.fileName)
+                            if (match != null) "v${match.groupValues[1]}" else L.procedureGroup.pdf_older_badge
+                        }
+                        else -> null
+                    }
+                    if (pdfBadge != null) {
+                        Surface(
+                            color = if (media.category.contains("Current", true)) LocalAppColors.current.primary else LocalAppColors.current.surfaceAlt,
+                            shape = RoundedCornerShape(4.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
+                        ) {
+                            Text(
+                                text = pdfBadge,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (media.category.contains("Current", true)) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted
+                            )
+                        }
+                    }
                     if (notFoundError) {
                         Text(
                             text = L.pdf_file_not_found,
