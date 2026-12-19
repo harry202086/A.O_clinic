@@ -29,7 +29,8 @@ import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
-import com.aoclinic.domain.normalisePhoneNumber
+import com.aoclinic.domain.handlePrescriptionSend
+import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.ui.screens.workspace.VisitRecordsState
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -54,6 +55,7 @@ fun PrescriptionWorkspaceModule(
     patient: PatientEntity? = null,
     visit: VisitEntity? = null,
     visitRecordsState: VisitRecordsState = VisitRecordsState.Loading,
+    isLoading: Boolean = false,
     onRetryLoadVisitRecords: () -> Unit = {},
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit,
     onSave: ((onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit)? = null
@@ -68,10 +70,11 @@ fun PrescriptionWorkspaceModule(
         if (visitRecordsState is VisitRecordsState.Loaded) visitRecordsState.records else emptyList()
     }
 
-    val normalizedPhone = remember(patient?.phone) {
-        normalisePhoneNumber(patient?.phone)
+    val phoneRaw = patient?.phone ?: ""
+    val normalizedPhone = remember(phoneRaw) {
+        validateAndBuildWhatsAppNumber(phoneRaw)
     }
-    val hasPhone = normalizedPhone != null
+    val hasValidPhone = normalizedPhone != null
 
     val messageBody = remember(details, visit, strings) {
         buildPrescriptionWhatsAppMessage(
@@ -258,6 +261,10 @@ fun PrescriptionWorkspaceModule(
             confirmButton = {
                 Button(
                     onClick = {
+                        if (isLoading) {
+                            whatsappError = strings.procedureGroup.whatsapp_saving_in_progress
+                            return@Button
+                        }
                         val whatsappUrl = "https://wa.me/$normalizedPhone?text=${Uri.encode(messageBody)}"
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)).apply {
                             putExtra(Intent.EXTRA_TEXT, messageBody)
@@ -268,7 +275,7 @@ fun PrescriptionWorkspaceModule(
                                 timeZone = TimeZone.getTimeZone("UTC")
                             }.format(Date())
 
-                            val sentDetails = details.copy(sentAt = nowIso, sentText = messageBody)
+                            val sentDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
                             onDetailsChange(sentDetails)
 
                             if (onSave != null) {
@@ -279,17 +286,18 @@ fun PrescriptionWorkspaceModule(
                                     },
                                     { err ->
                                         whatsappError = err
-                                        onDetailsChange(details)
+                                        onDetailsChange(handlePrescriptionSend(details, messageBody, success = false))
                                     }
                                 )
                             } else {
                                 showWhatsAppDialog = false
                                 whatsappError = ""
                             }
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             whatsappError = strings.procedureGroup.whatsapp_launch_error
                         }
                     },
+                    enabled = !isLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                 ) {
                     Text(strings.procedureGroup.send_whatsapp)
@@ -626,7 +634,7 @@ fun PrescriptionWorkspaceModule(
         ) {
             Button(
                 onClick = { showWhatsAppDialog = true },
-                enabled = hasPhone,
+                enabled = hasValidPhone && !isLoading,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
             ) {
@@ -634,9 +642,14 @@ fun PrescriptionWorkspaceModule(
             }
         }
 
-        if (!hasPhone) {
+        if (!hasValidPhone) {
+            val errText = if (phoneRaw.isBlank()) {
+                strings.procedureGroup.whatsapp_phone_missing
+            } else {
+                strings.procedureGroup.whatsapp_phone_invalid
+            }
             Text(
-                text = strings.procedureGroup.whatsapp_phone_missing,
+                text = errText,
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalAppColors.current.danger
             )

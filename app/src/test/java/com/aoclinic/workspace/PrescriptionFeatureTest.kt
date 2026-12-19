@@ -6,7 +6,7 @@ import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
-import com.aoclinic.domain.normalisePhoneNumber
+import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
@@ -162,15 +162,16 @@ class PrescriptionFeatureTest {
     }
 
     @Test
-    fun testPhoneNumberNormaliser() {
+    fun testPhoneNumberValidationAndLink() {
         val expected = "201005147104"
-        assertEquals(expected, normalisePhoneNumber("+20 100 514 7104"))
-        assertEquals(expected, normalisePhoneNumber("0100 514 7104"))
-        assertEquals(expected, normalisePhoneNumber("00201005147104"))
-        assertEquals(expected, normalisePhoneNumber("0100-514-7104"))
-        assertEquals(null, normalisePhoneNumber("12345"))
-        assertEquals(null, normalisePhoneNumber(""))
-        assertEquals(null, normalisePhoneNumber(null))
+        assertEquals(expected, validateAndBuildWhatsAppNumber("01005147104"))
+        assertEquals(expected, validateAndBuildWhatsAppNumber("0100 514 7104"))
+        assertEquals(expected, validateAndBuildWhatsAppNumber("0100-514-7104"))
+        assertEquals(null, validateAndBuildWhatsAppNumber("12345"))
+        assertEquals(null, validateAndBuildWhatsAppNumber("0100514710"))
+        assertEquals(null, validateAndBuildWhatsAppNumber("0201005147104"))
+        assertEquals(null, validateAndBuildWhatsAppNumber(""))
+        assertEquals(null, validateAndBuildWhatsAppNumber(null))
     }
 
     @Test

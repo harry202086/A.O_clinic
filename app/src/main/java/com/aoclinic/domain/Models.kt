@@ -1442,25 +1442,13 @@ fun buildPrescriptionWhatsAppMessage(
     return sb.toString()
 }
 
-fun normalisePhoneNumber(phone: String?): String? {
+fun validateAndBuildWhatsAppNumber(phone: String?): String? {
     if (phone.isNullOrBlank()) return null
-    val trimmed = phone.trim()
-    val hasPlus = trimmed.startsWith("+")
-    val rest = if (hasPlus) trimmed.substring(1) else trimmed
-    val digitsOnly = rest.filter { it.isDigit() }
-
-    val candidate = when {
-        digitsOnly.startsWith("00") -> digitsOnly.drop(2)
-        else -> digitsOnly
+    val cleaned = phone.replace(" ", "").replace("-", "").replace("(", "").replace(")", "").trim()
+    if (cleaned.length == 11 && cleaned.startsWith("01") && cleaned.all { it.isDigit() }) {
+        return "20" + cleaned.drop(1)
     }
-
-    val normalized = when {
-        candidate.startsWith("20") -> candidate
-        candidate.startsWith("0") -> "20" + candidate.drop(1)
-        else -> "20" + candidate
-    }
-
-    return if (normalized.length in 11..13 && normalized.all { it.isDigit() }) normalized else null
+    return null
 }
 
 fun handlePrescriptionSend(

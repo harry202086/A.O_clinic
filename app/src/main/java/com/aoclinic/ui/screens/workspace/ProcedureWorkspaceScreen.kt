@@ -144,6 +144,7 @@ fun ProcedureWorkspaceScreen(
                 patient = uiState.patient,
                 visit = uiState.visit,
                 visitRecordsState = uiState.visitRecordsState,
+                isLoading = uiState.isLoading,
                 onRetryLoadVisitRecords = { vm.loadVisitRecords() },
                 onDetailsChange = { vm.updateProcedureDetails(it) },
                 onSave = { onSuccess, onError -> vm.saveActiveProcedure(onSuccess = onSuccess, onError = onError) }
