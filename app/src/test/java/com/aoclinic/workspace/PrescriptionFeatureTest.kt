@@ -60,4 +60,26 @@ class PrescriptionFeatureTest {
         assertFalse("Cancel button must be hidden for DRUG_PRESCRIPTION", config.showCancelButton)
         assertEquals("Save Prescription", config.saveLabel)
     }
+
+    @Test
+    fun testCompletedProcedureKeepsCompleteButtonVisibleAndDisabled() {
+        val completedConfig = resolveWorkspaceActionBarConfig(
+            procedureType = ProcedureType.FILLING,
+            recordStatus = RecordStatus.COMPLETED,
+            canCancelCompleted = false,
+            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
+            savePrescriptionLabel = EnglishStrings.save_prescription
+        )
+        assertTrue("Complete button must be visible for completed non-prescription procedure", completedConfig.showCompleteButton)
+        assertFalse("Complete button must be disabled for completed procedure", completedConfig.isCompleteEnabled)
+
+        val prescriptionConfig = resolveWorkspaceActionBarConfig(
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            recordStatus = RecordStatus.COMPLETED,
+            canCancelCompleted = false,
+            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
+            savePrescriptionLabel = EnglishStrings.save_prescription
+        )
+        assertFalse("Complete button must be hidden for prescription procedure", prescriptionConfig.showCompleteButton)
+    }
 }

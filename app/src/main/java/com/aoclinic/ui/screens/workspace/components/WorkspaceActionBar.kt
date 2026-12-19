@@ -25,6 +25,7 @@ data class WorkspaceActionBarConfig(
     val showSaveButton: Boolean,
     val saveLabel: String,
     val showCompleteButton: Boolean,
+    val isCompleteEnabled: Boolean,
     val showCancelButton: Boolean,
     val showReactivateButton: Boolean
 )
@@ -43,7 +44,9 @@ fun resolveWorkspaceActionBarConfig(
     val showSave = true
     val saveLabelText = if (isPrescription) savePrescriptionLabel else saveActiveLabel
 
-    val showComplete = !isPrescription && !isCancelled && recordStatus != RecordStatus.COMPLETED
+    val showComplete = !isPrescription && !isCancelled
+    val isCompleteEnabled = recordStatus != RecordStatus.COMPLETED
+
     val showCancel = !isPrescription && !isCancelled && recordStatus != null && (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)
 
     return WorkspaceActionBarConfig(
@@ -51,6 +54,7 @@ fun resolveWorkspaceActionBarConfig(
         showSaveButton = showSave,
         saveLabel = saveLabelText,
         showCompleteButton = showComplete,
+        isCompleteEnabled = isCompleteEnabled,
         showCancelButton = showCancel,
         showReactivateButton = showReactivate
     )
@@ -164,7 +168,7 @@ fun WorkspaceActionBar(
                                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_COMPLETE")
                                 onComplete()
                             },
-                            enabled = !isLoading && canEdit && recordStatus != RecordStatus.COMPLETED,
+                            enabled = !isLoading && canEdit && config.isCompleteEnabled,
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)

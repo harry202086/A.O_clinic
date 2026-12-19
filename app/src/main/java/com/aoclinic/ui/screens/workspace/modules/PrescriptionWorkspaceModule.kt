@@ -125,36 +125,50 @@ fun PrescriptionWorkspaceModule(
             onDismissRequest = { showLinkDialog = false },
             title = { Text(strings.link_procedure, fontWeight = FontWeight.Bold) },
             text = {
-                val eligibleProcs = visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
-                if (eligibleProcs.isEmpty()) {
-                    Text(strings.procedureGroup.no_other_procedures)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        eligibleProcs.forEach { rec ->
-                            val procToothLabel = if (rec.procedureType == ProcedureType.DRUG_PRESCRIPTION) {
-                                "${strings.procedureGroup.rx_marker} ${strings.procedureGroup.prescription_label}"
-                            } else if (rec.toothNumber == 0) {
-                                strings.procedureGroup.general_badge
-                            } else {
-                                "${strings.procedureGroup.tooth_number} ${rec.toothNumber}"
-                            }
+                when (visitRecordsState) {
+                    is VisitRecordsState.Loading -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(strings.procedureGroup.loading_visit_procedures)
+                        }
+                    }
+                    is VisitRecordsState.Failed -> {
+                        Text(strings.procedureGroup.visit_records_load_error, color = LocalAppColors.current.danger)
+                    }
+                    is VisitRecordsState.Loaded -> {
+                        val eligibleProcs = visitRecordsState.records.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
+                        if (eligibleProcs.isEmpty()) {
+                            Text(strings.procedureGroup.no_other_procedures)
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                eligibleProcs.forEach { rec ->
+                                    val procToothLabel = if (rec.toothNumber == 0) {
+                                        strings.procedureGroup.general_badge
+                                    } else {
+                                        "${strings.procedureGroup.tooth_prefix}${rec.toothNumber}"
+                                    }
 
-                            Surface(
-                                onClick = {
-                                    onDetailsChange(details.copy(linkedProcedureId = rec.id))
-                                    showLinkDialog = false
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = LocalAppColors.current.surfaceAlt,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(text = rec.procedureType.name.replace("_", " "), fontWeight = FontWeight.Bold)
-                                    Text(text = procToothLabel, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                    Surface(
+                                        onClick = {
+                                            onDetailsChange(details.copy(linkedProcedureId = rec.id))
+                                            showLinkDialog = false
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = LocalAppColors.current.surfaceAlt,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(text = rec.procedureType.name.replace("_", " "), fontWeight = FontWeight.Bold)
+                                            Text(text = procToothLabel, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -408,13 +408,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     emptyList()
                 }
 
-                val visitRecordsState = try {
-                    val recs = toothRecordRepo.toothRecordsFlow(targetVisit.id).firstOrNull() ?: emptyList()
-                    VisitRecordsState.Loaded(recs)
-                } catch (e: Exception) {
-                    android.util.Log.e("ProcedureWorkspaceVm", "Failed to load visit records", e)
-                    VisitRecordsState.Failed(e.message ?: "Failed to load visit records")
-                }
+                loadVisitRecords(targetVisit.id)
 
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_STATE_EMIT")
                 _uiState.update { 
@@ -437,7 +431,6 @@ class ProcedureWorkspaceVm @Inject constructor(
                         toothStates = toothStates,
                         diagnosisNames = currentDiagnoses,
                         diagnosisLoadError = diagError,
-                        visitRecordsState = visitRecordsState,
                         isLoading = false
                     )
                 }
@@ -1028,17 +1021,23 @@ class ProcedureWorkspaceVm @Inject constructor(
         _uiState.update { it.copy(showNextAppointmentPrompt = false) }
     }
 
-    fun loadVisitRecords() {
-        val visitId = _uiState.value.visit?.id ?: return
+    private suspend fun fetchVisitRecordsState(visitId: String): VisitRecordsState = withContext(Dispatchers.IO) {
+        try {
+            val recs = toothRecordRepo.toothRecordsFlow(visitId).firstOrNull() ?: emptyList()
+            VisitRecordsState.Loaded(recs)
+        } catch (e: Exception) {
+            Log.e("ProcedureWorkspaceVm", "Failed to load visit records for $visitId", e)
+            VisitRecordsState.Failed(e.message ?: "Failed to load visit records")
+        }
+    }
+
+    fun loadVisitRecords(explicitVisitId: String? = null) {
+        val visitId = explicitVisitId ?: _uiState.value.visit?.id
+        if (visitId.isNullOrBlank()) return
         _uiState.update { it.copy(visitRecordsState = VisitRecordsState.Loading) }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val recs = toothRecordRepo.toothRecordsFlow(visitId).firstOrNull() ?: emptyList()
-                _uiState.update { it.copy(visitRecordsState = VisitRecordsState.Loaded(recs)) }
-            } catch (e: Exception) {
-                Log.e("ProcedureWorkspaceVm", "Failed to load visit records on retry", e)
-                _uiState.update { it.copy(visitRecordsState = VisitRecordsState.Failed(e.message ?: "Failed to load visit records")) }
-            }
+        viewModelScope.launch {
+            val state = fetchVisitRecordsState(visitId)
+            _uiState.update { it.copy(visitRecordsState = state) }
         }
     }
 
