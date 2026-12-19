@@ -421,6 +421,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         availableVariants = variants,
                         selectedVariant = resolvedVariant,
                         resolvedCost = initialCost,
+                        isSavedRecord = existingRecord != null,
 
                         patientLabOrders = labOrders,
                         selectedLabOrderId = resolvedLabOrderId,
@@ -571,6 +572,7 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun generatePrescriptionPdf(
+        labels: PrescriptionPdfLabels,
         onSuccess: (String) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -591,10 +593,10 @@ class ProcedureWorkspaceVm @Inject constructor(
                 val vid = rec.visitId.ifBlank { vis.id }
                 val pid = vis.patientId.ifBlank { pat.id }
                 val rid = rec.id
+                val version = det.previousSends.size + 1
 
-                val visitDir = mediaStoreManager.visitMediaDir(vid, cid)
-                val fileName = buildPrescriptionPdfFileName(rid)
-                file = java.io.File(visitDir, fileName)
+                val fileName = buildPrescriptionPdfFileName(rid, version)
+                file = mediaStoreManager.fileForVisit(vid, fileName)
 
                 val session = sessionManager.session.value
                 val doctorName = session.actorName.takeIf { it.isNotBlank() }
@@ -608,7 +610,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                     patientName = pat.name,
                     visitDateMillis = vis.visitDate,
                     clinicName = settings?.clinicName,
-                    doctorName = doctorName
+                    doctorName = doctorName,
+                    labels = labels
                 )
 
                 withContext(Dispatchers.IO) {
@@ -618,17 +621,28 @@ class ProcedureWorkspaceVm @Inject constructor(
                 }
                 pdfDoc.close()
 
-                val mediaEntity = MediaEntity(
-                    id = IdGenerator.media(),
-                    clinicId = cid,
-                    patientId = pid,
-                    visitId = vid,
-                    procedureId = rid,
-                    fileName = fileName,
-                    category = "General",
-                    isXRay = false,
-                    createdAt = System.currentTimeMillis()
-                )
+                val allMedia = withContext(Dispatchers.IO) {
+                    db.mediaDao().getByPatientIdOnce(cid, pid)
+                }
+                val existingMedia = allMedia.find { it.procedureId == rid && it.fileName == fileName }
+
+                val mediaEntity = if (existingMedia != null) {
+                    existingMedia.copy(
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else {
+                    MediaEntity(
+                        id = IdGenerator.media(),
+                        clinicId = cid,
+                        patientId = pid,
+                        visitId = vid,
+                        procedureId = rid,
+                        fileName = fileName,
+                        category = "General",
+                        isXRay = false,
+                        createdAt = System.currentTimeMillis()
+                    )
+                }
 
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {
@@ -791,6 +805,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                                 currentRecord = savedRecord,
                                 procedureDetails = parsedDetails,
                                 showNextAppointmentPrompt = (status == RecordStatus.COMPLETED),
+                                isSavedRecord = true,
                                 isLoading = false
                             )
                         }

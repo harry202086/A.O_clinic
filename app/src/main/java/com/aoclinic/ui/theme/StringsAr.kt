@@ -182,7 +182,21 @@ val ArabicStrings = AppStrings(
         whatsapp_phone_invalid = "الرقم مش مظبوط",
         save_pdf = "حفظ PDF",
         pdf_save_success = "تم حفظ PDF: %s",
-        pdf_save_error = "فشل في حفظ ملف PDF"
+        pdf_save_error = "فشل في حفظ ملف PDF",
+        rx_pdf_title = "روشتة",
+        rx_pdf_default_clinic = "عيادة AO",
+        rx_pdf_patient_label = "المريض:",
+        rx_pdf_visit_date_label = "تاريخ الزيارة:",
+        rx_pdf_doctor_label = "الطبيب:",
+        rx_pdf_col_no = "#",
+        rx_pdf_col_drug = "المستحضر",
+        rx_pdf_col_dose = "الجرعة",
+        rx_pdf_col_freq = "التكرار",
+        rx_pdf_col_dur = "المدة",
+        rx_pdf_notes_label = "ملاحظات:",
+        rx_pdf_save_first_notice = "احفظ الروشتة الأول",
+        pdf_file_not_found = "الملف غير موجود",
+        pdf_no_viewer = "لا يوجد برنامج لفتح ملفات PDF"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

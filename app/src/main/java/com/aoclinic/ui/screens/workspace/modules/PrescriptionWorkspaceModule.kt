@@ -31,6 +31,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
+import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.ui.screens.workspace.VisitRecordsState
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -56,10 +57,11 @@ fun PrescriptionWorkspaceModule(
     visit: VisitEntity? = null,
     visitRecordsState: VisitRecordsState = VisitRecordsState.Loading,
     isLoading: Boolean = false,
+    isSavedRecord: Boolean = false,
     onRetryLoadVisitRecords: () -> Unit = {},
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit,
     onSave: ((onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit)? = null,
-    onSavePdf: ((onSuccess: (String) -> Unit, onError: (String) -> Unit) -> Unit)? = null
+    onSavePdf: ((labels: PrescriptionPdfLabels, onSuccess: (String) -> Unit, onError: (String) -> Unit) -> Unit)? = null
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
@@ -628,7 +630,7 @@ fun PrescriptionWorkspaceModule(
             )
         }
 
-        // Footer Actions Section: Save, WhatsApp & Save PDF
+        // Footer Actions Section: Save Prescription, Save PDF, Send WhatsApp
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -649,18 +651,8 @@ fun PrescriptionWorkspaceModule(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                 ) {
-                    Text(strings.save)
+                    Text(strings.procedureGroup.save_prescription)
                 }
-            }
-
-            Button(
-                onClick = { showWhatsAppDialog = true },
-                enabled = hasValidPhone && !isLoading,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.surfaceAlt),
-                border = BorderStroke(1.dp, LocalAppColors.current.primary)
-            ) {
-                Text(strings.procedureGroup.send_whatsapp, color = LocalAppColors.current.primary)
             }
 
             Button(
@@ -668,19 +660,52 @@ fun PrescriptionWorkspaceModule(
                     pdfStatusMessage = ""
                     pdfErrorMsg = ""
                     if (onSavePdf != null) {
+                        val isRtl = strings.procedureGroup.rx_pdf_title.any { it in '\u0600'..'\u06FF' }
+                        val labels = PrescriptionPdfLabels(
+                            title = strings.procedureGroup.rx_pdf_title,
+                            defaultClinic = strings.procedureGroup.rx_pdf_default_clinic,
+                            patientLabel = strings.procedureGroup.rx_pdf_patient_label,
+                            visitDateLabel = strings.procedureGroup.rx_pdf_visit_date_label,
+                            doctorLabel = strings.procedureGroup.rx_pdf_doctor_label,
+                            colNo = strings.procedureGroup.rx_pdf_col_no,
+                            colDrug = strings.procedureGroup.rx_pdf_col_drug,
+                            colDose = strings.procedureGroup.rx_pdf_col_dose,
+                            colFreq = strings.procedureGroup.rx_pdf_col_freq,
+                            colDur = strings.procedureGroup.rx_pdf_col_dur,
+                            notesLabel = strings.procedureGroup.rx_pdf_notes_label,
+                            isRtl = isRtl
+                        )
                         onSavePdf(
+                            labels,
                             { fileName -> pdfStatusMessage = String.format(Locale.US, strings.procedureGroup.pdf_save_success, fileName) },
-                            { err -> pdfErrorMsg = err }
+                            { err -> pdfErrorMsg = err.ifBlank { strings.procedureGroup.pdf_save_error } }
                         )
                     }
                 },
-                enabled = !isLoading,
+                enabled = isSavedRecord && !isLoading,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.surfaceAlt),
                 border = BorderStroke(1.dp, LocalAppColors.current.primary)
             ) {
                 Text(strings.procedureGroup.save_pdf, color = LocalAppColors.current.primary)
             }
+
+            Button(
+                onClick = { showWhatsAppDialog = true },
+                enabled = hasValidPhone && !isLoading,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+            ) {
+                Text(strings.procedureGroup.send_whatsapp)
+            }
+        }
+
+        if (!isSavedRecord) {
+            Text(
+                text = strings.procedureGroup.rx_pdf_save_first_notice,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.danger
+            )
         }
 
         if (!hasValidPhone) {

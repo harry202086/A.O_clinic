@@ -288,7 +288,21 @@ data class ProcedureStrings(
     val whatsapp_phone_invalid: String,
     val save_pdf: String,
     val pdf_save_success: String,
-    val pdf_save_error: String
+    val pdf_save_error: String,
+    val rx_pdf_title: String,
+    val rx_pdf_default_clinic: String,
+    val rx_pdf_patient_label: String,
+    val rx_pdf_visit_date_label: String,
+    val rx_pdf_doctor_label: String,
+    val rx_pdf_col_no: String,
+    val rx_pdf_col_drug: String,
+    val rx_pdf_col_dose: String,
+    val rx_pdf_col_freq: String,
+    val rx_pdf_col_dur: String,
+    val rx_pdf_notes_label: String,
+    val rx_pdf_save_first_notice: String,
+    val pdf_file_not_found: String,
+    val pdf_no_viewer: String
 )
 
 data class ChartStrings(
@@ -1030,6 +1044,20 @@ class AppStrings(
     val save_pdf: String get() = procedureGroup.save_pdf
     val pdf_save_success: String get() = procedureGroup.pdf_save_success
     val pdf_save_error: String get() = procedureGroup.pdf_save_error
+    val rx_pdf_title: String get() = procedureGroup.rx_pdf_title
+    val rx_pdf_default_clinic: String get() = procedureGroup.rx_pdf_default_clinic
+    val rx_pdf_patient_label: String get() = procedureGroup.rx_pdf_patient_label
+    val rx_pdf_visit_date_label: String get() = procedureGroup.rx_pdf_visit_date_label
+    val rx_pdf_doctor_label: String get() = procedureGroup.rx_pdf_doctor_label
+    val rx_pdf_col_no: String get() = procedureGroup.rx_pdf_col_no
+    val rx_pdf_col_drug: String get() = procedureGroup.rx_pdf_col_drug
+    val rx_pdf_col_dose: String get() = procedureGroup.rx_pdf_col_dose
+    val rx_pdf_col_freq: String get() = procedureGroup.rx_pdf_col_freq
+    val rx_pdf_col_dur: String get() = procedureGroup.rx_pdf_col_dur
+    val rx_pdf_notes_label: String get() = procedureGroup.rx_pdf_notes_label
+    val rx_pdf_save_first_notice: String get() = procedureGroup.rx_pdf_save_first_notice
+    val pdf_file_not_found: String get() = procedureGroup.pdf_file_not_found
+    val pdf_no_viewer: String get() = procedureGroup.pdf_no_viewer
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

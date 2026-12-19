@@ -167,10 +167,12 @@ fun GallerySectionHeader(title: String) {
 
 @Composable
 fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = false, onClick: () -> Unit) {
+    val L = LocalStrings.current
     val context = LocalContext.current
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
     val isPdf = remember(media.fileName) { media.fileName.endsWith(".pdf", true) }
     var viewError by remember { mutableStateOf(false) }
+    var notFoundError by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -180,17 +182,21 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
             .clickable {
                 if (isPdf) {
                     val file = vm.photoFile(if (media.visitId.isNotBlank()) media.visitId else "PATIENT_${media.patientId}", media.fileName)
-                    try {
-                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/pdf")
-                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (!file.exists()) {
+                        notFoundError = true
+                    } else {
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/pdf")
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "Open Document").apply {
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        } catch (_: Exception) {
+                            viewError = true
                         }
-                        context.startActivity(android.content.Intent.createChooser(intent, "Open Document").apply {
-                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        })
-                    } catch (_: Exception) {
-                        viewError = true
                     }
                 } else {
                     onClick()
@@ -222,9 +228,16 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
                         maxLines = 2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    if (viewError) {
+                    if (notFoundError) {
                         Text(
-                            text = "No PDF viewer installed",
+                            text = L.pdf_file_not_found,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalAppColors.current.danger,
+                            fontSize = 9.sp
+                        )
+                    } else if (viewError) {
+                        Text(
+                            text = L.pdf_no_viewer,
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalAppColors.current.danger,
                             fontSize = 9.sp

@@ -9,7 +9,9 @@ import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.system.PrescriptionPdfWriter
+import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.system.buildPrescriptionPdfFileName
+import com.aoclinic.system.calculatePrescriptionPdfPagination
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
@@ -243,21 +245,55 @@ class PrescriptionFeatureTest {
     }
 
     @Test
-    fun testPrescriptionPdfFileNameBuilder() {
-        val recordId = "REC_999"
-        val name1 = buildPrescriptionPdfFileName(recordId, 1700000000000L)
-        assertTrue(name1.endsWith(".pdf"))
-        assertTrue(name1.contains(recordId))
+    fun testPrescriptionPdfPagination() {
+        val drugs = (1..40).map { ProcedureDetails.PrescriptionDetails.DrugEntry("Drug $it", "1 tab", "q8h", "5 days") }
+        val pagination = calculatePrescriptionPdfPagination(drugs, "Some notes")
+        assertTrue("40-drug prescription must span more than one page", pagination.totalPages > 1)
+        assertEquals("Must lose zero drugs", 40, pagination.totalDrugsProcessed)
+    }
 
-        val name2 = buildPrescriptionPdfFileName(recordId, 1700000001000L)
-        assertTrue(name2.endsWith(".pdf"))
-        assertTrue(name2.contains(recordId))
-        assertTrue(name1 != name2)
+    @Test
+    fun testPrescriptionPdfTextWrapping() {
+        val writer = PrescriptionPdfWriter()
+        val paint = android.graphics.Paint()
+        val longName = "Amoxicillin and Clavulanate Potassium Extended Release 1000mg Film-Coated Tablet Extra Long Name"
+        val lines = writer.wrapText(longName, 80f, paint)
+        assertTrue("Long text must wrap into multiple lines", lines.size > 1)
+        val reconstructed = lines.joinToString(" ")
+        assertTrue("Must not truncate text", reconstructed.contains("Amoxicillin") && reconstructed.contains("Tablet"))
+    }
+
+    @Test
+    fun testDeterministicPdfFileName() {
+        val recordId = "REC_100"
+        val name1 = buildPrescriptionPdfFileName(recordId, 1)
+        val name2 = buildPrescriptionPdfFileName(recordId, 1)
+        val name3 = buildPrescriptionPdfFileName(recordId, 2)
+
+        assertEquals("prescription_REC_100_v1.pdf", name1)
+        assertEquals("Same record and version must give same file name", name1, name2)
+        assertEquals("prescription_REC_100_v2.pdf", name3)
+        assertTrue("Version bump must produce a new file name", name1 != name3)
     }
 
     @Test
     fun testPrescriptionPdfWriter() {
         val writer = PrescriptionPdfWriter()
+
+        val labels = PrescriptionPdfLabels(
+            title = "Prescription",
+            defaultClinic = "AO Clinic",
+            patientLabel = "Patient:",
+            visitDateLabel = "Visit Date:",
+            doctorLabel = "Doctor:",
+            colNo = "#",
+            colDrug = "Medication",
+            colDose = "Dose",
+            colFreq = "Frequency",
+            colDur = "Duration",
+            notesLabel = "Notes:",
+            isRtl = false
+        )
 
         val detailsWithDrugs = ProcedureDetails.PrescriptionDetails(
             drugs = listOf(
@@ -266,7 +302,7 @@ class PrescriptionFeatureTest {
             ),
             notes = "Take with food"
         )
-        val doc1 = writer.generatePdf(detailsWithDrugs, "John Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith")
+        val doc1 = writer.generatePdf(detailsWithDrugs, "John Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith", labels)
         assertEquals(1, doc1.pages.size)
         val baos1 = java.io.ByteArrayOutputStream()
         doc1.writeTo(baos1)
@@ -277,7 +313,7 @@ class PrescriptionFeatureTest {
             drugs = emptyList(),
             notes = ""
         )
-        val doc2 = writer.generatePdf(detailsNoDrugs, "Jane Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith")
+        val doc2 = writer.generatePdf(detailsNoDrugs, "Jane Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith", labels)
         assertEquals(1, doc2.pages.size)
         val baos2 = java.io.ByteArrayOutputStream()
         doc2.writeTo(baos2)

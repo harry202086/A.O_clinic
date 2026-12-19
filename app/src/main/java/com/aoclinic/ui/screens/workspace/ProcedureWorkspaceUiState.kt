@@ -40,6 +40,7 @@ data class ProcedureWorkspaceUiState(
     val canEdit: Boolean = false,
     val canDelete: Boolean = false,
     val canCancelCompleted: Boolean = false,
+    val isSavedRecord: Boolean = false,
     
     // Conflict States
     val encounterConflict: ProcedureEncounterConflictState? = null,

@@ -182,7 +182,21 @@ val EnglishStrings = AppStrings(
         whatsapp_phone_invalid = "Invalid phone number",
         save_pdf = "Save PDF",
         pdf_save_success = "Saved PDF: %s",
-        pdf_save_error = "Failed to save PDF file"
+        pdf_save_error = "Failed to save PDF file",
+        rx_pdf_title = "Prescription",
+        rx_pdf_default_clinic = "AO Clinic",
+        rx_pdf_patient_label = "Patient:",
+        rx_pdf_visit_date_label = "Visit Date:",
+        rx_pdf_doctor_label = "Doctor:",
+        rx_pdf_col_no = "#",
+        rx_pdf_col_drug = "Medication",
+        rx_pdf_col_dose = "Dose",
+        rx_pdf_col_freq = "Frequency",
+        rx_pdf_col_dur = "Duration",
+        rx_pdf_notes_label = "Notes:",
+        rx_pdf_save_first_notice = "Save prescription first",
+        pdf_file_not_found = "File not found",
+        pdf_no_viewer = "No PDF viewer installed"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",
