@@ -167,23 +167,81 @@ fun GallerySectionHeader(title: String) {
 
 @Composable
 fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = false, onClick: () -> Unit) {
+    val context = LocalContext.current
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
+    val isPdf = remember(media.fileName) { media.fileName.endsWith(".pdf", true) }
+    var viewError by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .border(1.dp, LocalAppColors.current.outline, RoundedCornerShape(12.dp))
-            .clickable { onClick() }
+            .clickable {
+                if (isPdf) {
+                    val file = vm.photoFile(if (media.visitId.isNotBlank()) media.visitId else "PATIENT_${media.patientId}", media.fileName)
+                    try {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/pdf")
+                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(android.content.Intent.createChooser(intent, "Open Document").apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    } catch (_: Exception) {
+                        viewError = true
+                    }
+                } else {
+                    onClick()
+                }
+            }
     ) {
-        AsyncImage(
-            model = vm.photoFile(if (media.visitId.isNotBlank()) media.visitId else "PATIENT_${media.patientId}", media.fileName),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        if (isPdf) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LocalAppColors.current.surfaceAlt),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(12.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Description,
+                        contentDescription = "PDF Document",
+                        tint = LocalAppColors.current.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Text(
+                        text = media.fileName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalAppColors.current.text,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    if (viewError) {
+                        Text(
+                            text = "No PDF viewer installed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalAppColors.current.danger,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            AsyncImage(
+                model = vm.photoFile(if (media.visitId.isNotBlank()) media.visitId else "PATIENT_${media.patientId}", media.fileName),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
 
-        if (isXray) {
+        if (isXray && !isPdf) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

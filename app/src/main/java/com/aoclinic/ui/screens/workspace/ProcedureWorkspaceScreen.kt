@@ -147,7 +147,8 @@ fun ProcedureWorkspaceScreen(
                 isLoading = uiState.isLoading,
                 onRetryLoadVisitRecords = { vm.loadVisitRecords() },
                 onDetailsChange = { vm.updateProcedureDetails(it) },
-                onSave = { onSuccess, onError -> vm.saveActiveProcedure(onSuccess = onSuccess, onError = onError) }
+                onSave = { onSuccess, onError -> vm.saveActiveProcedure(onSuccess = onSuccess, onError = onError) },
+                onSavePdf = { onSuccess, onError -> vm.generatePrescriptionPdf(onSuccess = onSuccess, onError = onError) }
             )
             is ProcedureDetails.ReferralDetails -> ReferralWorkspaceModule(
                 details = details,

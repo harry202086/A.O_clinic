@@ -285,7 +285,10 @@ data class ProcedureStrings(
     val whatsapp_launch_error: String,
     val sent_notice_opened: String,
     val whatsapp_saving_in_progress: String,
-    val whatsapp_phone_invalid: String
+    val whatsapp_phone_invalid: String,
+    val save_pdf: String,
+    val pdf_save_success: String,
+    val pdf_save_error: String
 )
 
 data class ChartStrings(
@@ -1024,6 +1027,9 @@ class AppStrings(
     val sent_notice_opened: String get() = procedureGroup.sent_notice_opened
     val whatsapp_saving_in_progress: String get() = procedureGroup.whatsapp_saving_in_progress
     val whatsapp_phone_invalid: String get() = procedureGroup.whatsapp_phone_invalid
+    val save_pdf: String get() = procedureGroup.save_pdf
+    val pdf_save_success: String get() = procedureGroup.pdf_save_success
+    val pdf_save_error: String get() = procedureGroup.pdf_save_error
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

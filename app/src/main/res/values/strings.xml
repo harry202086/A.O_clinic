@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">AO Clinic</string>
+    <string name="prescription_pdf_default_clinic">عيادة AO</string>
+    <string name="prescription_pdf_header">روشتة</string>
 </resources>

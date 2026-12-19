@@ -8,6 +8,8 @@ import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.domain.handlePrescriptionSend
+import com.aoclinic.system.PrescriptionPdfWriter
+import com.aoclinic.system.buildPrescriptionPdfFileName
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
@@ -15,10 +17,57 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import android.graphics.pdf.PdfDocument
+import android.graphics.Bitmap
+import android.graphics.Canvas
+
+@Implements(PdfDocument::class)
+class ShadowPdfDocument {
+    private var isClosed = false
+    private val pageList = mutableListOf<PdfDocument.PageInfo>()
+
+    @Implementation
+    fun __constructor__() {}
+
+    @Implementation
+    fun startPage(pageInfo: PdfDocument.PageInfo): PdfDocument.Page {
+        if (isClosed) throw IllegalStateException("document is closed!")
+        pageList.add(pageInfo)
+        val bitmap = Bitmap.createBitmap(pageInfo.pageWidth, pageInfo.pageHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val constructor = PdfDocument.Page::class.java.getDeclaredConstructor(Canvas::class.java, PdfDocument.PageInfo::class.java)
+        constructor.isAccessible = true
+        return constructor.newInstance(canvas, pageInfo)
+    }
+
+    @Implementation
+    fun finishPage(page: PdfDocument.Page) {}
+
+    @Implementation
+    fun writeTo(out: java.io.OutputStream) {
+        out.write("%PDF-1.4 header test content".toByteArray())
+    }
+
+    @Implementation
+    fun close() {
+        isClosed = true
+    }
+
+    @Implementation
+    fun getPages(): List<PdfDocument.PageInfo> = pageList
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [ShadowPdfDocument::class])
 class PrescriptionFeatureTest {
 
     @Test
@@ -191,5 +240,48 @@ class PrescriptionFeatureTest {
         val failureResult = handlePrescriptionSend(details, msg, success = false)
         assertEquals("", failureResult.sentAt)
         assertEquals("", failureResult.sentText)
+    }
+
+    @Test
+    fun testPrescriptionPdfFileNameBuilder() {
+        val recordId = "REC_999"
+        val name1 = buildPrescriptionPdfFileName(recordId, 1700000000000L)
+        assertTrue(name1.endsWith(".pdf"))
+        assertTrue(name1.contains(recordId))
+
+        val name2 = buildPrescriptionPdfFileName(recordId, 1700000001000L)
+        assertTrue(name2.endsWith(".pdf"))
+        assertTrue(name2.contains(recordId))
+        assertTrue(name1 != name2)
+    }
+
+    @Test
+    fun testPrescriptionPdfWriter() {
+        val writer = PrescriptionPdfWriter()
+
+        val detailsWithDrugs = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil", "1", "q12h", "5d"),
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Paramol", "1", "prn", "3d")
+            ),
+            notes = "Take with food"
+        )
+        val doc1 = writer.generatePdf(detailsWithDrugs, "John Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith")
+        assertEquals(1, doc1.pages.size)
+        val baos1 = java.io.ByteArrayOutputStream()
+        doc1.writeTo(baos1)
+        assertTrue(baos1.size() > 0)
+        doc1.close()
+
+        val detailsNoDrugs = ProcedureDetails.PrescriptionDetails(
+            drugs = emptyList(),
+            notes = ""
+        )
+        val doc2 = writer.generatePdf(detailsNoDrugs, "Jane Doe", System.currentTimeMillis(), "AO Clinic", "Dr. Smith")
+        assertEquals(1, doc2.pages.size)
+        val baos2 = java.io.ByteArrayOutputStream()
+        doc2.writeTo(baos2)
+        assertTrue(baos2.size() > 0)
+        doc2.close()
     }
 }

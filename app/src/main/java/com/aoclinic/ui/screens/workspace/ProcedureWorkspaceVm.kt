@@ -570,6 +570,82 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
+    fun generatePrescriptionPdf(
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val state = _uiState.value
+        val pat = state.patient
+        val vis = state.visit
+        val rec = state.currentRecord
+        val det = state.procedureDetails as? ProcedureDetails.PrescriptionDetails
+        if (pat == null || vis == null || rec == null || det == null) {
+            onError("Missing prescription context")
+            return
+        }
+
+        viewModelScope.launch {
+            var file: java.io.File? = null
+            try {
+                val cid = rec.clinicId.ifBlank { state.canonicalContext?.clinicId ?: currentClinicId ?: "" }
+                val vid = rec.visitId.ifBlank { vis.id }
+                val pid = vis.patientId.ifBlank { pat.id }
+                val rid = rec.id
+
+                val visitDir = mediaStoreManager.visitMediaDir(vid, cid)
+                val fileName = buildPrescriptionPdfFileName(rid)
+                file = java.io.File(visitDir, fileName)
+
+                val session = sessionManager.session.value
+                val doctorName = session.actorName.takeIf { it.isNotBlank() }
+                val settings = withContext(Dispatchers.IO) {
+                    db.clinicSettingsDao().getSettingsOnce(cid)
+                }
+
+                val writer = PrescriptionPdfWriter()
+                val pdfDoc = writer.generatePdf(
+                    details = det,
+                    patientName = pat.name,
+                    visitDateMillis = vis.visitDate,
+                    clinicName = settings?.clinicName,
+                    doctorName = doctorName
+                )
+
+                withContext(Dispatchers.IO) {
+                    java.io.FileOutputStream(file).use { out ->
+                        pdfDoc.writeTo(out)
+                    }
+                }
+                pdfDoc.close()
+
+                val mediaEntity = MediaEntity(
+                    id = IdGenerator.media(),
+                    clinicId = cid,
+                    patientId = pid,
+                    visitId = vid,
+                    procedureId = rid,
+                    fileName = fileName,
+                    category = "General",
+                    isXRay = false,
+                    createdAt = System.currentTimeMillis()
+                )
+
+                val res = mediaRepo.upsertMedia(mediaEntity)
+                if (res is AppResult.Success) {
+                    onSuccess(fileName)
+                } else {
+                    if (file.exists()) file.delete()
+                    val err = (res as? AppResult.Error)?.error?.message ?: "Failed to save PDF media"
+                    onError(err)
+                }
+            } catch (e: Exception) {
+                if (file != null && file.exists()) file.delete()
+                val err = e.message ?: "Failed to generate PDF"
+                onError(err)
+            }
+        }
+    }
+
     fun saveActiveProcedure(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val corr = "SAVE_" + java.util.UUID.randomUUID().toString().substring(0, 8)
         android.util.Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$corr] SAVE_VM_ENTRY | status=ACTIVE")

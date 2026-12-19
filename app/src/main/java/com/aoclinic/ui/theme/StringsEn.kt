@@ -179,7 +179,10 @@ val EnglishStrings = AppStrings(
         whatsapp_launch_error = "Failed to open WhatsApp",
         sent_notice_opened = "Opened in WhatsApp ·",
         whatsapp_saving_in_progress = "Saving in progress, try in a moment",
-        whatsapp_phone_invalid = "Invalid phone number"
+        whatsapp_phone_invalid = "Invalid phone number",
+        save_pdf = "Save PDF",
+        pdf_save_success = "Saved PDF: %s",
+        pdf_save_error = "Failed to save PDF file"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

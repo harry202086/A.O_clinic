@@ -179,7 +179,10 @@ val ArabicStrings = AppStrings(
         whatsapp_launch_error = "فشل في فتح واتساب",
         sent_notice_opened = "اتفتحت في واتساب ·",
         whatsapp_saving_in_progress = "لسه بيتم الحفظ، جرّب بعد لحظة",
-        whatsapp_phone_invalid = "الرقم مش مظبوط"
+        whatsapp_phone_invalid = "الرقم مش مظبوط",
+        save_pdf = "حفظ PDF",
+        pdf_save_success = "تم حفظ PDF: %s",
+        pdf_save_error = "فشل في حفظ ملف PDF"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

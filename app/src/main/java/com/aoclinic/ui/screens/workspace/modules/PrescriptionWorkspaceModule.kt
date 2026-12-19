@@ -58,13 +58,16 @@ fun PrescriptionWorkspaceModule(
     isLoading: Boolean = false,
     onRetryLoadVisitRecords: () -> Unit = {},
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit,
-    onSave: ((onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit)? = null
+    onSave: ((onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit)? = null,
+    onSavePdf: ((onSuccess: (String) -> Unit, onError: (String) -> Unit) -> Unit)? = null
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     var showLinkDialog by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
     var whatsappError by remember { mutableStateOf("") }
+    var pdfStatusMessage by remember { mutableStateOf("") }
+    var pdfErrorMsg by remember { mutableStateOf("") }
 
     val visitRecords = remember(visitRecordsState) {
         if (visitRecordsState is VisitRecordsState.Loaded) visitRecordsState.records else emptyList()
@@ -625,20 +628,58 @@ fun PrescriptionWorkspaceModule(
             )
         }
 
-        // WhatsApp Send Footer Section
+        // Footer Actions Section: Save, WhatsApp & Save PDF
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onSave != null) {
+                Button(
+                    onClick = {
+                        pdfStatusMessage = ""
+                        pdfErrorMsg = ""
+                        onSave(
+                            { pdfStatusMessage = strings.save },
+                            { err -> pdfErrorMsg = err }
+                        )
+                    },
+                    enabled = !isLoading && !readOnly,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                ) {
+                    Text(strings.save)
+                }
+            }
+
             Button(
                 onClick = { showWhatsAppDialog = true },
                 enabled = hasValidPhone && !isLoading,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.surfaceAlt),
+                border = BorderStroke(1.dp, LocalAppColors.current.primary)
             ) {
-                Text(strings.procedureGroup.send_whatsapp)
+                Text(strings.procedureGroup.send_whatsapp, color = LocalAppColors.current.primary)
+            }
+
+            Button(
+                onClick = {
+                    pdfStatusMessage = ""
+                    pdfErrorMsg = ""
+                    if (onSavePdf != null) {
+                        onSavePdf(
+                            { fileName -> pdfStatusMessage = String.format(Locale.US, strings.procedureGroup.pdf_save_success, fileName) },
+                            { err -> pdfErrorMsg = err }
+                        )
+                    }
+                },
+                enabled = !isLoading,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.surfaceAlt),
+                border = BorderStroke(1.dp, LocalAppColors.current.primary)
+            ) {
+                Text(strings.procedureGroup.save_pdf, color = LocalAppColors.current.primary)
             }
         }
 
@@ -650,6 +691,22 @@ fun PrescriptionWorkspaceModule(
             }
             Text(
                 text = errText,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.danger
+            )
+        }
+
+        if (pdfStatusMessage.isNotBlank()) {
+            Text(
+                text = pdfStatusMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.success
+            )
+        }
+
+        if (pdfErrorMsg.isNotBlank()) {
+            Text(
+                text = pdfErrorMsg,
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalAppColors.current.danger
             )
