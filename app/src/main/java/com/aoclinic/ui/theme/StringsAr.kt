@@ -196,7 +196,15 @@ val ArabicStrings = AppStrings(
         rx_pdf_notes_label = "ملاحظات:",
         rx_pdf_save_first_notice = "احفظ الروشتة الأول",
         pdf_file_not_found = "الملف غير موجود",
-        pdf_no_viewer = "لا يوجد برنامج لفتح ملفات PDF"
+        pdf_no_viewer = "لا يوجد برنامج لفتح ملفات PDF",
+        rx_new_title = "روشتة جديدة",
+        rx_edit_title = "روشتة",
+        rx_subtitle = "بتتحفظ على الزيارة · مش على سن",
+        rx_link_procedure = "ربط بإجراء",
+        rx_templates_header = "روشتات جاهزة",
+        rx_add_drug = "دواء",
+        rx_notes_patient = "ملاحظات للمريض",
+        rx_save_prescription = "حفظ الروشتة"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

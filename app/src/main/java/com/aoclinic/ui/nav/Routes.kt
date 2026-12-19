@@ -49,6 +49,13 @@ object Routes {
     const val SYNC_HEALTH = "sync_health"
     const val ARCHIVED_PATIENTS = "archived_patients"
     const val MORE = "more"
+    const val PRESCRIPTION = "prescription"
+
+    fun prescription(visitId: String = "current", recordId: String? = null): String {
+        var path = "$PRESCRIPTION?visitId=$visitId"
+        if (!recordId.isNullOrBlank()) path += "&recordId=$recordId"
+        return path
+    }
 
     fun procedureWorkspace(visitId: String, tooth: Int, type: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {
         var path = "$PROCEDURE_WORKSPACE/$visitId/$tooth/$type?units=$units"
@@ -62,6 +69,9 @@ object Routes {
     fun resolveProcedureNavigation(visitId: String, tooth: Int, typeStr: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {
         if (typeStr == "MISSING" || typeStr == "EXISTING_PROSTHO") {
             return "procedure_view_only"
+        }
+        if (typeStr == "DRUG_PRESCRIPTION") {
+            return prescription(visitId, recordId)
         }
         return procedureWorkspace(visitId, tooth, typeStr, units, patientId, appointmentId, recordId, contextId)
     }

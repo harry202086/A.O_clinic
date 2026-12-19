@@ -18,14 +18,14 @@ class RoutesProcedureNavigationTest {
     @Test
     fun testFillingAndDrugPrescriptionStartWithWorkspace() {
         assertTrue(Routes.resolveProcedureNavigation("v1", 16, "FILLING").startsWith("procedure_workspace/"))
-        assertTrue(Routes.resolveProcedureNavigation("v1", 16, "DRUG_PRESCRIPTION").startsWith("procedure_workspace/"))
+        assertTrue(Routes.resolveProcedureNavigation("v1", 16, "DRUG_PRESCRIPTION").startsWith("prescription?"))
     }
 
     @Test
     fun testDrugPrescriptionRouteCurrentZeroTooth() {
-        val route = Routes.procedureWorkspace("current", 0, "DRUG_PRESCRIPTION", patientId = "p1")
-        assertTrue(route.startsWith("procedure_workspace/current/0/DRUG_PRESCRIPTION"))
-        assertTrue(route.contains("patientId=p1"))
+        val route = Routes.prescription("current", null)
+        assertTrue(route.startsWith("prescription?"))
+        assertTrue(route.contains("visitId=current"))
     }
 
     @Test
@@ -40,6 +40,8 @@ class RoutesProcedureNavigationTest {
             val route = Routes.resolveProcedureNavigation("v1", 16, type.name)
             if (type.name == "MISSING" || type.name == "EXISTING_PROSTHO") {
                 assertEquals("procedure_view_only", route)
+            } else if (type.name == "DRUG_PRESCRIPTION") {
+                assertTrue("Expected prescription route for DRUG_PRESCRIPTION but got $route", route.startsWith("prescription?"))
             } else {
                 assertTrue("Expected workspace route for ${type.name} but got $route", route.startsWith("procedure_workspace/"))
             }

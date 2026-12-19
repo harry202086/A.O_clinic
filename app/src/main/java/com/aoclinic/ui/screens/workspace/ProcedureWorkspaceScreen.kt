@@ -1,6 +1,9 @@
 package com.aoclinic.ui.screens.workspace
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.ProcedureDetails
@@ -138,19 +141,7 @@ fun ProcedureWorkspaceScreen(
                 readOnly = readOnly,
                 onDetailsChange = { vm.updateProcedureDetails(it) }
             )
-            is ProcedureDetails.PrescriptionDetails -> PrescriptionWorkspaceModule(
-                details = details,
-                readOnly = readOnly,
-                patient = uiState.patient,
-                visit = uiState.visit,
-                visitRecordsState = uiState.visitRecordsState,
-                isLoading = uiState.isLoading,
-                isSavedRecord = uiState.isSavedRecord,
-                onRetryLoadVisitRecords = { vm.loadVisitRecords() },
-                onDetailsChange = { vm.updateProcedureDetails(it) },
-                onSave = { onSuccess, onError -> vm.saveActiveProcedure(onSuccess = onSuccess, onError = onError) },
-                onSavePdf = { labels, onSuccess, onError -> vm.generatePrescriptionPdf(labels = labels, onSuccess = onSuccess, onError = onError) }
-            )
+            is ProcedureDetails.PrescriptionDetails -> Box(Modifier.fillMaxSize())
             is ProcedureDetails.ReferralDetails -> ReferralWorkspaceModule(
                 details = details,
                 readOnly = readOnly,

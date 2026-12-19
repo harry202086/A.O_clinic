@@ -196,7 +196,15 @@ val EnglishStrings = AppStrings(
         rx_pdf_notes_label = "Notes:",
         rx_pdf_save_first_notice = "Save prescription first",
         pdf_file_not_found = "File not found",
-        pdf_no_viewer = "No PDF viewer installed"
+        pdf_no_viewer = "No PDF viewer installed",
+        rx_new_title = "New Prescription",
+        rx_edit_title = "Prescription",
+        rx_subtitle = "Saved to visit · Not to tooth",
+        rx_link_procedure = "Link Procedure",
+        rx_templates_header = "Templates",
+        rx_add_drug = "Drug",
+        rx_notes_patient = "Notes for Patient",
+        rx_save_prescription = "Save Prescription"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

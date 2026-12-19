@@ -27,24 +27,6 @@ data class PrescriptionPdfLabels(
     val isRtl: Boolean
 )
 
-data class PrescriptionPaginationResult(
-    val totalPages: Int,
-    val totalDrugsProcessed: Int
-)
-
-fun calculatePrescriptionPdfPagination(
-    drugs: List<ProcedureDetails.PrescriptionDetails.DrugEntry>,
-    notes: String
-): PrescriptionPaginationResult {
-    val validDrugs = drugs.filter { it.name.isNotBlank() }
-    val pageCapacity = 22
-    val totalPages = if (validDrugs.isEmpty()) 1 else maxOf(1, (validDrugs.size + pageCapacity - 1) / pageCapacity)
-    return PrescriptionPaginationResult(
-        totalPages = totalPages,
-        totalDrugsProcessed = validDrugs.size
-    )
-}
-
 class PrescriptionPdfWriter {
     companion object {
         const val PAGE_WIDTH = 595
@@ -167,7 +149,7 @@ class PrescriptionPdfWriter {
         var page = pdfDocument.startPage(pageInfo)
         var canvas = page.canvas
 
-        fun drawPageHeader(isFirstPage: Boolean) {
+        fun drawPageHeader(isFirstPage: Boolean): Float {
             var y = MARGIN + 20f
             val resolvedClinic = if (!clinicName.isNullOrBlank()) clinicName else labels.defaultClinic
             val leftText = if (labels.isRtl) labels.title else resolvedClinic
@@ -199,6 +181,7 @@ class PrescriptionPdfWriter {
                 canvas.drawLine(MARGIN, y, PAGE_WIDTH - MARGIN, y, linePaint)
                 y += 20f
             }
+            return y + 4f
         }
 
         fun drawTableHeaders(y: Float) {
@@ -219,9 +202,7 @@ class PrescriptionPdfWriter {
             }
         }
 
-        var yPos = MARGIN + 20f
-        drawPageHeader(true)
-        yPos = MARGIN + 20f + 24f + 20f + 24f + 20f + 20f
+        var yPos = drawPageHeader(true)
         drawTableHeaders(yPos)
         yPos += 8f
         canvas.drawLine(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos, linePaint)
@@ -237,9 +218,7 @@ class PrescriptionPdfWriter {
                 pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
                 page = pdfDocument.startPage(pageInfo)
                 canvas = page.canvas
-                yPos = MARGIN + 20f
-                drawPageHeader(false)
-                yPos = MARGIN + 20f + 24f + 20f + 20f
+                yPos = drawPageHeader(false)
                 drawTableHeaders(yPos)
                 yPos += 8f
                 canvas.drawLine(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos, linePaint)
@@ -282,8 +261,7 @@ class PrescriptionPdfWriter {
                 pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
                 page = pdfDocument.startPage(pageInfo)
                 canvas = page.canvas
-                yPos = MARGIN + 20f
-                drawPageHeader(false)
+                yPos = drawPageHeader(false)
             }
 
             yPos += 10f
@@ -302,8 +280,7 @@ class PrescriptionPdfWriter {
                     pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
                     page = pdfDocument.startPage(pageInfo)
                     canvas = page.canvas
-                    yPos = MARGIN + 20f
-                    drawPageHeader(false)
+                    yPos = drawPageHeader(false)
                 }
                 val pNotes = Paint(rowPaint).apply { textAlign = align }
                 canvas.drawText(line, textX, yPos, pNotes)

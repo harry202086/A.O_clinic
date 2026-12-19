@@ -266,7 +266,7 @@ fun AppNavGraph(
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
                 },
                 onOpenPrescription = {
-                    navController.navigate(Routes.procedureWorkspace("current", 0, "DRUG_PRESCRIPTION", patientId = patientId, appointmentId = appointmentId))
+                    navController.navigate(Routes.prescription("current"))
                 },
                 onOpenProcedure = { visitId, tooth, type, recId -> 
                     Log.d("AO_FORENSIC_B1_NAV", "AppNavGraph onOpenProcedure -> Routes.resolveProcedureNavigation(visitId=$visitId, tooth=$tooth, type=$type, patientId=$patientId, recordId=$recId) timestamp=${System.currentTimeMillis()}")
@@ -396,12 +396,29 @@ fun AppNavGraph(
                 existingRecordId = recId,
                 contextId = ctxId,
                 onOpenPrescription = { visitId ->
-                    navController.navigate(Routes.procedureWorkspace(visitId, 0, "DRUG_PRESCRIPTION", patientId = pId, appointmentId = aId))
+                    navController.navigate(Routes.prescription(visitId))
                 },
                 onOpenLabOrder = { order ->
                     navController.navigate("${Routes.LAB_ORDERS}?patientId=${order.patientId}&labOrderId=${order.id}")
                 },
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "${Routes.PRESCRIPTION}?visitId={visitId}&recordId={recordId}",
+            arguments = listOf(
+                navArgument("visitId") { type = NavType.StringType; defaultValue = "current" },
+                navArgument("recordId") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
+        ) { backStackEntry ->
+            val visitId = backStackEntry.arguments?.getString("visitId") ?: "current"
+            val recordId = backStackEntry.arguments?.getString("recordId")
+            com.aoclinic.ui.screens.prescription.PrescriptionScreen(
+                visitId = visitId,
+                recordId = recordId,
+                onBack = { navController.popBackStack() },
+                onOpenFiles = { id -> navController.navigate("${Routes.PATIENT_GALLERY_FULL}/$id") }
             )
         }
 

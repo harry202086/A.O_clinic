@@ -302,7 +302,15 @@ data class ProcedureStrings(
     val rx_pdf_notes_label: String,
     val rx_pdf_save_first_notice: String,
     val pdf_file_not_found: String,
-    val pdf_no_viewer: String
+    val pdf_no_viewer: String,
+    val rx_new_title: String,
+    val rx_edit_title: String,
+    val rx_subtitle: String,
+    val rx_link_procedure: String,
+    val rx_templates_header: String,
+    val rx_add_drug: String,
+    val rx_notes_patient: String,
+    val rx_save_prescription: String
 )
 
 data class ChartStrings(
@@ -1058,6 +1066,14 @@ class AppStrings(
     val rx_pdf_save_first_notice: String get() = procedureGroup.rx_pdf_save_first_notice
     val pdf_file_not_found: String get() = procedureGroup.pdf_file_not_found
     val pdf_no_viewer: String get() = procedureGroup.pdf_no_viewer
+    val rx_new_title: String get() = procedureGroup.rx_new_title
+    val rx_edit_title: String get() = procedureGroup.rx_edit_title
+    val rx_subtitle: String get() = procedureGroup.rx_subtitle
+    val rx_link_procedure: String get() = procedureGroup.rx_link_procedure
+    val rx_templates_header: String get() = procedureGroup.rx_templates_header
+    val rx_add_drug: String get() = procedureGroup.rx_add_drug
+    val rx_notes_patient: String get() = procedureGroup.rx_notes_patient
+    val rx_save_prescription: String get() = procedureGroup.rx_save_prescription
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart
