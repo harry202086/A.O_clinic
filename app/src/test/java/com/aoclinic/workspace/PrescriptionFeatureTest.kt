@@ -6,6 +6,8 @@ import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
+import com.aoclinic.domain.normalisePhoneNumber
+import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
@@ -157,5 +159,36 @@ class PrescriptionFeatureTest {
         assertEquals("", editedTwice.sentText)
         assertEquals(1, editedTwice.previousSends.size)
         assertEquals("2026-12-19T10:00:00Z|Initial Sent Text", editedTwice.previousSends[0])
+    }
+
+    @Test
+    fun testPhoneNumberNormaliser() {
+        val expected = "201005147104"
+        assertEquals(expected, normalisePhoneNumber("+20 100 514 7104"))
+        assertEquals(expected, normalisePhoneNumber("0100 514 7104"))
+        assertEquals(expected, normalisePhoneNumber("00201005147104"))
+        assertEquals(expected, normalisePhoneNumber("0100-514-7104"))
+        assertEquals(null, normalisePhoneNumber("12345"))
+        assertEquals(null, normalisePhoneNumber(""))
+        assertEquals(null, normalisePhoneNumber(null))
+    }
+
+    @Test
+    fun testPrescriptionSendHandlerRule() {
+        val details = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil", "1", "q12h", "5d")),
+            notes = "Test"
+        )
+        val msg = "Test message"
+
+        // Success path sets sentAt and sentText
+        val successResult = handlePrescriptionSend(details, msg, success = true, timestamp = "2026-12-19T12:00:00Z")
+        assertEquals("2026-12-19T12:00:00Z", successResult.sentAt)
+        assertEquals(msg, successResult.sentText)
+
+        // Failure path leaves both blank
+        val failureResult = handlePrescriptionSend(details, msg, success = false)
+        assertEquals("", failureResult.sentAt)
+        assertEquals("", failureResult.sentText)
     }
 }

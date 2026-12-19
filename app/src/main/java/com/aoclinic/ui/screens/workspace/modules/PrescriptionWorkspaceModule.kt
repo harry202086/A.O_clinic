@@ -29,6 +29,7 @@ import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
+import com.aoclinic.domain.normalisePhoneNumber
 import com.aoclinic.ui.screens.workspace.VisitRecordsState
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -54,19 +55,23 @@ fun PrescriptionWorkspaceModule(
     visit: VisitEntity? = null,
     visitRecordsState: VisitRecordsState = VisitRecordsState.Loading,
     onRetryLoadVisitRecords: () -> Unit = {},
-    onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit
+    onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit,
+    onSave: ((onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit)? = null
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     var showLinkDialog by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
+    var whatsappError by remember { mutableStateOf("") }
 
     val visitRecords = remember(visitRecordsState) {
         if (visitRecordsState is VisitRecordsState.Loaded) visitRecordsState.records else emptyList()
     }
 
-    val cleanPhone = patient?.phone?.replace("+", "")?.replace(" ", "")?.trim() ?: ""
-    val hasPhone = cleanPhone.isNotBlank()
+    val normalizedPhone = remember(patient?.phone) {
+        normalisePhoneNumber(patient?.phone)
+    }
+    val hasPhone = normalizedPhone != null
 
     val messageBody = remember(details, visit, strings) {
         buildPrescriptionWhatsAppMessage(
@@ -209,7 +214,10 @@ fun PrescriptionWorkspaceModule(
 
     if (showWhatsAppDialog) {
         AlertDialog(
-            onDismissRequest = { showWhatsAppDialog = false },
+            onDismissRequest = {
+                showWhatsAppDialog = false
+                whatsappError = ""
+            },
             title = { Text(strings.procedureGroup.send_whatsapp_dialog_title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,27 +245,50 @@ fun PrescriptionWorkspaceModule(
                             )
                         }
                     }
+                    if (whatsappError.isNotBlank()) {
+                        Text(
+                            text = whatsappError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalAppColors.current.danger,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val formattedPhone = if (cleanPhone.startsWith("0")) "2$cleanPhone" else if (cleanPhone.startsWith("20")) cleanPhone else "20$cleanPhone"
-                        val encodedText = Uri.encode(messageBody)
-                        val whatsappUrl = "https://wa.me/$formattedPhone?text=$encodedText"
+                        val whatsappUrl = "https://wa.me/$normalizedPhone?text=${Uri.encode(messageBody)}"
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)).apply {
                             putExtra(Intent.EXTRA_TEXT, messageBody)
                         }
                         try {
                             context.startActivity(intent)
-                        } catch (_: Exception) {}
+                            val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }.format(Date())
 
-                        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                            timeZone = TimeZone.getTimeZone("UTC")
-                        }.format(Date())
+                            val sentDetails = details.copy(sentAt = nowIso, sentText = messageBody)
+                            onDetailsChange(sentDetails)
 
-                        onDetailsChange(details.copy(sentAt = nowIso, sentText = messageBody))
-                        showWhatsAppDialog = false
+                            if (onSave != null) {
+                                onSave(
+                                    {
+                                        showWhatsAppDialog = false
+                                        whatsappError = ""
+                                    },
+                                    { err ->
+                                        whatsappError = err
+                                        onDetailsChange(details)
+                                    }
+                                )
+                            } else {
+                                showWhatsAppDialog = false
+                                whatsappError = ""
+                            }
+                        } catch (e: Exception) {
+                            whatsappError = strings.procedureGroup.whatsapp_launch_error
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
                 ) {
@@ -265,7 +296,10 @@ fun PrescriptionWorkspaceModule(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showWhatsAppDialog = false }) {
+                TextButton(onClick = {
+                    showWhatsAppDialog = false
+                    whatsappError = ""
+                }) {
                     Text(strings.general.cancel)
                 }
             },
@@ -613,7 +647,7 @@ fun PrescriptionWorkspaceModule(
                 formatSentAtDate(details.sentAt)
             }
             Text(
-                text = "${strings.procedureGroup.sent_notice} $sentDateFmt",
+                text = "${strings.procedureGroup.sent_notice_opened} $sentDateFmt",
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalAppColors.current.textMuted
             )

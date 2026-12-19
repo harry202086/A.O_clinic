@@ -1442,6 +1442,40 @@ fun buildPrescriptionWhatsAppMessage(
     return sb.toString()
 }
 
+fun normalisePhoneNumber(phone: String?): String? {
+    if (phone.isNullOrBlank()) return null
+    val trimmed = phone.trim()
+    val hasPlus = trimmed.startsWith("+")
+    val rest = if (hasPlus) trimmed.substring(1) else trimmed
+    val digitsOnly = rest.filter { it.isDigit() }
+
+    val candidate = when {
+        digitsOnly.startsWith("00") -> digitsOnly.drop(2)
+        else -> digitsOnly
+    }
+
+    val normalized = when {
+        candidate.startsWith("20") -> candidate
+        candidate.startsWith("0") -> "20" + candidate.drop(1)
+        else -> "20" + candidate
+    }
+
+    return if (normalized.length in 11..13 && normalized.all { it.isDigit() }) normalized else null
+}
+
+fun handlePrescriptionSend(
+    details: ProcedureDetails.PrescriptionDetails,
+    messageBody: String,
+    success: Boolean,
+    timestamp: String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+): ProcedureDetails.PrescriptionDetails {
+    return if (success) {
+        details.copy(sentAt = timestamp, sentText = messageBody)
+    } else {
+        details
+    }
+}
+
 object EndodonticAnatomyResolver {
     fun resolve(toothNumber: Int): List<ProcedureDetails.RctDetails.RootCanalConfig> {
         val normalizedTooth = if (toothNumber > 0) toothNumber else 36

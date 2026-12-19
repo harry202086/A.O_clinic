@@ -570,19 +570,19 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
-    fun saveActiveProcedure(onSuccess: () -> Unit = {}) {
+    fun saveActiveProcedure(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val corr = "SAVE_" + java.util.UUID.randomUUID().toString().substring(0, 8)
         android.util.Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$corr] SAVE_VM_ENTRY | status=ACTIVE")
-        saveProcedureInternal(status = RecordStatus.ACTIVE, correlationId = corr, onSuccess = onSuccess)
+        saveProcedureInternal(status = RecordStatus.ACTIVE, correlationId = corr, onSuccess = onSuccess, onError = onError)
     }
 
-    fun completeProcedure(onSuccess: () -> Unit = {}) {
+    fun completeProcedure(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val corr = "SAVE_" + UUID.randomUUID().toString().substring(0, 8)
         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$corr] SAVE_VM_ENTRY | status=COMPLETED")
-        saveProcedureInternal(status = RecordStatus.COMPLETED, correlationId = corr, onSuccess = onSuccess)
+        saveProcedureInternal(status = RecordStatus.COMPLETED, correlationId = corr, onSuccess = onSuccess, onError = onError)
     }
 
-    private fun saveProcedureInternal(status: RecordStatus, correlationId: String, onSuccess: () -> Unit) {
+    private fun saveProcedureInternal(status: RecordStatus, correlationId: String, onSuccess: () -> Unit, onError: (String) -> Unit = {}) {
         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_INTERNAL_ENTRY")
         if (_uiState.value.isLoading) {
             Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_GUARD_REJECTED | isLoading=true")
@@ -619,23 +619,27 @@ class ProcedureWorkspaceVm @Inject constructor(
                 )
 
                 if (status == RecordStatus.COMPLETED && isLabRequiredType && labOrderId.isNullOrBlank()) {
+                    val err = "LAB_ORDER_REQUIRED: Procedure requires a linked Lab Order before completion."
                     _uiState.update { 
                         it.copy(
-                            validationError = "LAB_ORDER_REQUIRED: Procedure '${context.procedureType.name}' requires a linked Lab Order before completion.",
+                            validationError = err,
                             isLoading = false
                         )
                     }
+                    onError(err)
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_COROUTINE_FINISH | validationError=LAB_ORDER_REQUIRED")
                     return@launch
                 }
 
                 if (totalLabFee > 0.01 && labOrderId.isNullOrBlank()) {
+                    val err = "LAB_ORDER_REQUIRED: Select a Lab Order to record a Lab Fee."
                     _uiState.update { 
                         it.copy(
-                            validationError = "LAB_ORDER_REQUIRED: Select a Lab Order to record a Lab Fee.",
+                            validationError = err,
                             isLoading = false
                         )
                     }
+                    onError(err)
                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_COROUTINE_FINISH | validationError=LAB_ORDER_REQUIRED")
                     return@launch
                 }
@@ -725,7 +729,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                     is AppResult.Error -> {
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_USECASE_RETURN | ERROR | durationMs=$duration | error=${result.error.message}")
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_RESULT_ERROR")
-                        _uiState.update { it.copy(validationError = result.error.message, isLoading = false) }
+                        val err = result.error.message ?: "Failed to save procedure"
+                        _uiState.update { it.copy(validationError = err, isLoading = false) }
+                        onError(err)
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_COROUTINE_FINISH")
                     }
                 }
@@ -734,7 +740,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                 throw ce
             } catch (e: Exception) {
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_COROUTINE_EXCEPTION: ${e.message}", e)
-                _uiState.update { it.copy(validationError = e.message ?: "Failed to save procedure", isLoading = false) }
+                val err = e.message ?: "Failed to save procedure"
+                _uiState.update { it.copy(validationError = err, isLoading = false) }
+                onError(err)
             }
         }
     }

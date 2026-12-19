@@ -176,7 +176,9 @@ val ArabicStrings = AppStrings(
         send_whatsapp_dialog_title = "تأكيد إرسال الروشتة عبر واتساب",
         sent_notice = "اتبعتت ✓",
         whatsapp_msg_header = "عيادة AO — روشتة",
-        whatsapp_notes_prefix = "ملاحظات:"
+        whatsapp_notes_prefix = "ملاحظات:",
+        whatsapp_launch_error = "فشل في فتح واتساب",
+        sent_notice_opened = "اتفتحت في واتساب ·"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

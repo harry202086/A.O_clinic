@@ -282,7 +282,9 @@ data class ProcedureStrings(
     val send_whatsapp_dialog_title: String,
     val sent_notice: String,
     val whatsapp_msg_header: String,
-    val whatsapp_notes_prefix: String
+    val whatsapp_notes_prefix: String,
+    val whatsapp_launch_error: String,
+    val sent_notice_opened: String
 )
 
 data class ChartStrings(
@@ -1018,6 +1020,8 @@ class AppStrings(
     val sent_notice: String get() = procedureGroup.sent_notice
     val whatsapp_msg_header: String get() = procedureGroup.whatsapp_msg_header
     val whatsapp_notes_prefix: String get() = procedureGroup.whatsapp_notes_prefix
+    val whatsapp_launch_error: String get() = procedureGroup.whatsapp_launch_error
+    val sent_notice_opened: String get() = procedureGroup.sent_notice_opened
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

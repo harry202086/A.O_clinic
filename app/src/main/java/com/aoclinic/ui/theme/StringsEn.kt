@@ -176,7 +176,9 @@ val EnglishStrings = AppStrings(
         send_whatsapp_dialog_title = "Confirm Send Prescription via WhatsApp",
         sent_notice = "Sent ✓",
         whatsapp_msg_header = "AO Clinic — Prescription",
-        whatsapp_notes_prefix = "Notes:"
+        whatsapp_notes_prefix = "Notes:",
+        whatsapp_launch_error = "Failed to open WhatsApp",
+        sent_notice_opened = "Opened in WhatsApp ·"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",
