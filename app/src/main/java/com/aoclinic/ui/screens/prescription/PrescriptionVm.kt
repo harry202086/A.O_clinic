@@ -86,9 +86,13 @@ class PrescriptionVm @Inject constructor(
 
                 if (visitObj == null && patientObj != null) {
                     val patientVisits = db.visitDao().getByPatientIdOnce(clinicId, patientId)
-                    if (patientVisits.isNotEmpty()) {
+                    val openVisit = patientVisits.firstOrNull { !it.isClosed }
+                    if (openVisit != null) {
+                        visitObj = openVisit
+                        isClosed = false
+                    } else if (patientVisits.isNotEmpty()) {
                         visitObj = patientVisits.first()
-                        isClosed = visitObj.isClosed
+                        isClosed = true
                     } else {
                         visitObj = null
                         isClosed = false
@@ -143,8 +147,8 @@ class PrescriptionVm @Inject constructor(
         _uiState.update { it.copy(pdfErrorKey = key) }
     }
 
-    fun clearSaveError() {
-        _uiState.update { it.copy(saveErrorKey = null) }
+    fun clearErrors() {
+        _uiState.update { it.copy(saveErrorKey = null, pdfErrorKey = null, whatsappErrorKey = null) }
     }
 
     fun savePrescription(onSuccess: () -> Unit, onError: (String) -> Unit) {
@@ -170,30 +174,47 @@ class PrescriptionVm @Inject constructor(
                             _uiState.update { it.copy(visit = vis, isClosedVisit = vis.isClosed) }
                         }
                         is AppResult.Error -> {
-                            _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_save_failed") }
-                            onError("rx_err_save_failed")
+                            val errKey = if (res.error.message.contains("VISIT_CREATE") || res.error.message.contains("PERMISSION")) {
+                                "rx_err_visit_create_permission"
+                            } else {
+                                "rx_err_save_failed"
+                            }
+                            _uiState.update { it.copy(isSaving = false, saveErrorKey = errKey) }
+                            onError(errKey)
                             return@launch
                         }
                     }
                 }
 
                 val rec = state.currentRecord
+                val statusToSave = rec?.status ?: RecordStatus.ACTIVE
+                val costToSave = rec?.cost ?: 0.0
+                val discountToSave = rec?.discount ?: 0.0
+                val snapshotVariantToSave = rec?.snapshotVariant ?: "DEFAULT"
+                val groupIdToSave = rec?.groupId
+                val toothNumberToSave = rec?.toothNumber ?: 0
+                val doctorIdToSave = rec?.doctorId?.takeIf { it.isNotBlank() } ?: sessionManager.session.value.uid.takeIf { it.isNotBlank() } ?: ""
+                val doctorShareToSave = rec?.doctorShareAmount ?: 0.0
+                val selectedCaseIdToSave = rec?.caseId
+
                 val result = saveProcedureUseCase(
                     patientId = pat.id,
                     explicitVisitId = vis.id,
                     explicitAppointmentId = null,
-                    toothNumber = 0,
+                    toothNumber = toothNumberToSave,
                     procedureType = ProcedureType.DRUG_PRESCRIPTION,
-                    status = RecordStatus.ACTIVE,
+                    status = statusToSave,
                     details = state.details,
-                    cost = 0.0,
-                    discount = 0.0,
-                    snapshotVariant = "DEFAULT",
-                    groupId = null,
+                    cost = costToSave,
+                    discount = discountToSave,
+                    snapshotVariant = snapshotVariantToSave,
+                    groupId = groupIdToSave,
                     existingRecordId = rec?.id,
-                    doctorId = sessionManager.session.value.uid.takeIf { it.isNotBlank() } ?: "",
+                    doctorId = doctorIdToSave,
+                    doctorShare = doctorShareToSave,
                     labFee = 0.0,
-                    labOrderId = null
+                    labOrderId = null,
+                    selectedCaseId = selectedCaseIdToSave
                 )
 
                 when (result) {
@@ -227,15 +248,30 @@ class PrescriptionVm @Inject constructor(
     fun savePdf(labels: PrescriptionPdfLabels, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val state = _uiState.value
         if (state.isSaving) return
-        savePrescription(
-            onSuccess = {
-                generatePdfInternal(labels, onSuccess, onError)
-            },
-            onError = { errKey ->
-                _uiState.update { it.copy(pdfErrorKey = errKey) }
-                onError(errKey)
-            }
-        )
+
+        val rec = state.currentRecord
+        val currentDetails = state.details
+        val storedDetails = rec?.let { record ->
+            try {
+                ProcedureSerializer.parse(record.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+            } catch (_: Exception) { null }
+        }
+
+        val detailsUnchanged = rec != null && storedDetails != null && storedDetails == currentDetails
+
+        if (detailsUnchanged) {
+            generatePdfInternal(labels, onSuccess, onError)
+        } else {
+            savePrescription(
+                onSuccess = {
+                    generatePdfInternal(labels, onSuccess, onError)
+                },
+                onError = { errKey ->
+                    _uiState.update { it.copy(pdfErrorKey = errKey) }
+                    onError(errKey)
+                }
+            )
+        }
     }
 
     private fun generatePdfInternal(labels: PrescriptionPdfLabels, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
@@ -257,10 +293,34 @@ class PrescriptionVm @Inject constructor(
                 val vid = rec.visitId.ifBlank { vis.id }
                 val pid = pat.id
                 val rid = rec.id
-                val version = det.previousSends.size + 1
 
+                val allMedia = db.mediaDao().getByPatientIdOnce(cid, pid)
+                val prescriptionMedia = allMedia.filter { it.procedureId == rid && it.fileName.endsWith(".pdf") }
+
+                val encodedCurrentDet = ProcedureSerializer.encode(det)
+                val matchingMedia = prescriptionMedia.find { it.annotationsJson == encodedCurrentDet }
+
+                if (matchingMedia != null) {
+                    _uiState.update { it.copy(pdfErrorKey = null) }
+                    onSuccess(matchingMedia.fileName)
+                    return@launch
+                }
+
+                val maxVersion = prescriptionMedia.mapNotNull {
+                    val match = Regex("""_v(\d+)\.pdf$""").find(it.fileName)
+                    match?.groupValues?.get(1)?.toIntOrNull()
+                }.maxOrNull() ?: 0
+
+                val version = maxVersion + 1
                 val fileName = buildPrescriptionPdfFileName(rid, version)
                 file = mediaStoreManager.fileForVisit(vid, fileName)
+
+                for (med in prescriptionMedia) {
+                    val vMatch = Regex("""_v(\d+)\.pdf$""").find(med.fileName)
+                    val vNum = vMatch?.groupValues?.get(1) ?: "1"
+                    val updatedMed = med.copy(category = "Prescription (Older v$vNum)")
+                    mediaRepo.upsertMedia(updatedMed)
+                }
 
                 val session = sessionManager.session.value
                 val doctorName = session.actorName.takeIf { it.isNotBlank() }
@@ -281,24 +341,20 @@ class PrescriptionVm @Inject constructor(
                 }
                 pdfDoc.close()
 
-                val allMedia = db.mediaDao().getByPatientIdOnce(cid, pid)
-                val existingMedia = allMedia.find { it.procedureId == rid && it.fileName == fileName }
-
-                val mediaEntity = if (existingMedia != null) {
-                    existingMedia.copy(updatedAt = System.currentTimeMillis())
-                } else {
-                    MediaEntity(
-                        id = IdGenerator.media(),
-                        clinicId = cid,
-                        patientId = pid,
-                        visitId = vid,
-                        procedureId = rid,
-                        fileName = fileName,
-                        category = "General",
-                        isXRay = false,
-                        createdAt = System.currentTimeMillis()
-                    )
-                }
+                val now = System.currentTimeMillis()
+                val mediaEntity = MediaEntity(
+                    id = IdGenerator.media(),
+                    clinicId = cid,
+                    patientId = pid,
+                    visitId = vid,
+                    procedureId = rid,
+                    fileName = fileName,
+                    category = "Prescription (Current)",
+                    annotationsJson = encodedCurrentDet,
+                    isXRay = false,
+                    createdAt = now,
+                    version = version.toLong()
+                )
 
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {

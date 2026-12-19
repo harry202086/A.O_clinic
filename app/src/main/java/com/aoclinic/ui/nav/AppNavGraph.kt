@@ -420,8 +420,7 @@ fun AppNavGraph(
                 patientId = patientId,
                 visitId = visitId,
                 recordId = recordId,
-                onBack = { navController.popBackStack() },
-                onOpenFiles = { id -> navController.navigate("${Routes.PATIENT_GALLERY_FULL}/$id") }
+                onBack = { navController.popBackStack() }
             )
         }
 

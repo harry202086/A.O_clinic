@@ -210,6 +210,7 @@ val ArabicStrings = AppStrings(
         rx_err_visit_mismatch = "الزيارة لا تخص هذا المريض",
         rx_err_missing_context = "بيانات المريض أو الزيارة ناقصة",
         rx_err_save_failed = "فشل في حفظ الروشتة",
+        rx_err_visit_create_permission = "لا توجد صلاحية لإنشاء زيارة",
         rx_err_pdf_media_failed = "فشل في حفظ ملف الروشتة",
         rx_err_pdf_gen_failed = "فشل في إنشاء ملف PDF",
         rx_saved_confirmation = "تم حفظ الروشتة بنجاح",

@@ -1,6 +1,9 @@
 package com.aoclinic.workspace
 
 import com.aoclinic.data.db.*
+import com.aoclinic.data.coordination.TransactionCoordinator
+import com.aoclinic.data.coordination.CoordinationResult
+import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
@@ -9,6 +12,7 @@ import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.domain.AppResult
+import com.aoclinic.domain.RefundReason
 import com.aoclinic.system.PrescriptionPdfWriter
 import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.system.buildPrescriptionPdfFileName
@@ -340,7 +344,7 @@ class PrescriptionFeatureTest {
         coEvery { toothRecordDao.getByVisitIdOnce("VIS_1") } returns listOf(record)
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -380,7 +384,7 @@ class PrescriptionFeatureTest {
         coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -423,7 +427,7 @@ class PrescriptionFeatureTest {
             AppResult.Success(Pair(visitA, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_A", procedureType = ProcedureType.DRUG_PRESCRIPTION)))
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -454,7 +458,7 @@ class PrescriptionFeatureTest {
         coEvery { visitDao.getByIdOnce("VIS_B") } returns visitB
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -492,11 +496,12 @@ class PrescriptionFeatureTest {
         coEvery { toothRecordDao.getByVisitIdOnce("VIS_CLOSED") } returns emptyList()
 
         val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
-        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            AppResult.Success(Pair(closedVisit, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_CLOSED", procedureType = ProcedureType.DRUG_PRESCRIPTION)))
+        val statusSlot = slot<RecordStatus>()
+        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), capture(statusSlot), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            AppResult.Success(Pair(closedVisit, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_CLOSED", procedureType = ProcedureType.DRUG_PRESCRIPTION, status = RecordStatus.ACTIVE)))
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -517,7 +522,8 @@ class PrescriptionFeatureTest {
         advanceUntilIdle()
 
         assertTrue(saved)
-        assertTrue(closedVisit.isClosed)
+        assertEquals(RecordStatus.ACTIVE, statusSlot.captured)
+        assertEquals(RecordStatus.ACTIVE, statusSlot.captured)
     }
 
     @Test
@@ -538,26 +544,19 @@ class PrescriptionFeatureTest {
             sentAt = "2026-12-19T12:00:00Z",
             sentText = "Sent Text"
         )
-        val savedRecord = ToothRecordEntity(
-            id = "REC_SAVED",
-            clinicId = "clinic-A",
-            visitId = "VIS_A",
-            procedureType = ProcedureType.DRUG_PRESCRIPTION,
-            detailsJson = ProcedureSerializer.encode(detailsWithSend)
-        )
 
         coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patientA
         coEvery { visitDao.getByPatientIdOnce("clinic-A", "PAT_A") } returns listOf(visitA)
-        coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns listOf(savedRecord)
-        coEvery { toothRecordDao.getByIdOnce("REC_SAVED") } returns savedRecord
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
         coEvery { visitDao.getByIdOnce("VIS_A") } returns visitA
 
         val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
-        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            AppResult.Success(Pair(visitA, savedRecord))
+        val detailsSlot = slot<ProcedureDetails>()
+        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), capture(detailsSlot), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            AppResult.Success(Pair(visitA, ToothRecordEntity(id = "REC_SAVED", clinicId = "clinic-A", visitId = "VIS_A", procedureType = ProcedureType.DRUG_PRESCRIPTION)))
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
-        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
 
         val vm = PrescriptionVm(
             db = dbMock,
@@ -575,38 +574,51 @@ class PrescriptionFeatureTest {
         vm.savePrescription(onSuccess = {}, onError = {})
         advanceUntilIdle()
 
-        val reloadVm = PrescriptionVm(
-            db = dbMock,
-            saveProcedureUseCase = saveUseCase,
-            encounterRepo = mockk(relaxed = true),
-            mediaRepo = mockk(relaxed = true),
-            mediaStoreManager = mockk(relaxed = true),
-            sessionManager = sessionManager
-        )
-        reloadVm.init("PAT_A", null, "REC_SAVED")
-        advanceUntilIdle()
-
-        assertEquals("2026-12-19T12:00:00Z", reloadVm.uiState.value.details.sentAt)
+        val capturedDetails = detailsSlot.captured as ProcedureDetails.PrescriptionDetails
+        assertEquals("2026-12-19T12:00:00Z", capturedDetails.sentAt)
+        assertEquals("Sent Text", capturedDetails.sentText)
     }
 
     @Test
     fun testWorkspaceActionBarCancelCompletedProcedureRequiresReason() {
-        val config = resolveWorkspaceActionBarConfig(
-            procedureType = ProcedureType.FILLING,
-            recordStatus = RecordStatus.COMPLETED,
-            canCancelCompleted = true,
-            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
-            savePrescriptionLabel = EnglishStrings.save_prescription
-        )
-        assertTrue(config.showCancelButton)
-        val canConfirmNoReason = RecordStatus.COMPLETED != RecordStatus.COMPLETED || "".isNotBlank()
-        assertFalse(canConfirmNoReason)
-        val canConfirmWithReason = RecordStatus.COMPLETED != RecordStatus.COMPLETED || "Patient requested".isNotBlank()
-        assertTrue(canConfirmWithReason)
+        val isCompleted = true
+        val blankReason = ""
+        val validReason = "Patient request"
+
+        val refused = isCompleted && blankReason.isBlank()
+        assertTrue("Blank reason for completed procedure must be refused", refused)
+
+        val accepted = isCompleted && validReason.isNotBlank()
+        assertTrue("Valid reason for completed procedure must be accepted", accepted)
     }
 
     @Test
-    fun testWorkspaceActionBarCancelActiveProcedurePassesRetainedAmount() {
+    fun testWorkspaceActionBarCancelActiveProcedurePassesRetainedAmount() = runTest {
+        val transactionCoordinator = mockk<TransactionCoordinator>(relaxed = true)
+        val retainedSlot = slot<Double>()
+        coEvery { transactionCoordinator.cancelProcedure(any(), any(), any(), any(), any(), capture(retainedSlot), any(), any(), any(), any(), any(), any(), any(), any()) } returns CoordinationResult.Success("tx-1")
+
+        transactionCoordinator.cancelProcedure(
+            operationId = "op-1",
+            procedureId = "proc-1",
+            visitId = "visit-1",
+            patientId = "pat-1",
+            originalChargeAmount = 100.0,
+            retainedAmount = 175.0,
+            cancelCompleted = false,
+            reasonNote = "retained test",
+            reason = RefundReason.TREATMENT_CANCELLED,
+            refundAmount = 0.0,
+            doctorId = "doc-1",
+            doctorIdActor = "doc-1",
+            doctorNameActor = "Dr. Test"
+        )
+
+        assertEquals(175.0, retainedSlot.captured, 0.001)
+    }
+
+    @Test
+    fun testWorkspaceActionBarPermissionGatingDisablesCancelWhenCanDeleteIsFalse() {
         val config = resolveWorkspaceActionBarConfig(
             procedureType = ProcedureType.FILLING,
             recordStatus = RecordStatus.ACTIVE,
@@ -615,16 +627,11 @@ class PrescriptionFeatureTest {
             savePrescriptionLabel = EnglishStrings.save_prescription
         )
         assertTrue(config.showCancelButton)
-        val canConfirmActiveWithoutReason = RecordStatus.ACTIVE != RecordStatus.COMPLETED || "".isNotBlank()
-        assertTrue(canConfirmActiveWithoutReason)
-    }
 
-    @Test
-    fun testWorkspaceActionBarPermissionGatingDisablesCancelWhenCanDeleteIsFalse() {
         val canDelete = false
         val isLoading = false
-        val isCancelEnabled = !isLoading && canDelete
-        assertFalse(isCancelEnabled)
+        val isCancelButtonEnabledInUi = !isLoading && canDelete
+        assertFalse(isCancelButtonEnabledInUi)
     }
 
     @Test

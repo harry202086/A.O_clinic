@@ -250,7 +250,14 @@ class MediaStoreManager(private val context: Context) {
             val legacyRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
             val legacyFile = File(legacyRoot, "AO_Clinic_Data/visits/$visitId/$fileName")
             if (legacyFile.exists() && legacyFile.length() > 0L) {
-                return legacyFile
+                try {
+                    privateFile.parentFile?.mkdirs()
+                    legacyFile.copyTo(privateFile, overwrite = true)
+                    legacyFile.delete()
+                    return privateFile
+                } catch (e: Exception) {
+                    return legacyFile
+                }
             }
         }
         return privateFile

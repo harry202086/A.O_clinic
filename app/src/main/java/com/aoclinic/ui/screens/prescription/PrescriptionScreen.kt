@@ -69,7 +69,6 @@ fun PrescriptionScreen(
     visitId: String,
     recordId: String?,
     onBack: () -> Unit,
-    onOpenFiles: (String) -> Unit = {},
     vm: PrescriptionVm = hiltViewModel()
 ) {
     val strings = LocalStrings.current
@@ -170,8 +169,72 @@ fun PrescriptionScreen(
         }
     }
 
-    val eligibleProcs = visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
-    val linkedProc = visitRecords.find { it.id == details.linkedProcedureId }
+    val eligibleProcs: List<ToothRecordEntity> = remember(visitRecords) {
+        visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+    }
+    val linkedProc: ToothRecordEntity? = remember(visitRecords, details.linkedProcedureId) {
+        visitRecords.find { it.id == details.linkedProcedureId }
+    }
+
+    // Procedure Picker Dialog
+    if (showProcedurePicker) {
+        AlertDialog(
+            onDismissRequest = { showProcedurePicker = false },
+            title = { Text(strings.procedureGroup.rx_link_procedure, fontWeight = FontWeight.Bold) },
+            text = {
+                if (eligibleProcs.isEmpty()) {
+                    Text(
+                        text = strings.procedureGroup.no_other_procedures,
+                        fontSize = 14.sp,
+                        color = LocalAppColors.current.textMuted
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        eligibleProcs.forEach { record ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalAppColors.current.surfaceAlt,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        actionHint = ""
+                                        vm.updateDetails(details.applyEdit(newLinkedProcedureId = record.id))
+                                        showProcedurePicker = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = getLocalizedProcedureName(record.procedureType, strings),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = LocalAppColors.current.text
+                                    )
+                                    Text(
+                                        text = if (record.toothNumber > 0) "${strings.procedureGroup.tooth_prefix}${record.toothNumber}" else strings.procedureGroup.general_parenthetical,
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                OutlinedButton(onClick = { showProcedurePicker = false }) {
+                    Text(strings.general.cancel)
+                }
+            }
+        )
+    }
 
     if (showWhatsAppDialog) {
         AlertDialog(
@@ -193,7 +256,7 @@ fun PrescriptionScreen(
                 Button(
                     onClick = {
                         actionHint = ""
-                        showWhatsAppDialog = false
+                        vm.setWhatsappErrorKey(null)
                         val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
                         val updatedDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
                         vm.updateDetails(updatedDetails)
@@ -202,8 +265,10 @@ fun PrescriptionScreen(
                                 try {
                                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$normalizedPhone&text=${Uri.encode(messageBody)}"))
                                     context.startActivity(intent)
+                                    showWhatsAppDialog = false
                                 } catch (_: Exception) {
                                     vm.setWhatsappErrorKey("rx_whatsapp_launch_failed")
+                                    showWhatsAppDialog = true
                                 }
                             },
                             onError = {
@@ -333,6 +398,7 @@ fun PrescriptionScreen(
                         onClick = {
                             actionHint = ""
                             showSaveSuccessNotice = false
+                            vm.clearErrors()
                             vm.savePrescription(
                                 onSuccess = { showSaveSuccessNotice = true },
                                 onError = { }
@@ -368,11 +434,12 @@ fun PrescriptionScreen(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                if (!uiState.isSaved) {
+                                if (!uiState.isSaved && details.drugs.isEmpty()) {
                                     actionHint = strings.procedureGroup.rx_pdf_save_first_notice
                                 } else {
                                     actionHint = ""
                                     showSaveSuccessNotice = false
+                                    vm.clearErrors()
                                     val isRtl = strings.procedureGroup.rx_pdf_title.any { it in '\u0600'..'\u06FF' }
                                     val labels = PrescriptionPdfLabels(
                                         title = strings.procedureGroup.rx_pdf_title,
@@ -390,7 +457,7 @@ fun PrescriptionScreen(
                                     )
                                     vm.savePdf(
                                         labels,
-                                        onSuccess = { fileName -> onOpenFiles(fileName) },
+                                        onSuccess = { showSaveSuccessNotice = true },
                                         onError = { }
                                     )
                                 }
@@ -412,11 +479,12 @@ fun PrescriptionScreen(
 
                         OutlinedButton(
                             onClick = {
-                                if (!uiState.isSaved) {
+                                if (!uiState.isSaved && details.drugs.isEmpty()) {
                                     actionHint = strings.procedureGroup.rx_pdf_save_first_notice
                                 } else {
                                     actionHint = ""
                                     showSaveSuccessNotice = false
+                                    vm.clearErrors()
                                     showWhatsAppDialog = true
                                 }
                             },
@@ -438,8 +506,15 @@ fun PrescriptionScreen(
 
                     val activeNotice = when {
                         actionHint.isNotBlank() -> actionHint
+                        uiState.saveErrorKey == "rx_err_visit_create_permission" -> strings.procedureGroup.rx_err_visit_create_permission
+                        uiState.saveErrorKey == "rx_err_missing_context" -> strings.procedureGroup.rx_err_missing_context
+                        uiState.saveErrorKey == "rx_err_save_failed" -> strings.procedureGroup.rx_err_save_failed
                         uiState.saveErrorKey != null -> strings.procedureGroup.rx_err_save_failed
+                        uiState.pdfErrorKey == "rx_err_missing_context" -> strings.procedureGroup.rx_err_missing_context
+                        uiState.pdfErrorKey == "rx_err_pdf_media_failed" -> strings.procedureGroup.rx_err_pdf_media_failed
+                        uiState.pdfErrorKey == "rx_err_pdf_gen_failed" -> strings.procedureGroup.rx_err_pdf_gen_failed
                         uiState.pdfErrorKey != null -> strings.procedureGroup.rx_err_pdf_gen_failed
+                        uiState.whatsappErrorKey != null -> strings.procedureGroup.rx_whatsapp_launch_failed
                         showSaveSuccessNotice -> strings.procedureGroup.rx_saved_confirmation
                         details.sentAt.isNotBlank() -> "${strings.procedureGroup.sent_notice_opened} ${details.sentAt.take(10)}"
                         uiState.isClosedVisit -> strings.procedureGroup.rx_closed_visit_notice
@@ -454,11 +529,12 @@ fun PrescriptionScreen(
                                 .clickable {
                                     actionHint = ""
                                     showSaveSuccessNotice = false
+                                    vm.clearErrors()
                                 },
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodySmall,
                             color = when {
-                                uiState.saveErrorKey != null || uiState.pdfErrorKey != null || actionHint.isNotBlank() -> LocalAppColors.current.danger
+                                uiState.saveErrorKey != null || uiState.pdfErrorKey != null || uiState.whatsappErrorKey != null || actionHint.isNotBlank() -> LocalAppColors.current.danger
                                 showSaveSuccessNotice -> LocalAppColors.current.success
                                 else -> LocalAppColors.current.textMuted
                             },
@@ -528,7 +604,7 @@ fun PrescriptionScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
                             )
-                        } else if (eligibleProcs.isNotEmpty()) {
+                        } else {
                             OutlinedButton(
                                 onClick = {
                                     actionHint = ""

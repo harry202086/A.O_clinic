@@ -277,6 +277,7 @@ data class ProcedureStrings(
     val rx_err_visit_mismatch: String,
     val rx_err_missing_context: String,
     val rx_err_save_failed: String,
+    val rx_err_visit_create_permission: String,
     val rx_err_pdf_media_failed: String,
     val rx_err_pdf_gen_failed: String,
     val rx_saved_confirmation: String,

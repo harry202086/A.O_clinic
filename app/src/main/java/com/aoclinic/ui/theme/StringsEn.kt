@@ -210,6 +210,7 @@ val EnglishStrings = AppStrings(
         rx_err_visit_mismatch = "Visit does not match patient",
         rx_err_missing_context = "Missing visit or patient context",
         rx_err_save_failed = "Failed to save prescription",
+        rx_err_visit_create_permission = "Permission denied to create visit",
         rx_err_pdf_media_failed = "Failed to save PDF media",
         rx_err_pdf_gen_failed = "Failed to generate PDF",
         rx_saved_confirmation = "Prescription saved successfully",
