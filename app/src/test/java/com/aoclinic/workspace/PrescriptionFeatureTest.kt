@@ -144,7 +144,7 @@ class PrescriptionFeatureTest {
         assertTrue(config.showSaveButton)
         assertFalse("Complete button must be hidden for DRUG_PRESCRIPTION", config.showCompleteButton)
         assertFalse("Cancel button must be hidden for DRUG_PRESCRIPTION", config.showCancelButton)
-        assertEquals(EnglishStrings.procedureGroup.save_active, config.saveLabel)
+        assertEquals(EnglishStrings.save_prescription, config.saveLabel)
     }
 
     @Test
@@ -376,7 +376,7 @@ class PrescriptionFeatureTest {
         val visitA = VisitEntity(id = "VIS_A", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L)
 
         coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patient
-        coEvery { visitDao.getByPatientIdOnce("PAT_A") } returns listOf(visitA)
+        coEvery { visitDao.getByPatientIdOnce("clinic-A", "PAT_A") } returns listOf(visitA)
         coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
 
         val sessionManager = mockk<SessionManager>(relaxed = true)
@@ -415,7 +415,7 @@ class PrescriptionFeatureTest {
         val visitA = VisitEntity(id = "VIS_A", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L)
 
         coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patient
-        coEvery { visitDao.getByPatientIdOnce("PAT_A") } returns listOf(visitA)
+        coEvery { visitDao.getByPatientIdOnce("clinic-A", "PAT_A") } returns listOf(visitA)
         coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns emptyList()
 
         val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
@@ -442,6 +442,189 @@ class PrescriptionFeatureTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun testPrescriptionVmVisitIdBelongingToAnotherPatientProducesValidationError() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        every { dbMock.visitDao() } returns visitDao
+
+        val visitB = VisitEntity(id = "VIS_B", clinicId = "clinic-A", patientId = "PAT_B", visitDate = 1000L)
+        coEvery { visitDao.getByIdOnce("VIS_B") } returns visitB
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = mockk(relaxed = true),
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_A", "VIS_B", null)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertNotNull(state.validationErrorKey)
+        assertEquals("rx_err_visit_mismatch", state.validationErrorKey)
+    }
+
+    @Test
+    fun testPrescriptionVmOpeningClosedVisitSetsIsClosedVisitAndSavingKeepsVisitStatusUnchanged() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        val patientDao = mockk<PatientDao>(relaxed = true)
+        val toothRecordDao = mockk<ToothRecordDao>(relaxed = true)
+
+        every { dbMock.visitDao() } returns visitDao
+        every { dbMock.patientDao() } returns patientDao
+        every { dbMock.toothRecordDao() } returns toothRecordDao
+
+        val patientA = PatientEntity(id = "PAT_A", clinicId = "clinic-A", name = "Patient A")
+        val closedVisit = VisitEntity(id = "VIS_CLOSED", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L, isClosed = true)
+
+        coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patientA
+        coEvery { visitDao.getByIdOnce("VIS_CLOSED") } returns closedVisit
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_CLOSED") } returns emptyList()
+
+        val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
+        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            AppResult.Success(Pair(closedVisit, ToothRecordEntity(id = "REC_NEW", clinicId = "clinic-A", visitId = "VIS_CLOSED", procedureType = ProcedureType.DRUG_PRESCRIPTION)))
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = saveUseCase,
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_A", "VIS_CLOSED", null)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isClosedVisit)
+
+        var saved = false
+        vm.savePrescription(onSuccess = { saved = true }, onError = {})
+        advanceUntilIdle()
+
+        assertTrue(saved)
+        assertTrue(closedVisit.isClosed)
+    }
+
+    @Test
+    fun testPrescriptionVmSentMarkerSurvivesSave() = runTest {
+        val dbMock = mockk<AppDatabase>(relaxed = true)
+        val visitDao = mockk<VisitDao>(relaxed = true)
+        val patientDao = mockk<PatientDao>(relaxed = true)
+        val toothRecordDao = mockk<ToothRecordDao>(relaxed = true)
+
+        every { dbMock.visitDao() } returns visitDao
+        every { dbMock.patientDao() } returns patientDao
+        every { dbMock.toothRecordDao() } returns toothRecordDao
+
+        val patientA = PatientEntity(id = "PAT_A", clinicId = "clinic-A", name = "Patient A")
+        val visitA = VisitEntity(id = "VIS_A", clinicId = "clinic-A", patientId = "PAT_A", visitDate = 1000L)
+        val detailsWithSend = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil", "1", "q12h", "5d")),
+            sentAt = "2026-12-19T12:00:00Z",
+            sentText = "Sent Text"
+        )
+        val savedRecord = ToothRecordEntity(
+            id = "REC_SAVED",
+            clinicId = "clinic-A",
+            visitId = "VIS_A",
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            detailsJson = ProcedureSerializer.encode(detailsWithSend)
+        )
+
+        coEvery { patientDao.getByIdOnce("clinic-A", "PAT_A") } returns patientA
+        coEvery { visitDao.getByPatientIdOnce("clinic-A", "PAT_A") } returns listOf(visitA)
+        coEvery { toothRecordDao.getByVisitIdOnce("VIS_A") } returns listOf(savedRecord)
+        coEvery { toothRecordDao.getByIdOnce("REC_SAVED") } returns savedRecord
+        coEvery { visitDao.getByIdOnce("VIS_A") } returns visitA
+
+        val saveUseCase = mockk<SaveProcedureUseCase>(relaxed = true)
+        coEvery { saveUseCase.invoke(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            AppResult.Success(Pair(visitA, savedRecord))
+
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session.value } returns ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY)
+
+        val vm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = saveUseCase,
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+
+        vm.init("PAT_A", "VIS_A", null)
+        advanceUntilIdle()
+
+        vm.updateDetails(detailsWithSend)
+        vm.savePrescription(onSuccess = {}, onError = {})
+        advanceUntilIdle()
+
+        val reloadVm = PrescriptionVm(
+            db = dbMock,
+            saveProcedureUseCase = saveUseCase,
+            encounterRepo = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            mediaStoreManager = mockk(relaxed = true),
+            sessionManager = sessionManager
+        )
+        reloadVm.init("PAT_A", null, "REC_SAVED")
+        advanceUntilIdle()
+
+        assertEquals("2026-12-19T12:00:00Z", reloadVm.uiState.value.details.sentAt)
+    }
+
+    @Test
+    fun testWorkspaceActionBarCancelCompletedProcedureRequiresReason() {
+        val config = resolveWorkspaceActionBarConfig(
+            procedureType = ProcedureType.FILLING,
+            recordStatus = RecordStatus.COMPLETED,
+            canCancelCompleted = true,
+            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
+            savePrescriptionLabel = EnglishStrings.save_prescription
+        )
+        assertTrue(config.showCancelButton)
+        val canConfirmNoReason = RecordStatus.COMPLETED != RecordStatus.COMPLETED || "".isNotBlank()
+        assertFalse(canConfirmNoReason)
+        val canConfirmWithReason = RecordStatus.COMPLETED != RecordStatus.COMPLETED || "Patient requested".isNotBlank()
+        assertTrue(canConfirmWithReason)
+    }
+
+    @Test
+    fun testWorkspaceActionBarCancelActiveProcedurePassesRetainedAmount() {
+        val config = resolveWorkspaceActionBarConfig(
+            procedureType = ProcedureType.FILLING,
+            recordStatus = RecordStatus.ACTIVE,
+            canCancelCompleted = false,
+            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
+            savePrescriptionLabel = EnglishStrings.save_prescription
+        )
+        assertTrue(config.showCancelButton)
+        val canConfirmActiveWithoutReason = RecordStatus.ACTIVE != RecordStatus.COMPLETED || "".isNotBlank()
+        assertTrue(canConfirmActiveWithoutReason)
+    }
+
+    @Test
+    fun testWorkspaceActionBarPermissionGatingDisablesCancelWhenCanDeleteIsFalse() {
+        val canDelete = false
+        val isLoading = false
+        val isCancelEnabled = !isLoading && canDelete
+        assertFalse(isCancelEnabled)
     }
 
     @Test

@@ -206,7 +206,15 @@ val EnglishStrings = AppStrings(
         rx_notes_patient = "Notes for Patient",
         rx_save_prescription = "Save Prescription",
         rx_closed_visit_notice = "Saved on a closed visit",
-        rx_default_dose = "1"
+        rx_default_dose = "1",
+        rx_err_visit_mismatch = "Visit does not match patient",
+        rx_err_missing_context = "Missing visit or patient context",
+        rx_err_save_failed = "Failed to save prescription",
+        rx_err_pdf_media_failed = "Failed to save PDF media",
+        rx_err_pdf_gen_failed = "Failed to generate PDF",
+        rx_saved_confirmation = "Prescription saved successfully",
+        rx_new_visit_on_save = "New visit on save",
+        rx_whatsapp_launch_failed = "Failed to launch WhatsApp"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

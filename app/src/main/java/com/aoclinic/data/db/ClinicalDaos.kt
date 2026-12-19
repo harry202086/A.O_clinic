@@ -22,9 +22,9 @@ interface VisitDao {
     @Query("SELECT * FROM visits WHERE updatedAt > :since")
     suspend fun getAllUpdatedSince(since: Long): List<VisitEntity>
 
-    @Query("SELECT * FROM visits WHERE patientId = :patientId AND isDeleted = 0")
+    @Query("SELECT * FROM visits WHERE patientId = :patientId AND isDeleted = 0 ORDER BY visitDate DESC")
     suspend fun getByPatientIdOnce(patientId: String): List<VisitEntity>
-    @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0")
+    @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0 ORDER BY visitDate DESC")
     suspend fun getByPatientIdOnce(clinicId: String, patientId: String): List<VisitEntity>
     @Query("SELECT * FROM visits WHERE clinicId = :clinicId AND patientId = :patientId")
     suspend fun getByPatientIdAnyOnce(clinicId: String, patientId: String): List<VisitEntity>

@@ -206,7 +206,15 @@ val ArabicStrings = AppStrings(
         rx_notes_patient = "ملاحظات للمريض",
         rx_save_prescription = "حفظ الروشتة",
         rx_closed_visit_notice = "تم الحفظ على زيارة مغلقة",
-        rx_default_dose = "١"
+        rx_default_dose = "١",
+        rx_err_visit_mismatch = "الزيارة لا تخص هذا المريض",
+        rx_err_missing_context = "بيانات المريض أو الزيارة ناقصة",
+        rx_err_save_failed = "فشل في حفظ الروشتة",
+        rx_err_pdf_media_failed = "فشل في حفظ ملف الروشتة",
+        rx_err_pdf_gen_failed = "فشل في إنشاء ملف PDF",
+        rx_saved_confirmation = "تم حفظ الروشتة بنجاح",
+        rx_new_visit_on_save = "زيارة جديدة عند الحفظ",
+        rx_whatsapp_launch_failed = "تعذر فتح تطبيق واتساب"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

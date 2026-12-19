@@ -14,8 +14,8 @@ import com.aoclinic.system.SessionManager
 import com.aoclinic.system.buildPrescriptionPdfFileName
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
 import java.util.*
 import javax.inject.Inject
 
@@ -27,7 +27,10 @@ data class PrescriptionUiState(
     val visitRecords: List<ToothRecordEntity> = emptyList(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
-    val validationError: String? = null,
+    val validationErrorKey: String? = null,
+    val saveErrorKey: String? = null,
+    val pdfErrorKey: String? = null,
+    val whatsappErrorKey: String? = null,
     val isClosedVisit: Boolean = false,
     val isSaved: Boolean = false
 )
@@ -47,7 +50,7 @@ class PrescriptionVm @Inject constructor(
 
     fun init(patientId: String, visitId: String?, recordId: String?) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, validationErrorKey = null) }
             try {
                 var patientObj: PatientEntity? = null
                 var visitObj: VisitEntity? = null
@@ -62,13 +65,14 @@ class PrescriptionVm @Inject constructor(
                         visitObj = db.visitDao().getByIdOnce(recordObj.visitId)
                         if (visitObj != null) {
                             patientObj = db.patientDao().getByIdOnce(visitObj.clinicId, visitObj.patientId)
+                            isClosed = visitObj.isClosed
                         }
                     }
                 } else if (!visitId.isNullOrBlank() && visitId != "current") {
                     visitObj = db.visitDao().getByIdOnce(visitId)
                     if (visitObj != null) {
                         if (visitObj.patientId != patientId) {
-                            _uiState.update { it.copy(validationError = "Visit does not match patient", isLoading = false) }
+                            _uiState.update { it.copy(validationErrorKey = "rx_err_visit_mismatch", isLoading = false) }
                             return@launch
                         }
                         patientObj = db.patientDao().getByIdOnce(visitObj.clinicId, visitObj.patientId)
@@ -81,22 +85,18 @@ class PrescriptionVm @Inject constructor(
                 }
 
                 if (visitObj == null && patientObj != null) {
-                    val patientVisits = db.visitDao().getByPatientIdOnce(patientId).sortedByDescending { it.visitDate }
+                    val patientVisits = db.visitDao().getByPatientIdOnce(clinicId, patientId)
                     if (patientVisits.isNotEmpty()) {
                         visitObj = patientVisits.first()
                         isClosed = visitObj.isClosed
                     } else {
-                        val res = encounterRepo.resolveOrCreateActiveVisit(patientId, null)
-                        visitObj = when (res) {
-                            is AppResult.Success -> res.data
-                            is AppResult.Error -> null
-                        }
-                        isClosed = visitObj?.isClosed == true
+                        visitObj = null
+                        isClosed = false
                     }
                 }
 
                 if (visitObj != null && visitObj.patientId != patientId) {
-                    _uiState.update { it.copy(validationError = "Visit does not match patient", isLoading = false) }
+                    _uiState.update { it.copy(validationErrorKey = "rx_err_visit_mismatch", isLoading = false) }
                     return@launch
                 }
 
@@ -126,7 +126,7 @@ class PrescriptionVm @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(validationError = e.message ?: "Failed to load prescription", isLoading = false) }
+                _uiState.update { it.copy(validationErrorKey = "rx_err_missing_context", isLoading = false) }
             }
         }
     }
@@ -135,21 +135,48 @@ class PrescriptionVm @Inject constructor(
         _uiState.update { it.copy(details = newDetails) }
     }
 
+    fun setWhatsappErrorKey(key: String?) {
+        _uiState.update { it.copy(whatsappErrorKey = key) }
+    }
+
+    fun setPdfErrorKey(key: String?) {
+        _uiState.update { it.copy(pdfErrorKey = key) }
+    }
+
+    fun clearSaveError() {
+        _uiState.update { it.copy(saveErrorKey = null) }
+    }
+
     fun savePrescription(onSuccess: () -> Unit, onError: (String) -> Unit) {
         val state = _uiState.value
         if (state.isSaving) return
-        _uiState.update { it.copy(isSaving = true) }
+        _uiState.update { it.copy(isSaving = true, saveErrorKey = null) }
 
-        val vis = state.visit
         val pat = state.patient
-        if (vis == null || pat == null) {
-            _uiState.update { it.copy(isSaving = false) }
-            onError("Missing visit or patient context")
+        if (pat == null) {
+            _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_missing_context") }
+            onError("rx_err_missing_context")
             return
         }
 
         viewModelScope.launch {
             try {
+                var vis = _uiState.value.visit
+                if (vis == null) {
+                    val res = encounterRepo.resolveOrCreateActiveVisit(pat.id, null)
+                    when (res) {
+                        is AppResult.Success -> {
+                            vis = res.data
+                            _uiState.update { it.copy(visit = vis, isClosedVisit = vis.isClosed) }
+                        }
+                        is AppResult.Error -> {
+                            _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_save_failed") }
+                            onError("rx_err_save_failed")
+                            return@launch
+                        }
+                    }
+                }
+
                 val rec = state.currentRecord
                 val result = saveProcedureUseCase(
                     patientId = pat.id,
@@ -176,23 +203,23 @@ class PrescriptionVm @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 currentRecord = savedRec,
+                                visit = vis,
                                 visitRecords = updatedRecords,
                                 isSaved = true,
-                                isSaving = false
+                                isSaving = false,
+                                saveErrorKey = null
                             )
                         }
                         onSuccess()
                     }
                     is AppResult.Error -> {
-                        val err = result.error.message ?: "Failed to save prescription"
-                        _uiState.update { it.copy(isSaving = false) }
-                        onError(err)
+                        _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_save_failed") }
+                        onError("rx_err_save_failed")
                     }
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to save prescription"
-                _uiState.update { it.copy(isSaving = false) }
-                onError(err)
+                _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_save_failed") }
+                onError("rx_err_save_failed")
             }
         }
     }
@@ -204,8 +231,9 @@ class PrescriptionVm @Inject constructor(
             onSuccess = {
                 generatePdfInternal(labels, onSuccess, onError)
             },
-            onError = { err ->
-                onError(err)
+            onError = { errKey ->
+                _uiState.update { it.copy(pdfErrorKey = errKey) }
+                onError(errKey)
             }
         )
     }
@@ -217,7 +245,8 @@ class PrescriptionVm @Inject constructor(
         val rec = state.currentRecord
         val det = state.details
         if (pat == null || vis == null || rec == null) {
-            onError("Missing prescription context")
+            _uiState.update { it.copy(pdfErrorKey = "rx_err_missing_context") }
+            onError("rx_err_missing_context")
             return
         }
 
@@ -273,16 +302,17 @@ class PrescriptionVm @Inject constructor(
 
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {
+                    _uiState.update { it.copy(pdfErrorKey = null) }
                     onSuccess(fileName)
                 } else {
                     if (file.exists()) file.delete()
-                    val err = (res as? AppResult.Error)?.error?.message ?: "Failed to save PDF media"
-                    onError(err)
+                    _uiState.update { it.copy(pdfErrorKey = "rx_err_pdf_media_failed") }
+                    onError("rx_err_pdf_media_failed")
                 }
             } catch (e: Exception) {
                 if (file?.exists() == true) file.delete()
-                val err = e.message ?: "Failed to generate PDF"
-                onError(err)
+                _uiState.update { it.copy(pdfErrorKey = "rx_err_pdf_gen_failed") }
+                onError("rx_err_pdf_gen_failed")
             }
         }
     }

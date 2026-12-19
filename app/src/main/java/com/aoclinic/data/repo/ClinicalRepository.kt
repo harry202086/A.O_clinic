@@ -559,7 +559,7 @@ class ClinicalRepository @Inject constructor(
                     val incomingNotes = procedureNotes.ifBlank { "Clinical work performed" }
 
                     if (visitObj.isClosed) {
-                        if (existingSession == null) {
+                        if (existingSession == null && procedureType != ProcedureType.DRUG_PRESCRIPTION) {
                             throw IllegalStateException("CLOSED_ENCOUNTER_IMMUTABILITY_VIOLATION: Historical treatment progress for a closed encounter cannot be modified.")
                         }
                     }
