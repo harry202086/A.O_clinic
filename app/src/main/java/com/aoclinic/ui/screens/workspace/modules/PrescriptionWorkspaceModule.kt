@@ -1,11 +1,15 @@
 package com.aoclinic.ui.screens.workspace.modules
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -15,13 +19,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.ui.screens.workspace.VisitRecordsState
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -43,16 +50,31 @@ private data class PrescriptionTemplate(
 fun PrescriptionWorkspaceModule(
     details: ProcedureDetails.PrescriptionDetails,
     readOnly: Boolean,
+    patient: PatientEntity? = null,
     visit: VisitEntity? = null,
     visitRecordsState: VisitRecordsState = VisitRecordsState.Loading,
     onRetryLoadVisitRecords: () -> Unit = {},
     onDetailsChange: (ProcedureDetails.PrescriptionDetails) -> Unit
 ) {
     val strings = LocalStrings.current
+    val context = LocalContext.current
     var showLinkDialog by remember { mutableStateOf(false) }
+    var showWhatsAppDialog by remember { mutableStateOf(false) }
 
     val visitRecords = remember(visitRecordsState) {
         if (visitRecordsState is VisitRecordsState.Loaded) visitRecordsState.records else emptyList()
+    }
+
+    val cleanPhone = patient?.phone?.replace("+", "")?.replace(" ", "")?.trim() ?: ""
+    val hasPhone = cleanPhone.isNotBlank()
+
+    val messageBody = remember(details, visit, strings) {
+        buildPrescriptionWhatsAppMessage(
+            details = details,
+            dateMillis = visit?.visitDate ?: System.currentTimeMillis(),
+            headerPrefix = strings.procedureGroup.whatsapp_msg_header,
+            notesLabel = strings.procedureGroup.whatsapp_notes_prefix
+        )
     }
 
     val commonEgyptianDrugs = remember {
@@ -153,7 +175,7 @@ fun PrescriptionWorkspaceModule(
 
                                     Surface(
                                         onClick = {
-                                            onDetailsChange(details.copy(linkedProcedureId = rec.id))
+                                            onDetailsChange(details.applyEdit(newLinkedProcedureId = rec.id))
                                             showLinkDialog = false
                                         },
                                         shape = RoundedCornerShape(8.dp),
@@ -178,6 +200,72 @@ fun PrescriptionWorkspaceModule(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showLinkDialog = false }) {
+                    Text(strings.general.cancel)
+                }
+            },
+            containerColor = LocalAppColors.current.surface
+        )
+    }
+
+    if (showWhatsAppDialog) {
+        AlertDialog(
+            onDismissRequest = { showWhatsAppDialog = false },
+            title = { Text(strings.procedureGroup.send_whatsapp_dialog_title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${strings.patient}: ${patient?.name ?: ""}", fontWeight = FontWeight.SemiBold)
+                    Text("${strings.phone}: ${patient?.phone ?: ""}", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = LocalAppColors.current.surfaceAlt,
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = messageBody,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LocalAppColors.current.text
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val formattedPhone = if (cleanPhone.startsWith("0")) "2$cleanPhone" else if (cleanPhone.startsWith("20")) cleanPhone else "20$cleanPhone"
+                        val encodedText = Uri.encode(messageBody)
+                        val whatsappUrl = "https://wa.me/$formattedPhone?text=$encodedText"
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)).apply {
+                            putExtra(Intent.EXTRA_TEXT, messageBody)
+                        }
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: Exception) {}
+
+                        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                            timeZone = TimeZone.getTimeZone("UTC")
+                        }.format(Date())
+
+                        onDetailsChange(details.copy(sentAt = nowIso, sentText = messageBody))
+                        showWhatsAppDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                ) {
+                    Text(strings.procedureGroup.send_whatsapp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWhatsAppDialog = false }) {
                     Text(strings.general.cancel)
                 }
             },
@@ -278,7 +366,7 @@ fun PrescriptionWorkspaceModule(
                                 contentDescription = "Clear link",
                                 tint = LocalAppColors.current.primary,
                                 modifier = Modifier.size(14.dp).clickable {
-                                    onDetailsChange(details.copy(linkedProcedureId = ""))
+                                    onDetailsChange(details.applyEdit(newLinkedProcedureId = ""))
                                 }
                             )
                         }
@@ -313,7 +401,7 @@ fun PrescriptionWorkspaceModule(
                     items(templates) { tmpl ->
                         FilterChip(
                             selected = false,
-                            onClick = { onDetailsChange(details.copy(drugs = tmpl.drugs)) },
+                            onClick = { onDetailsChange(details.applyEdit(newDrugs = tmpl.drugs)) },
                             label = { Text(tmpl.title, style = MaterialTheme.typography.labelMedium) }
                         )
                     }
@@ -336,7 +424,7 @@ fun PrescriptionWorkspaceModule(
                                 frequency = preset.frequency,
                                 duration = preset.duration
                             )
-                            onDetailsChange(details.copy(drugs = details.drugs + entry))
+                            onDetailsChange(details.applyEdit(newDrugs = details.drugs + entry))
                         },
                         label = { Text(preset.name, fontSize = 11.sp) }
                     )
@@ -360,7 +448,7 @@ fun PrescriptionWorkspaceModule(
                     Button(
                         onClick = {
                             val newDrug = ProcedureDetails.PrescriptionDetails.DrugEntry("", "", "", "")
-                            onDetailsChange(details.copy(drugs = details.drugs + newDrug))
+                            onDetailsChange(details.applyEdit(newDrugs = details.drugs + newDrug))
                         },
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -406,7 +494,7 @@ fun PrescriptionWorkspaceModule(
                                     onClick = {
                                         val updated = details.drugs.toMutableList()
                                         updated.removeAt(index)
-                                        onDetailsChange(details.copy(drugs = updated))
+                                        onDetailsChange(details.applyEdit(newDrugs = updated))
                                     },
                                     modifier = Modifier.size(28.dp)
                                 ) {
@@ -420,7 +508,7 @@ fun PrescriptionWorkspaceModule(
                             onValueChange = { newName ->
                                 val updated = details.drugs.toMutableList()
                                 updated[index] = drug.copy(name = newName)
-                                onDetailsChange(details.copy(drugs = updated))
+                                onDetailsChange(details.applyEdit(newDrugs = updated))
                             },
                             enabled = !readOnly,
                             label = { Text(strings.procedureGroup.drug_name_hint) },
@@ -438,7 +526,7 @@ fun PrescriptionWorkspaceModule(
                                 onValueChange = { newDose ->
                                     val updated = details.drugs.toMutableList()
                                     updated[index] = drug.copy(dose = newDose)
-                                    onDetailsChange(details.copy(drugs = updated))
+                                    onDetailsChange(details.applyEdit(newDrugs = updated))
                                 },
                                 enabled = !readOnly,
                                 label = { Text(strings.dose) },
@@ -451,7 +539,7 @@ fun PrescriptionWorkspaceModule(
                                 onValueChange = { newFreq ->
                                     val updated = details.drugs.toMutableList()
                                     updated[index] = drug.copy(frequency = newFreq)
-                                    onDetailsChange(details.copy(drugs = updated))
+                                    onDetailsChange(details.applyEdit(newDrugs = updated))
                                 },
                                 enabled = !readOnly,
                                 label = { Text(strings.frequency) },
@@ -464,7 +552,7 @@ fun PrescriptionWorkspaceModule(
                                 onValueChange = { newDur ->
                                     val updated = details.drugs.toMutableList()
                                     updated[index] = drug.copy(duration = newDur)
-                                    onDetailsChange(details.copy(drugs = updated))
+                                    onDetailsChange(details.applyEdit(newDrugs = updated))
                                 },
                                 enabled = !readOnly,
                                 label = { Text(strings.duration) },
@@ -486,13 +574,71 @@ fun PrescriptionWorkspaceModule(
             )
             OutlinedTextField(
                 value = details.notes,
-                onValueChange = { onDetailsChange(details.copy(notes = it)) },
+                onValueChange = { onDetailsChange(details.applyEdit(newNotes = it)) },
                 enabled = !readOnly,
                 label = { Text(strings.patient_notes) },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
             )
+        }
+
+        // WhatsApp Send Footer Section
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { showWhatsAppDialog = true },
+                enabled = hasPhone,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+            ) {
+                Text(strings.procedureGroup.send_whatsapp)
+            }
+        }
+
+        if (!hasPhone) {
+            Text(
+                text = strings.procedureGroup.whatsapp_phone_missing,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalAppColors.current.danger
+            )
+        }
+
+        if (details.sentAt.isNotBlank()) {
+            val sentDateFmt = remember(details.sentAt) {
+                formatSentAtDate(details.sentAt)
+            }
+            Text(
+                text = "${strings.procedureGroup.sent_notice} $sentDateFmt",
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalAppColors.current.textMuted
+            )
+        }
+    }
+}
+
+private fun formatSentAtDate(sentAt: String): String {
+    if (sentAt.isBlank()) return ""
+    return try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val date = sdf.parse(sentAt) ?: Date()
+        SimpleDateFormat("dd/MM", Locale.US).format(date)
+    } catch (_: Exception) {
+        try {
+            val millis = sentAt.toLongOrNull()
+            if (millis != null) {
+                SimpleDateFormat("dd/MM", Locale.US).format(Date(millis))
+            } else {
+                ""
+            }
+        } catch (_: Exception) {
+            ""
         }
     }
 }

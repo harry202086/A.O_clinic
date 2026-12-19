@@ -170,7 +170,13 @@ val EnglishStrings = AppStrings(
         tooth_prefix = "Tooth #",
         prescription_prefix = "PRESCRIPTION:",
         procedure_prefix = "PROCEDURE:",
-        loading_visit_procedures = "Loading visit procedures..."
+        loading_visit_procedures = "Loading visit procedures...",
+        send_whatsapp = "Send WhatsApp",
+        whatsapp_phone_missing = "No phone number available for patient",
+        send_whatsapp_dialog_title = "Confirm Send Prescription via WhatsApp",
+        sent_notice = "Sent ✓",
+        whatsapp_msg_header = "AO Clinic — Prescription",
+        whatsapp_notes_prefix = "Notes:"
     ),
     chartGroup = ChartStrings(
         dental_chart = "Dental Chart", upper_jaw = "UPPER JAW", lower_jaw = "LOWER JAW",

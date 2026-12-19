@@ -170,7 +170,13 @@ val ArabicStrings = AppStrings(
         tooth_prefix = "سن #",
         prescription_prefix = "روشتة:",
         procedure_prefix = "إجراء:",
-        loading_visit_procedures = "جارٍ تحميل إجراءات الزيارة..."
+        loading_visit_procedures = "جارٍ تحميل إجراءات الزيارة...",
+        send_whatsapp = "إرسال واتساب",
+        whatsapp_phone_missing = "رقم الهاتف غير متاح للمريض",
+        send_whatsapp_dialog_title = "تأكيد إرسال الروشتة عبر واتساب",
+        sent_notice = "اتبعتت ✓",
+        whatsapp_msg_header = "عيادة AO — روشتة",
+        whatsapp_notes_prefix = "ملاحظات:"
     ),
     chartGroup = ChartStrings(
         dental_chart = "الرسم السني", upper_jaw = "الفك العلوي", lower_jaw = "الفك السفلي",

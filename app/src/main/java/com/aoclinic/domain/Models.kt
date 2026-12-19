@@ -864,11 +864,38 @@ sealed class ProcedureDetails {
         val drugs: List<DrugEntry> = emptyList(),
         val notes: String = "",
         val linkedProcedureId: String = "",
+        val sentAt: String = "",
+        val sentText: String = "",
+        val previousSends: List<String> = emptyList(),
         override val xRayImages: List<String> = emptyList(),
         override val sessions: List<TreatmentSession> = emptyList()
     ) : ProcedureDetails() {
         @Serializable
         data class DrugEntry(val name: String, val dose: String, val frequency: String, val duration: String)
+
+        fun applyEdit(
+            newDrugs: List<DrugEntry> = this.drugs,
+            newNotes: String = this.notes,
+            newLinkedProcedureId: String = this.linkedProcedureId
+        ): PrescriptionDetails {
+            val contentChanged = (newDrugs != this.drugs || newNotes != this.notes)
+            if (this.sentAt.isNotBlank() && contentChanged) {
+                val snapshot = "${this.sentAt}|${this.sentText}"
+                return this.copy(
+                    drugs = newDrugs,
+                    notes = newNotes,
+                    linkedProcedureId = newLinkedProcedureId,
+                    sentAt = "",
+                    sentText = "",
+                    previousSends = this.previousSends + snapshot
+                )
+            }
+            return this.copy(
+                drugs = newDrugs,
+                notes = newNotes,
+                linkedProcedureId = newLinkedProcedureId
+            )
+        }
     }
 
     @Serializable
@@ -1390,6 +1417,29 @@ sealed class ProcedureDetails {
         fun default(type: ProcedureType): ProcedureDetails =
             ProcedureSerializer.default(type)
     }
+}
+
+fun buildPrescriptionWhatsAppMessage(
+    details: ProcedureDetails.PrescriptionDetails,
+    dateMillis: Long = System.currentTimeMillis(),
+    headerPrefix: String,
+    notesLabel: String
+): String {
+    val dateStr = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(dateMillis))
+    val sb = StringBuilder()
+    sb.append("$headerPrefix $dateStr")
+
+    val validDrugs = details.drugs.filter { it.name.isNotBlank() }
+    validDrugs.forEachIndexed { index, drug ->
+        val num = index + 1
+        sb.append("\n$num. ${drug.name} — ${drug.dose} / ${drug.frequency} — ${drug.duration}")
+    }
+
+    if (details.notes.isNotBlank()) {
+        sb.append("\n\n$notesLabel ${details.notes.trim()}")
+    }
+
+    return sb.toString()
 }
 
 object EndodonticAnatomyResolver {

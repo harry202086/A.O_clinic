@@ -141,6 +141,7 @@ fun ProcedureWorkspaceScreen(
             is ProcedureDetails.PrescriptionDetails -> PrescriptionWorkspaceModule(
                 details = details,
                 readOnly = readOnly,
+                patient = uiState.patient,
                 visit = uiState.visit,
                 visitRecordsState = uiState.visitRecordsState,
                 onRetryLoadVisitRecords = { vm.loadVisitRecords() },

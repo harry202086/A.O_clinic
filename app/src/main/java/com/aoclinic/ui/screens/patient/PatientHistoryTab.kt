@@ -82,7 +82,7 @@ fun HistoryTabTimelineRow(
             val rec = entry.record
             val isRx = rec.procedureType == ProcedureType.DRUG_PRESCRIPTION
             val toothStr = if (isRx) L.procedureGroup.rx_marker else if (rec.toothNumber == 0) L.procedureGroup.general_badge else "${L.procedureGroup.tooth_prefix}${rec.toothNumber}"
-            val title = if (isRx) L.procedureGroup.prescription_prefix else "${L.procedureGroup.procedure_prefix} ${rec.procedureType.name.replace("_", " ")}"
+            val title = if (isRx) L.procedureGroup.prescription_prefix.removeSuffix(":").trim() else "${L.procedureGroup.procedure_prefix} ${rec.procedureType.name.replace("_", " ")}"
             Tuple4(
                 rec.procedureType.toChartCategory().resolvedColor(),
                 title,

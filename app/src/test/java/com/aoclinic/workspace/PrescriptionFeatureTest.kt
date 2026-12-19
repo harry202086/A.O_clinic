@@ -5,6 +5,7 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureSerializer
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.domain.buildPrescriptionWhatsAppMessage
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
 import com.aoclinic.ui.theme.EnglishStrings
@@ -12,6 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class PrescriptionFeatureTest {
 
@@ -81,5 +85,77 @@ class PrescriptionFeatureTest {
             savePrescriptionLabel = EnglishStrings.save_prescription
         )
         assertFalse("Complete button must be hidden for prescription procedure", prescriptionConfig.showCompleteButton)
+    }
+
+    @Test
+    fun testPrescriptionWhatsAppMessageBuilder() {
+        val dateMillis = 1797681600000L // 2026-12-19
+        val headerPrefix = EnglishStrings.procedureGroup.whatsapp_msg_header
+        val notesLabel = EnglishStrings.procedureGroup.whatsapp_notes_prefix
+
+        val detailsTwoDrugs = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil 500mg", "1 cap", "every 8 hours", "5 days"),
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Paramol 500mg", "1 tab", "every 8 hours", "3 days")
+            ),
+            notes = ""
+        )
+        val msg1 = buildPrescriptionWhatsAppMessage(detailsTwoDrugs, dateMillis, headerPrefix, notesLabel)
+        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(dateMillis))
+        val expectedMsg1 = "$headerPrefix $dateStr\n1. Amoxil 500mg — 1 cap / every 8 hours — 5 days\n2. Paramol 500mg — 1 tab / every 8 hours — 3 days"
+        assertEquals(expectedMsg1, msg1)
+
+        val detailsWithBlankDrug = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(
+                ProcedureDetails.PrescriptionDetails.DrugEntry("", "1 cap", "every 8 hours", "5 days"),
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Paramol 500mg", "1 tab", "every 8 hours", "3 days")
+            ),
+            notes = ""
+        )
+        val msg2 = buildPrescriptionWhatsAppMessage(detailsWithBlankDrug, dateMillis, headerPrefix, notesLabel)
+        val expectedMsg2 = "$headerPrefix $dateStr\n1. Paramol 500mg — 1 tab / every 8 hours — 3 days"
+        assertEquals(expectedMsg2, msg2)
+
+        val detailsWithNotes = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil 500mg", "1 cap", "every 8 hours", "5 days")
+            ),
+            notes = "Take after meals"
+        )
+        val msg3 = buildPrescriptionWhatsAppMessage(detailsWithNotes, dateMillis, headerPrefix, notesLabel)
+        val expectedMsg3 = "$headerPrefix $dateStr\n1. Amoxil 500mg — 1 cap / every 8 hours — 5 days\n\n$notesLabel Take after meals"
+        assertEquals(expectedMsg3, msg3)
+    }
+
+    @Test
+    fun testPrescriptionVersioningOnEdit() {
+        val initialSent = ProcedureDetails.PrescriptionDetails(
+            drugs = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil 500mg", "1 cap", "every 8 hours", "5 days")),
+            notes = "Take after meals",
+            sentAt = "2026-12-19T10:00:00Z",
+            sentText = "Initial Sent Text",
+            previousSends = emptyList()
+        )
+
+        val editedOnce = initialSent.applyEdit(
+            newDrugs = listOf(
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Amoxil 500mg", "1 cap", "every 8 hours", "5 days"),
+                ProcedureDetails.PrescriptionDetails.DrugEntry("Paramol 500mg", "1 tab", "every 8 hours", "3 days")
+            )
+        )
+
+        assertEquals("", editedOnce.sentAt)
+        assertEquals("", editedOnce.sentText)
+        assertEquals(1, editedOnce.previousSends.size)
+        assertEquals("2026-12-19T10:00:00Z|Initial Sent Text", editedOnce.previousSends[0])
+
+        val editedTwice = editedOnce.applyEdit(
+            newNotes = "Take after meals with plenty of water"
+        )
+
+        assertEquals("", editedTwice.sentAt)
+        assertEquals("", editedTwice.sentText)
+        assertEquals(1, editedTwice.previousSends.size)
+        assertEquals("2026-12-19T10:00:00Z|Initial Sent Text", editedTwice.previousSends[0])
     }
 }

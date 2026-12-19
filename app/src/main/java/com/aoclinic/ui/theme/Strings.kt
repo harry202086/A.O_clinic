@@ -276,7 +276,13 @@ data class ProcedureStrings(
     val tooth_prefix: String,
     val prescription_prefix: String,
     val procedure_prefix: String,
-    val loading_visit_procedures: String
+    val loading_visit_procedures: String,
+    val send_whatsapp: String,
+    val whatsapp_phone_missing: String,
+    val send_whatsapp_dialog_title: String,
+    val sent_notice: String,
+    val whatsapp_msg_header: String,
+    val whatsapp_notes_prefix: String
 )
 
 data class ChartStrings(
@@ -1006,6 +1012,12 @@ class AppStrings(
     val prescription_prefix: String get() = procedureGroup.prescription_prefix
     val procedure_prefix: String get() = procedureGroup.procedure_prefix
     val loading_visit_procedures: String get() = procedureGroup.loading_visit_procedures
+    val send_whatsapp: String get() = procedureGroup.send_whatsapp
+    val whatsapp_phone_missing: String get() = procedureGroup.whatsapp_phone_missing
+    val send_whatsapp_dialog_title: String get() = procedureGroup.send_whatsapp_dialog_title
+    val sent_notice: String get() = procedureGroup.sent_notice
+    val whatsapp_msg_header: String get() = procedureGroup.whatsapp_msg_header
+    val whatsapp_notes_prefix: String get() = procedureGroup.whatsapp_notes_prefix
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart
