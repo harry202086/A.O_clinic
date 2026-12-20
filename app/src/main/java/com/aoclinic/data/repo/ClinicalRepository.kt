@@ -874,7 +874,7 @@ class ClinicalRepository @Inject constructor(
                         val priceAudit = AuditLogEntity(
                             id = "AUD_${now}_PRICE_${toothRecord.id}",
                             clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorId = session.uid.ifBlank { syncManager.getCurrentUserUid() },
                             doctorName = "System Doctor",
                             patientId = patientId,
                             action = AuditActions.EDIT_PROCEDURE_PRICE,
@@ -887,7 +887,7 @@ class ClinicalRepository @Inject constructor(
                         val closeAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
                             clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorId = session.uid.ifBlank { syncManager.getCurrentUserUid() },
                             doctorName = "System Doctor",
                             patientId = patientId,
                             action = AuditActions.EDIT_PROCEDURE_AFTER_CLOSE,
@@ -905,7 +905,7 @@ class ClinicalRepository @Inject constructor(
                         val priceAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
                             clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorId = session.uid.ifBlank { syncManager.getCurrentUserUid() },
                             doctorName = "System Doctor",
                             patientId = patientId,
                             action = AuditActions.EDIT_PROCEDURE_PRICE,
@@ -921,7 +921,7 @@ class ClinicalRepository @Inject constructor(
                         val closeAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
                             clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorId = session.uid.ifBlank { syncManager.getCurrentUserUid() },
                             doctorName = "System Doctor",
                             patientId = patientId,
                             action = AuditActions.EDIT_PROCEDURE_AFTER_CLOSE,
@@ -937,7 +937,7 @@ class ClinicalRepository @Inject constructor(
                         val standardAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
                             clinicId = clinicId,
-                            doctorId = session.uid.ifBlank { doctorId },
+                            doctorId = session.uid.ifBlank { syncManager.getCurrentUserUid() },
                             doctorName = "System Doctor",
                             patientId = patientId,
                             action = if (status == RecordStatus.COMPLETED) AuditActions.COMPLETE_PROCEDURE else AuditActions.SAVE_PROCEDURE,
