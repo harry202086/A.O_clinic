@@ -350,20 +350,15 @@ fun PatientProfileScreen(
                                     onOpenPrescription = onOpenPrescription,
                                     onAddPayment = { showQuickPayment = true }
                                 )
-                                2 -> PatientHistoryTab(
-                                    timeline = uiState.timeline,
+                                2 -> PatientVisitsTab(
+                                    visitsWithFinance = uiState.visitsWithFinance,
+                                    patientId = patientId,
+                                    onContinueVisit = {},
+                                    clinicDoctors = uiState.clinicDoctors,
                                     onOpenProcedure = onOpenProcedure,
-                                    onOpenWalletStatement = { id -> onOpenWalletStatement(id) },
-                                    onOpenLabOrders = { id -> onOpenLabOrders?.invoke(id) },
-                                    onOpenAppointment = { onOpenAppointment?.invoke() }
+                                    onNewVisit = onOpenChart
                                 )
-                                3 -> PatientFinancialTab(
-                                    finance = finance,
-                                    ledgerEntries = uiState.timeline.filterIsInstance<com.aoclinic.domain.TimelineEntry.LedgerEntry>().map { it.entry },
-                                    onAddPayment = { showQuickPayment = true },
-                                    onOpenWalletStatement = { onOpenWalletStatement(patientId) }
-                                )
-                                4 -> {
+                                3 -> {
                                     if (patient != null) {
                                         FileTab(
                                             patient = patient!!,
@@ -856,7 +851,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val tabs = listOf("Status", "Today", "Plan", "Account", "File")
+        val tabs = listOf("Status", "Teeth", "Visits", "File")
 
         tabs.forEachIndexed { index, label ->
             val isActive = selectedTab == index
