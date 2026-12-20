@@ -105,8 +105,10 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideReportExporter(@ApplicationContext context: Context): ReportExporter = 
-        ReportExporter(context)
+    fun provideReportExporter(
+        @ApplicationContext context: Context,
+        reportExportManager: ReportExportManager
+    ): ReportExporter = ReportExporter(context, reportExportManager)
 
     @Provides
     @Singleton
