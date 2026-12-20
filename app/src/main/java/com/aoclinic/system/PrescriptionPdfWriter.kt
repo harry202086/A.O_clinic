@@ -7,17 +7,11 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
-import android.text.TextUtils
 import androidx.core.content.ContextCompat
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.ui.theme.EnglishStrings
 import java.text.SimpleDateFormat
 import java.util.*
-
-const val ACCENT = 0xFF16A085.toInt()
-const val INK = 0xFF111827.toInt()
-const val MUTED = 0xFF6B7280.toInt()
-const val HAIRLINE = 0xFFE5E7EB.toInt()
 
 fun buildPrescriptionPdfFileName(recordId: String, version: Int): String {
     return "prescription_${recordId}_v${version}.pdf"
@@ -52,75 +46,7 @@ class PrescriptionPdfWriter {
     }
 
     fun wrapText(text: String, width: Float, paint: Paint): List<String> {
-        if (text.isBlank()) return emptyList()
-        val lines = mutableListOf<String>()
-        val paragraphs = text.split("\n")
-        for (paragraph in paragraphs) {
-            if (paragraph.isBlank()) {
-                lines.add("")
-                continue
-            }
-            val words = paragraph.split(" ")
-            var currentLine = StringBuilder()
-            for (word in words) {
-                val candidate = if (currentLine.isEmpty()) word else "${currentLine} $word"
-                if (paint.measureText(candidate) <= width) {
-                    currentLine = StringBuilder(candidate)
-                } else {
-                    if (currentLine.isNotEmpty()) {
-                        lines.add(currentLine.toString())
-                        currentLine = StringBuilder()
-                    }
-                    if (paint.measureText(word) > width) {
-                        var subWord = StringBuilder()
-                        for (ch in word) {
-                            if (paint.measureText("${subWord}$ch") <= width) {
-                                subWord.append(ch)
-                            } else {
-                                if (subWord.isNotEmpty()) lines.add(subWord.toString())
-                                subWord = StringBuilder(ch.toString())
-                            }
-                        }
-                        if (subWord.isNotEmpty()) {
-                            currentLine = StringBuilder(subWord.toString())
-                        }
-                    } else {
-                        currentLine = StringBuilder(word)
-                    }
-                }
-            }
-            if (currentLine.isNotEmpty()) {
-                lines.add(currentLine.toString())
-            }
-        }
-        return lines
-    }
-
-    private fun drawBoxedText(
-        canvas: Canvas,
-        text: String,
-        boxLeft: Float,
-        boxWidth: Float,
-        baselineY: Float,
-        paint: TextPaint,
-        align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
-        singleLine: Boolean = false
-    ) {
-        if (text.isEmpty()) return
-        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, boxWidth.toInt())
-            .setAlignment(align)
-            .setTextDirection(TextDirectionHeuristics.LTR)
-            .setIncludePad(false)
-        if (singleLine) {
-            builder.setMaxLines(1)
-            builder.setEllipsize(TextUtils.TruncateAt.END)
-            builder.setEllipsizedWidth(boxWidth.toInt())
-        }
-        val layout = builder.build()
-        canvas.save()
-        canvas.translate(boxLeft, baselineY + layout.getLineAscent(0))
-        layout.draw(canvas)
-        canvas.restore()
+        return com.aoclinic.system.wrapText(text, width, paint)
     }
 
     fun generatePdf(
@@ -198,7 +124,7 @@ class PrescriptionPdfWriter {
         }
 
         var pageNum = 1
-        var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
+        var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), pageNum).create()
         var page = pdfDocument.startPage(pageInfo)
         var canvas = page.canvas
 
@@ -312,17 +238,7 @@ class PrescriptionPdfWriter {
         val rowHeight = 26f
 
         fun getDrugLines(name: String, boxWidth: Float): List<String> {
-            val p = TextPaint(tpRowDrug)
-            val layout = StaticLayout.Builder.obtain(name, 0, name.length, p, boxWidth.toInt())
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.LTR)
-                .setIncludePad(false)
-                .build()
-            val lines = mutableListOf<String>()
-            for (i in 0 until layout.lineCount) {
-                lines.add(name.substring(layout.getLineStart(i), layout.getLineEnd(i)).trim())
-            }
-            return if (lines.isEmpty()) listOf(name) else lines
+            return wrapText(name, boxWidth, tpRowDrug)
         }
 
         val tableCols = listOf(
@@ -342,7 +258,7 @@ class PrescriptionPdfWriter {
             if (currentY + currentH > 700f) {
                 pdfDocument.finishPage(page)
                 pageNum++
-                pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
+                pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), pageNum).create()
                 page = pdfDocument.startPage(pageInfo)
                 canvas = page.canvas
 
