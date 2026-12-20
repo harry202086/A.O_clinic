@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 @Entity(tableName = "clinic_settings")
 data class ClinicSettingsEntity(
     @PrimaryKey val clinicId: String,
-    val clinicName: String = "A.O Clinic Dental Center",
+    val clinicName: String = "",
+    val doctorName: String = "",
     val logoImageUri: String? = null,
     val address: String = "",
     val phone: String = "",

@@ -1652,6 +1652,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_142_143 = object : Migration(142, 143) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 142->143: Add doctorName column to clinic_settings and clear old default clinicName")
+                database.execSQL("ALTER TABLE `clinic_settings` ADD COLUMN `doctorName` TEXT NOT NULL DEFAULT ''")
+                database.execSQL("UPDATE `clinic_settings` SET `clinicName` = '' WHERE `clinicName` = 'A.O Clinic Dental Center'")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1677,7 +1685,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_138_139,
             MIGRATION_139_140,
             MIGRATION_140_141,
-            MIGRATION_141_142
+            MIGRATION_141_142,
+            MIGRATION_142_143
         )
     }
 }

@@ -713,6 +713,24 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate_142_143_seeded() {
+        val db = helper.createDatabase(TEST_DB, 142)
+        db.execSQL("INSERT INTO clinic_settings (clinicId, clinicName, logoImageUri, address, phone, email, specialtyTitle, taxRegistrationId, updatedAt) VALUES ('CLINIC_1', 'A.O Clinic Dental Center', NULL, '123 St', '0100000000', 'doc@example.com', 'Dental Specialist', NULL, 1000)")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 143, true, AppDatabase.MIGRATION_142_143)
+
+        val cursor = migratedDb.query("SELECT clinicId, clinicName, doctorName FROM clinic_settings WHERE clinicId = 'CLINIC_1'")
+        assertTrue(cursor.moveToFirst())
+        assertEquals("CLINIC_1", cursor.getString(0))
+        assertEquals("", cursor.getString(1))
+        assertEquals("", cursor.getString(2))
+        cursor.close()
+
+        migratedDb.close()
+    }
+
+    @Test
     @Ignore("real finding: chain gap, see docs")
     fun chain_100_to_121() {
         helper.createDatabase(TEST_DB, 100).close()
