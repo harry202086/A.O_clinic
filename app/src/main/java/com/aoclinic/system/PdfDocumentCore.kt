@@ -18,15 +18,6 @@ const val INK = 0xFF111827.toInt()
 const val MUTED = 0xFF6B7280.toInt()
 const val HAIRLINE = 0xFFE5E7EB.toInt()
 
-fun textPaint(size: Float, bold: Boolean = false, color: Int = INK): TextPaint {
-    return TextPaint().apply {
-        this.textSize = size
-        this.isFakeBoldText = bold
-        this.color = color
-        this.isAntiAlias = true
-    }
-}
-
 fun wrapText(text: String, width: Float, paint: Paint): List<String> {
     if (text.isBlank()) return emptyList()
     val lines = mutableListOf<String>()

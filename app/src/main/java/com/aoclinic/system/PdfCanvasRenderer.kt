@@ -11,10 +11,6 @@ import java.util.*
 class PdfCanvasRenderer {
 
     companion object {
-        const val PAGE_WIDTH = 595
-        const val PAGE_HEIGHT = 842
-        const val MARGIN = 36f
-        const val USABLE_WIDTH = PAGE_WIDTH - (2 * MARGIN)
         const val CONTENT_BOTTOM_LIMIT = 770f
     }
 
@@ -93,7 +89,7 @@ class PdfCanvasRenderer {
             yPos += 12f
             canvas.drawText("Generated: ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ENGLISH).format(Date())} by $userName", MARGIN, yPos, subPaint)
             yPos += 18f
-            canvas.drawLine(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos, linePaint)
+            canvas.drawLine(MARGIN, yPos, PAGE_WIDTH.toFloat() - MARGIN, yPos, linePaint)
             yPos += 16f
         }
 
@@ -139,7 +135,7 @@ class PdfCanvasRenderer {
                     xPos += col.width
                 }
                 yPos += 6f
-                canvas.drawLine(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos, linePaint)
+                canvas.drawLine(MARGIN, yPos, PAGE_WIDTH.toFloat() - MARGIN, yPos, linePaint)
                 yPos += 14f
             }
 

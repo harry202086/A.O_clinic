@@ -38,12 +38,6 @@ data class PrescriptionPdfLabels(
 )
 
 class PrescriptionPdfWriter {
-    companion object {
-        const val PAGE_WIDTH = 595
-        const val PAGE_HEIGHT = 842
-        const val MARGIN = 36f
-        const val USABLE_WIDTH = PAGE_WIDTH - (2 * MARGIN) // 523f
-    }
 
     fun wrapText(text: String, width: Float, paint: Paint): List<String> {
         return com.aoclinic.system.wrapText(text, width, paint)
@@ -124,7 +118,7 @@ class PrescriptionPdfWriter {
         }
 
         var pageNum = 1
-        var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), pageNum).create()
+        var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
         var page = pdfDocument.startPage(pageInfo)
         var canvas = page.canvas
 
@@ -238,7 +232,17 @@ class PrescriptionPdfWriter {
         val rowHeight = 26f
 
         fun getDrugLines(name: String, boxWidth: Float): List<String> {
-            return wrapText(name, boxWidth, tpRowDrug)
+            val p = TextPaint(tpRowDrug)
+            val layout = StaticLayout.Builder.obtain(name, 0, name.length, p, boxWidth.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.LTR)
+                .setIncludePad(false)
+                .build()
+            val lines = mutableListOf<String>()
+            for (i in 0 until layout.lineCount) {
+                lines.add(name.substring(layout.getLineStart(i), layout.getLineEnd(i)).trim())
+            }
+            return if (lines.isEmpty()) listOf(name) else lines
         }
 
         val tableCols = listOf(
@@ -258,7 +262,7 @@ class PrescriptionPdfWriter {
             if (currentY + currentH > 700f) {
                 pdfDocument.finishPage(page)
                 pageNum++
-                pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), pageNum).create()
+                pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
                 page = pdfDocument.startPage(pageInfo)
                 canvas = page.canvas
 
