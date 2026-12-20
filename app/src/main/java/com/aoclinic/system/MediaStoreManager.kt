@@ -19,7 +19,7 @@ import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-class MediaStoreManager(private val context: Context) {
+class MediaStoreManager(val context: Context) {
     private val storage = FirebaseStorage.getInstance()
 
     fun visitMediaDir(visitId: String, clinicId: String = ""): File {

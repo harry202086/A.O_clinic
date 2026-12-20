@@ -4588,7 +4588,7 @@
       },
       {
         "tableName": "clinic_settings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`clinicId` TEXT NOT NULL, `clinicName` TEXT NOT NULL, `doctorName` TEXT NOT NULL DEFAULT '', `logoImageUri` TEXT, `address` TEXT NOT NULL, `phone` TEXT NOT NULL, `email` TEXT NOT NULL, `specialtyTitle` TEXT NOT NULL, `taxRegistrationId` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`clinicId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`clinicId` TEXT NOT NULL, `clinicName` TEXT NOT NULL, `doctorName` TEXT NOT NULL, `logoImageUri` TEXT, `address` TEXT NOT NULL, `phone` TEXT NOT NULL, `email` TEXT NOT NULL, `specialtyTitle` TEXT NOT NULL, `taxRegistrationId` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`clinicId`))",
         "fields": [
           {
             "fieldPath": "clinicId",
@@ -4606,8 +4606,7 @@
             "fieldPath": "doctorName",
             "columnName": "doctorName",
             "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "''"
+            "notNull": true
           },
           {
             "fieldPath": "logoImageUri",

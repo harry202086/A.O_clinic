@@ -324,7 +324,8 @@ val EnglishStrings = AppStrings(
         link_new_assistant = "Link New Assistant", enter_assistant_email = "Enter the assistant's email to link them to your clinic.",
         assistant_email = "Assistant Email", link_assistant = "Link Assistant",
         current_assistants = "Current Assistants", no_assistants_yet = "No assistants yet",
-        remove_assistant = "Remove Assistant", remove_assistant_confirm = "Remove this assistant from your clinic?"
+        remove_assistant = "Remove Assistant", remove_assistant_confirm = "Remove this assistant from your clinic?",
+        clinic_profile_group = "Clinic Profile"
     ),
     medicalGroup = MedicalStrings(
         heart = "Heart", diabetes = "Diabetes", allergy = "Allergy", thinners = "Thinners",

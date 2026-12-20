@@ -344,17 +344,25 @@ class PrescriptionVm @Inject constructor(
                 file = mediaStoreManager.fileForVisit(vid, fileName)
 
                 val session = sessionManager.session.value
-                val doctorName = session.actorName.takeIf { it.isNotBlank() }
+                val actorName = session.actorName.takeIf { it.isNotBlank() }
                 val settings = db.clinicSettingsDao().getSettingsOnce(cid)
+                val doctorName = if (settings != null && settings.doctorName.isNotBlank()) settings.doctorName else actorName
+                val patientName = pat.name
+                val patientAge = pat.age
 
                 val writer = PrescriptionPdfWriter()
                 val pdfDoc = writer.generatePdf(
                     details = det,
-                    patientName = pat.name,
+                    patientName = patientName,
                     visitDateMillis = vis.visitDate,
                     clinicName = settings?.clinicName,
                     doctorName = doctorName,
-                    labels = labels
+                    labels = labels,
+                    specialtyTitle = settings?.specialtyTitle,
+                    phone = settings?.phone,
+                    address = settings?.address,
+                    patientAge = patientAge,
+                    context = mediaStoreManager.context
                 )
 
                 java.io.FileOutputStream(file).use { out ->

@@ -535,7 +535,8 @@ data class SettingStrings(
     val current_assistants: String,
     val no_assistants_yet: String,
     val remove_assistant: String,
-    val remove_assistant_confirm: String
+    val remove_assistant_confirm: String,
+    val clinic_profile_group: String
 )
 
 data class MedicalStrings(

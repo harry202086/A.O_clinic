@@ -528,6 +528,7 @@ fun AppNavGraph(
         composable(Routes.MANAGE_DOCTORS) { ManageDoctorsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.ADD_ASSISTANT) { AddAssistantScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.SETTINGS_SECURITY) { SecuritySettingsScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.SETTINGS_CLINIC) { ClinicSettingsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.SETTINGS_BACKUP) { BackupSettingsScreen(onBack = { navController.popBackStack() }) }
         
         composable(Routes.AUDIT_LOGS) {

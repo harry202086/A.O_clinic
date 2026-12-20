@@ -743,4 +743,10 @@ class MigrationTest {
         helper.createDatabase(TEST_DB, 122).close()
         helper.runMigrationsAndValidate(TEST_DB, 133, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 122 && it.endVersion <= 133 }.toTypedArray()).close()
     }
+
+    @Test
+    fun testDatabaseVersionMatchesHighestMigration() {
+        val maxMigrationVersion = AppDatabase.ALL_MIGRATIONS.maxOf { it.endVersion }
+        assertEquals("Database version must equal the end version of the highest migration", AppDatabase.CURRENT_VERSION, maxMigrationVersion)
+    }
 }

@@ -66,7 +66,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ToothDiagnosisEntity::class,
         DiagnosisProcedureLinkEntity::class
     ],
-    version = 142,
+    version = AppDatabase.CURRENT_VERSION,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -110,6 +110,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
+        const val CURRENT_VERSION = 143
+
         val MIGRATION_136_137 = object : Migration(136, 137) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 Log.i("AppDatabase", "MIGRATION 136->137: Add phone2, phoneOwner, notes, ageMonths to patients table")

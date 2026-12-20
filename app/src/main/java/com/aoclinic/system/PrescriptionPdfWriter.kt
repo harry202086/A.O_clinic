@@ -130,7 +130,7 @@ class PrescriptionPdfWriter {
     ): PdfDocument {
         val pdfDocument = PdfDocument()
         val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(visitDateMillis))
-        val resolvedClinic = if (!clinicName.isNullOrBlank()) clinicName else labels.defaultClinic
+        val resolvedClinic = clinicName?.takeIf { it.isNotBlank() } ?: ""
 
         val docNameFormatted = if (!doctorName.isNullOrBlank()) {
             if (doctorName.startsWith("د")) doctorName else "د. $doctorName"

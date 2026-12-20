@@ -324,7 +324,8 @@ val ArabicStrings = AppStrings(
         link_new_assistant = "ربط مساعد جديد", enter_assistant_email = "أدخل الإيميل الخاص بالمساعد لربطه بالعيادة",
         assistant_email = "إيميل المساعد", link_assistant = "ربط المساعد",
         current_assistants = "المساعدون الحاليون", no_assistants_yet = "لا يوجد مساعدون حتى الآن",
-        remove_assistant = "إزالة المساعد", remove_assistant_confirm = "هل تريد إزالة هذا المساعد من العيادة؟"
+        remove_assistant = "إزالة المساعد", remove_assistant_confirm = "هل تريد إزالة هذا المساعد من العيادة؟",
+        clinic_profile_group = "بيانات العيادة"
     ),
     medicalGroup = MedicalStrings(
         heart = "قلب", diabetes = "سكري", allergy = "حساسية", thinners = "سيولة",

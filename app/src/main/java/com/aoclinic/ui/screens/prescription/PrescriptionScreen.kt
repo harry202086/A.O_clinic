@@ -431,7 +431,12 @@ fun PrescriptionScreen(
                                         colFreq = strings.procedureGroup.rx_pdf_col_freq,
                                         colDur = strings.procedureGroup.rx_pdf_col_dur,
                                         notesLabel = strings.procedureGroup.rx_pdf_notes_label,
-                                        isRtl = isRtl
+                                        isRtl = isRtl,
+                                        dispenseNote = strings.procedureGroup.rx_pdf_dispense_note,
+                                        signatureLabel = strings.procedureGroup.rx_pdf_signature,
+                                        stampLabel = strings.procedureGroup.rx_pdf_stamp,
+                                        yearsSuffix = strings.procedureGroup.years_suffix,
+                                        ageLabel = strings.procedureGroup.rx_pdf_age_label
                                     )
                                     vm.savePdf(
                                         labels,
