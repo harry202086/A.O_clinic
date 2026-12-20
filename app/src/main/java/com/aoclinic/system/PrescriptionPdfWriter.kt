@@ -141,7 +141,7 @@ class PrescriptionPdfWriter {
         val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(visitDateMillis))
         val eng = EnglishStrings.procedureGroup
 
-        val resolvedClinic = clinicName?.takeIf { it.isNotBlank() } ?: eng.rx_pdf_default_clinic
+        val resolvedClinic = clinicName?.trim()?.takeIf { it.isNotBlank() } ?: ""
         val docNameFormatted = doctorName?.takeIf { it.isNotBlank() } ?: ""
 
         val validDrugs = details.drugs.filter { it.name.isNotBlank() }
@@ -173,7 +173,7 @@ class PrescriptionPdfWriter {
         val tpBottomLine = TextPaint(paintBase).apply { color = MUTED; textSize = 7.5f; isAntiAlias = true }
 
         val tpCompClinic = TextPaint(paintBase).apply { color = INK; textSize = 11f; isFakeBoldText = true; isAntiAlias = true }
-        val tpCompDoc = TextPaint(paintBase).apply { color = INK; textSize = 9f; isAntiAlias = true }
+        val tpCompDoc = TextPaint(paintBase).apply { color = INK; textSize = 9f; isFakeBoldText = true; isAntiAlias = true }
 
         val linePaint = Paint().apply { color = HAIRLINE; strokeWidth = 1f; style = Paint.Style.STROKE }
         val accentLinePaint = Paint().apply { color = ACCENT; strokeWidth = 2f; style = Paint.Style.STROKE }
@@ -214,11 +214,11 @@ class PrescriptionPdfWriter {
             val hasClinic = resolvedClinic.isNotBlank()
             val hasSpecialty = !specialtyTitle.isNullOrBlank()
             if (hasClinic) {
-                drawBoxedText(canvas, resolvedClinic, 104f, 366f, 58f, tpClinicTitle, Layout.Alignment.ALIGN_NORMAL, true)
+                drawBoxedText(canvas, resolvedClinic, 104f, 320f, 58f, tpClinicTitle, Layout.Alignment.ALIGN_NORMAL, true)
             }
             val specY = if (hasClinic) 74f else 58f
             if (hasSpecialty) {
-                drawBoxedText(canvas, specialtyTitle!!, 104f, 366f, specY, tpSpecialty, Layout.Alignment.ALIGN_NORMAL, true)
+                drawBoxedText(canvas, specialtyTitle!!, 104f, 192f, specY, tpSpecialty, Layout.Alignment.ALIGN_NORMAL, true)
             }
 
             if (docNameFormatted.isNotBlank()) {
@@ -337,8 +337,7 @@ class PrescriptionPdfWriter {
             val medBox = tableCols[1]
             val medTextWidth = medBox.second - 12f
             val nameLines = if (!isRuledOnly) getDrugLines(drugName, medTextWidth) else emptyList()
-            val isWrapped = nameLines.size > 1
-            val currentH = if (isWrapped) rowHeight + 13f else rowHeight
+            val currentH = rowHeight + 13f * maxOf(0, nameLines.size - 1)
 
             if (currentY + currentH > 700f) {
                 pdfDocument.finishPage(page)
