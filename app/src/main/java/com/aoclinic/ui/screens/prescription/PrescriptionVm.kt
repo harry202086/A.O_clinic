@@ -35,6 +35,20 @@ data class PrescriptionUiState(
     val isSaved: Boolean = false
 )
 
+object PrescriptionCategories {
+    const val CURRENT = "Prescription (Current)"
+    const val OLDER_PREFIX = "Prescription (Older v"
+    fun isCurrent(category: String?): Boolean {
+        return category?.trim() == CURRENT
+    }
+    fun olderVersion(category: String?): Int? {
+        val trimmed = category?.trim() ?: return null
+        if (!trimmed.startsWith(OLDER_PREFIX)) return null
+        val remainder = trimmed.removePrefix(OLDER_PREFIX).removeSuffix(")")
+        return remainder.toIntOrNull()
+    }
+}
+
 @HiltViewModel
 class PrescriptionVm @Inject constructor(
     private val db: AppDatabase,
@@ -274,6 +288,17 @@ class PrescriptionVm @Inject constructor(
         }
     }
 
+    private suspend fun demoteOlderPrescriptions(currentMediaId: String, prescriptionMedia: List<MediaEntity>) {
+        for (med in prescriptionMedia) {
+            if (med.id != currentMediaId) {
+                val vMatch = Regex("""_v(\d+)\.pdf$""").find(med.fileName)
+                val vNum = vMatch?.groupValues?.get(1) ?: "1"
+                val updatedMed = med.copy(category = "${PrescriptionCategories.OLDER_PREFIX}$vNum)")
+                mediaRepo.upsertMedia(updatedMed)
+            }
+        }
+    }
+
     private fun generatePdfInternal(labels: PrescriptionPdfLabels, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val state = _uiState.value
         val pat = state.patient
@@ -301,6 +326,9 @@ class PrescriptionVm @Inject constructor(
                 val matchingMedia = prescriptionMedia.find { it.annotationsJson == encodedCurrentDet }
 
                 if (matchingMedia != null) {
+                    val updatedMatching = matchingMedia.copy(category = PrescriptionCategories.CURRENT)
+                    mediaRepo.upsertMedia(updatedMatching)
+                    demoteOlderPrescriptions(matchingMedia.id, prescriptionMedia)
                     _uiState.update { it.copy(pdfErrorKey = null) }
                     onSuccess(matchingMedia.fileName)
                     return@launch
@@ -342,7 +370,7 @@ class PrescriptionVm @Inject constructor(
                     visitId = vid,
                     procedureId = rid,
                     fileName = fileName,
-                    category = "Prescription (Current)",
+                    category = PrescriptionCategories.CURRENT,
                     annotationsJson = encodedCurrentDet,
                     isXRay = false,
                     createdAt = now
@@ -350,12 +378,7 @@ class PrescriptionVm @Inject constructor(
 
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {
-                    for (med in prescriptionMedia) {
-                        val vMatch = Regex("""_v(\d+)\.pdf$""").find(med.fileName)
-                        val vNum = vMatch?.groupValues?.get(1) ?: "1"
-                        val updatedMed = med.copy(category = "Prescription (Older v$vNum)")
-                        mediaRepo.upsertMedia(updatedMed)
-                    }
+                    demoteOlderPrescriptions(mediaEntity.id, prescriptionMedia)
                     _uiState.update { it.copy(pdfErrorKey = null) }
                     onSuccess(fileName)
                 } else {

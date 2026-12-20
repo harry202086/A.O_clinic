@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.aoclinic.data.db.MediaEntity
+import com.aoclinic.ui.screens.prescription.PrescriptionCategories
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -228,17 +229,16 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
                         maxLines = 2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    val isCurr = PrescriptionCategories.isCurrent(media.category)
+                    val olderVer = PrescriptionCategories.olderVersion(media.category)
                     val pdfBadge = when {
-                        media.category.contains("Current", true) -> L.procedureGroup.pdf_current_badge
-                        media.category.contains("Older", true) -> {
-                            val match = Regex("""_v(\d+)\.pdf$""").find(media.fileName)
-                            if (match != null) "v${match.groupValues[1]}" else L.procedureGroup.pdf_older_badge
-                        }
+                        isCurr -> L.procedureGroup.pdf_current_badge
+                        olderVer != null -> "v$olderVer"
                         else -> null
                     }
                     if (pdfBadge != null) {
                         Surface(
-                            color = if (media.category.contains("Current", true)) LocalAppColors.current.primary else LocalAppColors.current.surfaceAlt,
+                            color = if (isCurr) LocalAppColors.current.primary else LocalAppColors.current.surfaceAlt,
                             shape = RoundedCornerShape(4.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                         ) {
@@ -247,7 +247,7 @@ fun GalleryCell(media: MediaEntity, vm: PatientProfileVm, isXray: Boolean = fals
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (media.category.contains("Current", true)) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted
+                                color = if (isCurr) LocalAppColors.current.onPrimary else LocalAppColors.current.textMuted
                             )
                         }
                     }

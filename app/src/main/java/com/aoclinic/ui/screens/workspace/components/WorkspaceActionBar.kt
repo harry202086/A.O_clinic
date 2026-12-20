@@ -30,6 +30,14 @@ data class WorkspaceActionBarConfig(
     val showReactivateButton: Boolean
 )
 
+fun cancelConfirmEnabled(recordStatus: RecordStatus?, noteText: String): Boolean {
+    return recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank()
+}
+
+fun cancelEnabled(isLoading: Boolean, canDelete: Boolean): Boolean {
+    return !isLoading && canDelete
+}
+
 fun resolveWorkspaceActionBarConfig(
     procedureType: ProcedureType,
     recordStatus: RecordStatus?,
@@ -185,7 +193,7 @@ fun WorkspaceActionBar(
             if (config.showCancelButton) {
                 OutlinedButton(
                     onClick = { showCancelDialog = true },
-                    enabled = !isLoading && canDelete,
+                    enabled = cancelEnabled(isLoading, canDelete),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger)
                 ) {
@@ -230,7 +238,7 @@ fun WorkspaceActionBar(
                         retainedText = ""
                         noteText = ""
                     },
-                    enabled = recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank(),
+                    enabled = cancelConfirmEnabled(recordStatus, noteText),
                     colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger)
                 ) {
                     Text(strings.procedureGroup.confirm_cancellation)

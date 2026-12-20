@@ -182,46 +182,38 @@ fun PrescriptionScreen(
             onDismissRequest = { showProcedurePicker = false },
             title = { Text(strings.procedureGroup.rx_link_procedure, fontWeight = FontWeight.Bold) },
             text = {
-                if (eligibleProcs.isEmpty()) {
-                    Text(
-                        text = strings.procedureGroup.no_other_procedures,
-                        fontSize = 14.sp,
-                        color = LocalAppColors.current.textMuted
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        eligibleProcs.forEach { record ->
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = LocalAppColors.current.surfaceAlt,
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    eligibleProcs.forEach { record ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = LocalAppColors.current.surfaceAlt,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    actionHint = ""
+                                    vm.updateDetails(details.applyEdit(newLinkedProcedureId = record.id))
+                                    showProcedurePicker = false
+                                }
+                        ) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        actionHint = ""
-                                        vm.updateDetails(details.applyEdit(newLinkedProcedureId = record.id))
-                                        showProcedurePicker = false
-                                    }
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = getLocalizedProcedureName(record.procedureType, strings),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = LocalAppColors.current.text
-                                    )
-                                    Text(
-                                        text = if (record.toothNumber > 0) "${strings.procedureGroup.tooth_prefix}${record.toothNumber}" else strings.procedureGroup.general_parenthetical,
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = LocalAppColors.current.textMuted
-                                    )
-                                }
+                                Text(
+                                    text = getLocalizedProcedureName(record.procedureType, strings),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = LocalAppColors.current.text
+                                )
+                                Text(
+                                    text = if (record.toothNumber > 0) "${strings.procedureGroup.tooth_prefix}${record.toothNumber}" else strings.procedureGroup.general_parenthetical,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = LocalAppColors.current.textMuted
+                                )
                             }
                         }
                     }
@@ -647,7 +639,7 @@ fun PrescriptionScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "(${templates.size})",
+                                text = "${templates.size}",
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 13.sp,
                                 color = LocalAppColors.current.textMuted
@@ -696,7 +688,7 @@ fun PrescriptionScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "(${details.drugs.size})",
+                                    text = "${details.drugs.size}",
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 13.sp,
                                     color = LocalAppColors.current.textMuted

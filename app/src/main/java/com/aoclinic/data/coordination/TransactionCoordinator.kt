@@ -22,7 +22,7 @@ sealed class CoordinationResult {
 }
 
 @Singleton
-class TransactionCoordinator @Inject constructor(
+open class TransactionCoordinator @Inject constructor(
     private val db: AppDatabase,
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
@@ -367,7 +367,7 @@ class TransactionCoordinator @Inject constructor(
         }
     }
 
-    suspend fun cancelProcedure(
+    open suspend fun cancelProcedure(
         operationId: String,
         procedureId: String,
         visitId: String,

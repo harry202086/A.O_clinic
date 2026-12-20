@@ -23,6 +23,10 @@ import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import com.aoclinic.ui.screens.calculateVisitProcedureCount
 import com.aoclinic.ui.screens.prescription.PrescriptionVm
 import com.aoclinic.ui.screens.workspace.components.resolveWorkspaceActionBarConfig
+import com.aoclinic.ui.screens.workspace.components.cancelConfirmEnabled
+import com.aoclinic.ui.screens.workspace.components.cancelEnabled
+import com.aoclinic.ui.screens.prescription.PrescriptionCategories
+import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
 import com.aoclinic.ui.theme.EnglishStrings
 import org.junit.After
 import org.junit.Before
@@ -582,57 +586,99 @@ class PrescriptionFeatureTest {
 
     @Test
     fun testWorkspaceActionBarCancelCompletedProcedureRequiresReason() {
-        val isCompleted = true
-        val blankReason = ""
-        val validReason = "Patient request"
-
-        val refused = isCompleted && blankReason.isBlank()
-        assertTrue("Blank reason for completed procedure must be refused", refused)
-
-        val accepted = isCompleted && validReason.isNotBlank()
-        assertTrue("Valid reason for completed procedure must be accepted", accepted)
+        assertFalse(cancelConfirmEnabled(RecordStatus.COMPLETED, ""))
+        assertTrue(cancelConfirmEnabled(RecordStatus.COMPLETED, "Valid note"))
+        assertTrue(cancelConfirmEnabled(RecordStatus.ACTIVE, ""))
     }
 
     @Test
     fun testWorkspaceActionBarCancelActiveProcedurePassesRetainedAmount() = runTest {
-        val transactionCoordinator = mockk<TransactionCoordinator>(relaxed = true)
-        val retainedSlot = slot<Double>()
-        coEvery { transactionCoordinator.cancelProcedure(any(), any(), any(), any(), any(), capture(retainedSlot), any(), any(), any(), any(), any(), any(), any(), any()) } returns CoordinationResult.Success("tx-1")
+        var passedRetained = -1.0
+        var passedNote = ""
+        val fakeCoordinator = object : TransactionCoordinator(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)) {
+            override suspend fun cancelProcedure(
+                operationId: String,
+                procedureId: String,
+                visitId: String,
+                patientId: String,
+                originalChargeAmount: Double,
+                retainedAmount: Double,
+                cancelCompleted: Boolean,
+                reasonNote: String,
+                reason: RefundReason?,
+                refundAmount: Double,
+                refundSource: TransactionSource?,
+                doctorId: String,
+                doctorIdActor: String,
+                doctorNameActor: String
+            ): CoordinationResult {
+                passedRetained = retainedAmount
+                passedNote = reasonNote
+                return CoordinationResult.Success("tx-1")
+            }
+        }
 
-        transactionCoordinator.cancelProcedure(
-            operationId = "op-1",
-            procedureId = "proc-1",
-            visitId = "visit-1",
-            patientId = "pat-1",
-            originalChargeAmount = 100.0,
-            retainedAmount = 175.0,
-            cancelCompleted = false,
-            reasonNote = "retained test",
-            reason = RefundReason.TREATMENT_CANCELLED,
-            refundAmount = 0.0,
-            doctorId = "doc-1",
-            doctorIdActor = "doc-1",
-            doctorNameActor = "Dr. Test"
+        val activeRecord = ToothRecordEntity(
+            id = "REC_ACT",
+            clinicId = "clinic-A",
+            visitId = "VIS_A",
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            cost = 100.0
         )
 
-        assertEquals(175.0, retainedSlot.captured, 0.001)
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.session } returns MutableStateFlow(ClinicSession(activeClinicId = "clinic-A", uid = "doc-1", sessionState = SessionState.SESSION_READY))
+
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = mockk(relaxed = true),
+            clinicalRepo = mockk(relaxed = true),
+            toothRecordRepo = mockk(relaxed = true),
+            templateRepo = mockk(relaxed = true),
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = mockk(relaxed = true),
+            saveProcedureUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = mockk(relaxed = true),
+            encounterRepo = mockk(relaxed = true),
+            appointmentDao = mockk(relaxed = true),
+            sessionManager = sessionManager,
+            accessPolicy = mockk(relaxed = true),
+            db = mockk(relaxed = true),
+            transactionCoordinator = fakeCoordinator,
+            diagnosisRepo = mockk(relaxed = true)
+        )
+
+        val field = ProcedureWorkspaceVm::class.java.getDeclaredField("_uiState").apply { isAccessible = true }
+        val flow = field.get(vm) as MutableStateFlow<*>
+        @Suppress("UNCHECKED_CAST")
+        val stateFlow = flow as MutableStateFlow<ProcedureWorkspaceUiState>
+        stateFlow.value = stateFlow.value.copy(currentRecord = activeRecord, patient = PatientEntity(id = "PAT_1", clinicId = "clinic-A", name = "Test"))
+
+        vm.cancelProcedure(retainedAmount = 123.45, reasonNote = "Test retained note") {}
+        advanceUntilIdle()
+
+        assertEquals(123.45, passedRetained, 0.001)
+        assertEquals("Test retained note", passedNote)
     }
 
     @Test
     fun testWorkspaceActionBarPermissionGatingDisablesCancelWhenCanDeleteIsFalse() {
-        val config = resolveWorkspaceActionBarConfig(
-            procedureType = ProcedureType.FILLING,
-            recordStatus = RecordStatus.ACTIVE,
-            canCancelCompleted = false,
-            saveActiveLabel = EnglishStrings.procedureGroup.save_active,
-            savePrescriptionLabel = EnglishStrings.save_prescription
-        )
-        assertTrue(config.showCancelButton)
+        assertFalse(cancelEnabled(isLoading = false, canDelete = false))
+        assertTrue(cancelEnabled(isLoading = false, canDelete = true))
+        assertFalse(cancelEnabled(isLoading = true, canDelete = false))
+        assertFalse(cancelEnabled(isLoading = true, canDelete = true))
+    }
 
-        val canDelete = false
-        val isLoading = false
-        val isCancelButtonEnabledInUi = !isLoading && canDelete
-        assertFalse(isCancelButtonEnabledInUi)
+    @Test
+    fun testPrescriptionCategories() {
+        assertTrue(PrescriptionCategories.isCurrent("Prescription (Current)"))
+        assertFalse(PrescriptionCategories.isCurrent("Current treatment"))
+        assertEquals(3, PrescriptionCategories.olderVersion("Prescription (Older v3)"))
+        assertEquals(null, PrescriptionCategories.olderVersion("Prescription (Older vX)"))
     }
 
     @Test
