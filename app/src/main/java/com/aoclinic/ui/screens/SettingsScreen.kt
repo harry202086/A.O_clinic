@@ -131,6 +131,11 @@ fun SettingsScreen(
 
             item {
                 SettingsGroup(title = "SECURITY") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Business,
+                        label = L.procedureGroup.settings_clinic_profile,
+                        onClick = { onNavigate(Routes.SETTINGS_CLINIC) }
+                    )
                     SettingsRow(icon = Icons.Rounded.Lock, label = "Change PIN", onClick = { onNavigate(Routes.SETTINGS_SECURITY) })
                     
                     // Auto-lock slider

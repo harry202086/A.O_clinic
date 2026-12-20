@@ -335,7 +335,20 @@ data class ProcedureStrings(
     val rx_add_drug: String,
     val rx_notes_patient: String,
     val rx_save_prescription: String,
-    val rx_closed_visit_notice: String
+    val rx_closed_visit_notice: String,
+    val settings_clinic_profile: String,
+    val clinic_profile_saved: String,
+    val clinic_name_label: String,
+    val doctor_name_label: String,
+    val specialty_label: String,
+    val phone_label: String,
+    val address_label: String,
+    val email_label: String,
+    val rx_pdf_dispense_note: String,
+    val rx_pdf_signature: String,
+    val rx_pdf_stamp: String,
+    val years_suffix: String,
+    val rx_pdf_age_label: String
 )
 
 data class ChartStrings(
