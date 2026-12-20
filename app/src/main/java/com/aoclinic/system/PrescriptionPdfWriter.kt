@@ -7,6 +7,8 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.text.TextUtils
+import androidx.core.content.ContextCompat
 import com.aoclinic.domain.ProcedureDetails
 import java.text.SimpleDateFormat
 import java.util.*
@@ -93,23 +95,29 @@ class PrescriptionPdfWriter {
         return lines
     }
 
-    private fun drawStaticText(
+    private fun drawBoxedText(
         canvas: Canvas,
         text: String,
-        x: Float,
+        boxLeft: Float,
+        boxWidth: Float,
         baselineY: Float,
         paint: TextPaint,
-        width: Float,
-        align: Layout.Alignment = Layout.Alignment.ALIGN_OPPOSITE
+        align: Layout.Alignment = Layout.Alignment.ALIGN_OPPOSITE,
+        singleLine: Boolean = false
     ) {
         if (text.isEmpty()) return
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
+        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, boxWidth.toInt())
             .setAlignment(align)
             .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
             .setIncludePad(false)
-            .build()
+        if (singleLine) {
+            builder.setMaxLines(1)
+            builder.setEllipsize(TextUtils.TruncateAt.END)
+            builder.setEllipsizedWidth(boxWidth.toInt())
+        }
+        val layout = builder.build()
         canvas.save()
-        canvas.translate(x, baselineY + layout.getLineAscent(0))
+        canvas.translate(boxLeft, baselineY + layout.getLineAscent(0))
         layout.draw(canvas)
         canvas.restore()
     }
@@ -177,11 +185,16 @@ class PrescriptionPdfWriter {
             pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
         }
 
-        var logoBitmap: Bitmap? = null
+        var logoDrawable: android.graphics.drawable.Drawable? = null
         if (context != null) {
             try {
-                logoBitmap = BitmapFactory.decodeResource(context.resources, com.aoclinic.R.mipmap.ic_launcher_ao_new)
+                logoDrawable = ContextCompat.getDrawable(context, com.aoclinic.R.mipmap.ic_launcher_ao_new)
             } catch (_: Exception) {}
+            if (logoDrawable == null) {
+                try {
+                    logoDrawable = ContextCompat.getDrawable(context, com.aoclinic.R.drawable.ic_clinic_logo_vector)
+                } catch (_: Exception) {}
+            }
         }
 
         var pageNum = 1
@@ -190,79 +203,78 @@ class PrescriptionPdfWriter {
         var canvas = page.canvas
 
         fun drawFirstPageHeader() {
-            if (logoBitmap != null) {
-                canvas.drawBitmap(logoBitmap, null, RectF(503f, 36f, 559f, 92f), null)
+            if (logoDrawable != null) {
+                logoDrawable.setBounds(0, 0, 56, 56)
+                canvas.save()
+                canvas.translate(503f, 36f)
+                logoDrawable.draw(canvas)
+                canvas.restore()
             }
 
             val hasClinic = resolvedClinic.isNotBlank()
             val hasSpecialty = !specialtyTitle.isNullOrBlank()
             if (hasClinic) {
-                drawStaticText(canvas, resolvedClinic, 490f, 58f, tpClinicTitle, 400f, Layout.Alignment.ALIGN_OPPOSITE)
+                drawBoxedText(canvas, resolvedClinic, 300f, 259f, 58f, tpClinicTitle, Layout.Alignment.ALIGN_OPPOSITE, true)
             }
+            val specY = if (hasClinic) 72f else 58f
             if (hasSpecialty) {
-                val specY = if (hasClinic) 72f else 58f
-                drawStaticText(canvas, specialtyTitle, 490f, specY, tpSpecialty, 400f, Layout.Alignment.ALIGN_OPPOSITE)
+                drawBoxedText(canvas, specialtyTitle!!, 300f, 259f, specY, tpSpecialty, Layout.Alignment.ALIGN_OPPOSITE, true)
             }
 
             if (docNameFormatted.isNotBlank()) {
-                drawStaticText(canvas, docNameFormatted, 36f, 58f, tpDoctorName, 400f, Layout.Alignment.ALIGN_NORMAL)
+                drawBoxedText(canvas, docNameFormatted, 36f, 264f, 58f, tpDoctorName, Layout.Alignment.ALIGN_NORMAL, true)
             }
 
             val subList = listOfNotNull(phone?.takeIf { it.isNotBlank() }, address?.takeIf { it.isNotBlank() })
             if (subList.isNotEmpty()) {
                 val subText = subList.joinToString(" • ")
-                drawStaticText(canvas, subText, 36f, 74f, tpSubLine, 400f, Layout.Alignment.ALIGN_NORMAL)
+                drawBoxedText(canvas, subText, 36f, 264f, 74f, tpSubLine, Layout.Alignment.ALIGN_NORMAL, true)
             }
 
             canvas.drawLine(36f, 118f, 559f, 118f, accentLinePaint)
         }
 
         fun drawPatientStrip() {
-            val cellWidths = listOf(190f, 80f, 120f, 133f)
-            var rightX = 559f
-
-            val ageStr = if (patientAge != null && patientAge > 0) "$patientAge ${labels.yearsSuffix}" else ""
-            val cellData = listOf(
-                Pair(labels.patientLabel, patientName),
-                Pair(labels.ageLabel, ageStr),
-                Pair(labels.visitDateLabel, dateStr),
-                Pair(labels.doctorLabel, docNameFormatted.removePrefix("د. ").trim())
+            val cells = listOf(
+                Triple(36f, 133f, Pair(labels.doctorLabel, docNameFormatted.removePrefix("د. ").trim())),
+                Triple(169f, 120f, Pair(labels.visitDateLabel, dateStr)),
+                Triple(289f, 80f, Pair(labels.ageLabel, if (patientAge != null && patientAge > 0) "$patientAge ${labels.yearsSuffix}" else "")),
+                Triple(369f, 190f, Pair(labels.patientLabel, patientName))
             )
 
-            cellData.forEachIndexed { idx, (lbl, valStr) ->
-                val w = cellWidths[idx]
-                val leftX = rightX - w
+            cells.forEachIndexed { idx, (left, width, pair) ->
                 if (idx > 0) {
-                    canvas.drawLine(rightX, 128f, rightX, 166f, linePaint)
+                    canvas.drawLine(left, 128f, left, 166f, linePaint)
                 }
-
-                drawStaticText(canvas, lbl, rightX - 6f, 140f, tpStripLabel, w - 12f, Layout.Alignment.ALIGN_OPPOSITE)
-                drawStaticText(canvas, valStr, rightX - 6f, 158f, tpStripValue, w - 12f, Layout.Alignment.ALIGN_OPPOSITE)
-
-                rightX = leftX
+                val textLeft = left + 6f
+                val textWidth = width - 12f
+                drawBoxedText(canvas, pair.first, textLeft, textWidth, 140f, tpStripLabel, Layout.Alignment.ALIGN_OPPOSITE, true)
+                drawBoxedText(canvas, pair.second, textLeft, textWidth, 158f, tpStripValue, Layout.Alignment.ALIGN_OPPOSITE, true)
             }
 
             canvas.drawLine(36f, 166f, 559f, 166f, linePaint)
         }
 
         fun drawRxBlock() {
-            drawStaticText(canvas, "Rx", 559f, 196f, tpRxMarker, 100f, Layout.Alignment.ALIGN_OPPOSITE)
-            drawStaticText(canvas, labels.dispenseNote, 36f, 190f, tpDispenseNote, 400f, Layout.Alignment.ALIGN_NORMAL)
+            drawBoxedText(canvas, "Rx", 509f, 50f, 196f, tpRxMarker, Layout.Alignment.ALIGN_OPPOSITE, true)
+            drawBoxedText(canvas, labels.dispenseNote, 36f, 300f, 190f, tpDispenseNote, Layout.Alignment.ALIGN_OPPOSITE, true)
             canvas.drawLine(36f, 204f, 559f, 204f, linePaint)
         }
 
         fun drawTableHeader() {
-            val colWidths = listOf(16f, 232f, 85f, 110f, 80f)
-            val headers = listOf(labels.colNo, labels.colDrug, labels.colDose, labels.colFreq, labels.colDur)
-            var rightX = 559f
+            val columns = listOf(
+                Pair(Pair(36f, 80f), labels.colDur),
+                Pair(Pair(116f, 110f), labels.colFreq),
+                Pair(Pair(226f, 85f), labels.colDose),
+                Pair(Pair(311f, 232f), labels.colDrug),
+                Pair(Pair(543f, 16f), labels.colNo)
+            )
 
-            headers.forEachIndexed { idx, h ->
-                val w = colWidths[idx]
-                val leftX = rightX - w
-                val textX = if (idx == 0) rightX - (w / 2f) else rightX - 6f
-                val align = if (idx == 0) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE
-                drawStaticText(canvas, h, textX, 216f, tpTableHeader, w - 12f, align)
-                rightX = leftX
+            columns.forEach { (box, h) ->
+                val textLeft = box.first + 6f
+                val textWidth = box.second - 12f
+                val align = if (box.first == 543f) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE
+                drawBoxedText(canvas, h, textLeft, textWidth, 216f, tpTableHeader, align, true)
             }
             canvas.drawLine(36f, 222f, 559f, 222f, linePaint)
         }
@@ -275,18 +287,18 @@ class PrescriptionPdfWriter {
             )
             if (bottomParts.isNotEmpty()) {
                 val bottomText = bottomParts.joinToString(" • ")
-                drawStaticText(canvas, bottomText, (36f + 559f) / 2f, 826f, tpBottomLine, USABLE_WIDTH, Layout.Alignment.ALIGN_CENTER)
+                drawBoxedText(canvas, bottomText, 36f, USABLE_WIDTH, 826f, tpBottomLine, Layout.Alignment.ALIGN_CENTER, true)
             }
 
             if (isLastPage) {
                 canvas.drawLine(36f, 790f, 156f, 790f, linePaint)
-                drawStaticText(canvas, labels.signatureLabel, 36f, 782f, tpFooterLabel, 120f, Layout.Alignment.ALIGN_NORMAL)
+                drawBoxedText(canvas, labels.signatureLabel, 36f, 120f, 782f, tpFooterLabel, Layout.Alignment.ALIGN_NORMAL, true)
                 if (docNameFormatted.isNotBlank()) {
-                    drawStaticText(canvas, docNameFormatted, 36f, 802f, tpFooterDoc, 120f, Layout.Alignment.ALIGN_NORMAL)
+                    drawBoxedText(canvas, docNameFormatted, 36f, 160f, 802f, tpFooterDoc, Layout.Alignment.ALIGN_NORMAL, true)
                 }
 
                 canvas.drawCircle(497f, 782f, 32f, dashPaint)
-                drawStaticText(canvas, labels.stampLabel, 497f, 782f, tpFooterLabel, 60f, Layout.Alignment.ALIGN_CENTER)
+                drawBoxedText(canvas, labels.stampLabel, 465f, 64f, 782f, tpFooterLabel, Layout.Alignment.ALIGN_CENTER, true)
             }
         }
 
@@ -298,9 +310,9 @@ class PrescriptionPdfWriter {
         var currentY = 228f
         val rowHeight = 26f
 
-        fun getDrugLines(name: String): List<String> {
+        fun getDrugLines(name: String, boxWidth: Float): List<String> {
             val p = TextPaint(tpRowDrug)
-            val layout = StaticLayout.Builder.obtain(name, 0, name.length, p, 220)
+            val layout = StaticLayout.Builder.obtain(name, 0, name.length, p, boxWidth.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
                 .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
                 .setIncludePad(false)
@@ -312,10 +324,18 @@ class PrescriptionPdfWriter {
             return if (lines.isEmpty()) listOf(name) else lines
         }
 
-        val colWidths = listOf(16f, 232f, 85f, 110f, 80f)
+        val tableCols = listOf(
+            Pair(36f, 80f),   // duration
+            Pair(116f, 110f), // frequency
+            Pair(226f, 85f),  // dose
+            Pair(311f, 232f), // name
+            Pair(543f, 16f)   // number
+        )
 
         fun drawRow(noStr: String, drugName: String, dose: String, freq: String, dur: String, isRuledOnly: Boolean) {
-            val nameLines = if (!isRuledOnly) getDrugLines(drugName) else emptyList()
+            val nameBox = tableCols[3]
+            val nameTextWidth = nameBox.second - 12f
+            val nameLines = if (!isRuledOnly) getDrugLines(drugName, nameTextWidth) else emptyList()
             val isWrapped = nameLines.size > 1
             val currentH = if (isWrapped) rowHeight + 13f else rowHeight
 
@@ -328,22 +348,25 @@ class PrescriptionPdfWriter {
 
                 val compY = 28f
                 if (resolvedClinic.isNotBlank()) {
-                    drawStaticText(canvas, resolvedClinic, 559f, compY, tpCompClinic, 300f, Layout.Alignment.ALIGN_OPPOSITE)
+                    drawBoxedText(canvas, resolvedClinic, 300f, 259f, compY, tpCompClinic, Layout.Alignment.ALIGN_OPPOSITE, true)
                 }
                 if (docNameFormatted.isNotBlank()) {
-                    drawStaticText(canvas, docNameFormatted, 36f, compY, tpCompDoc, 300f, Layout.Alignment.ALIGN_NORMAL)
+                    drawBoxedText(canvas, docNameFormatted, 36f, 264f, compY, tpCompDoc, Layout.Alignment.ALIGN_NORMAL, true)
                 }
                 canvas.drawLine(36f, 44f, 559f, 44f, linePaint)
 
-                var rightX = 559f
-                val headers = listOf(labels.colNo, labels.colDrug, labels.colDose, labels.colFreq, labels.colDur)
-                headers.forEachIndexed { idx, h ->
-                    val w = colWidths[idx]
-                    val leftX = rightX - w
-                    val textX = if (idx == 0) rightX - (w / 2f) else rightX - 6f
-                    val align = if (idx == 0) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE
-                    drawStaticText(canvas, h, textX, 56f, tpTableHeader, w - 12f, align)
-                    rightX = leftX
+                val columns = listOf(
+                    Pair(Pair(36f, 80f), labels.colDur),
+                    Pair(Pair(116f, 110f), labels.colFreq),
+                    Pair(Pair(226f, 85f), labels.colDose),
+                    Pair(Pair(311f, 232f), labels.colDrug),
+                    Pair(Pair(543f, 16f), labels.colNo)
+                )
+                columns.forEach { (box, h) ->
+                    val textLeft = box.first + 6f
+                    val textWidth = box.second - 12f
+                    val align = if (box.first == 543f) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE
+                    drawBoxedText(canvas, h, textLeft, textWidth, 56f, tpTableHeader, align, true)
                 }
                 canvas.drawLine(36f, 62f, 559f, 62f, linePaint)
                 currentY = 68f
@@ -351,27 +374,26 @@ class PrescriptionPdfWriter {
 
             val baselineY = currentY + 17f
             if (!isRuledOnly) {
-                var rightX = 559f
-                val cells = listOf(noStr, drugName, dose, freq, dur)
-                cells.forEachIndexed { idx, cellVal ->
-                    val w = colWidths[idx]
-                    val leftX = rightX - w
+                val cellValues = listOf(dur, freq, dose, drugName, noStr)
+                tableCols.forEachIndexed { idx, (left, width) ->
+                    val textLeft = left + 6f
+                    val textWidth = width - 12f
+                    val valStr = cellValues[idx]
                     when (idx) {
-                        0 -> {
-                            drawStaticText(canvas, cellVal, rightX - (w / 2f), baselineY, tpRowNo, w, Layout.Alignment.ALIGN_CENTER)
-                        }
-                        1 -> {
+                        3 -> { // Name (wrapped)
                             var lineY = baselineY
                             nameLines.forEach { l ->
-                                drawStaticText(canvas, l, rightX - 6f, lineY, tpRowDrug, w - 12f, Layout.Alignment.ALIGN_OPPOSITE)
+                                drawBoxedText(canvas, l, textLeft, textWidth, lineY, tpRowDrug, Layout.Alignment.ALIGN_OPPOSITE, true)
                                 lineY += 13f
                             }
                         }
-                        else -> {
-                            drawStaticText(canvas, cellVal, rightX - 6f, baselineY, tpRowCell, w - 12f, Layout.Alignment.ALIGN_OPPOSITE)
+                        4 -> { // Number
+                            drawBoxedText(canvas, valStr, textLeft, textWidth, baselineY, tpRowNo, Layout.Alignment.ALIGN_CENTER, true)
+                        }
+                        else -> { // Dur, freq, dose
+                            drawBoxedText(canvas, valStr, textLeft, textWidth, baselineY, tpRowCell, Layout.Alignment.ALIGN_OPPOSITE, true)
                         }
                     }
-                    rightX = leftX
                 }
             }
 
@@ -390,7 +412,7 @@ class PrescriptionPdfWriter {
         if (notesStr.isNotBlank()) {
             val notesTopY = 706f
             canvas.drawLine(36f, notesTopY, 36f, notesTopY + 59f, accentVertPaint)
-            drawStaticText(canvas, labels.notesLabel, 44f, 714f, tpNotesHeader, 480f, Layout.Alignment.ALIGN_NORMAL)
+            drawBoxedText(canvas, labels.notesLabel, 44f, 480f, 714f, tpNotesHeader, Layout.Alignment.ALIGN_NORMAL, true)
             val notesLines = StaticLayout.Builder.obtain(notesStr, 0, notesStr.length, tpNotesBody, 480)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
@@ -402,7 +424,7 @@ class PrescriptionPdfWriter {
                 val start = notesLines.getLineStart(i)
                 val end = notesLines.getLineEnd(i)
                 val lineText = notesStr.substring(start, end).trim()
-                drawStaticText(canvas, lineText, 44f, noteY, tpNotesBody, 480f, Layout.Alignment.ALIGN_NORMAL)
+                drawBoxedText(canvas, lineText, 44f, 480f, noteY, tpNotesBody, Layout.Alignment.ALIGN_NORMAL, true)
                 noteY += 14f
             }
         }
