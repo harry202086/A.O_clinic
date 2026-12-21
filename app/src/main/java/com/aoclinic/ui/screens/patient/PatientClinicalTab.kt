@@ -592,8 +592,8 @@ fun ClinicalTab(
             condition = editingCondition!!,
             isSubmitting = isConditionSubmitting,
             onDismiss = { if (!isConditionSubmitting) editingCondition = null }
-        ) { name, severity, notes ->
-            vm.modifyCondition(editingCondition!!.id, name, severity, notes)
+        ) { name, severity, notes, onsetDate ->
+            vm.modifyCondition(editingCondition!!.id, name, severity, notes, onsetDate)
             editingCondition = null
         }
     }

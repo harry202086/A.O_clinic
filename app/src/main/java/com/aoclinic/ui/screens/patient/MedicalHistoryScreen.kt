@@ -33,6 +33,7 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +54,10 @@ fun MedicalHistoryScreen(
     var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
     var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
     var editingMedication by remember { mutableStateOf<PatientMedicationEntity?>(null) }
+    var isAllergySubmitting by remember { mutableStateOf(false) }
+    var isConditionSubmitting by remember { mutableStateOf(false) }
+    var isMedicationSubmitting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { err ->
@@ -265,10 +270,14 @@ fun MedicalHistoryScreen(
     editingAllergy?.let { alg ->
         EditAllergyDialog(
             allergy = alg,
-            onDismiss = { editingAllergy = null },
+            onDismiss = { if (!isAllergySubmitting) editingAllergy = null },
             onConfirm = { allergen, type, severity, reaction ->
-                vm.updateAllergy(alg.id, allergen, type, severity, reaction)
-                editingAllergy = null
+                isAllergySubmitting = true
+                scope.launch {
+                    vm.updateAllergy(alg.id, allergen, type, severity, reaction)
+                    isAllergySubmitting = false
+                    editingAllergy = null
+                }
             }
         )
     }
@@ -276,10 +285,15 @@ fun MedicalHistoryScreen(
     editingCondition?.let { cond ->
         EditConditionDialog(
             condition = cond,
-            onDismiss = { editingCondition = null },
-            onConfirm = { name, severity, notes ->
-                vm.updateCondition(cond.id, name, severity, notes)
-                editingCondition = null
+            isSubmitting = isConditionSubmitting,
+            onDismiss = { if (!isConditionSubmitting) editingCondition = null },
+            onConfirm = { name, severity, notes, onsetDate ->
+                isConditionSubmitting = true
+                scope.launch {
+                    vm.updateCondition(cond.id, name, severity, notes, onsetDate)
+                    isConditionSubmitting = false
+                    editingCondition = null
+                }
             }
         )
     }
@@ -287,10 +301,15 @@ fun MedicalHistoryScreen(
     editingMedication?.let { med ->
         EditMedicationDialog(
             medication = med,
-            onDismiss = { editingMedication = null },
+            isSubmitting = isMedicationSubmitting,
+            onDismiss = { if (!isMedicationSubmitting) editingMedication = null },
             onConfirm = { name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes ->
-                vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
-                editingMedication = null
+                isMedicationSubmitting = true
+                scope.launch {
+                    vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+                    isMedicationSubmitting = false
+                    editingMedication = null
+                }
             }
         )
     }
@@ -692,7 +711,7 @@ private fun CatalogRow(
                                 border = BorderStroke(0.5.dp, chipColor.copy(alpha = 0.3f))
                             ) {
                                 Text(
-                                    text = sev,
+                                    text = formatSeverity(sev, LocalStrings.current.medicalHistoryGroup),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = chipColor,
@@ -805,7 +824,7 @@ private fun CustomRow(
                             border = BorderStroke(0.5.dp, chipColor.copy(alpha = 0.3f))
                         ) {
                             Text(
-                                text = sev,
+                                text = formatSeverity(sev, LocalStrings.current.medicalHistoryGroup),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = chipColor,

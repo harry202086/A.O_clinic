@@ -235,7 +235,47 @@ class PatientMedicationRepository @Inject constructor(
             val existing = medicationDao.getByIdOnce(clinicId, medicationId)
                 ?: return AppResult.Error(AppError.DatabaseError("Medication $medicationId not found in clinic $clinicId"))
 
+            if (status != existing.status && !isValidTransition(existing.status, status)) {
+                return AppResult.Error(AppError.ValidationError("INVALID_LIFECYCLE_TRANSITION: Cannot transition medication from ${existing.status} to $status"))
+            }
+
             val now = clock.now()
+            val statusChanged = status != existing.status
+            val resolvedStopDate = if (statusChanged) {
+                if (status == "STOPPED" || status == "COMPLETED") now else null
+            } else {
+                stopDate
+            }
+            val eventType = if (statusChanged) {
+                when (status) {
+                    "STOPPED" -> "STOPPED"
+                    "ON_HOLD" -> "ON_HOLD"
+                    "COMPLETED" -> "COMPLETED"
+                    "ACTIVE" -> "RESUMED"
+                    else -> "MODIFIED"
+                }
+            } else {
+                "MODIFIED"
+            }
+
+            val historyNotes = if (statusChanged) {
+                when (status) {
+                    "STOPPED" -> "Medication stopped"
+                    "ON_HOLD" -> "Medication put on hold"
+                    "COMPLETED" -> "Medication course completed"
+                    "ACTIVE" -> "Medication resumed"
+                    else -> "Medication details updated"
+                }
+            } else {
+                "Medication details updated"
+            }
+
+            val auditNewValue = if (statusChanged) {
+                "Status changed to $status"
+            } else {
+                "Medication details updated: $medicationName"
+            }
+
             val newRevId = IdGenerator.generate("REV_")
             val newVersion = existing.version + 1
             val updated = existing.copy(
@@ -246,7 +286,7 @@ class PatientMedicationRepository @Inject constructor(
                 frequency = frequency.trim(),
                 indication = indication.trim(),
                 startDate = startDate,
-                stopDate = stopDate,
+                stopDate = resolvedStopDate,
                 status = status,
                 notes = notes.trim(),
                 updatedAt = now,
@@ -262,18 +302,18 @@ class PatientMedicationRepository @Inject constructor(
                 medicationId = medicationId,
                 clinicId = clinicId,
                 patientId = existing.patientId,
-                eventType = "UPDATED",
+                eventType = eventType,
                 oldStatus = existing.status,
                 newStatus = status,
                 oldVerificationState = existing.verificationState,
                 newVerificationState = existing.verificationState,
                 provenanceSource = existing.provenanceSource,
-                oldValue = existing.medicationName,
-                newValue = updated.medicationName,
+                oldValue = if (statusChanged) existing.status else existing.medicationName,
+                newValue = if (statusChanged) status else updated.medicationName,
                 actorId = session.uid,
                 actorName = session.actorName,
                 timestamp = now,
-                notes = "Medication details updated",
+                notes = historyNotes,
                 revisionId = newRevId,
                 parentRevisionId = existing.revisionId,
                 sourceDeviceId = syncManager.deviceId
@@ -313,17 +353,17 @@ class PatientMedicationRepository @Inject constructor(
                     db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                     db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_medication_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
 
-                    val eventType = "VERIFIED"
+                    val eventTypeLocal = eventType
                     auditLog = AuditLogEntity(
                         id = IdGenerator.audit(),
                         clinicId = clinicId,
                         doctorId = session.uid,
                         doctorName = session.actorName,
                         patientId = existing.patientId,
-                        action = AuditActions.patientMedication(eventType),
+                        action = AuditActions.patientMedication(eventTypeLocal),
                         entityType = "PatientMedication",
                         entityId = medicationId,
-                        newValue = "Medication details updated: $medicationName",
+                        newValue = auditNewValue,
                         timestamp = now
                     )
                     db.auditLogDao().insert(auditLog!!)

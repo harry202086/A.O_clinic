@@ -267,7 +267,7 @@ class MedicalHistoryVm @Inject constructor(
     fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long = 0L) {
         viewModelScope.launch {
             _error.value = null
-            val res = conditionRepo.modifyCondition(id, name, severity, notes)
+            val res = conditionRepo.modifyCondition(id, name, severity, notes, onsetDate)
             if (res is AppResult.Error) _error.value = res.error
         }
     }

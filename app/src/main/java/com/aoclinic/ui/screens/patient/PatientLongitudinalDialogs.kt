@@ -23,8 +23,30 @@ import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
+fun formatSeverity(sev: String, medHistL: MedicalHistoryStrings): String {
+    return when (sev.uppercase()) {
+        "SEVERE" -> medHistL.severity_severe
+        "MODERATE" -> medHistL.severity_moderate
+        "MILD" -> medHistL.severity_mild
+        "UNKNOWN" -> medHistL.severity_unknown
+        else -> sev
+    }
+}
+
+fun formatStatus(status: String, medHistL: MedicalHistoryStrings): String {
+    return when (status.uppercase()) {
+        "ACTIVE" -> medHistL.status_active
+        "ON_HOLD" -> medHistL.status_on_hold
+        "STOPPED" -> medHistL.status_stopped
+        "COMPLETED" -> medHistL.status_completed
+        else -> status
+    }
+}
+
 @Composable
 fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var allergen by remember { mutableStateOf("") }
     var reaction by remember { mutableStateOf("") }
     var severity by remember { mutableStateOf("UNKNOWN") }
@@ -60,14 +82,14 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                             FilterChip(
                                 selected = severity == s,
                                 onClick = { severity = s },
-                                label = { Text(s, fontSize = 10.sp) }
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
                             )
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
                     AOClinicButton(onClick = { if (allergen.isNotBlank()) onConfirm(allergen, type, severity, reaction) }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
@@ -81,6 +103,8 @@ fun EditAllergyDialog(
     onDismiss: () -> Unit,
     onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit
 ) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var allergen by remember { mutableStateOf(allergy.allergen) }
     var reaction by remember { mutableStateOf(allergy.reactionDescription) }
     var severity by remember { mutableStateOf(allergy.severity) }
@@ -116,15 +140,15 @@ fun EditAllergyDialog(
                             FilterChip(
                                 selected = severity == s,
                                 onClick = { severity = s },
-                                label = { Text(s, fontSize = 10.sp) }
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
                             )
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
-                    AOClinicButton(onClick = { if (allergen.isNotBlank()) onConfirm(allergen, type, severity, reaction) }, text = "Save", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = { if (allergen.isNotBlank()) onConfirm(allergen, type, severity, reaction) }, text = L.save, variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -133,6 +157,7 @@ fun EditAllergyDialog(
 
 @Composable
 fun AddMedicationDialog(onDismiss: () -> Unit, onConfirm: (name: String, dose: String, frequency: String, indication: String) -> Unit) {
+    val L = LocalStrings.current
     var name by remember { mutableStateOf("") }
     var dose by remember { mutableStateOf("") }
     var frequency by remember { mutableStateOf("") }
@@ -148,7 +173,7 @@ fun AddMedicationDialog(onDismiss: () -> Unit, onConfirm: (name: String, dose: S
                 AOClinicTextField(value = indication, onValueChange = { indication = it }, label = "Indication")
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
                     AOClinicButton(onClick = { if (name.isNotBlank()) onConfirm(name, dose, frequency, indication) }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
@@ -158,6 +183,8 @@ fun AddMedicationDialog(onDismiss: () -> Unit, onConfirm: (name: String, dose: S
 
 @Composable
 fun AddConditionDialog(isSubmitting: Boolean = false, onDismiss: () -> Unit, onConfirm: (name: String, severity: String, notes: String) -> Unit) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var severity by remember { mutableStateOf("MODERATE") }
@@ -177,15 +204,15 @@ fun AddConditionDialog(isSubmitting: Boolean = false, onDismiss: () -> Unit, onC
                             FilterChip(
                                 selected = severity == s,
                                 onClick = { if (!isSubmitting) severity = s },
-                                label = { Text(s, fontSize = 10.sp) }
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
                             )
                         }
                     }
                 }
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
-                    AOClinicButton(onClick = { if (name.isNotBlank() && !isSubmitting) onConfirm(name, severity, notes) }, text = if (isSubmitting) "Adding..." else "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(onClick = { if (name.isNotBlank() && !isSubmitting) onConfirm(name, severity, notes) }, text = if (isSubmitting) medHistL.saving else "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f), enabled = !isSubmitting)
                 }
             }
         }
@@ -197,19 +224,31 @@ fun EditConditionDialog(
     condition: PatientConditionEntity,
     isSubmitting: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, severity: String, notes: String) -> Unit
+    onConfirm: (name: String, severity: String, notes: String, onsetDate: Long) -> Unit
 ) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var name by remember { mutableStateOf(condition.conditionName) }
     var notes by remember { mutableStateOf(condition.notes) }
     var severity by remember { mutableStateOf(condition.severity) }
+    var onsetDateStr by remember {
+        mutableStateOf(if (condition.onsetDate > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(condition.onsetDate)) else "")
+    }
     val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
+    val sdf = remember { SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH) }
 
     Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AOClinicText("Edit Condition", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = name, onValueChange = { name = it }, label = "Condition Name *", readOnly = isSubmitting)
-                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Clinical Notes", readOnly = isSubmitting)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AOClinicText(medHistL.edit_condition, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = name, onValueChange = { name = it }, label = medHistL.name_asterisk, readOnly = isSubmitting)
+                AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it }, label = medHistL.onset_date, readOnly = isSubmitting)
+                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = medHistL.clinical_notes, readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
@@ -218,15 +257,36 @@ fun EditConditionDialog(
                             FilterChip(
                                 selected = severity == s,
                                 onClick = { if (!isSubmitting) severity = s },
-                                label = { Text(s, fontSize = 10.sp) }
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
                             )
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
-                    AOClinicButton(onClick = { if (name.isNotBlank() && !isSubmitting) onConfirm(name, severity, notes) }, text = if (isSubmitting) "Saving..." else "Save", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(
+                        onClick = {
+                            if (name.isNotBlank() && !isSubmitting) {
+                                val parseDate = { str: String ->
+                                    try {
+                                        if (str.isNotBlank()) sdf.parse(str.trim())?.time ?: 0L else 0L
+                                    } catch (_: Exception) { 0L }
+                                }
+                                val parsedOnset = parseDate(onsetDateStr)
+                                onConfirm(
+                                    name,
+                                    severity,
+                                    notes,
+                                    if (parsedOnset > 0L) parsedOnset else condition.onsetDate
+                                )
+                            }
+                        },
+                        text = if (isSubmitting) medHistL.saving else L.save,
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSubmitting
+                    )
                 }
             }
         }
@@ -235,6 +295,7 @@ fun EditConditionDialog(
 
 @Composable
 fun AddRiskDialog(onDismiss: () -> Unit, onConfirm: (name: String, severity: String, notes: String) -> Unit) {
+    val L = LocalStrings.current
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var severity by remember { mutableStateOf("MODERATE") }
@@ -247,7 +308,7 @@ fun AddRiskDialog(onDismiss: () -> Unit, onConfirm: (name: String, severity: Str
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Risk Notes")
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
                     AOClinicButton(onClick = { if (name.isNotBlank()) onConfirm(name, severity, notes) }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
@@ -257,6 +318,7 @@ fun AddRiskDialog(onDismiss: () -> Unit, onConfirm: (name: String, severity: Str
 
 @Composable
 fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, ageAtEvent: Int?, facility: String, notes: String) -> Unit) {
+    val L = LocalStrings.current
     var procedureName by remember { mutableStateOf("") }
     var ageStr by remember { mutableStateOf("") }
     var facility by remember { mutableStateOf("") }
@@ -272,7 +334,7 @@ fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, a
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Notes")
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
                     AOClinicButton(onClick = { 
                         if (procedureName.isNotBlank()) {
                             onConfirm(procedureName, ageStr.toIntOrNull(), facility, notes)
@@ -302,6 +364,8 @@ fun EditMedicationDialog(
         notes: String
     ) -> Unit
 ) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var name by remember { mutableStateOf(medication.medicationName) }
     var dose by remember { mutableStateOf(medication.dose) }
     var unit by remember { mutableStateOf(medication.unit) }
@@ -328,39 +392,39 @@ fun EditMedicationDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AOClinicText("Edit Medication", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = name, onValueChange = { name = it }, label = "Medication Name *", readOnly = isSubmitting)
+                AOClinicText(medHistL.edit_medication, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = name, onValueChange = { name = it }, label = medHistL.medication_name, readOnly = isSubmitting)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AOClinicTextField(value = dose, onValueChange = { dose = it }, label = "Dose", readOnly = isSubmitting, modifier = Modifier.weight(1f))
-                    AOClinicTextField(value = unit, onValueChange = { unit = it }, label = "Unit", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = dose, onValueChange = { dose = it }, label = medHistL.dose, readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = unit, onValueChange = { unit = it }, label = medHistL.unit, readOnly = isSubmitting, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AOClinicTextField(value = route, onValueChange = { route = it }, label = "Route", readOnly = isSubmitting, modifier = Modifier.weight(1f))
-                    AOClinicTextField(value = frequency, onValueChange = { frequency = it }, label = "Frequency", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = route, onValueChange = { route = it }, label = medHistL.route, readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = frequency, onValueChange = { frequency = it }, label = medHistL.frequency, readOnly = isSubmitting, modifier = Modifier.weight(1f))
                 }
-                AOClinicTextField(value = indication, onValueChange = { indication = it }, label = "Indication", readOnly = isSubmitting)
+                AOClinicTextField(value = indication, onValueChange = { indication = it }, label = medHistL.indication, readOnly = isSubmitting)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AOClinicTextField(value = startDateStr, onValueChange = { startDateStr = it }, label = "Start Date (DD/MM/YYYY)", readOnly = isSubmitting, modifier = Modifier.weight(1f))
-                    AOClinicTextField(value = stopDateStr, onValueChange = { stopDateStr = it }, label = "Stop Date (DD/MM/YYYY)", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = startDateStr, onValueChange = { startDateStr = it }, label = medHistL.start_date, readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = stopDateStr, onValueChange = { stopDateStr = it }, label = medHistL.stop_date, readOnly = isSubmitting, modifier = Modifier.weight(1f))
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Status", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.status, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         statuses.forEach { s ->
                             FilterChip(
                                 selected = status == s,
                                 onClick = { if (!isSubmitting) status = s },
-                                label = { Text(s, fontSize = 10.sp) }
+                                label = { Text(formatStatus(s, medHistL), fontSize = 10.sp) }
                             )
                         }
                     }
                 }
 
-                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Notes", readOnly = isSubmitting)
+                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = medHistL.notes, readOnly = isSubmitting)
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
                     AOClinicButton(
                         onClick = {
                             if (name.isNotBlank() && !isSubmitting) {
@@ -385,7 +449,7 @@ fun EditMedicationDialog(
                                 )
                             }
                         },
-                        text = if (isSubmitting) "Saving..." else "Save",
+                        text = if (isSubmitting) medHistL.saving else L.save,
                         variant = ButtonVariant.PRIMARY,
                         modifier = Modifier.weight(1f),
                         enabled = !isSubmitting

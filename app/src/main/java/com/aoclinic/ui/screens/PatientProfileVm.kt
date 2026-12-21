@@ -299,9 +299,9 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun modifyCondition(conditionId: String, name: String, severity: String, notes: String) {
+    fun modifyCondition(conditionId: String, name: String, severity: String, notes: String, onsetDate: Long = 0L) {
         launchConditionMutation {
-            conditionRepo.modifyCondition(conditionId, name, severity, notes)
+            conditionRepo.modifyCondition(conditionId, name, severity, notes, onsetDate)
         }
     }
 
