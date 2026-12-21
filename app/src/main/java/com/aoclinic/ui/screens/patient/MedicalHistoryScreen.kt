@@ -34,6 +34,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.*
+import kotlinx.coroutines.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,9 +55,9 @@ fun MedicalHistoryScreen(
     var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
     var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
     var editingMedication by remember { mutableStateOf<PatientMedicationEntity?>(null) }
-    var isAllergySubmitting by remember { mutableStateOf(false) }
-    var isConditionSubmitting by remember { mutableStateOf(false) }
-    var isMedicationSubmitting by remember { mutableStateOf(false) }
+    val isAllergySubmitting by vm.isAllergySubmitting.collectAsState()
+    val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
+    val isMedicationSubmitting by vm.isMedicationSubmitting.collectAsState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.error) {
@@ -270,13 +271,14 @@ fun MedicalHistoryScreen(
     editingAllergy?.let { alg ->
         EditAllergyDialog(
             allergy = alg,
+            isSubmitting = isAllergySubmitting,
             onDismiss = { if (!isAllergySubmitting) editingAllergy = null },
             onConfirm = { allergen, type, severity, reaction ->
-                isAllergySubmitting = true
                 scope.launch {
-                    vm.updateAllergy(alg.id, allergen, type, severity, reaction)
-                    isAllergySubmitting = false
-                    editingAllergy = null
+                    val res = vm.updateAllergy(alg.id, allergen, type, severity, reaction)
+                    if (res is AppResult.Success) {
+                        editingAllergy = null
+                    }
                 }
             }
         )
@@ -288,11 +290,11 @@ fun MedicalHistoryScreen(
             isSubmitting = isConditionSubmitting,
             onDismiss = { if (!isConditionSubmitting) editingCondition = null },
             onConfirm = { name, severity, notes, onsetDate ->
-                isConditionSubmitting = true
                 scope.launch {
-                    vm.updateCondition(cond.id, name, severity, notes, onsetDate)
-                    isConditionSubmitting = false
-                    editingCondition = null
+                    val res = vm.updateCondition(cond.id, name, severity, notes, onsetDate)
+                    if (res is AppResult.Success) {
+                        editingCondition = null
+                    }
                 }
             }
         )
@@ -304,11 +306,11 @@ fun MedicalHistoryScreen(
             isSubmitting = isMedicationSubmitting,
             onDismiss = { if (!isMedicationSubmitting) editingMedication = null },
             onConfirm = { name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes ->
-                isMedicationSubmitting = true
                 scope.launch {
-                    vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
-                    isMedicationSubmitting = false
-                    editingMedication = null
+                    val res = vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+                    if (res is AppResult.Success) {
+                        editingMedication = null
+                    }
                 }
             }
         )

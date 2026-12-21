@@ -43,6 +43,17 @@ fun formatStatus(status: String, medHistL: MedicalHistoryStrings): String {
     }
 }
 
+private fun isValidTransition(current: String, target: String): Boolean {
+    if (current == target) return true
+    return when (current) {
+        "ACTIVE" -> target == "ON_HOLD" || target == "STOPPED" || target == "COMPLETED"
+        "ON_HOLD" -> target == "ACTIVE" || target == "STOPPED" || target == "COMPLETED"
+        "STOPPED" -> target == "ACTIVE"
+        "COMPLETED" -> false
+        else -> false
+    }
+}
+
 @Composable
 fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit) {
     val L = LocalStrings.current
@@ -63,7 +74,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                 AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
                 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.allergy_type, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         types.forEach { t ->
                             FilterChip(
@@ -76,7 +87,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.severity, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -100,6 +111,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
 @Composable
 fun EditAllergyDialog(
     allergy: PatientAllergyEntity,
+    isSubmitting: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit
 ) {
@@ -113,42 +125,55 @@ fun EditAllergyDialog(
     val types = listOf("DRUG", "FOOD", "ENVIRONMENTAL", "LATEX", "OTHER", "UNKNOWN")
     val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AOClinicText("Edit Allergy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = "Allergen Substance *")
-                AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AOClinicText(medHistL.edit_allergy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = medHistL.allergen_substance, readOnly = isSubmitting)
+                AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = medHistL.reaction_description, readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Allergy Type", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.allergy_type, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         types.forEach { t ->
                             FilterChip(
                                 selected = type == t,
-                                onClick = { type = t },
-                                label = { Text(t, fontSize = 10.sp) }
+                                onClick = { if (!isSubmitting) type = t },
+                                label = { Text(t, fontSize = 10.sp) },
+                                enabled = !isSubmitting
                             )
                         }
                     }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.severity, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
                                 selected = severity == s,
-                                onClick = { severity = s },
-                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
+                                onClick = { if (!isSubmitting) severity = s },
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) },
+                                enabled = !isSubmitting
                             )
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
-                    AOClinicButton(onClick = { if (allergen.isNotBlank()) onConfirm(allergen, type, severity, reaction) }, text = L.save, variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(
+                        onClick = { if (allergen.isNotBlank() && !isSubmitting) onConfirm(allergen, type, severity, reaction) },
+                        text = if (isSubmitting) medHistL.saving else L.save,
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSubmitting
+                    )
                 }
             }
         }
@@ -198,7 +223,7 @@ fun AddConditionDialog(isSubmitting: Boolean = false, onDismiss: () -> Unit, onC
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Clinical Notes", readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.severity, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -234,8 +259,13 @@ fun EditConditionDialog(
     var onsetDateStr by remember {
         mutableStateOf(if (condition.onsetDate > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(condition.onsetDate)) else "")
     }
+    var onsetDateError by remember { mutableStateOf<String?>(null) }
     val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
-    val sdf = remember { SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH) }
+    val sdf = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
+            isLenient = false
+        }
+    }
 
     Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
@@ -247,11 +277,16 @@ fun EditConditionDialog(
             ) {
                 AOClinicText(medHistL.edit_condition, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 AOClinicTextField(value = name, onValueChange = { name = it }, label = medHistL.name_asterisk, readOnly = isSubmitting)
-                AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it }, label = medHistL.onset_date, readOnly = isSubmitting)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it; onsetDateError = null }, label = medHistL.onset_date, readOnly = isSubmitting)
+                    onsetDateError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
                 AOClinicTextField(value = notes, onValueChange = { notes = it }, label = medHistL.clinical_notes, readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Severity", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Text(medHistL.severity, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         severities.forEach { s ->
                             FilterChip(
@@ -268,18 +303,21 @@ fun EditConditionDialog(
                     AOClinicButton(
                         onClick = {
                             if (name.isNotBlank() && !isSubmitting) {
-                                val parseDate = { str: String ->
+                                val parsedOnset = if (onsetDateStr.isBlank()) {
+                                    onsetDateError = null
+                                    0L
+                                } else {
                                     try {
-                                        if (str.isNotBlank()) sdf.parse(str.trim())?.time ?: 0L else 0L
-                                    } catch (_: Exception) { 0L }
+                                        onsetDateError = null
+                                        sdf.parse(onsetDateStr.trim())?.time ?: 0L
+                                    } catch (_: Exception) {
+                                        onsetDateError = "Invalid date format (DD/MM/YYYY)"
+                                        null
+                                    }
                                 }
-                                val parsedOnset = parseDate(onsetDateStr)
-                                onConfirm(
-                                    name,
-                                    severity,
-                                    notes,
-                                    if (parsedOnset > 0L) parsedOnset else condition.onsetDate
-                                )
+                                if (parsedOnset != null) {
+                                    onConfirm(name, severity, notes, parsedOnset)
+                                }
                             }
                         },
                         text = if (isSubmitting) medHistL.saving else L.save,
@@ -381,8 +419,15 @@ fun EditMedicationDialog(
     var status by remember { mutableStateOf(medication.status) }
     var notes by remember { mutableStateOf(medication.notes) }
 
+    var startDateError by remember { mutableStateOf<String?>(null) }
+    var stopDateError by remember { mutableStateOf<String?>(null) }
+
     val statuses = listOf("ACTIVE", "ON_HOLD", "STOPPED", "COMPLETED")
-    val sdf = remember { SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH) }
+    val sdf = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
+            isLenient = false
+        }
+    }
 
     Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
@@ -404,18 +449,30 @@ fun EditMedicationDialog(
                 }
                 AOClinicTextField(value = indication, onValueChange = { indication = it }, label = medHistL.indication, readOnly = isSubmitting)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AOClinicTextField(value = startDateStr, onValueChange = { startDateStr = it }, label = medHistL.start_date, readOnly = isSubmitting, modifier = Modifier.weight(1f))
-                    AOClinicTextField(value = stopDateStr, onValueChange = { stopDateStr = it }, label = medHistL.stop_date, readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        AOClinicTextField(value = startDateStr, onValueChange = { startDateStr = it; startDateError = null }, label = medHistL.start_date, readOnly = isSubmitting)
+                        startDateError?.let { err ->
+                            Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        AOClinicTextField(value = stopDateStr, onValueChange = { stopDateStr = it; stopDateError = null }, label = medHistL.stop_date, readOnly = isSubmitting)
+                        stopDateError?.let { err ->
+                            Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(medHistL.status, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         statuses.forEach { s ->
+                            val enabled = isValidTransition(medication.status, s) && !isSubmitting
                             FilterChip(
                                 selected = status == s,
-                                onClick = { if (!isSubmitting) status = s },
-                                label = { Text(formatStatus(s, medHistL), fontSize = 10.sp) }
+                                onClick = { if (enabled) status = s },
+                                label = { Text(formatStatus(s, medHistL), fontSize = 10.sp) },
+                                enabled = enabled
                             )
                         }
                     }
@@ -428,25 +485,46 @@ fun EditMedicationDialog(
                     AOClinicButton(
                         onClick = {
                             if (name.isNotBlank() && !isSubmitting) {
-                                val parseDate = { str: String ->
+                                val parsedStart = if (startDateStr.isBlank()) {
+                                    startDateError = null
+                                    0L
+                                } else {
                                     try {
-                                        if (str.isNotBlank()) sdf.parse(str.trim())?.time ?: 0L else 0L
-                                    } catch (_: Exception) { 0L }
+                                        startDateError = null
+                                        sdf.parse(startDateStr.trim())?.time ?: 0L
+                                    } catch (_: Exception) {
+                                        startDateError = "Invalid date (DD/MM/YYYY)"
+                                        null
+                                    }
                                 }
-                                val parsedStart = parseDate(startDateStr)
-                                val parsedStop = if (stopDateStr.isNotBlank()) parseDate(stopDateStr).takeIf { it > 0L } else null
-                                onConfirm(
-                                    name,
-                                    dose,
-                                    unit,
-                                    route,
-                                    frequency,
-                                    indication,
-                                    if (parsedStart > 0L) parsedStart else medication.startDate,
-                                    parsedStop,
-                                    status,
-                                    notes
-                                )
+
+                                val parsedStop = if (stopDateStr.isBlank()) {
+                                    stopDateError = null
+                                    null
+                                } else {
+                                    try {
+                                        stopDateError = null
+                                        sdf.parse(stopDateStr.trim())?.time?.takeIf { it > 0L }
+                                    } catch (_: Exception) {
+                                        stopDateError = "Invalid date (DD/MM/YYYY)"
+                                        null
+                                    }
+                                }
+
+                                if (parsedStart != null && parsedStop != null || (parsedStart != null && stopDateStr.isBlank())) {
+                                    onConfirm(
+                                        name,
+                                        dose,
+                                        unit,
+                                        route,
+                                        frequency,
+                                        indication,
+                                        if (parsedStart > 0L) parsedStart else medication.startDate,
+                                        parsedStop,
+                                        status,
+                                        notes
+                                    )
+                                }
                             }
                         },
                         text = if (isSubmitting) medHistL.saving else L.save,

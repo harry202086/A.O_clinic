@@ -206,7 +206,7 @@ class PatientConditionRepository @Inject constructor(
         conditionName: String,
         severity: String,
         notes: String,
-        onsetDate: Long = 0L,
+        onsetDate: Long,
         catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         return transitionCondition(

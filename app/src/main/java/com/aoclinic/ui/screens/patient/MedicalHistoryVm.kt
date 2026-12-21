@@ -256,23 +256,42 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
-    fun updateAllergy(id: String, allergen: String, type: String, severity: String, reaction: String) {
-        viewModelScope.launch {
-            _error.value = null
+    private val _isAllergySubmitting = MutableStateFlow(false)
+    val isAllergySubmitting: StateFlow<Boolean> = _isAllergySubmitting.asStateFlow()
+
+    private val _isConditionSubmitting = MutableStateFlow(false)
+    val isConditionSubmitting: StateFlow<Boolean> = _isConditionSubmitting.asStateFlow()
+
+    private val _isMedicationSubmitting = MutableStateFlow(false)
+    val isMedicationSubmitting: StateFlow<Boolean> = _isMedicationSubmitting.asStateFlow()
+
+    suspend fun updateAllergy(id: String, allergen: String, type: String, severity: String, reaction: String): AppResult<PatientAllergyEntity> {
+        if (_isAllergySubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isAllergySubmitting.value = true
+        _error.value = null
+        try {
             val res = allergyRepo.updateAllergyDetails(id, allergen, type, severity, reaction)
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isAllergySubmitting.value = false
         }
     }
 
-    fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long = 0L) {
-        viewModelScope.launch {
-            _error.value = null
+    suspend fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long): AppResult<PatientConditionEntity> {
+        if (_isConditionSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isConditionSubmitting.value = true
+        _error.value = null
+        try {
             val res = conditionRepo.modifyCondition(id, name, severity, notes, onsetDate)
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isConditionSubmitting.value = false
         }
     }
 
-    fun updateMedication(
+    suspend fun updateMedication(
         id: String,
         name: String,
         dose: String,
@@ -284,11 +303,16 @@ class MedicalHistoryVm @Inject constructor(
         stopDate: Long?,
         status: String,
         notes: String
-    ) {
-        viewModelScope.launch {
-            _error.value = null
+    ): AppResult<PatientMedicationEntity> {
+        if (_isMedicationSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isMedicationSubmitting.value = true
+        _error.value = null
+        try {
             val res = medicationRepo.updateMedicationDetails(id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isMedicationSubmitting.value = false
         }
     }
 }

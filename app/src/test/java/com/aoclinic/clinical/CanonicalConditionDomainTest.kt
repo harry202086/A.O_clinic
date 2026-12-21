@@ -128,7 +128,7 @@ class CanonicalConditionDomainTest {
     @Test
     fun testD_CurrentStatePlusImmutableHistory() = runBlocking {
         val cond = (conditionRepo.createCondition("PAT_1", "Epilepsy") as AppResult.Success).data
-        conditionRepo.modifyCondition(cond.id, "Epilepsy Grand Mal", "SEVERE", "Updated severity")
+        conditionRepo.modifyCondition(cond.id, "Epilepsy Grand Mal", "SEVERE", "Updated severity", cond.onsetDate)
 
         val history = db.patientConditionDao().historyForConditionOnce("clinic-A", cond.id)
         assertTrue(history.size >= 2)
