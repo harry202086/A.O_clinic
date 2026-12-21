@@ -830,6 +830,13 @@ data class MedicalHistoryStrings(
     val onset_date: String,
     val edit_condition: String,
     val clinical_notes: String,
+    val invalid_date_format: String,
+    val allergy_type_drug: String,
+    val allergy_type_food: String,
+    val allergy_type_environmental: String,
+    val allergy_type_latex: String,
+    val allergy_type_other: String,
+    val allergy_type_unknown: String,
     val surgical_age_at_event_format: String,
     val surgical_age_range_format: String,
     val surgical_year_format: String

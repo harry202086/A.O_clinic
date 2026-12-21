@@ -182,3 +182,14 @@ data class CanonicalCrownProcedure(
         require(payload.units.isNotEmpty()) { "Crown procedure must have at least one unit" }
     }
 }
+
+fun isValidTransition(current: String, target: String): Boolean {
+    if (current == target) return true
+    return when (current) {
+        "ACTIVE" -> target == "ON_HOLD" || target == "STOPPED" || target == "COMPLETED"
+        "ON_HOLD" -> target == "ACTIVE" || target == "STOPPED" || target == "COMPLETED"
+        "STOPPED" -> target == "ACTIVE"
+        "COMPLETED" -> false
+        else -> false
+    }
+}

@@ -22,6 +22,7 @@ import java.util.Locale
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.domain.isValidTransition
 
 fun formatSeverity(sev: String, medHistL: MedicalHistoryStrings): String {
     return when (sev.uppercase()) {
@@ -43,14 +44,15 @@ fun formatStatus(status: String, medHistL: MedicalHistoryStrings): String {
     }
 }
 
-private fun isValidTransition(current: String, target: String): Boolean {
-    if (current == target) return true
-    return when (current) {
-        "ACTIVE" -> target == "ON_HOLD" || target == "STOPPED" || target == "COMPLETED"
-        "ON_HOLD" -> target == "ACTIVE" || target == "STOPPED" || target == "COMPLETED"
-        "STOPPED" -> target == "ACTIVE"
-        "COMPLETED" -> false
-        else -> false
+fun formatAllergyType(type: String, medHistL: MedicalHistoryStrings): String {
+    return when (type.uppercase()) {
+        "DRUG" -> medHistL.allergy_type_drug
+        "FOOD" -> medHistL.allergy_type_food
+        "ENVIRONMENTAL" -> medHistL.allergy_type_environmental
+        "LATEX" -> medHistL.allergy_type_latex
+        "OTHER" -> medHistL.allergy_type_other
+        "UNKNOWN" -> medHistL.allergy_type_unknown
+        else -> type
     }
 }
 
@@ -144,7 +146,7 @@ fun EditAllergyDialog(
                             FilterChip(
                                 selected = type == t,
                                 onClick = { if (!isSubmitting) type = t },
-                                label = { Text(t, fontSize = 10.sp) },
+                                label = { Text(formatAllergyType(t, medHistL), fontSize = 10.sp) },
                                 enabled = !isSubmitting
                             )
                         }
@@ -311,7 +313,7 @@ fun EditConditionDialog(
                                         onsetDateError = null
                                         sdf.parse(onsetDateStr.trim())?.time ?: 0L
                                     } catch (_: Exception) {
-                                        onsetDateError = "Invalid date format (DD/MM/YYYY)"
+                                        onsetDateError = medHistL.invalid_date_format
                                         null
                                     }
                                 }
@@ -467,7 +469,7 @@ fun EditMedicationDialog(
                     Text(medHistL.status, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         statuses.forEach { s ->
-                            val enabled = isValidTransition(medication.status, s) && !isSubmitting
+                            val enabled = isValidTransition(status, s) && !isSubmitting
                             FilterChip(
                                 selected = status == s,
                                 onClick = { if (enabled) status = s },
@@ -493,7 +495,7 @@ fun EditMedicationDialog(
                                         startDateError = null
                                         sdf.parse(startDateStr.trim())?.time ?: 0L
                                     } catch (_: Exception) {
-                                        startDateError = "Invalid date (DD/MM/YYYY)"
+                                        startDateError = medHistL.invalid_date_format
                                         null
                                     }
                                 }
@@ -506,7 +508,7 @@ fun EditMedicationDialog(
                                         stopDateError = null
                                         sdf.parse(stopDateStr.trim())?.time?.takeIf { it > 0L }
                                     } catch (_: Exception) {
-                                        stopDateError = "Invalid date (DD/MM/YYYY)"
+                                        stopDateError = medHistL.invalid_date_format
                                         null
                                     }
                                 }
@@ -519,7 +521,7 @@ fun EditMedicationDialog(
                                         route,
                                         frequency,
                                         indication,
-                                        if (parsedStart > 0L) parsedStart else medication.startDate,
+                                        parsedStart,
                                         parsedStop,
                                         status,
                                         notes

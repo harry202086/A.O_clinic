@@ -533,17 +533,6 @@ class PatientMedicationRepository @Inject constructor(
         }
     }
 
-    private fun isValidTransition(current: String, target: String): Boolean {
-        if (current == target) return true
-        return when (current) {
-            "ACTIVE" -> target == "ON_HOLD" || target == "STOPPED" || target == "COMPLETED"
-            "ON_HOLD" -> target == "ACTIVE" || target == "STOPPED" || target == "COMPLETED"
-            "STOPPED" -> target == "ACTIVE"
-            "COMPLETED" -> false
-            else -> false
-        }
-    }
-
     private suspend fun transitionMedicationStatus(
         medicationId: String,
         newStatus: String,
