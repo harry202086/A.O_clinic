@@ -50,6 +50,9 @@ fun MedicalHistoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showAddOtherSection by remember { mutableStateOf<MedicalHistorySection?>(null) }
+    var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
+    var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
+    var editingMedication by remember { mutableStateOf<PatientMedicationEntity?>(null) }
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { err ->
@@ -175,7 +178,8 @@ fun MedicalHistoryScreen(
                             onToggleAllergy = { item, enable, existing -> vm.toggleAllergy(item, enable, existing) },
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { _, _, _ -> },
-                            onAddOther = { showAddOtherSection = MedicalHistorySection.ALLERGY }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.ALLERGY },
+                            onEditAllergy = { editingAllergy = it }
                         )
                     }
 
@@ -197,7 +201,8 @@ fun MedicalHistoryScreen(
                             onToggleAllergy = { _, _, _ -> },
                             onToggleCondition = { item, enable, existing -> vm.toggleCondition(item, enable, existing) },
                             onToggleMedication = { _, _, _ -> },
-                            onAddOther = { showAddOtherSection = MedicalHistorySection.CONDITION }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.CONDITION },
+                            onEditCondition = { editingCondition = it }
                         )
                     }
 
@@ -219,7 +224,8 @@ fun MedicalHistoryScreen(
                             onToggleAllergy = { _, _, _ -> },
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { item, enable, existing -> vm.toggleMedication(item, enable, existing) },
-                            onAddOther = { showAddOtherSection = MedicalHistorySection.MEDICATION }
+                            onAddOther = { showAddOtherSection = MedicalHistorySection.MEDICATION },
+                            onEditMedication = { editingMedication = it }
                         )
                     }
 
@@ -252,6 +258,39 @@ fun MedicalHistoryScreen(
                     MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
                 }
                 showAddOtherSection = null
+            }
+        )
+    }
+
+    editingAllergy?.let { alg ->
+        EditAllergyDialog(
+            allergy = alg,
+            onDismiss = { editingAllergy = null },
+            onConfirm = { allergen, type, severity, reaction ->
+                vm.updateAllergy(alg.id, allergen, type, severity, reaction)
+                editingAllergy = null
+            }
+        )
+    }
+
+    editingCondition?.let { cond ->
+        EditConditionDialog(
+            condition = cond,
+            onDismiss = { editingCondition = null },
+            onConfirm = { name, severity, notes ->
+                vm.updateCondition(cond.id, name, severity, notes)
+                editingCondition = null
+            }
+        )
+    }
+
+    editingMedication?.let { med ->
+        EditMedicationDialog(
+            medication = med,
+            onDismiss = { editingMedication = null },
+            onConfirm = { name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes ->
+                vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+                editingMedication = null
             }
         )
     }
@@ -362,7 +401,10 @@ private fun MedicalHistorySectionCard(
     onToggleAllergy: (MedicalHistoryItem, Boolean, PatientAllergyEntity?) -> Unit,
     onToggleCondition: (MedicalHistoryItem, Boolean, PatientConditionEntity?) -> Unit,
     onToggleMedication: (MedicalHistoryItem, Boolean, PatientMedicationEntity?) -> Unit,
-    onAddOther: () -> Unit
+    onAddOther: () -> Unit,
+    onEditAllergy: (PatientAllergyEntity) -> Unit = {},
+    onEditCondition: (PatientConditionEntity) -> Unit = {},
+    onEditMedication: (PatientMedicationEntity) -> Unit = {}
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -418,17 +460,18 @@ private fun MedicalHistorySectionCard(
                     MedicalHistorySection.ALLERGY -> {
                         val existing = resolveAllergy(item, allergies)
                         val isChecked = existing != null && existing.lifecycleState == "ACTIVE"
-                        val details = existing?.takeIf { isChecked }?.let {
-                            listOfNotNull(it.severity.takeIf { s -> s != "UNKNOWN" }, it.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
-                        }
+                        val severity = existing?.takeIf { isChecked }?.severity?.takeIf { it != "UNKNOWN" && it.isNotBlank() }
+                        val reaction = existing?.takeIf { isChecked }?.reactionDescription?.takeIf { it.isNotBlank() }
 
                         if (expanded || isChecked) {
                             CatalogRow(
                                 label = if (isArabic) item.labelAr else item.labelEn,
                                 isChecked = isChecked,
-                                details = details,
+                                severity = severity,
+                                secondaryText = reaction,
                                 canEdit = canEdit,
-                                onCheckedChange = { enable -> onToggleAllergy(item, enable, existing) }
+                                onCheckedChange = { enable -> onToggleAllergy(item, enable, existing) },
+                                onRowClick = if (existing != null && isChecked) { { onEditAllergy(existing) } } else null
                             )
                         }
                     }
@@ -436,18 +479,20 @@ private fun MedicalHistorySectionCard(
                     MedicalHistorySection.CONDITION -> {
                         val existing = resolveCondition(item, conditions)
                         val isChecked = existing != null && existing.clinicalStatus == "ACTIVE"
-                        val details = existing?.takeIf { isChecked }?.let {
-                            val onsetStr = if (it.onsetDate > 0L) "since ${SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.onsetDate))}" else null
-                            listOfNotNull(onsetStr, it.notes.takeIf { n -> n.isNotBlank() }).joinToString(" · ")
-                        }
+                        val onsetYear = existing?.takeIf { isChecked && it.onsetDate > 0L }?.let { SimpleDateFormat("yyyy", Locale.ENGLISH).format(Date(it.onsetDate)) }
+                        val severity = existing?.takeIf { isChecked }?.severity?.takeIf { it != "UNKNOWN" && it.isNotBlank() }
+                        val notes = existing?.takeIf { isChecked }?.notes?.takeIf { it.isNotBlank() }
 
                         if (expanded || isChecked) {
                             CatalogRow(
                                 label = if (isArabic) item.labelAr else item.labelEn,
                                 isChecked = isChecked,
-                                details = details,
+                                onsetYear = onsetYear,
+                                severity = severity,
+                                secondaryText = notes,
                                 canEdit = canEdit,
-                                onCheckedChange = { enable -> onToggleCondition(item, enable, existing) }
+                                onCheckedChange = { enable -> onToggleCondition(item, enable, existing) },
+                                onRowClick = if (existing != null && isChecked) { { onEditCondition(existing) } } else null
                             )
                         }
                     }
@@ -455,18 +500,24 @@ private fun MedicalHistorySectionCard(
                     MedicalHistorySection.MEDICATION -> {
                         val existing = resolveMedication(item, medications)
                         val isChecked = existing != null && isMedicationCurrent(existing)
-                        val details = existing?.takeIf { isChecked }?.let {
-                            val doseStr = listOfNotNull(it.dose.takeIf { d -> d.isNotBlank() }, it.unit.takeIf { u -> u.isNotBlank() }).joinToString(" ")
-                            listOfNotNull(doseStr.takeIf { d -> d.isNotBlank() }, it.frequency.takeIf { f -> f.isNotBlank() }).joinToString(" · ")
+                        val doseUnit = existing?.takeIf { isChecked }?.let { med ->
+                            listOfNotNull(med.dose.takeIf { it.isNotBlank() }, med.unit.takeIf { it.isNotBlank() }).joinToString(" ").takeIf { it.isNotBlank() }
+                        }
+                        val doseFreqLine = existing?.takeIf { isChecked }?.let { med ->
+                            listOfNotNull(doseUnit, med.frequency.takeIf { it.isNotBlank() }).joinToString(" · ").takeIf { it.isNotBlank() }
+                        }
+                        val secText = existing?.takeIf { isChecked }?.let { med ->
+                            listOfNotNull(doseFreqLine, med.indication.takeIf { it.isNotBlank() }).joinToString(" · ").takeIf { it.isNotBlank() }
                         }
 
                         if (expanded || isChecked) {
                             CatalogRow(
                                 label = if (isArabic) item.labelAr else item.labelEn,
                                 isChecked = isChecked,
-                                details = details,
+                                secondaryText = secText,
                                 canEdit = canEdit,
-                                onCheckedChange = { enable -> onToggleMedication(item, enable, existing) }
+                                onCheckedChange = { enable -> onToggleMedication(item, enable, existing) },
+                                onRowClick = if (existing != null && isChecked) { { onEditMedication(existing) } } else null
                             )
                         }
                     }
@@ -478,13 +529,16 @@ private fun MedicalHistorySectionCard(
                 MedicalHistorySection.ALLERGY -> {
                     val customAllergies = allergies.filter { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
                     customAllergies.forEach { alg ->
-                        val details = listOfNotNull(alg.severity.takeIf { s -> s != "UNKNOWN" }, alg.reactionDescription.takeIf { r -> r.isNotBlank() }).joinToString(" · ")
+                        val severity = alg.severity.takeIf { it != "UNKNOWN" && it.isNotBlank() }
+                        val reaction = alg.reactionDescription.takeIf { it.isNotBlank() }
                         CustomRow(
                             label = alg.allergen,
                             addedPillText = addedPillText,
-                            details = details,
+                            severity = severity,
+                            secondaryText = reaction,
                             canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleAllergy(MedicalHistoryItem(alg.allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG), enable, alg) }
+                            onCheckedChange = { enable -> onToggleAllergy(MedicalHistoryItem(alg.allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG), enable, alg) },
+                            onRowClick = { onEditAllergy(alg) }
                         )
                     }
                 }
@@ -492,14 +546,18 @@ private fun MedicalHistorySectionCard(
                 MedicalHistorySection.CONDITION -> {
                     val customConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
                     customConditions.forEach { cond ->
-                        val onsetStr = if (cond.onsetDate > 0L) "since ${SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(cond.onsetDate))}" else null
-                        val details = listOfNotNull(onsetStr, cond.notes.takeIf { n -> n.isNotBlank() }).joinToString(" · ")
+                        val onsetYear = if (cond.onsetDate > 0L) SimpleDateFormat("yyyy", Locale.ENGLISH).format(Date(cond.onsetDate)) else null
+                        val severity = cond.severity.takeIf { it != "UNKNOWN" && it.isNotBlank() }
+                        val notes = cond.notes.takeIf { it.isNotBlank() }
                         CustomRow(
                             label = cond.conditionName,
                             addedPillText = addedPillText,
-                            details = details,
+                            onsetYear = onsetYear,
+                            severity = severity,
+                            secondaryText = notes,
                             canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleCondition(MedicalHistoryItem(cond.conditionName, cond.conditionName, cond.conditionName, MedicalHistorySection.CONDITION), enable, cond) }
+                            onCheckedChange = { enable -> onToggleCondition(MedicalHistoryItem(cond.conditionName, cond.conditionName, cond.conditionName, MedicalHistorySection.CONDITION), enable, cond) },
+                            onRowClick = { onEditCondition(cond) }
                         )
                     }
                 }
@@ -507,14 +565,16 @@ private fun MedicalHistorySectionCard(
                 MedicalHistorySection.MEDICATION -> {
                     val customMedications = medications.filter { isMedicationCurrent(it) && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.medicationName.lowercase() !in catalogKeys }
                     customMedications.forEach { med ->
-                        val doseStr = listOfNotNull(med.dose.takeIf { d -> d.isNotBlank() }, med.unit.takeIf { u -> u.isNotBlank() }).joinToString(" ")
-                        val details = listOfNotNull(doseStr.takeIf { d -> d.isNotBlank() }, med.frequency.takeIf { f -> f.isNotBlank() }).joinToString(" · ")
+                        val doseUnit = listOfNotNull(med.dose.takeIf { it.isNotBlank() }, med.unit.takeIf { it.isNotBlank() }).joinToString(" ").takeIf { it.isNotBlank() }
+                        val doseFreqLine = listOfNotNull(doseUnit, med.frequency.takeIf { it.isNotBlank() }).joinToString(" · ").takeIf { it.isNotBlank() }
+                        val secText = listOfNotNull(doseFreqLine, med.indication.takeIf { it.isNotBlank() }).joinToString(" · ").takeIf { it.isNotBlank() }
                         CustomRow(
                             label = med.medicationName,
                             addedPillText = addedPillText,
-                            details = details,
+                            secondaryText = secText,
                             canEdit = canEdit,
-                            onCheckedChange = { enable -> onToggleMedication(MedicalHistoryItem(med.medicationName, med.medicationName, med.medicationName, MedicalHistorySection.MEDICATION), enable, med) }
+                            onCheckedChange = { enable -> onToggleMedication(MedicalHistoryItem(med.medicationName, med.medicationName, med.medicationName, MedicalHistorySection.MEDICATION), enable, med) },
+                            onRowClick = { onEditMedication(med) }
                         )
                     }
                 }
@@ -575,13 +635,21 @@ private fun MedicalHistorySectionCard(
 private fun CatalogRow(
     label: String,
     isChecked: Boolean,
-    details: String?,
+    severity: String? = null,
+    onsetYear: String? = null,
+    secondaryText: String? = null,
     canEdit: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    onRowClick: (() -> Unit)? = null
 ) {
+    val clickableModifier = if (isChecked && canEdit && onRowClick != null) {
+        Modifier.clickable { onRowClick() }
+    } else Modifier
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(clickableModifier)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -593,13 +661,54 @@ private fun CatalogRow(
                 fontWeight = FontWeight.Medium,
                 color = LocalAppColors.current.text
             )
-            if (isChecked && !details.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = details,
-                    fontSize = 11.sp,
-                    color = LocalAppColors.current.textMuted
-                )
+            if (isChecked) {
+                val validSeverity = severity?.takeIf { it.isNotBlank() && it != "UNKNOWN" }
+                val validOnset = onsetYear?.takeIf { it.isNotBlank() }
+                val validSecondary = secondaryText?.takeIf { it.isNotBlank() }
+
+                if (validSeverity != null || validOnset != null || validSecondary != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        validOnset?.let { onset ->
+                            Text(
+                                text = onset,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
+                        validSeverity?.let { sev ->
+                            val chipColor = when (sev) {
+                                "SEVERE" -> LocalAppColors.current.danger
+                                "MODERATE" -> LocalAppColors.current.warning
+                                else -> LocalAppColors.current.primary
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = chipColor.copy(alpha = 0.12f),
+                                border = BorderStroke(0.5.dp, chipColor.copy(alpha = 0.3f))
+                            ) {
+                                Text(
+                                    text = sev,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = chipColor,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        validSecondary?.let { sec ->
+                            Text(
+                                text = sec,
+                                fontSize = 11.sp,
+                                color = LocalAppColors.current.textMuted
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -621,13 +730,21 @@ private fun CatalogRow(
 private fun CustomRow(
     label: String,
     addedPillText: String,
-    details: String?,
+    severity: String? = null,
+    onsetYear: String? = null,
+    secondaryText: String? = null,
     canEdit: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    onRowClick: (() -> Unit)? = null
 ) {
+    val clickableModifier = if (canEdit && onRowClick != null) {
+        Modifier.clickable { onRowClick() }
+    } else Modifier
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(clickableModifier)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -657,13 +774,53 @@ private fun CustomRow(
                     )
                 }
             }
-            if (!details.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = details,
-                    fontSize = 11.sp,
-                    color = LocalAppColors.current.textMuted
-                )
+
+            val validSeverity = severity?.takeIf { it.isNotBlank() && it != "UNKNOWN" }
+            val validOnset = onsetYear?.takeIf { it.isNotBlank() }
+            val validSecondary = secondaryText?.takeIf { it.isNotBlank() }
+
+            if (validSeverity != null || validOnset != null || validSecondary != null) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    validOnset?.let { onset ->
+                        Text(
+                            text = onset,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAppColors.current.textMuted
+                        )
+                    }
+                    validSeverity?.let { sev ->
+                        val chipColor = when (sev) {
+                            "SEVERE" -> LocalAppColors.current.danger
+                            "MODERATE" -> LocalAppColors.current.warning
+                            else -> LocalAppColors.current.primary
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = chipColor.copy(alpha = 0.12f),
+                            border = BorderStroke(0.5.dp, chipColor.copy(alpha = 0.3f))
+                        ) {
+                            Text(
+                                text = sev,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = chipColor,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                    validSecondary?.let { sec ->
+                        Text(
+                            text = sec,
+                            fontSize = 11.sp,
+                            color = LocalAppColors.current.textMuted
+                        )
+                    }
+                }
             }
         }
 

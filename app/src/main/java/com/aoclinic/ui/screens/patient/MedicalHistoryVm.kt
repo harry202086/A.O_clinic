@@ -255,4 +255,40 @@ class MedicalHistoryVm @Inject constructor(
             if (res is AppResult.Error) _error.value = res.error
         }
     }
+
+    fun updateAllergy(id: String, allergen: String, type: String, severity: String, reaction: String) {
+        viewModelScope.launch {
+            _error.value = null
+            val res = allergyRepo.updateAllergyDetails(id, allergen, type, severity, reaction)
+            if (res is AppResult.Error) _error.value = res.error
+        }
+    }
+
+    fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long = 0L) {
+        viewModelScope.launch {
+            _error.value = null
+            val res = conditionRepo.modifyCondition(id, name, severity, notes)
+            if (res is AppResult.Error) _error.value = res.error
+        }
+    }
+
+    fun updateMedication(
+        id: String,
+        name: String,
+        dose: String,
+        unit: String,
+        route: String,
+        frequency: String,
+        indication: String,
+        startDate: Long,
+        stopDate: Long?,
+        status: String,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            _error.value = null
+            val res = medicationRepo.updateMedicationDetails(id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+            if (res is AppResult.Error) _error.value = res.error
+        }
+    }
 }

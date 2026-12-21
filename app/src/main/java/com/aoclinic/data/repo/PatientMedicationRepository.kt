@@ -206,6 +206,142 @@ class PatientMedicationRepository @Inject constructor(
         }
     }
 
+    suspend fun updateMedicationDetails(
+        medicationId: String,
+        medicationName: String,
+        dose: String,
+        unit: String,
+        route: String,
+        frequency: String,
+        indication: String,
+        startDate: Long,
+        stopDate: Long?,
+        status: String,
+        notes: String
+    ): AppResult<PatientMedicationEntity> {
+        return try {
+            val session = sessionManager.session.value
+            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
+            }
+            if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
+                return AppResult.Error(AppError.AuthError("RBAC_VIOLATION: User lacks Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT."))
+            }
+            if (medicationName.isBlank()) {
+                return AppResult.Error(AppError.ValidationError("Medication name is required."))
+            }
+
+            val clinicId = session.activeClinicId
+            val existing = medicationDao.getByIdOnce(clinicId, medicationId)
+                ?: return AppResult.Error(AppError.DatabaseError("Medication $medicationId not found in clinic $clinicId"))
+
+            val now = clock.now()
+            val newRevId = IdGenerator.generate("REV_")
+            val newVersion = existing.version + 1
+            val updated = existing.copy(
+                medicationName = medicationName.trim(),
+                dose = dose.trim(),
+                unit = unit.trim(),
+                route = route.trim(),
+                frequency = frequency.trim(),
+                indication = indication.trim(),
+                startDate = startDate,
+                stopDate = stopDate,
+                status = status,
+                notes = notes.trim(),
+                updatedAt = now,
+                version = newVersion,
+                revisionId = newRevId,
+                parentRevisionId = existing.revisionId,
+                sourceDeviceId = syncManager.deviceId
+            )
+
+            val historyId = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}"
+            val history = PatientMedicationHistoryEntity(
+                id = historyId,
+                medicationId = medicationId,
+                clinicId = clinicId,
+                patientId = existing.patientId,
+                eventType = "UPDATED",
+                oldStatus = existing.status,
+                newStatus = status,
+                oldVerificationState = existing.verificationState,
+                newVerificationState = existing.verificationState,
+                provenanceSource = existing.provenanceSource,
+                oldValue = existing.medicationName,
+                newValue = updated.medicationName,
+                actorId = session.uid,
+                actorName = session.actorName,
+                timestamp = now,
+                notes = "Medication details updated",
+                revisionId = newRevId,
+                parentRevisionId = existing.revisionId,
+                sourceDeviceId = syncManager.deviceId
+            )
+
+            var auditLog: AuditLogEntity? = null
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val rowsUpdated = medicationDao.updateConditional(
+                        id = medicationId,
+                        clinicId = clinicId,
+                        expectedVersion = existing.version,
+                        medicationName = updated.medicationName,
+                        dose = updated.dose,
+                        unit = updated.unit,
+                        route = updated.route,
+                        frequency = updated.frequency,
+                        indication = updated.indication,
+                        startDate = updated.startDate,
+                        stopDate = updated.stopDate,
+                        status = updated.status,
+                        verificationState = updated.verificationState,
+                        notes = updated.notes,
+                        provenanceSource = updated.provenanceSource,
+                        updatedAt = updated.updatedAt,
+                        newVersion = newVersion,
+                        newRevisionId = newRevId,
+                        parentRevisionId = existing.revisionId,
+                        sourceDeviceId = updated.sourceDeviceId,
+                        catalogKey = updated.catalogKey
+                    )
+                    if (rowsUpdated == 0) {
+                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Medication record has been modified concurrently.")
+                    }
+
+                    medicationDao.upsertHistory(history)
+                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_medication_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
+
+                    val eventType = "VERIFIED"
+                    auditLog = AuditLogEntity(
+                        id = IdGenerator.audit(),
+                        clinicId = clinicId,
+                        doctorId = session.uid,
+                        doctorName = session.actorName,
+                        patientId = existing.patientId,
+                        action = AuditActions.patientMedication(eventType),
+                        entityType = "PatientMedication",
+                        entityId = medicationId,
+                        newValue = "Medication details updated: $medicationName",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog!!)
+                }
+                executePostCommitSync(
+                    patientId = existing.patientId,
+                    entityPush = { syncManager.pushPatientMedication(updated) },
+                    auditLogToPush = auditLog
+                )
+            }
+
+            AppResult.Success(updated)
+        } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            AppResult.Error(AppError.DatabaseError("Update medication failed: ${e.message}", e))
+        }
+    }
+
     suspend fun verifyMedication(medicationId: String): AppResult<PatientMedicationEntity> {
         return transitionMedicationVerification(medicationId, newVerificationState = "VERIFIED", eventType = "VERIFIED", notes = "Medication clinically verified")
     }

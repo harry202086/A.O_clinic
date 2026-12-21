@@ -13,6 +13,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.aoclinic.data.db.PatientAllergyEntity
 import com.aoclinic.data.db.PatientConditionEntity
+import com.aoclinic.data.db.PatientMedicationEntity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -272,6 +278,118 @@ fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, a
                             onConfirm(procedureName, ageStr.toIntOrNull(), facility, notes)
                         }
                     }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EditMedicationDialog(
+    medication: PatientMedicationEntity,
+    isSubmitting: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (
+        name: String,
+        dose: String,
+        unit: String,
+        route: String,
+        frequency: String,
+        indication: String,
+        startDate: Long,
+        stopDate: Long?,
+        status: String,
+        notes: String
+    ) -> Unit
+) {
+    var name by remember { mutableStateOf(medication.medicationName) }
+    var dose by remember { mutableStateOf(medication.dose) }
+    var unit by remember { mutableStateOf(medication.unit) }
+    var route by remember { mutableStateOf(medication.route) }
+    var frequency by remember { mutableStateOf(medication.frequency) }
+    var indication by remember { mutableStateOf(medication.indication) }
+    var startDateStr by remember {
+        mutableStateOf(if (medication.startDate > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(medication.startDate)) else "")
+    }
+    var stopDateStr by remember {
+        mutableStateOf(medication.stopDate?.let { if (it > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(it)) else "" } ?: "")
+    }
+    var status by remember { mutableStateOf(medication.status) }
+    var notes by remember { mutableStateOf(medication.notes) }
+
+    val statuses = listOf("ACTIVE", "ON_HOLD", "STOPPED", "COMPLETED")
+    val sdf = remember { SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH) }
+
+    Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
+        AOClinicCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AOClinicText("Edit Medication", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = name, onValueChange = { name = it }, label = "Medication Name *", readOnly = isSubmitting)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AOClinicTextField(value = dose, onValueChange = { dose = it }, label = "Dose", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = unit, onValueChange = { unit = it }, label = "Unit", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AOClinicTextField(value = route, onValueChange = { route = it }, label = "Route", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = frequency, onValueChange = { frequency = it }, label = "Frequency", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                }
+                AOClinicTextField(value = indication, onValueChange = { indication = it }, label = "Indication", readOnly = isSubmitting)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AOClinicTextField(value = startDateStr, onValueChange = { startDateStr = it }, label = "Start Date (DD/MM/YYYY)", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                    AOClinicTextField(value = stopDateStr, onValueChange = { stopDateStr = it }, label = "Stop Date (DD/MM/YYYY)", readOnly = isSubmitting, modifier = Modifier.weight(1f))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Status", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        statuses.forEach { s ->
+                            FilterChip(
+                                selected = status == s,
+                                onClick = { if (!isSubmitting) status = s },
+                                label = { Text(s, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                }
+
+                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Notes", readOnly = isSubmitting)
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AOClinicButton(onClick = onDismiss, text = "Cancel", variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(
+                        onClick = {
+                            if (name.isNotBlank() && !isSubmitting) {
+                                val parseDate = { str: String ->
+                                    try {
+                                        if (str.isNotBlank()) sdf.parse(str.trim())?.time ?: 0L else 0L
+                                    } catch (_: Exception) { 0L }
+                                }
+                                val parsedStart = parseDate(startDateStr)
+                                val parsedStop = if (stopDateStr.isNotBlank()) parseDate(stopDateStr).takeIf { it > 0L } else null
+                                onConfirm(
+                                    name,
+                                    dose,
+                                    unit,
+                                    route,
+                                    frequency,
+                                    indication,
+                                    if (parsedStart > 0L) parsedStart else medication.startDate,
+                                    parsedStop,
+                                    status,
+                                    notes
+                                )
+                            }
+                        },
+                        text = if (isSubmitting) "Saving..." else "Save",
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSubmitting
+                    )
                 }
             }
         }
