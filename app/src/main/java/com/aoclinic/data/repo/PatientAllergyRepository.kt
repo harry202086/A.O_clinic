@@ -74,6 +74,7 @@ class PatientAllergyRepository @Inject constructor(
         allergyType: String = "DRUG",
         reactionDescription: String = "",
         severity: String = "MODERATE",
+        onsetDate: Long = 0L,
         provenanceSource: String = "CLINICIAN_ENTERED",
         catalogKey: String? = null
     ): AppResult<PatientAllergyEntity> {
@@ -103,6 +104,7 @@ class PatientAllergyRepository @Inject constructor(
                 allergyType = allergyType,
                 reactionDescription = reactionDescription.trim(),
                 severity = severity,
+                onsetDate = onsetDate,
                 verificationState = "UNVERIFIED",
                 lifecycleState = "ACTIVE",
                 provenanceSource = provenanceSource,
@@ -194,7 +196,8 @@ class PatientAllergyRepository @Inject constructor(
         allergen: String,
         allergyType: String,
         severity: String,
-        reactionDescription: String
+        reactionDescription: String,
+        onsetDate: Long = 0L
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value
@@ -220,6 +223,7 @@ class PatientAllergyRepository @Inject constructor(
                 allergyType = allergyType,
                 severity = severity,
                 reactionDescription = reactionDescription.trim(),
+                onsetDate = onsetDate,
                 updatedAt = now,
                 version = newVersion,
                 revisionId = newRevId,
@@ -238,6 +242,7 @@ class PatientAllergyRepository @Inject constructor(
                         allergyType = updated.allergyType,
                         reactionDescription = updated.reactionDescription,
                         severity = updated.severity,
+                        onsetDate = updated.onsetDate,
                         verificationState = updated.verificationState,
                         lifecycleState = updated.lifecycleState,
                         updatedAt = updated.updatedAt,
@@ -385,6 +390,7 @@ class PatientAllergyRepository @Inject constructor(
                         allergyType = updated.allergyType,
                         reactionDescription = updated.reactionDescription,
                         severity = updated.severity,
+                        onsetDate = updated.onsetDate,
                         verificationState = updated.verificationState,
                         lifecycleState = updated.lifecycleState,
                         updatedAt = updated.updatedAt,
@@ -496,6 +502,7 @@ class PatientAllergyRepository @Inject constructor(
                         allergyType = updated.allergyType,
                         reactionDescription = updated.reactionDescription,
                         severity = updated.severity,
+                        onsetDate = updated.onsetDate,
                         verificationState = updated.verificationState,
                         lifecycleState = updated.lifecycleState,
                         updatedAt = updated.updatedAt,

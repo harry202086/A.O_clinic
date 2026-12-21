@@ -18,6 +18,7 @@ data class PatientAllergyEntity(
     val allergyType: String = "UNKNOWN", // DRUG, FOOD, ENVIRONMENTAL, LATEX, OTHER, UNKNOWN
     val reactionDescription: String = "",
     val severity: String = "UNKNOWN", // MILD, MODERATE, SEVERE, UNKNOWN
+    val onsetDate: Long = 0L,
     val verificationState: String = "UNVERIFIED", // UNVERIFIED, CONFIRMED, REFUTED
     val lifecycleState: String = "ACTIVE", // ACTIVE, INACTIVE, REFUTED, RESOLVED
     val provenanceSource: String = "CLINICIAN_ENTERED", // PATIENT_REPORTED, CLINICIAN_ENTERED, MIGRATED_LEGACY, EXTERNAL_REPORT
@@ -96,6 +97,7 @@ interface PatientAllergyDao {
             allergyType = :allergyType, 
             reactionDescription = :reactionDescription, 
             severity = :severity, 
+            onsetDate = :onsetDate,
             verificationState = :verificationState, 
             lifecycleState = :lifecycleState, 
             updatedAt = :updatedAt, 
@@ -114,6 +116,7 @@ interface PatientAllergyDao {
         allergyType: String,
         reactionDescription: String,
         severity: String,
+        onsetDate: Long = 0L,
         verificationState: String,
         lifecycleState: String,
         updatedAt: Long,

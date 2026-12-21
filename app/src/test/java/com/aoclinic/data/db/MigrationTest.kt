@@ -654,14 +654,14 @@ class MigrationTest {
     }
 
     @Test
-    fun chain_100_to_135_keeps_rows() {
+    fun chain_100_to_144_keeps_rows() {
         val db = helper.createDatabase(TEST_DB, 100)
         db.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('P1', 'CL1', 'Jane Doe', 25, '555-9999', 'None', 'Oak St', 'DOC1', 0, 1000, 'FEMALE', '[]', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 0, 'SYNCED', 'DOC1', '', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
         db.execSQL("INSERT INTO ledger_entries (id, clinicId, patientId, type, amount, source, note, date, doctorId, doctorShare, labFee, isDeleted, updatedAt, version, deviceId) VALUES ('CHG_T1', 'CL1', 'P1', 'CHARGE', 150.0, 'CARE', 'Note', 1000, 'DOC1', 0.0, 0.0, 0, 1000, 1, 'DEV1')")
         db.execSQL("INSERT INTO tooth_records (id, visitId, toothNumber, procedureType, status, detailsJson, cost, discount, doctorId, doctorName, doctorShareAmount, symptomsJson, snapshotPrice, snapshotVariant, refund, isClosed, totalCost, amountPaid, creationTimestamp, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('T1', 'V1', 16, 'CARIES', 'ACTIVE', '{}', 100.0, 0.0, 'DOC1', 'Dr Smith', 0.0, '[]', 100.0, 'STD', 0.0, 0, 100.0, 100.0, 1000, 'SYNCED', 'DOC1', 1, 1000, 1, 0, 0, 0, 0, 'DEV1')")
         db.close()
 
-        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 135, true, *AppDatabase.ALL_MIGRATIONS)
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 144, true, *AppDatabase.ALL_MIGRATIONS)
 
         val pCursor = migratedDb.query("SELECT id, name, clinicId FROM patients WHERE id = 'P1'")
         assertTrue(pCursor.moveToFirst())
@@ -725,6 +725,24 @@ class MigrationTest {
         assertEquals("CLINIC_1", cursor.getString(0))
         assertEquals("", cursor.getString(1))
         assertEquals("", cursor.getString(2))
+        cursor.close()
+
+        migratedDb.close()
+    }
+
+    @Test
+    fun migrate_143_144_seeded() {
+        val db = helper.createDatabase(TEST_DB, 143)
+        db.execSQL("INSERT INTO patient_allergies (id, clinicId, patientId, allergen, allergyType, reactionDescription, severity, verificationState, lifecycleState, provenanceSource, actorId, actorName, createdAt, updatedAt, version, revisionId, parentRevisionId, sourceDeviceId, isDeleted, syncStatus, catalogKey) VALUES ('ALG_1', 'CLINIC_1', 'PATIENT_1', 'Penicillin', 'DRUG', 'Hives', 'SEVERE', 'UNVERIFIED', 'ACTIVE', 'CLINICIAN_ENTERED', 'DOC_1', 'Dr. Smith', 1000, 1000, 1, 'REV_1', NULL, 'DEV_1', 0, 'SYNCED', NULL)")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 144, true, AppDatabase.MIGRATION_143_144)
+
+        val cursor = migratedDb.query("SELECT id, allergen, onsetDate FROM patient_allergies WHERE id = 'ALG_1'")
+        assertTrue(cursor.moveToFirst())
+        assertEquals("ALG_1", cursor.getString(0))
+        assertEquals("Penicillin", cursor.getString(1))
+        assertEquals(0L, cursor.getLong(2))
         cursor.close()
 
         migratedDb.close()
