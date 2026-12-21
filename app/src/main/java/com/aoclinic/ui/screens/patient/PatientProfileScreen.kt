@@ -30,7 +30,6 @@ import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.RefundReason
 import com.aoclinic.domain.RecordStatus
-import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.ui.screens.PatientProfileUiEvent
@@ -80,8 +79,6 @@ fun PatientProfileScreen(
     CompositionLocalProvider(LocalStrings provides strings) {
         val L = LocalStrings.current
         var selectedTab by remember { mutableIntStateOf(0) }
-        var selectedEncounterForDetails by remember { mutableStateOf<VisitWithCalculatedFinance?>(null) }
-        var encounterDetailsSheetOpen by remember { mutableStateOf(false) }
         var showQuickPayment by remember { mutableStateOf(false) }
         var showDiscountDialog by remember { mutableStateOf(false) }
         var showRefundDialog by remember { mutableStateOf(false) }
@@ -359,13 +356,7 @@ fun PatientProfileScreen(
                                     finance = finance,
                                     isDoctor = isDoctor,
                                     patientId = patientId,
-                                    onContinueVisit = { visitId ->
-                                        val vwf = uiState.visitsWithFinance.find { it.visit.id == visitId }
-                                        if (vwf != null) {
-                                            selectedEncounterForDetails = vwf
-                                            encounterDetailsSheetOpen = true
-                                        }
-                                    },
+                                    onContinueVisit = { onOpenChart() },
                                     clinicDoctors = uiState.clinicDoctors,
                                     onOpenProcedure = onOpenProcedure,
                                     onNewVisit = onOpenChart
@@ -854,6 +845,7 @@ fun IconWithLabel(icon: ImageVector, label: String, color: Color) {
 
 @Composable
 fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+    val L = LocalStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -863,7 +855,7 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val tabs = listOf("Status", "Teeth", "Visits", "File")
+        val tabs = listOf(L.patientGroup.tab_status, L.patientGroup.tab_teeth, L.patientGroup.tab_visits, L.patientGroup.tab_file)
 
         tabs.forEachIndexed { index, label ->
             val isActive = selectedTab == index
