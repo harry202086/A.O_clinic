@@ -844,6 +844,9 @@ data class MedicalHistoryStrings(
     val procedure_name_asterisk: String,
     val age_at_event: String,
     val facility_name: String,
+    val add_risk: String,
+    val add_surgery: String,
+    val add_other_row: String,
     val surgical_age_at_event_format: String,
     val surgical_age_range_format: String,
     val surgical_year_format: String

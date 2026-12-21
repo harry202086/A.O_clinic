@@ -251,7 +251,9 @@ fun MedicalHistoryScreen(
 
                     // 4. RISKS SECTION
                     item {
-                        val activeRisks = uiState.risks.filter { it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
+                        val totalRisks = uiState.risks.filter { !it.isDeleted }
+                        val activeRisks = totalRisks.filter { it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
+                        val hiddenRisks = totalRisks.size - activeRisks.size
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -319,6 +321,16 @@ fun MedicalHistoryScreen(
                                     }
                                 }
 
+                                if (hiddenRisks > 0) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = String.format(Locale.getDefault(), medHistL.older_records_hidden, hiddenRisks),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LocalAppColors.current.textMuted,
+                                        fontSize = 10.sp
+                                    )
+                                }
+
                                 if (uiState.canEdit) {
                                     Surface(
                                         onClick = { showAddRiskDialog = true },
@@ -341,7 +353,7 @@ fun MedicalHistoryScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
-                                                text = medHistL.add_patient_risk.removePrefix("Add "),
+                                                text = medHistL.add_risk,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = LocalAppColors.current.primary
@@ -410,6 +422,13 @@ fun MedicalHistoryScreen(
                                                     )
                                                 }
                                             }
+                                            if (surg.verificationStatus == "CONFIRMED") {
+                                                StatusBadge(BadgeStyle.DONE, translateState(surg.verificationStatus, medHistL))
+                                            } else if (surg.verificationStatus == "REFUTED") {
+                                                StatusBadge(BadgeStyle.CANCELLED, translateState(surg.verificationStatus, medHistL))
+                                            } else {
+                                                StatusBadge(BadgeStyle.WARNING, translateState(surg.verificationStatus, medHistL))
+                                            }
                                         }
                                     }
                                 }
@@ -436,7 +455,7 @@ fun MedicalHistoryScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
-                                                text = medHistL.add_surgical_history.removePrefix("Add "),
+                                                text = medHistL.add_surgery,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = LocalAppColors.current.primary
@@ -668,6 +687,7 @@ private fun MedicalHistorySectionCard(
     onEditCondition: (PatientConditionEntity) -> Unit = {},
     onEditMedication: (PatientMedicationEntity) -> Unit = {}
 ) {
+    val medHistL = LocalStrings.current.medicalHistoryGroup
     var expanded by remember { mutableStateOf(false) }
 
     // Header count computed from the same resolved list the switches use
@@ -865,7 +885,7 @@ private fun MedicalHistorySectionCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = addOtherText.removePrefix("+ ").trim(),
+                            text = medHistL.add_other_row,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = LocalAppColors.current.primary
@@ -1164,6 +1184,28 @@ private fun OldRecordCard(
             if (patient.hasHepatitis) OldRecordRow(label = medHistL.hepatitis, value = yesText)
             if (patient.hasPregnancy) OldRecordRow(label = medHistL.pregnancy, value = yesText)
         }
+    }
+}
+
+private fun translateState(state: String, medHistL: MedicalHistoryStrings): String {
+    return when (state.uppercase()) {
+        "ACTIVE" -> medHistL.state_active
+        "INACTIVE" -> medHistL.state_inactive
+        "REFUTED" -> medHistL.state_refuted
+        "RESOLVED" -> medHistL.state_resolved
+        "MITIGATED" -> medHistL.state_mitigated
+        "CLEARED" -> medHistL.state_cleared
+        "UNVERIFIED" -> medHistL.state_unverified
+        "CONFIRMED" -> medHistL.state_confirmed
+        "PROVISIONAL" -> medHistL.state_provisional
+        "ENTERED_IN_ERROR", "ERROR" -> medHistL.state_error
+        "STOPPED" -> medHistL.state_stopped
+        "COMPLETED" -> medHistL.state_completed
+        "ON_HOLD" -> medHistL.state_on_hold
+        "SEVERE" -> medHistL.severity_severe
+        "MODERATE" -> medHistL.severity_moderate
+        "MILD" -> medHistL.severity_mild
+        else -> state
     }
 }
 
