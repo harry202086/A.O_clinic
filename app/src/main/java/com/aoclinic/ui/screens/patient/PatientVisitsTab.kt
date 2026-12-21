@@ -14,7 +14,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.system.UserProfile
@@ -23,13 +22,12 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PatientVisitsTab(
     visitsWithFinance: List<VisitWithCalculatedFinance>,
     visitRecords: Map<String, List<ToothRecordEntity>> = emptyMap(),
-    finance: PatientFinance = PatientFinance(),
-    isDoctor: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") finance: com.aoclinic.data.db.PatientFinance = com.aoclinic.data.db.PatientFinance(),
+    @Suppress("UNUSED_PARAMETER") isDoctor: Boolean = true,
     @Suppress("UNUSED_PARAMETER") patientId: String,
     onContinueVisit: (String) -> Unit = {},
     clinicDoctors: List<UserProfile> = emptyList(),
@@ -38,9 +36,6 @@ fun PatientVisitsTab(
 ) {
     val c = LocalAppColors.current
     val L = LocalStrings.current
-
-    var selectedEncounterForDetails by remember { mutableStateOf<VisitWithCalculatedFinance?>(null) }
-    var encounterDetailsSheetOpen by remember { mutableStateOf(false) }
 
     val sortedVisits = remember(visitsWithFinance) {
         visitsWithFinance.sortedByDescending { it.visit.visitDate }
@@ -313,11 +308,7 @@ fun PatientVisitsTab(
 
                                 if (!isClosed) {
                                     Button(
-                                        onClick = {
-                                            selectedEncounterForDetails = vwf
-                                            encounterDetailsSheetOpen = true
-                                            onContinueVisit(visit.id)
-                                        },
+                                        onClick = { onContinueVisit(visit.id) },
                                         modifier = Modifier.fillMaxWidth().height(36.dp),
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
@@ -331,16 +322,5 @@ fun PatientVisitsTab(
                 }
             }
         }
-    }
-
-    if (encounterDetailsSheetOpen && selectedEncounterForDetails != null) {
-        EncounterDetailsBottomSheet(
-            encounterWithFinance = selectedEncounterForDetails!!,
-            patientFinance = finance,
-            matchedAppointment = null,
-            isDoctor = isDoctor,
-            onDismiss = { encounterDetailsSheetOpen = false },
-            onSave = {} // read-only in this tab, no database write
-        )
     }
 }

@@ -30,6 +30,7 @@ import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.RefundReason
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.ui.screens.PatientProfileUiEvent
@@ -79,6 +80,8 @@ fun PatientProfileScreen(
     CompositionLocalProvider(LocalStrings provides strings) {
         val L = LocalStrings.current
         var selectedTab by remember { mutableIntStateOf(0) }
+        var selectedEncounterForDetails by remember { mutableStateOf<VisitWithCalculatedFinance?>(null) }
+        var encounterDetailsSheetOpen by remember { mutableStateOf(false) }
         var showQuickPayment by remember { mutableStateOf(false) }
         var showDiscountDialog by remember { mutableStateOf(false) }
         var showRefundDialog by remember { mutableStateOf(false) }
@@ -352,8 +355,17 @@ fun PatientProfileScreen(
                                 )
                                 2 -> PatientVisitsTab(
                                     visitsWithFinance = uiState.visitsWithFinance,
+                                    visitRecords = uiState.visitRecords,
+                                    finance = finance,
+                                    isDoctor = isDoctor,
                                     patientId = patientId,
-                                    onContinueVisit = {},
+                                    onContinueVisit = { visitId ->
+                                        val vwf = uiState.visitsWithFinance.find { it.visit.id == visitId }
+                                        if (vwf != null) {
+                                            selectedEncounterForDetails = vwf
+                                            encounterDetailsSheetOpen = true
+                                        }
+                                    },
                                     clinicDoctors = uiState.clinicDoctors,
                                     onOpenProcedure = onOpenProcedure,
                                     onNewVisit = onOpenChart
