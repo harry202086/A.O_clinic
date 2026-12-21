@@ -23,6 +23,8 @@ data class MedicalHistoryUiState(
     val allergies: List<PatientAllergyEntity> = emptyList(),
     val conditions: List<PatientConditionEntity> = emptyList(),
     val medications: List<PatientMedicationEntity> = emptyList(),
+    val risks: List<PatientRiskEntity> = emptyList(),
+    val surgicalHistories: List<PatientSurgicalHistoryEntity> = emptyList(),
     val canEdit: Boolean = false,
     val isLoading: Boolean = true,
     val error: AppError? = null
@@ -36,6 +38,8 @@ class MedicalHistoryVm @Inject constructor(
     private val allergyRepo: PatientAllergyRepository,
     private val conditionRepo: PatientConditionRepository,
     private val medicationRepo: PatientMedicationRepository,
+    private val riskRepo: PatientRiskRepository,
+    private val surgicalHistoryRepo: PatientSurgicalHistoryRepository,
     private val sessionManager: SessionManager,
     private val accessPolicy: AccessPolicy
 ) : ViewModel() {
@@ -95,12 +99,55 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
+    private val risksFlow: Flow<List<PatientRiskEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized && session.activeClinicId.isNotBlank()) {
+            riskRepo.getRisksForPatient(session.activeClinicId, patientId)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    private val surgicalFlow: Flow<List<PatientSurgicalHistoryEntity>> = sessionManager.session.flatMapLatest { session ->
+        if (session.isAuthorized && session.activeClinicId.isNotBlank()) {
+            surgicalHistoryRepo.getSurgicalHistoryForPatient(session.activeClinicId, patientId)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    val longitudinalSummary: StateFlow<PatientLongitudinalSummary> = sessionManager.session
+        .map { it.activeClinicId }
+        .distinctUntilChanged()
+        .flatMapLatest { clinicId ->
+            if (clinicId.isBlank() || patientId.isBlank()) {
+                flowOf(PatientLongitudinalSummary())
+            } else {
+                combine(
+                    allergyRepo.getAllergiesForPatient(clinicId, patientId),
+                    medicationRepo.getMedicationsForPatient(clinicId, patientId),
+                    conditionRepo.getConditionsForPatient(clinicId, patientId),
+                    riskRepo.getRisksForPatient(clinicId, patientId),
+                    surgicalHistoryRepo.getSurgicalHistoryForPatient(clinicId, patientId)
+                ) { algs, meds, conds, risks, surgs ->
+                    PatientLongitudinalSummary(
+                        allergies = algs.filter { !it.isDeleted },
+                        medications = meds.filter { !it.isDeleted },
+                        conditions = conds.filter { !it.isDeleted },
+                        risks = risks.filter { !it.isDeleted },
+                        surgicalHistories = surgs.filter { !it.isDeleted }
+                    )
+                }.onStart { emit(PatientLongitudinalSummary()) }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PatientLongitudinalSummary())
+
     @Suppress("UNCHECKED_CAST")
     val uiState: StateFlow<MedicalHistoryUiState> = combine(
         patientFlow,
         allergiesFlow,
         conditionsFlow,
         medicationsFlow,
+        risksFlow,
+        surgicalFlow,
         canEdit,
         _error,
         _isLoaded
@@ -109,15 +156,19 @@ class MedicalHistoryVm @Inject constructor(
         val allergies = (array[1] as? List<PatientAllergyEntity>) ?: emptyList()
         val conditions = (array[2] as? List<PatientConditionEntity>) ?: emptyList()
         val medications = (array[3] as? List<PatientMedicationEntity>) ?: emptyList()
-        val canEditVal = (array[4] as? Boolean) ?: false
-        val err = array[5] as? AppError
-        val loaded = (array[6] as? Boolean) ?: false
+        val risks = (array[4] as? List<PatientRiskEntity>) ?: emptyList()
+        val surgicalHistories = (array[5] as? List<PatientSurgicalHistoryEntity>) ?: emptyList()
+        val canEditVal = (array[6] as? Boolean) ?: false
+        val err = array[7] as? AppError
+        val loaded = (array[8] as? Boolean) ?: false
 
         MedicalHistoryUiState(
             patient = patient,
             allergies = allergies.filter { !it.isDeleted },
             conditions = conditions.filter { !it.isDeleted },
             medications = medications.filter { !it.isDeleted },
+            risks = risks.filter { !it.isDeleted },
+            surgicalHistories = surgicalHistories.filter { !it.isDeleted },
             canEdit = canEditVal,
             isLoading = !loaded,
             error = err
@@ -127,6 +178,21 @@ class MedicalHistoryVm @Inject constructor(
     fun dismissError() {
         _error.value = null
     }
+
+    private val _isAllergySubmitting = MutableStateFlow(false)
+    val isAllergySubmitting: StateFlow<Boolean> = _isAllergySubmitting.asStateFlow()
+
+    private val _isConditionSubmitting = MutableStateFlow(false)
+    val isConditionSubmitting: StateFlow<Boolean> = _isConditionSubmitting.asStateFlow()
+
+    private val _isMedicationSubmitting = MutableStateFlow(false)
+    val isMedicationSubmitting: StateFlow<Boolean> = _isMedicationSubmitting.asStateFlow()
+
+    private val _isRiskSubmitting = MutableStateFlow(false)
+    val isRiskSubmitting: StateFlow<Boolean> = _isRiskSubmitting.asStateFlow()
+
+    private val _isSurgicalSubmitting = MutableStateFlow(false)
+    val isSurgicalSubmitting: StateFlow<Boolean> = _isSurgicalSubmitting.asStateFlow()
 
     fun toggleAllergy(item: MedicalHistoryItem, enable: Boolean, existing: PatientAllergyEntity?) {
         viewModelScope.launch {
@@ -256,14 +322,31 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
-    private val _isAllergySubmitting = MutableStateFlow(false)
-    val isAllergySubmitting: StateFlow<Boolean> = _isAllergySubmitting.asStateFlow()
+    suspend fun addRisk(name: String, severity: String, notes: String): AppResult<PatientRiskEntity> {
+        if (_isRiskSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isRiskSubmitting.value = true
+        _error.value = null
+        try {
+            val res = riskRepo.createRisk(patientId = patientId, riskName = name, severity = severity, notes = notes)
+            if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isRiskSubmitting.value = false
+        }
+    }
 
-    private val _isConditionSubmitting = MutableStateFlow(false)
-    val isConditionSubmitting: StateFlow<Boolean> = _isConditionSubmitting.asStateFlow()
-
-    private val _isMedicationSubmitting = MutableStateFlow(false)
-    val isMedicationSubmitting: StateFlow<Boolean> = _isMedicationSubmitting.asStateFlow()
+    suspend fun addSurgery(procedureName: String, ageAtEvent: Int?, facility: String, notes: String): AppResult<PatientSurgicalHistoryEntity> {
+        if (_isSurgicalSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isSurgicalSubmitting.value = true
+        _error.value = null
+        try {
+            val res = surgicalHistoryRepo.createSurgicalHistory(patientId = patientId, procedureName = procedureName, ageAtEvent = ageAtEvent, facilityName = facility, notes = notes)
+            if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isSurgicalSubmitting.value = false
+        }
+    }
 
     suspend fun updateAllergy(id: String, allergen: String, type: String, severity: String, reaction: String): AppResult<PatientAllergyEntity> {
         if (_isAllergySubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))

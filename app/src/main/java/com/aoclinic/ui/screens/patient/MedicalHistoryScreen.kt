@@ -44,6 +44,7 @@ fun MedicalHistoryScreen(
     onBack: () -> Unit
 ) {
     val uiState by vm.uiState.collectAsState()
+    val longitudinalSummary by vm.longitudinalSummary.collectAsState()
     val strings = LocalStrings.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
@@ -52,12 +53,16 @@ fun MedicalHistoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showAddOtherSection by remember { mutableStateOf<MedicalHistorySection?>(null) }
+    var showAddRiskDialog by remember { mutableStateOf(false) }
+    var showAddSurgeryDialog by remember { mutableStateOf(false) }
     var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
     var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
     var editingMedication by remember { mutableStateOf<PatientMedicationEntity?>(null) }
     val isAllergySubmitting by vm.isAllergySubmitting.collectAsState()
     val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
     val isMedicationSubmitting by vm.isMedicationSubmitting.collectAsState()
+    val isRiskSubmitting by vm.isRiskSubmitting.collectAsState()
+    val isSurgicalSubmitting by vm.isSurgicalSubmitting.collectAsState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.error) {
@@ -166,6 +171,15 @@ fun MedicalHistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(bottom = 32.dp)
                 ) {
+                    // -1.5 SMART MEDICAL RISK ALERT BANNER
+                    item {
+                        SmartRiskBannerBar(
+                            summary = longitudinalSummary,
+                            patientName = uiState.patient?.name ?: "",
+                            patientPhone = uiState.patient?.phone ?: ""
+                        )
+                    }
+
                     // 1. ALLERGIES SECTION
                     item {
                         MedicalHistorySectionCard(
@@ -235,6 +249,205 @@ fun MedicalHistoryScreen(
                         )
                     }
 
+                    // 4. RISKS SECTION
+                    item {
+                        val activeRisks = uiState.risks.filter { it.clinicalStatus == "ACTIVE" && !it.isSuppressed }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = LocalAppColors.current.surface,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "${medHistL.risks_and_alerts} (${activeRisks.size})",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.primary
+                                )
+                                HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
+                                if (activeRisks.isEmpty()) {
+                                    Text(
+                                        text = medHistL.no_recorded_items,
+                                        fontSize = 13.sp,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                } else {
+                                    activeRisks.forEach { risk ->
+                                        val isMachineNotes = risk.provenanceSource == "SYSTEM_DERIVED" || risk.notes.startsWith("Automatically derived")
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = risk.riskName,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                                if (risk.provenanceSource != "SYSTEM_DERIVED" && risk.notes.isNotBlank() && !isMachineNotes) {
+                                                    Spacer(Modifier.height(2.dp))
+                                                    Text(
+                                                        text = risk.notes,
+                                                        fontSize = 11.sp,
+                                                        color = LocalAppColors.current.textMuted
+                                                    )
+                                                }
+                                            }
+                                            val chipColor = if (risk.severity == "SEVERE") LocalAppColors.current.danger else LocalAppColors.current.warning
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = chipColor.copy(alpha = 0.12f),
+                                                border = BorderStroke(0.5.dp, chipColor.copy(alpha = 0.3f))
+                                            ) {
+                                                Text(
+                                                    text = formatSeverity(risk.severity, medHistL),
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = chipColor,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (uiState.canEdit) {
+                                    Surface(
+                                        onClick = { showAddRiskDialog = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.Transparent,
+                                        border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.4f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = null,
+                                                tint = LocalAppColors.current.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = medHistL.add_patient_risk.removePrefix("Add "),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. SURGICAL HISTORY SECTION
+                    item {
+                        val activeSurgs = uiState.surgicalHistories.filter { it.verificationStatus != "ENTERED_IN_ERROR" && it.verificationStatus != "ERROR" }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = LocalAppColors.current.surface,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "${medHistL.surgical_history} (${activeSurgs.size})",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.primary
+                                )
+                                HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
+                                if (activeSurgs.isEmpty()) {
+                                    Text(
+                                        text = medHistL.no_recorded_items,
+                                        fontSize = 13.sp,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                } else {
+                                    activeSurgs.forEach { surg ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = surg.procedureName,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = LocalAppColors.current.text
+                                                )
+                                                val ageDesc = when {
+                                                    surg.ageAtEvent != null -> String.format(Locale.getDefault(), medHistL.surgical_age_at_event_format, surg.ageAtEvent)
+                                                    surg.ageRangeStart != null && surg.ageRangeEnd != null -> String.format(Locale.getDefault(), medHistL.surgical_age_range_format, surg.ageRangeStart, surg.ageRangeEnd)
+                                                    surg.eventYear != null -> String.format(Locale.getDefault(), medHistL.surgical_year_format, surg.eventYear)
+                                                    else -> surg.datePrecision
+                                                }?.takeIf { it.isNotBlank() }
+                                                if (ageDesc != null) {
+                                                    Spacer(Modifier.height(2.dp))
+                                                    Text(
+                                                        text = ageDesc,
+                                                        fontSize = 11.sp,
+                                                        color = LocalAppColors.current.textMuted
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (uiState.canEdit) {
+                                    Surface(
+                                        onClick = { showAddSurgeryDialog = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.Transparent,
+                                        border = BorderStroke(1.dp, LocalAppColors.current.primary.copy(alpha = 0.4f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = null,
+                                                tint = LocalAppColors.current.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = medHistL.add_surgical_history.removePrefix("Add "),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 4. FROM THE OLD RECORD (READ-ONLY)
                     uiState.patient?.let { patient ->
                         if (hasOldRecordData(patient)) {
@@ -264,6 +477,34 @@ fun MedicalHistoryScreen(
                     MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
                 }
                 showAddOtherSection = null
+            }
+        )
+    }
+
+    if (showAddRiskDialog) {
+        AddRiskDialog(
+            onDismiss = { if (!isRiskSubmitting) showAddRiskDialog = false },
+            onConfirm = { name, severity, notes ->
+                scope.launch {
+                    val res = vm.addRisk(name, severity, notes)
+                    if (res is AppResult.Success) {
+                        showAddRiskDialog = false
+                    }
+                }
+            }
+        )
+    }
+
+    if (showAddSurgeryDialog) {
+        AddSurgeryDialog(
+            onDismiss = { if (!isSurgicalSubmitting) showAddSurgeryDialog = false },
+            onConfirm = { procName, age, facility, notes ->
+                scope.launch {
+                    val res = vm.addSurgery(procName, age, facility, notes)
+                    if (res is AppResult.Success) {
+                        showAddSurgeryDialog = false
+                    }
+                }
             }
         )
     }

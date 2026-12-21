@@ -336,20 +336,40 @@ fun EditConditionDialog(
 @Composable
 fun AddRiskDialog(onDismiss: () -> Unit, onConfirm: (name: String, severity: String, notes: String) -> Unit) {
     val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var severity by remember { mutableStateOf("MODERATE") }
+    val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
 
     Dialog(onDismissRequest = onDismiss) {
         AOClinicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AOClinicText("Add Patient Risk", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = name, onValueChange = { name = it }, label = "Risk Name *")
-                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Risk Notes")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AOClinicText(medHistL.add_patient_risk, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = name, onValueChange = { name = it }, label = medHistL.risk_name_asterisk)
+                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = medHistL.risk_notes)
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(medHistL.severity, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        severities.forEach { s ->
+                            FilterChip(
+                                selected = severity == s,
+                                onClick = { severity = s },
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                }
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
-                    AOClinicButton(onClick = { if (name.isNotBlank()) onConfirm(name, severity, notes) }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = { if (name.isNotBlank()) onConfirm(name, severity, notes) }, text = L.save, variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -359,6 +379,7 @@ fun AddRiskDialog(onDismiss: () -> Unit, onConfirm: (name: String, severity: Str
 @Composable
 fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, ageAtEvent: Int?, facility: String, notes: String) -> Unit) {
     val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
     var procedureName by remember { mutableStateOf("") }
     var ageStr by remember { mutableStateOf("") }
     var facility by remember { mutableStateOf("") }
@@ -366,12 +387,17 @@ fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, a
 
     Dialog(onDismissRequest = onDismiss) {
         AOClinicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AOClinicText("Add Surgical History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = procedureName, onValueChange = { procedureName = it }, label = "Procedure Name *")
-                AOClinicTextField(value = ageStr, onValueChange = { if (it.isEmpty() || it.toIntOrNull() != null) ageStr = it }, label = "Age at Event (Years)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                AOClinicTextField(value = facility, onValueChange = { facility = it }, label = "Facility Name")
-                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = "Notes")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AOClinicText(medHistL.add_surgical_history, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AOClinicTextField(value = procedureName, onValueChange = { procedureName = it }, label = medHistL.procedure_name_asterisk)
+                AOClinicTextField(value = ageStr, onValueChange = { if (it.isEmpty() || it.toIntOrNull() != null) ageStr = it }, label = medHistL.age_at_event, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                AOClinicTextField(value = facility, onValueChange = { facility = it }, label = medHistL.facility_name)
+                AOClinicTextField(value = notes, onValueChange = { notes = it }, label = medHistL.notes)
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
@@ -379,7 +405,7 @@ fun AddSurgeryDialog(onDismiss: () -> Unit, onConfirm: (procedureName: String, a
                         if (procedureName.isNotBlank()) {
                             onConfirm(procedureName, ageStr.toIntOrNull(), facility, notes)
                         }
-                    }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                    }, text = L.save, variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
                 }
             }
         }
