@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.system.UserProfile
+import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -119,12 +120,6 @@ fun PatientVisitsTab(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${L.patientGroup.visit_number_prefix}${visit.id.take(4)}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = c.text
-                                    )
-                                    Text(
                                         text = String.format(Locale.ENGLISH, L.patientGroup.procedures_count_format, records.size),
                                         fontSize = 11.sp,
                                         color = c.textMuted
@@ -181,15 +176,9 @@ fun PatientVisitsTab(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.End,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = "${L.patientGroup.visit_number_prefix}${visit.id.take(4)}",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                color = c.text
-                                            )
                                             val chipColor = if (!isClosed) c.primary else c.textMuted
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
@@ -266,7 +255,7 @@ fun PatientVisitsTab(
                                                     }
 
                                                     Text(
-                                                        text = record.procedureType.name.replace("_", " ").lowercase(Locale.ENGLISH),
+                                                        text = getLocalizedProcedureName(record.procedureType, L),
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Medium,
                                                         color = c.text,

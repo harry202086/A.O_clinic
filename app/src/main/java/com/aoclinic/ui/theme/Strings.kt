@@ -147,6 +147,8 @@ data class PatientStrings(
     val new_visit: String,
     val visits_newest_first_format: String,
     val visit_number_prefix: String,
+    val needs_work: String,
+    val more_count_format: String,
     val procedures_count_format: String,
     val paid_label: String,
     val open_status: String,

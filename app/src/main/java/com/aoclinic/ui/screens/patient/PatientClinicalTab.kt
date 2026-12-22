@@ -41,6 +41,7 @@ import com.aoclinic.ui.screens.ActiveEncounterUiModel
 import com.aoclinic.ui.screens.patient.components.LegacyIntakeCard
 import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileVm
+import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.components.v2.*
 import com.aoclinic.ui.theme.*
@@ -247,12 +248,13 @@ fun ClinicalTab(
             } else {
                 val recordsByVisit = allRecords.groupBy { it.visitId }
                 recordsByVisit.forEach { (visitId, records) ->
-                    item {
-                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(records.firstOrNull()?.updatedAt ?: 0L))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                            Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                            Spacer(Modifier.width(8.dp))
-                            Text(text = "Visit #${visitId.take(4)}", fontSize = 10.sp, color = LocalAppColors.current.textMuted)
+                    val visitDateMs = uiState.visitsWithFinance.firstOrNull { it.visit.id == visitId }?.visit?.visitDate ?: 0L
+                    if (visitDateMs > 0L) {
+                        item {
+                            val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(visitDateMs))
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Text(text = dateStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                            }
                         }
                     }
                     items(records) { record ->
@@ -316,7 +318,7 @@ fun ClinicalTab(
                                                 }
                                             }
                                             Text(
-                                                text = record.procedureType.name.replace("_", " "),
+                                                text = getLocalizedProcedureName(record.procedureType, strings),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = LocalAppColors.current.text
@@ -930,7 +932,7 @@ fun ActiveEncounterCard(
                                             )
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
-                                            val procName = if (record.procedureType == ProcedureType.DRUG_PRESCRIPTION) strings.chartGroup.drug_prescription else record.procedureType.name.replace("_", " ").lowercase()
+                                            val procName = getLocalizedProcedureName(record.procedureType, strings)
                                             Text(
                                                 text = procName,
                                                 fontSize = 13.sp,
@@ -1052,7 +1054,7 @@ fun ActiveEncounterCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Encounter #${encounter.visit.id.take(4)} · ${encounter.visit.complaint.ifBlank { strings.profileGroup.general_visit }}",
+                                text = encounter.visit.complaint.ifBlank { strings.profileGroup.general_visit },
                                 fontSize = 12.sp,
                                 color = LocalAppColors.current.text
                             )

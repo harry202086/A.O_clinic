@@ -29,6 +29,8 @@ import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileUiState
+import com.aoclinic.ui.screens.getLocalizedProcedureName
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.util.Locale
 
@@ -42,6 +44,7 @@ fun PatientStatusTab(
     onFinalizeVisit: (String) -> Unit
 ) {
     val c = LocalAppColors.current
+    val L = LocalStrings.current
     val charged = uiState.finance.totalCharged
     val paid = uiState.finance.totalPaid
     val due = uiState.finance.debt
@@ -145,6 +148,7 @@ private fun StatusNeedsWorkCard(
     onOpenProcedure: (String, Int, String, String?) -> Unit
 ) {
     val c = LocalAppColors.current
+    val L = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,7 +163,7 @@ private fun StatusNeedsWorkCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("NEEDS WORK", color = c.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(L.patientGroup.needs_work, color = c.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text(
                 text = records.size.toString(),
                 color = c.text,
@@ -185,11 +189,11 @@ private fun StatusNeedsWorkCard(
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.size(width = 30.dp, height = 18.dp)
                 )
-                Text(r.procedureType.name, color = c.textMuted, fontSize = 13.sp)
+                Text(getLocalizedProcedureName(r.procedureType, L), color = c.textMuted, fontSize = 13.sp)
             }
         }
         if (records.size > 4) {
-            Text("+${records.size - 4} more", color = c.textMuted, fontSize = 11.sp)
+            Text(String.format(L.patientGroup.more_count_format, records.size - 4), color = c.textMuted, fontSize = 11.sp)
         }
     }
 }
