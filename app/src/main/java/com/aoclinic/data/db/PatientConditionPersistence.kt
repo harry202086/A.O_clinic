@@ -20,6 +20,7 @@ data class PatientConditionEntity(
     val verificationStatus: String = "UNVERIFIED", // UNVERIFIED, PROVISIONAL, CONFIRMED, REFUTED, ENTERED_IN_ERROR
     val severity: String = "MODERATE", // MILD, MODERATE, SEVERE, UNKNOWN
     val onsetDate: Long = 0L,
+    val dateSource: String? = null,
     val abatementDate: Long? = null,
     val notes: String = "",
     val provenanceSource: String = "CLINICIAN_ENTERED", // PATIENT_REPORTED, CLINICIAN_ENTERED, ASSISTANT_ENTERED, MIGRATED_LEGACY, EXTERNAL_REPORT
@@ -123,6 +124,7 @@ interface PatientConditionDao {
             verificationStatus = :verificationStatus, 
             severity = :severity, 
             onsetDate = :onsetDate, 
+            dateSource = :dateSource,
             abatementDate = :abatementDate, 
             notes = :notes, 
             provenanceSource = :provenanceSource, 
@@ -144,6 +146,7 @@ interface PatientConditionDao {
         verificationStatus: String,
         severity: String,
         onsetDate: Long,
+        dateSource: String?,
         abatementDate: Long?,
         notes: String,
         provenanceSource: String,

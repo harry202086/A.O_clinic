@@ -99,4 +99,21 @@ class CanonicalDataMigrationsTest {
         }
         db.close()
     }
+
+    @Test
+    fun migration144To145AddsNullableDateSourceWithoutChangingHistory() {
+        val name = "migration-test-cond-144-145.db"
+        helper.createDatabase(name, 144).apply {
+            insertLegacyPatient(this, "PAT_MIG_145", "Migrated Patient 145")
+            execSQL("INSERT INTO patient_conditions (id, clinicId, patientId, conditionName, normalizedName, clinicalStatus, verificationStatus, severity, onsetDate, notes, provenanceSource, actorId, actorName, createdAt, updatedAt, version, revisionId, sourceDeviceId, isDeleted, syncStatus) VALUES ('COND_MIG', 'clinic-A', 'PAT_MIG_145', 'Diabetes', 'diabetes', 'ACTIVE', 'UNVERIFIED', 'MODERATE', 1000, '', 'CLINICIAN_ENTERED', 'DOC_1', 'Doc', 1000, 1000, 1, 'REV_1', 'DEV_1', 0, 'SYNCED')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(name, 145, true, AppDatabase.MIGRATION_144_145)
+        db.query("SELECT dateSource FROM patient_conditions WHERE id = 'COND_MIG'").use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.isNull(0))
+        }
+        db.close()
+    }
 }

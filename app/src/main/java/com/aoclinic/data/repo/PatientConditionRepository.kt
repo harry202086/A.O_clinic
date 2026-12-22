@@ -75,6 +75,7 @@ class PatientConditionRepository @Inject constructor(
         verificationStatus: String = "UNVERIFIED",
         severity: String = "MODERATE",
         onsetDate: Long = 0L,
+        dateSource: String? = null,
         notes: String = "",
         provenanceSource: String = "CLINICIAN_ENTERED",
         catalogKey: String? = null
@@ -107,6 +108,7 @@ class PatientConditionRepository @Inject constructor(
                 verificationStatus = verificationStatus,
                 severity = severity,
                 onsetDate = onsetDate,
+                dateSource = dateSource,
                 abatementDate = if (clinicalStatus == "RESOLVED") now else null,
                 notes = notes.trim(),
                 provenanceSource = provenanceSource,
@@ -207,6 +209,7 @@ class PatientConditionRepository @Inject constructor(
         severity: String,
         notes: String,
         onsetDate: Long,
+        dateSource: String? = null,
         catalogKey: String? = null
     ): AppResult<PatientConditionEntity> {
         return transitionCondition(
@@ -220,7 +223,8 @@ class PatientConditionRepository @Inject constructor(
                     clinicalStatus = "ACTIVE",
                     severity = severity,
                     notes = notes.trim(),
-                    onsetDate = onsetDate
+                    onsetDate = onsetDate,
+                    dateSource = dateSource ?: existing.dateSource
                 )
             },
             notes = "Condition modified"
@@ -335,6 +339,7 @@ class PatientConditionRepository @Inject constructor(
                         verificationStatus = updated.verificationStatus,
                         severity = updated.severity,
                         onsetDate = updated.onsetDate,
+                        dateSource = updated.dateSource,
                         abatementDate = updated.abatementDate,
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
@@ -465,6 +470,7 @@ class PatientConditionRepository @Inject constructor(
                         verificationStatus = updated.verificationStatus,
                         severity = updated.severity,
                         onsetDate = updated.onsetDate,
+                        dateSource = updated.dateSource,
                         abatementDate = updated.abatementDate,
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
@@ -597,6 +603,7 @@ class PatientConditionRepository @Inject constructor(
                         verificationStatus = updated.verificationStatus,
                         severity = updated.severity,
                         onsetDate = updated.onsetDate,
+                        dateSource = updated.dateSource,
                         abatementDate = updated.abatementDate,
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,
@@ -753,6 +760,7 @@ class PatientConditionRepository @Inject constructor(
                         verificationStatus = updated.verificationStatus,
                         severity = updated.severity,
                         onsetDate = updated.onsetDate,
+                        dateSource = updated.dateSource,
                         abatementDate = updated.abatementDate,
                         notes = updated.notes,
                         provenanceSource = updated.provenanceSource,

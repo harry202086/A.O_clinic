@@ -110,7 +110,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
-        const val CURRENT_VERSION = 144
+        const val CURRENT_VERSION = 145
 
         val MIGRATION_136_137 = object : Migration(136, 137) {
             override fun migrate(database: SupportSQLiteDatabase) {
@@ -1669,6 +1669,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_144_145 = object : Migration(144, 145) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 144->145: Add dateSource column to patient_conditions table")
+                database.execSQL("ALTER TABLE `patient_conditions` ADD COLUMN `dateSource` TEXT")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
@@ -1696,7 +1703,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_140_141,
             MIGRATION_141_142,
             MIGRATION_142_143,
-            MIGRATION_143_144
+            MIGRATION_143_144,
+            MIGRATION_144_145
         )
     }
 }
