@@ -208,10 +208,17 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun addAllergy(allergen: String, type: String, severity: String, reaction: String, onsetDate: Long = 0L) {
-        val pId = _patientId.value ?: return
-        launchAllergyMutation {
-            allergyRepo.createAllergy(patientId = pId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction, onsetDate = onsetDate)
+    suspend fun addAllergy(allergen: String, type: String, severity: String, reaction: String, onsetDate: Long): AppResult<PatientAllergyEntity> {
+        if (_isAllergySubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isAllergySubmitting.value = true
+        _error.value = null
+        try {
+            val pId = _patientId.value ?: return AppResult.Error(AppError.DatabaseError("No patient selected"))
+            val res = allergyRepo.createAllergy(patientId = pId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction, onsetDate = onsetDate)
+            if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isAllergySubmitting.value = false
         }
     }
 

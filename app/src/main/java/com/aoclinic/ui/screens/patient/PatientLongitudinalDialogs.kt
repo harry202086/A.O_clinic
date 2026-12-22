@@ -639,3 +639,74 @@ fun EditMedicationDialog(
         }
     }
 }
+
+@Composable
+fun EditPregnancyDialog(
+    condition: PatientConditionEntity?,
+    isSubmitting: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (onsetDate: Long) -> Unit
+) {
+    val L = LocalStrings.current
+    val medHistL = L.medicalHistoryGroup
+    var onsetDateStr by remember {
+        mutableStateOf(if (condition?.onsetDate ?: 0L > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(condition!!.onsetDate)) else "")
+    }
+    var onsetDateError by remember { mutableStateOf<String?>(null) }
+    val sdf = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
+            isLenient = false
+        }
+    }
+
+    Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
+        AOClinicCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AOClinicText(medHistL.pregnancy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AOClinicTextField(
+                        value = onsetDateStr,
+                        onValueChange = { onsetDateStr = it; onsetDateError = null },
+                        label = medHistL.last_menstrual_period,
+                        readOnly = isSubmitting
+                    )
+                    onsetDateError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
+                    AOClinicButton(
+                        onClick = {
+                            val parsedOnset = if (onsetDateStr.isBlank()) {
+                                onsetDateError = null
+                                0L
+                            } else {
+                                try {
+                                    onsetDateError = null
+                                    sdf.parse(onsetDateStr.trim())?.time ?: 0L
+                                } catch (_: Exception) {
+                                    onsetDateError = medHistL.invalid_date_format
+                                    null
+                                }
+                            }
+                            if (parsedOnset != null && !isSubmitting) {
+                                onConfirm(parsedOnset)
+                            }
+                        },
+                        text = if (isSubmitting) medHistL.saving else L.save,
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSubmitting
+                    )
+                }
+            }
+        }
+    }
+}

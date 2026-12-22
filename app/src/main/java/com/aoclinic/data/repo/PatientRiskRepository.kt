@@ -213,7 +213,7 @@ class PatientRiskRepository @Inject constructor(
                 clinicalStatus = clinicalStatus,
                 verificationStatus = verificationStatus,
                 severity = severity,
-                onsetDate = if (onsetDate == 0L) now else onsetDate,
+                onsetDate = onsetDate,
                 clearanceDate = if (clinicalStatus == "CLEARED") now else null,
                 notes = notes.trim(),
                 provenanceSource = provenanceSource,

@@ -568,8 +568,12 @@ fun ClinicalTab(
 
     if (showAddAllergy) {
         AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction, onsetDate ->
-            vm.addAllergy(allergen, type, severity, reaction, onsetDate)
-            showAddAllergy = false
+            scope.launch {
+                val res = vm.addAllergy(allergen, type, severity, reaction, onsetDate)
+                if (res is AppResult.Success) {
+                    showAddAllergy = false
+                }
+            }
         }
     }
     if (showAddMedication) {

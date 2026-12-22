@@ -27,6 +27,8 @@ import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.PatientMedicationEntity
 import com.aoclinic.domain.*
+import com.aoclinic.domain.model.v2.PatientGender
+import com.aoclinic.domain.model.v2.genderFromStored
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -58,6 +60,7 @@ fun MedicalHistoryScreen(
     var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
     var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
     var editingMedication by remember { mutableStateOf<PatientMedicationEntity?>(null) }
+    var editingPregnancy by remember { mutableStateOf<PatientConditionEntity?>(null) }
     val isAllergySubmitting by vm.isAllergySubmitting.collectAsState()
     val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
     val isMedicationSubmitting by vm.isMedicationSubmitting.collectAsState()
@@ -280,6 +283,180 @@ fun MedicalHistoryScreen(
                             onAddOther = { showAddOtherSection = MedicalHistorySection.MEDICATION },
                             onEditMedication = { editingMedication = it }
                         )
+                    }
+
+                    // 3.5 PREGNANCY CARD (Female patients only)
+                    uiState.patient?.let { patient ->
+                        if (genderFromStored(patient.gender) == PatientGender.FEMALE) {
+                            item {
+                                val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.lowercase() == "pregnancy" || it.conditionName.lowercase() == "حمل") }
+                                val isChecked = pregnancyCondition != null && pregnancyCondition.clinicalStatus == "ACTIVE"
+
+                                val pregnancyText = pregnancyCondition?.takeIf { isChecked && it.onsetDate > 0L }?.let { cond ->
+                                    val now = System.currentTimeMillis()
+                                    val diffMs = now - cond.onsetDate
+                                    val msIn294Days = 294L * 24 * 60 * 60 * 1000L
+                                    val msIn280Days = 280L * 24 * 60 * 60 * 1000L
+                                    if (diffMs in 0L..msIn294Days) {
+                                        val week = (diffMs / (7L * 24 * 60 * 60 * 1000L)).toInt() + 1
+                                        val eddMs = cond.onsetDate + msIn280Days
+                                        val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+                                        val eddStr = SimpleDateFormat("d MMMM yyyy", locale).format(Date(eddMs))
+                                        val weekStr = if (isArabic) "الأسبوع $week" else "Week $week"
+                                        val eddPrefix = medHistL.estimated_due_date_prefix
+                                        "$weekStr · $eddPrefix$eddStr"
+                                    } else null
+                                }
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = LocalAppColors.current.surface,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(if (isChecked && uiState.canEdit && pregnancyCondition != null) Modifier.clickable { editingPregnancy = pregnancyCondition } else Modifier)
+                                            .padding(16.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = medHistL.pregnancy,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                            if (isChecked && pregnancyText != null) {
+                                                Spacer(Modifier.height(4.dp))
+                                                Text(
+                                                    text = pregnancyText,
+                                                    fontSize = 12.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                        }
+
+                                        Switch(
+                                            checked = isChecked,
+                                            onCheckedChange = { enable ->
+                                                if (enable) {
+                                                    editingPregnancy = pregnancyCondition ?: PatientConditionEntity(
+                                                        id = "",
+                                                        conditionName = if (isArabic) "حمل" else "Pregnancy",
+                                                        catalogKey = "pregnancy",
+                                                        clinicalStatus = "ACTIVE",
+                                                        severity = "UNKNOWN"
+                                                    )
+                                                } else {
+                                                    pregnancyCondition?.let { cond ->
+                                                        scope.launch {
+                                                            vm.toggleCondition(MedicalHistoryItem("pregnancy", "حمل", "Pregnancy", MedicalHistorySection.CONDITION), false, cond)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            enabled = uiState.canEdit,
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = LocalAppColors.current.surface,
+                                                checkedTrackColor = LocalAppColors.current.primary,
+                                                uncheckedThumbColor = LocalAppColors.current.surface,
+                                                uncheckedTrackColor = LocalAppColors.current.outline
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3.5 PREGNANCY CARD (Female patients only)
+                    uiState.patient?.let { patient ->
+                        if (patient.gender.uppercase() == "FEMALE") {
+                            item {
+                                val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.lowercase() == "pregnancy" || it.conditionName == "حمل") }
+                                val isChecked = pregnancyCondition != null && pregnancyCondition.clinicalStatus == "ACTIVE"
+
+                                val pregnancyText = pregnancyCondition?.takeIf { isChecked && it.onsetDate > 0L }?.let { cond ->
+                                    val now = System.currentTimeMillis()
+                                    val diffMs = now - cond.onsetDate
+                                    val msIn294Days = 294L * 24 * 60 * 60 * 1000L
+                                    val msIn280Days = 280L * 24 * 60 * 60 * 1000L
+                                    if (diffMs in 0L..msIn294Days) {
+                                        val week = (diffMs / (7L * 24 * 60 * 60 * 1000L)).toInt() + 1
+                                        val eddMs = cond.onsetDate + msIn280Days
+                                        val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+                                        val eddStr = SimpleDateFormat("d MMMM yyyy", locale).format(Date(eddMs))
+                                        val weekStr = if (isArabic) "الأسبوع $week" else "Week $week"
+                                        val eddPrefix = medHistL.estimated_due_date_prefix
+                                        "$weekStr · $eddPrefix$eddStr"
+                                    } else null
+                                }
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = LocalAppColors.current.surface,
+                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(if (isChecked && uiState.canEdit && pregnancyCondition != null) Modifier.clickable { editingPregnancy = pregnancyCondition } else Modifier)
+                                            .padding(16.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = medHistL.pregnancy,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.primary
+                                            )
+                                            if (isChecked && pregnancyText != null) {
+                                                Spacer(Modifier.height(4.dp))
+                                                Text(
+                                                    text = pregnancyText,
+                                                    fontSize = 12.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                        }
+
+                                        Switch(
+                                            checked = isChecked,
+                                            onCheckedChange = { enable ->
+                                                if (enable) {
+                                                    editingPregnancy = pregnancyCondition ?: PatientConditionEntity(
+                                                        id = "",
+                                                        conditionName = if (isArabic) "حمل" else "Pregnancy",
+                                                        catalogKey = "pregnancy",
+                                                        clinicalStatus = "ACTIVE",
+                                                        severity = "UNKNOWN"
+                                                    )
+                                                } else {
+                                                    pregnancyCondition?.let { cond ->
+                                                        scope.launch {
+                                                            vm.toggleCondition(MedicalHistoryItem("pregnancy", "حمل", "Pregnancy", MedicalHistorySection.CONDITION), false, cond)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            enabled = uiState.canEdit,
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = LocalAppColors.current.surface,
+                                                checkedTrackColor = LocalAppColors.current.primary,
+                                                uncheckedThumbColor = LocalAppColors.current.surface,
+                                                uncheckedTrackColor = LocalAppColors.current.outline
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // 4. RISKS SECTION
@@ -524,13 +701,15 @@ fun MedicalHistoryScreen(
             onDismiss = { showAddOtherSection = null },
             onSave = { name ->
                 scope.launch {
-                    when (section) {
+                    val res = when (section) {
                         MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "OTHER", "UNKNOWN", "")
-                        MedicalHistorySection.CONDITION -> vm.addCondition(name, "MODERATE", "")
+                        MedicalHistorySection.CONDITION -> vm.addCondition(name, "UNKNOWN", "")
                         MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
                     }
+                    if (res is AppResult.Success) {
+                        showAddOtherSection = null
+                    }
                 }
-                showAddOtherSection = null
             }
         )
     }
@@ -617,6 +796,38 @@ fun MedicalHistoryScreen(
                     }
                     if (res is AppResult.Success) {
                         editingMedication = null
+                    }
+                }
+            }
+        )
+    }
+
+    editingPregnancy?.let { cond ->
+        EditPregnancyDialog(
+            condition = cond,
+            isSubmitting = isConditionSubmitting,
+            onDismiss = { if (!isConditionSubmitting) editingPregnancy = null },
+            onConfirm = { onsetDate ->
+                scope.launch {
+                    val res = if (cond.id.isBlank()) {
+                        vm.addCondition(
+                            name = if (isArabic) "حمل" else "Pregnancy",
+                            severity = "UNKNOWN",
+                            notes = "",
+                            onsetDate = onsetDate,
+                            catalogKey = "pregnancy"
+                        )
+                    } else {
+                        vm.updateCondition(
+                            id = cond.id,
+                            name = cond.conditionName,
+                            severity = cond.severity,
+                            notes = cond.notes,
+                            onsetDate = onsetDate
+                        )
+                    }
+                    if (res is AppResult.Success) {
+                        editingPregnancy = null
                     }
                 }
             }

@@ -40,7 +40,6 @@ object MedicalHistoryCatalog {
         MedicalHistoryItem("thyroid_disease", "أمراض الغدة الدرقية", "Thyroid disease", MedicalHistorySection.CONDITION),
         MedicalHistoryItem("epilepsy", "صرع", "Epilepsy", MedicalHistorySection.CONDITION),
         MedicalHistoryItem("blood_disorders", "أمراض وتجلط الدم", "Blood disorders", MedicalHistorySection.CONDITION),
-        MedicalHistoryItem("pregnancy", "حمل", "Pregnancy", MedicalHistorySection.CONDITION),
         MedicalHistoryItem("immune_disease", "أمراض المناعة", "Immune disease", MedicalHistorySection.CONDITION),
 
         // MEDICATION

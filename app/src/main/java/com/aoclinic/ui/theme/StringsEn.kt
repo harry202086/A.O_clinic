@@ -602,7 +602,9 @@ val EnglishStrings = AppStrings(
         add_other_row = "Add other",
         surgical_age_at_event_format = "Age at event: %1\$dy",
         surgical_age_range_format = "Age range: %1\$d-%2\$dy",
-        surgical_year_format = "Year: %1\$d"
+        surgical_year_format = "Year: %1\$d",
+        last_menstrual_period = "Last menstrual period (DD/MM/YYYY)",
+        estimated_due_date_prefix = "About "
     ),
     syncHealthGroup = SyncHealthStrings(
         title = "Sync Health & Diagnostics",

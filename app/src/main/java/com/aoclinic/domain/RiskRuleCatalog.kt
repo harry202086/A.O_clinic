@@ -178,9 +178,10 @@ object PregnancySafetyRiskRule : RiskRule {
         allergies: List<PatientAllergyEntity>
     ): RuleEvaluationResult {
         val activeConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && !it.isDeleted }
+        val pregnancyNames = setOf("pregnancy", "pregnant", "حامل", "حبلى", "حمل")
         val matchingCond = activeConditions.find { cond ->
-            val name = cond.conditionName.lowercase()
-            name.contains("pregnancy") || name.contains("pregnant") || name.contains("حامل") || name.contains("حمل")
+            val name = cond.conditionName.trim().lowercase()
+            cond.catalogKey == "pregnancy" || name in pregnancyNames
         }
 
         return if (matchingCond != null) {
