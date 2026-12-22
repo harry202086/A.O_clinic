@@ -688,6 +688,8 @@ private fun encounterRows(records: List<ToothRecordEntity>, openVisitId: String)
     )
 }
 
+internal fun countedEncounterRows(rows: List<Pair<ToothRecordEntity, Boolean>>): Int = rows.count { it.first.procedureType != ProcedureType.DRUG_PRESCRIPTION }
+
 @Composable
 fun ActiveEncounterCard(
     activeEncounter: ActiveEncounterUiModel,
@@ -863,7 +865,7 @@ fun ActiveEncounterCard(
                             letterSpacing = 1.sp
                         )
                         Text(
-                            text = rows.size.toString(),
+                            text = countedEncounterRows(rows).toString(),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = LocalAppColors.current.text,
@@ -913,14 +915,13 @@ fun ActiveEncounterCard(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         if (record.procedureType == ProcedureType.DRUG_PRESCRIPTION) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                modifier = Modifier.width(60.dp)
-                                            ) {
-                                                Text(strings.procedureGroup.rx_marker, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.primary)
-                                                Text(strings.procedureGroup.prescription_label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                                            }
+                                            Text(
+                                                text = strings.procedureGroup.rx_marker,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.primary,
+                                                modifier = Modifier.width(32.dp)
+                                            )
                                         } else {
                                             Text(
                                                 text = record.toothNumber.toString(),
@@ -953,23 +954,25 @@ fun ActiveEncounterCard(
                                         }
 
                                         // Pill on the right
-                                        val (pillText, pillColor) = when (record.status) {
-                                            RecordStatus.ACTIVE -> addL.open_status to LocalAppColors.current.warning
-                                            RecordStatus.COMPLETED -> addL.done_status to LocalAppColors.current.primary
-                                            else -> record.status.name to LocalAppColors.current.textMuted
-                                        }
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = pillColor.copy(0.12f),
-                                            border = BorderStroke(0.5.dp, pillColor.copy(0.3f))
-                                        ) {
-                                            Text(
-                                                text = pillText,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = pillColor,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
+                                        if (record.procedureType != ProcedureType.DRUG_PRESCRIPTION) {
+                                            val (pillText, pillColor) = when (record.status) {
+                                                RecordStatus.ACTIVE -> addL.open_status to LocalAppColors.current.warning
+                                                RecordStatus.COMPLETED -> addL.done_status to LocalAppColors.current.primary
+                                                else -> record.status.name to LocalAppColors.current.textMuted
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = pillColor.copy(0.12f),
+                                                border = BorderStroke(0.5.dp, pillColor.copy(0.3f))
+                                            ) {
+                                                Text(
+                                                    text = pillText,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = pillColor,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

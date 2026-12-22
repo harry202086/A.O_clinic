@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.VisitWithCalculatedFinance
 import com.aoclinic.system.UserProfile
 import com.aoclinic.ui.screens.getLocalizedProcedureName
@@ -22,6 +23,12 @@ import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
+
+internal fun toothBadgeText(toothNumber: Int, type: ProcedureType, allBadge: String, rxMarker: String): String = when {
+    toothNumber != 0 -> toothNumber.toString()
+    type == ProcedureType.DRUG_PRESCRIPTION -> rxMarker
+    else -> allBadge
+}
 
 @Composable
 fun PatientVisitsTab(
@@ -119,8 +126,9 @@ fun PatientVisitsTab(
                                 }
 
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val procedureCount = records.count { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
                                     Text(
-                                        text = String.format(Locale.ENGLISH, L.patientGroup.procedures_count_format, records.size),
+                                        text = String.format(Locale.ENGLISH, L.patientGroup.procedures_count_format, procedureCount),
                                         fontSize = 11.sp,
                                         color = c.textMuted
                                     )
@@ -243,7 +251,7 @@ fun PatientVisitsTab(
                                                         color = c.primary.copy(0.12f),
                                                         border = BorderStroke(0.5.dp, c.primary.copy(0.3f))
                                                     ) {
-                                                        val toothText = if (record.toothNumber != 0) record.toothNumber.toString() else L.patientGroup.all_badge
+                                                        val toothText = toothBadgeText(record.toothNumber, record.procedureType, L.patientGroup.all_badge, L.procedureGroup.rx_marker)
                                                         Text(
                                                             text = toothText,
                                                             fontSize = 11.sp,

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileUiState
@@ -198,6 +199,6 @@ private fun StatusNeedsWorkCard(
     }
 }
 
-private fun isUnfinished(r: ToothRecordEntity): Boolean {
-    return r.status == RecordStatus.ACTIVE && !r.isClosed
+internal fun isUnfinished(r: ToothRecordEntity): Boolean {
+    return r.status == RecordStatus.ACTIVE && !r.isClosed && r.procedureType != ProcedureType.DRUG_PRESCRIPTION
 }
