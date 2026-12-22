@@ -224,6 +224,7 @@ class PatientAllergyRepository @Inject constructor(
                 severity = severity,
                 reactionDescription = reactionDescription.trim(),
                 onsetDate = onsetDate,
+                lifecycleState = "ACTIVE",
                 updatedAt = now,
                 version = newVersion,
                 revisionId = newRevId,

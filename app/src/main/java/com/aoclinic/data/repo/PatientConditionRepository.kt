@@ -106,7 +106,7 @@ class PatientConditionRepository @Inject constructor(
                 clinicalStatus = clinicalStatus,
                 verificationStatus = verificationStatus,
                 severity = severity,
-                onsetDate = if (onsetDate == 0L) now else onsetDate,
+                onsetDate = onsetDate,
                 abatementDate = if (clinicalStatus == "RESOLVED") now else null,
                 notes = notes.trim(),
                 provenanceSource = provenanceSource,
@@ -217,6 +217,7 @@ class PatientConditionRepository @Inject constructor(
                 existing.copy(
                     conditionName = conditionName.trim(),
                     normalizedName = conditionName.trim().lowercase(),
+                    clinicalStatus = "ACTIVE",
                     severity = severity,
                     notes = notes.trim(),
                     onsetDate = onsetDate

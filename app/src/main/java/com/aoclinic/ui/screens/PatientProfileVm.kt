@@ -221,7 +221,7 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun updateAllergy(allergyId: String, allergen: String, type: String, severity: String, reaction: String, onsetDate: Long = 0L) {
+    fun updateAllergy(allergyId: String, allergen: String, type: String, severity: String, reaction: String, onsetDate: Long) {
         launchAllergyMutation {
             allergyRepo.updateAllergyDetails(allergyId = allergyId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction, onsetDate = onsetDate)
         }

@@ -278,16 +278,18 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
-    fun addAllergy(
+    suspend fun addAllergy(
         allergen: String,
         type: String,
         severity: String,
         reaction: String,
         onsetDate: Long = 0L,
         catalogKey: String? = null
-    ) {
-        viewModelScope.launch {
-            _error.value = null
+    ): AppResult<PatientAllergyEntity> {
+        if (_isAllergySubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isAllergySubmitting.value = true
+        _error.value = null
+        try {
             val res = allergyRepo.createAllergy(
                 patientId = patientId,
                 allergen = allergen,
@@ -298,18 +300,23 @@ class MedicalHistoryVm @Inject constructor(
                 catalogKey = catalogKey
             )
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isAllergySubmitting.value = false
         }
     }
 
-    fun addCondition(
+    suspend fun addCondition(
         name: String,
         severity: String,
         notes: String,
         onsetDate: Long = 0L,
         catalogKey: String? = null
-    ) {
-        viewModelScope.launch {
-            _error.value = null
+    ): AppResult<PatientConditionEntity> {
+        if (_isConditionSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isConditionSubmitting.value = true
+        _error.value = null
+        try {
             val res = conditionRepo.createCondition(
                 patientId = patientId,
                 conditionName = name,
@@ -319,10 +326,13 @@ class MedicalHistoryVm @Inject constructor(
                 catalogKey = catalogKey
             )
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isConditionSubmitting.value = false
         }
     }
 
-    fun addMedication(
+    suspend fun addMedication(
         name: String,
         dose: String = "",
         unit: String = "",
@@ -334,9 +344,11 @@ class MedicalHistoryVm @Inject constructor(
         status: String = "ACTIVE",
         notes: String = "",
         catalogKey: String? = null
-    ) {
-        viewModelScope.launch {
-            _error.value = null
+    ): AppResult<PatientMedicationEntity> {
+        if (_isMedicationSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
+        _isMedicationSubmitting.value = true
+        _error.value = null
+        try {
             val res = medicationRepo.createMedication(
                 patientId = patientId,
                 medicationName = name,
@@ -346,10 +358,15 @@ class MedicalHistoryVm @Inject constructor(
                 frequency = frequency,
                 indication = indication,
                 startDate = startDate,
+                stopDate = stopDate,
+                status = status,
                 notes = notes,
                 catalogKey = catalogKey
             )
             if (res is AppResult.Error) _error.value = res.error
+            return res
+        } finally {
+            _isMedicationSubmitting.value = false
         }
     }
 

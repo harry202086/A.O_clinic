@@ -201,7 +201,7 @@ fun MedicalHistoryScreen(
                                         id = "",
                                         allergen = if (isArabic) item.labelAr else item.labelEn,
                                         allergyType = (item.allergyType ?: MedicalHistoryAllergyType.DRUG).name,
-                                        severity = "MODERATE",
+                                        severity = "UNKNOWN",
                                         catalogKey = item.key
                                     )
                                 } else {
@@ -237,7 +237,7 @@ fun MedicalHistoryScreen(
                                         id = "",
                                         conditionName = if (isArabic) item.labelAr else item.labelEn,
                                         catalogKey = item.key,
-                                        severity = "MODERATE"
+                                        severity = "UNKNOWN"
                                     )
                                 } else {
                                     vm.toggleCondition(item, false, existing)
@@ -523,10 +523,12 @@ fun MedicalHistoryScreen(
             section = section,
             onDismiss = { showAddOtherSection = null },
             onSave = { name ->
-                when (section) {
-                    MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "OTHER", "UNKNOWN", "")
-                    MedicalHistorySection.CONDITION -> vm.addCondition(name, "MODERATE", "")
-                    MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
+                scope.launch {
+                    when (section) {
+                        MedicalHistorySection.ALLERGY -> vm.addAllergy(name, "OTHER", "UNKNOWN", "")
+                        MedicalHistorySection.CONDITION -> vm.addCondition(name, "MODERATE", "")
+                        MedicalHistorySection.MEDICATION -> vm.addMedication(name, "", "", "")
+                    }
                 }
                 showAddOtherSection = null
             }
@@ -568,17 +570,13 @@ fun MedicalHistoryScreen(
             onDismiss = { if (!isAllergySubmitting) editingAllergy = null },
             onConfirm = { allergen, type, severity, reaction, onsetDate ->
                 scope.launch {
-                    if (alg.id.isBlank()) {
+                    val res = if (alg.id.isBlank()) {
                         vm.addAllergy(allergen, type, severity, reaction, onsetDate, catalogKey = alg.catalogKey)
-                        editingAllergy = null
                     } else {
-                        if (alg.lifecycleState != "ACTIVE") {
-                            vm.toggleAllergy(MedicalHistoryItem(alg.catalogKey ?: allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY), true, alg)
-                        }
-                        val res = vm.updateAllergy(alg.id, allergen, type, severity, reaction, onsetDate)
-                        if (res is AppResult.Success) {
-                            editingAllergy = null
-                        }
+                        vm.updateAllergy(alg.id, allergen, type, severity, reaction, onsetDate)
+                    }
+                    if (res is AppResult.Success) {
+                        editingAllergy = null
                     }
                 }
             }
@@ -592,17 +590,13 @@ fun MedicalHistoryScreen(
             onDismiss = { if (!isConditionSubmitting) editingCondition = null },
             onConfirm = { name, severity, notes, onsetDate ->
                 scope.launch {
-                    if (cond.id.isBlank()) {
+                    val res = if (cond.id.isBlank()) {
                         vm.addCondition(name, severity, notes, onsetDate, catalogKey = cond.catalogKey)
-                        editingCondition = null
                     } else {
-                        if (cond.clinicalStatus != "ACTIVE") {
-                            vm.toggleCondition(MedicalHistoryItem(cond.catalogKey ?: name, cond.conditionName, cond.conditionName, MedicalHistorySection.CONDITION), true, cond)
-                        }
-                        val res = vm.updateCondition(cond.id, name, severity, notes, onsetDate)
-                        if (res is AppResult.Success) {
-                            editingCondition = null
-                        }
+                        vm.updateCondition(cond.id, name, severity, notes, onsetDate)
+                    }
+                    if (res is AppResult.Success) {
+                        editingCondition = null
                     }
                 }
             }
@@ -616,17 +610,13 @@ fun MedicalHistoryScreen(
             onDismiss = { if (!isMedicationSubmitting) editingMedication = null },
             onConfirm = { name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes ->
                 scope.launch {
-                    if (med.id.isBlank()) {
+                    val res = if (med.id.isBlank()) {
                         vm.addMedication(name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes, catalogKey = med.catalogKey)
-                        editingMedication = null
                     } else {
-                        if (!isMedicationCurrent(med)) {
-                            vm.toggleMedication(MedicalHistoryItem(med.catalogKey ?: name, med.medicationName, med.medicationName, MedicalHistorySection.MEDICATION), true, med)
-                        }
-                        val res = vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
-                        if (res is AppResult.Success) {
-                            editingMedication = null
-                        }
+                        vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+                    }
+                    if (res is AppResult.Success) {
+                        editingMedication = null
                     }
                 }
             }
@@ -799,6 +789,7 @@ private fun MedicalHistorySectionCard(
                     MedicalHistorySection.ALLERGY -> {
                         val existing = resolveAllergy(item, allergies)
                         val isChecked = existing != null && existing.lifecycleState == "ACTIVE"
+                        val onsetYear = existing?.takeIf { isChecked && it.onsetDate > 0L }?.let { SimpleDateFormat("yyyy", Locale.ENGLISH).format(Date(it.onsetDate)) }
                         val severity = existing?.takeIf { isChecked }?.severity?.takeIf { it != "UNKNOWN" && it.isNotBlank() }
                         val reaction = existing?.takeIf { isChecked }?.reactionDescription?.takeIf { it.isNotBlank() }
 
@@ -806,6 +797,7 @@ private fun MedicalHistorySectionCard(
                             CatalogRow(
                                 label = if (isArabic) item.labelAr else item.labelEn,
                                 isChecked = isChecked,
+                                onsetYear = onsetYear,
                                 severity = severity,
                                 secondaryText = reaction,
                                 canEdit = canEdit,
@@ -868,11 +860,13 @@ private fun MedicalHistorySectionCard(
                 MedicalHistorySection.ALLERGY -> {
                     val customAllergies = allergies.filter { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
                     customAllergies.forEach { alg ->
+                        val onsetYear = if (alg.onsetDate > 0L) SimpleDateFormat("yyyy", Locale.ENGLISH).format(Date(alg.onsetDate)) else null
                         val severity = alg.severity.takeIf { it != "UNKNOWN" && it.isNotBlank() }
                         val reaction = alg.reactionDescription.takeIf { it.isNotBlank() }
                         CustomRow(
                             label = alg.allergen,
                             addedPillText = addedPillText,
+                            onsetYear = onsetYear,
                             severity = severity,
                             secondaryText = reaction,
                             canEdit = canEdit,
