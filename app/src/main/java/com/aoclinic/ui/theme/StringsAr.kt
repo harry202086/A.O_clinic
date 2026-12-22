@@ -537,6 +537,7 @@ val ArabicStrings = AppStrings(
         active_count_format = "%1\$s نشط",
         verify = "تأكيد",
         refute = "نفي",
+        resolve = "شفاء",
         inactivate = "إيقاف",
         edit = "تعديل",
         not_available_for_role = "غير متاح لدورك",

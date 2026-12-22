@@ -537,6 +537,7 @@ val EnglishStrings = AppStrings(
         active_count_format = "%1\$s Active",
         verify = "Verify",
         refute = "Refute",
+        resolve = "Resolve",
         inactivate = "Inactivate",
         edit = "Edit",
         not_available_for_role = "Not available for your role",

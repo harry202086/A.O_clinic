@@ -31,8 +31,6 @@ import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.data.db.PatientEntity
-import com.aoclinic.data.db.PatientAllergyEntity
-import com.aoclinic.data.db.PatientConditionEntity
 import com.aoclinic.ui.screens.PatientProfileUiEvent
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientFinance
@@ -75,8 +73,6 @@ fun ClinicalTab(
     val patient by vm.patient.collectAsState()
     val allRecords by vm.allRecords.collectAsState()
     val longitudinalSummary by vm.longitudinalSummary.collectAsState()
-    val longitudinalAvailable by vm.longitudinalAvailable.collectAsState()
-    val canEditClinical by vm.canEditClinical.collectAsState()
     val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
     val isAllergySubmitting by vm.isAllergySubmitting.collectAsState()
     val scope = rememberCoroutineScope()
@@ -86,8 +82,6 @@ fun ClinicalTab(
     var showAddCondition by remember { mutableStateOf(false) }
     var showAddRisk by remember { mutableStateOf(false) }
     var showAddSurgery by remember { mutableStateOf(false) }
-    var editingAllergy by remember { mutableStateOf<PatientAllergyEntity?>(null) }
-    var editingCondition by remember { mutableStateOf<PatientConditionEntity?>(null) }
 
     var showVisitDialog by remember { mutableStateOf(false) }
     var selectedEncounterForDetails by remember { mutableStateOf<VisitWithCalculatedFinance?>(null) }
@@ -570,16 +564,6 @@ fun ClinicalTab(
             showAddCondition = false
         }
     }
-    if (editingCondition != null) {
-        EditConditionDialog(
-            condition = editingCondition!!,
-            isSubmitting = isConditionSubmitting,
-            onDismiss = { if (!isConditionSubmitting) editingCondition = null }
-        ) { name, severity, notes, onsetDate ->
-            vm.modifyCondition(editingCondition!!.id, name, severity, notes, onsetDate)
-            editingCondition = null
-        }
-    }
     if (showAddRisk) {
         AddRiskDialog(onDismiss = { showAddRisk = false }) { name, severity, notes ->
             vm.addRisk(name, severity, notes)
@@ -590,20 +574,6 @@ fun ClinicalTab(
         AddSurgeryDialog(onDismiss = { showAddSurgery = false }) { procName, age, facility, notes ->
             vm.addSurgery(procName, age, facility, notes)
             showAddSurgery = false
-        }
-    }
-    if (editingAllergy != null) {
-        EditAllergyDialog(
-            allergy = editingAllergy!!,
-            isSubmitting = isAllergySubmitting,
-            onDismiss = { if (!isAllergySubmitting) editingAllergy = null }
-        ) { allergen, type, severity, reaction, onsetDate ->
-            scope.launch {
-                val res = vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction, onsetDate)
-                if (res is AppResult.Success) {
-                    editingAllergy = null
-                }
-            }
         }
     }
 }

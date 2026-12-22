@@ -1272,7 +1272,7 @@ private fun CatalogRow(
                                     contentPadding = PaddingValues(4.dp),
                                     modifier = Modifier.height(24.dp)
                                 ) {
-                                    Text("شفاء", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                    Text(medHistL.resolve, fontSize = 10.sp, color = LocalAppColors.current.success)
                                 }
                             }
                         }
@@ -1437,7 +1437,7 @@ private fun CustomRow(
                                     contentPadding = PaddingValues(4.dp),
                                     modifier = Modifier.height(24.dp)
                                 ) {
-                                    Text("شفاء", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                    Text(medHistL.resolve, fontSize = 10.sp, color = LocalAppColors.current.success)
                                 }
                             }
                         }

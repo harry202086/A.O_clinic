@@ -784,6 +784,7 @@ data class MedicalHistoryStrings(
     val active_count_format: String,
     val verify: String,
     val refute: String,
+    val resolve: String,
     val inactivate: String,
     val edit: String,
     val not_available_for_role: String,
