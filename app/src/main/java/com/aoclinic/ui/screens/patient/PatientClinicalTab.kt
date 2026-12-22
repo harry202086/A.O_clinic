@@ -78,6 +78,7 @@ fun ClinicalTab(
     val longitudinalAvailable by vm.longitudinalAvailable.collectAsState()
     val canEditClinical by vm.canEditClinical.collectAsState()
     val isConditionSubmitting by vm.isConditionSubmitting.collectAsState()
+    val isAllergySubmitting by vm.isAllergySubmitting.collectAsState()
     val scope = rememberCoroutineScope()
     
     var showAddAllergy by remember { mutableStateOf(false) }
@@ -567,7 +568,10 @@ fun ClinicalTab(
 
 
     if (showAddAllergy) {
-        AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction, onsetDate ->
+        AddAllergyDialog(
+            isSubmitting = isAllergySubmitting,
+            onDismiss = { if (!isAllergySubmitting) showAddAllergy = false }
+        ) { allergen, type, severity, reaction, onsetDate ->
             scope.launch {
                 val res = vm.addAllergy(allergen, type, severity, reaction, onsetDate)
                 if (res is AppResult.Success) {

@@ -57,7 +57,11 @@ fun formatAllergyType(type: String, medHistL: MedicalHistoryStrings): String {
 }
 
 @Composable
-fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String, onsetDate: Long) -> Unit) {
+fun AddAllergyDialog(
+    isSubmitting: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (allergen: String, type: String, severity: String, reaction: String, onsetDate: Long) -> Unit
+) {
     val L = LocalStrings.current
     val medHistL = L.medicalHistoryGroup
     var allergen by remember { mutableStateOf("") }
@@ -75,7 +79,7 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
             Column(
                 modifier = Modifier
@@ -84,14 +88,14 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 AOClinicText("Add Allergy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = "Allergen Substance *")
+                AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = "Allergen Substance *", readOnly = isSubmitting)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it; onsetDateError = null }, label = medHistL.start_date)
+                    AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it; onsetDateError = null }, label = medHistL.start_date, readOnly = isSubmitting)
                     onsetDateError?.let { err ->
                         Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                     }
                 }
-                AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
+                AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description", readOnly = isSubmitting)
                 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(medHistL.allergy_type, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
@@ -99,8 +103,9 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                         types.forEach { t ->
                             FilterChip(
                                 selected = type == t,
-                                onClick = { type = t },
-                                label = { Text(t, fontSize = 10.sp) }
+                                onClick = { if (!isSubmitting) type = t },
+                                label = { Text(t, fontSize = 10.sp) },
+                                enabled = !isSubmitting
                             )
                         }
                     }
@@ -112,18 +117,19 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                         severities.forEach { s ->
                             FilterChip(
                                 selected = severity == s,
-                                onClick = { severity = s },
-                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) }
+                                onClick = { if (!isSubmitting) severity = s },
+                                label = { Text(formatSeverity(s, medHistL), fontSize = 10.sp) },
+                                enabled = !isSubmitting
                             )
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
+                    AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
                     AOClinicButton(
                         onClick = {
-                            if (allergen.isNotBlank()) {
+                            if (allergen.isNotBlank() && !isSubmitting) {
                                 val parsedOnset = if (onsetDateStr.isBlank()) {
                                     onsetDateError = null
                                     0L
@@ -141,9 +147,10 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
                                 }
                             }
                         },
-                        text = "Add",
+                        text = if (isSubmitting) medHistL.saving else "Add",
                         variant = ButtonVariant.PRIMARY,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSubmitting
                     )
                 }
             }
