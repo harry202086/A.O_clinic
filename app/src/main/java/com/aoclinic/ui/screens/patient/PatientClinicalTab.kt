@@ -1121,7 +1121,7 @@ fun ActiveEncounterCard(
                                 ?: records.firstOrNull()?.updatedAt
                                 ?: 0L
                             val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(visitDateMs))
-                            val subLine = String.format(Locale.getDefault(), addL.procedures_count, records.size)
+                            val procedureCount = records.count { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
 
                             if (visitWithFinance != null) {
                                 Surface(
@@ -1145,12 +1145,14 @@ fun ActiveEncounterCard(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = LocalAppColors.current.text
                                             )
-                                            Spacer(Modifier.height(1.dp))
-                                            Text(
-                                                text = subLine,
-                                                fontSize = 11.sp,
-                                                color = LocalAppColors.current.textMuted
-                                            )
+                                            if (procedureCount > 0) {
+                                                Spacer(Modifier.height(1.dp))
+                                                Text(
+                                                    text = String.format(Locale.getDefault(), addL.procedures_count, procedureCount),
+                                                    fontSize = 11.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
                                         }
                                         Text(
                                             text = "›",
@@ -1181,12 +1183,14 @@ fun ActiveEncounterCard(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = LocalAppColors.current.text
                                             )
-                                            Spacer(Modifier.height(1.dp))
-                                            Text(
-                                                text = subLine,
-                                                fontSize = 11.sp,
-                                                color = LocalAppColors.current.textMuted
-                                            )
+                                            if (procedureCount > 0) {
+                                                Spacer(Modifier.height(1.dp))
+                                                Text(
+                                                    text = String.format(Locale.getDefault(), addL.procedures_count, procedureCount),
+                                                    fontSize = 11.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
                                         }
                                     }
                                 }
