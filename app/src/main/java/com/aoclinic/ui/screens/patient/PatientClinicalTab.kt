@@ -620,10 +620,15 @@ fun ClinicalTab(
     if (editingAllergy != null) {
         EditAllergyDialog(
             allergy = editingAllergy!!,
-            onDismiss = { editingAllergy = null }
+            isSubmitting = isAllergySubmitting,
+            onDismiss = { if (!isAllergySubmitting) editingAllergy = null }
         ) { allergen, type, severity, reaction, onsetDate ->
-            vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction, onsetDate)
-            editingAllergy = null
+            scope.launch {
+                val res = vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction, onsetDate)
+                if (res is AppResult.Success) {
+                    editingAllergy = null
+                }
+            }
         }
     }
 }

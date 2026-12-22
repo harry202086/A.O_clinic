@@ -36,7 +36,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.*
-import kotlinx.coroutines.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -285,11 +284,12 @@ fun MedicalHistoryScreen(
                         )
                     }
 
-                    // 3.5 PREGNANCY CARD (Female patients only)
+                    // 3.5 PREGNANCY CARD (Female patients only) - Exactly ONE card
                     uiState.patient?.let { patient ->
                         if (genderFromStored(patient.gender) == PatientGender.FEMALE) {
                             item {
-                                val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.lowercase() == "pregnancy" || it.conditionName.lowercase() == "حمل") }
+                                val pregnancyNames = setOf("pregnancy", "pregnant", "حامل", "حبلى", "حمل")
+                                val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.trim().lowercase() in pregnancyNames || it.normalizedName in pregnancyNames) }
                                 val isChecked = pregnancyCondition != null && pregnancyCondition.clinicalStatus == "ACTIVE"
 
                                 val pregnancyText = pregnancyCondition?.takeIf { isChecked && it.onsetDate > 0L }?.let { cond ->
@@ -298,100 +298,40 @@ fun MedicalHistoryScreen(
                                     val msIn294Days = 294L * 24 * 60 * 60 * 1000L
                                     val msIn280Days = 280L * 24 * 60 * 60 * 1000L
                                     if (diffMs in 0L..msIn294Days) {
-                                        val week = (diffMs / (7L * 24 * 60 * 60 * 1000L)).toInt() + 1
-                                        val eddMs = cond.onsetDate + msIn280Days
-                                        val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
-                                        val eddStr = SimpleDateFormat("d MMMM yyyy", locale).format(Date(eddMs))
-                                        val weekStr = if (isArabic) "الأسبوع $week" else "Week $week"
-                                        val eddPrefix = medHistL.estimated_due_date_prefix
-                                        "$weekStr · $eddPrefix$eddStr"
-                                    } else null
-                                }
-
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = LocalAppColors.current.surface,
-                                    border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(if (isChecked && uiState.canEdit && pregnancyCondition != null) Modifier.clickable { editingPregnancy = pregnancyCondition } else Modifier)
-                                            .padding(16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = medHistL.pregnancy,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = LocalAppColors.current.primary
-                                            )
-                                            if (isChecked && pregnancyText != null) {
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(
-                                                    text = pregnancyText,
-                                                    fontSize = 12.sp,
-                                                    color = LocalAppColors.current.textMuted
-                                                )
+                                        val totalDays = diffMs / (24L * 60L * 60L * 1000L)
+                                        val weeks = totalDays / 7
+                                        val days = (totalDays % 7).toInt()
+                                        val gestationalStr = if (isArabic) {
+                                            val wText = when (weeks.toInt()) {
+                                                0 -> ""
+                                                1 -> "أسبوع واحد"
+                                                2 -> "أسبوعان"
+                                                in 3..10 -> "$weeks أسابيع"
+                                                else -> "$weeks أسبوع"
                                             }
+                                            val dText = when (days) {
+                                                0 -> ""
+                                                1 -> "يوم واحد"
+                                                2 -> "يومان"
+                                                in 3..10 -> "$days أيام"
+                                                else -> "$days يوم"
+                                            }
+                                            when {
+                                                weeks > 0 && days > 0 -> "$wText و $dText"
+                                                weeks > 0 -> wText
+                                                days > 0 -> dText
+                                                else -> "اليوم الأول"
+                                            }
+                                        } else {
+                                            val wText = if (weeks == 0L) "" else if (weeks == 1L) "1w" else "${weeks}w"
+                                            val dText = if (days == 0) "" else if (days == 1) "1d" else "${days}d"
+                                            listOfNotNull(wText.takeIf { it.isNotBlank() }, dText.takeIf { it.isNotBlank() }).joinToString(" ").ifBlank { "0d" }
                                         }
-
-                                        Switch(
-                                            checked = isChecked,
-                                            onCheckedChange = { enable ->
-                                                if (enable) {
-                                                    editingPregnancy = pregnancyCondition ?: PatientConditionEntity(
-                                                        id = "",
-                                                        conditionName = if (isArabic) "حمل" else "Pregnancy",
-                                                        catalogKey = "pregnancy",
-                                                        clinicalStatus = "ACTIVE",
-                                                        severity = "UNKNOWN"
-                                                    )
-                                                } else {
-                                                    pregnancyCondition?.let { cond ->
-                                                        scope.launch {
-                                                            vm.toggleCondition(MedicalHistoryItem("pregnancy", "حمل", "Pregnancy", MedicalHistorySection.CONDITION), false, cond)
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            enabled = uiState.canEdit,
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = LocalAppColors.current.surface,
-                                                checkedTrackColor = LocalAppColors.current.primary,
-                                                uncheckedThumbColor = LocalAppColors.current.surface,
-                                                uncheckedTrackColor = LocalAppColors.current.outline
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 3.5 PREGNANCY CARD (Female patients only)
-                    uiState.patient?.let { patient ->
-                        if (patient.gender.uppercase() == "FEMALE") {
-                            item {
-                                val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.lowercase() == "pregnancy" || it.conditionName == "حمل") }
-                                val isChecked = pregnancyCondition != null && pregnancyCondition.clinicalStatus == "ACTIVE"
-
-                                val pregnancyText = pregnancyCondition?.takeIf { isChecked && it.onsetDate > 0L }?.let { cond ->
-                                    val now = System.currentTimeMillis()
-                                    val diffMs = now - cond.onsetDate
-                                    val msIn294Days = 294L * 24 * 60 * 60 * 1000L
-                                    val msIn280Days = 280L * 24 * 60 * 60 * 1000L
-                                    if (diffMs in 0L..msIn294Days) {
-                                        val week = (diffMs / (7L * 24 * 60 * 60 * 1000L)).toInt() + 1
                                         val eddMs = cond.onsetDate + msIn280Days
                                         val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
                                         val eddStr = SimpleDateFormat("d MMMM yyyy", locale).format(Date(eddMs))
-                                        val weekStr = if (isArabic) "الأسبوع $week" else "Week $week"
                                         val eddPrefix = medHistL.estimated_due_date_prefix
-                                        "$weekStr · $eddPrefix$eddStr"
+                                        "$gestationalStr · $eddPrefix$eddStr"
                                     } else null
                                 }
 
@@ -677,7 +617,7 @@ fun MedicalHistoryScreen(
                         }
                     }
 
-                    // 4. FROM THE OLD RECORD (READ-ONLY)
+                    // 6. FROM THE OLD RECORD (READ-ONLY)
                     uiState.patient?.let { patient ->
                         if (hasOldRecordData(patient)) {
                             item {
@@ -920,7 +860,7 @@ private fun resolveMedication(item: MedicalHistoryItem, medications: List<Patien
         return byKey.firstOrNull { isMedicationCurrent(it) } ?: byKey.maxByOrNull { it.updatedAt } ?: byKey.first()
     }
     val byName = medications.filter { !it.isDeleted && (it.medicationName.equals(item.key, true) || it.medicationName.equals(item.labelEn, true) || it.medicationName.equals(item.labelAr, true)) }
-    return byName.firstOrNull { isMedicationCurrent(it) } ?: byName.maxByOrNull { it.updatedAt } ?: byName.firstOrNull()
+    return byName.firstOrNull { isMedicationCurrent(it) } ?: byKey.maxByOrNull { it.updatedAt } ?: byName.firstOrNull()
 }
 
 @Composable
@@ -947,6 +887,7 @@ private fun MedicalHistorySectionCard(
 ) {
     val medHistL = LocalStrings.current.medicalHistoryGroup
     var expanded by remember { mutableStateOf(false) }
+    val pregnancyNames = setOf("pregnancy", "pregnant", "حامل", "حبلى", "حمل")
 
     // Header count computed from the same resolved list the switches use
     val activeCatalogCount = catalogItems.count { item ->
@@ -957,7 +898,8 @@ private fun MedicalHistorySectionCard(
             }
             MedicalHistorySection.CONDITION -> {
                 val resolved = resolveCondition(item, conditions)
-                resolved != null && resolved.clinicalStatus == "ACTIVE"
+                val isPregnancy = item.key == "pregnancy" || item.labelEn.trim().lowercase() in pregnancyNames || item.labelAr.trim().lowercase() in pregnancyNames
+                resolved != null && resolved.clinicalStatus == "ACTIVE" && !isPregnancy
             }
             MedicalHistorySection.MEDICATION -> {
                 val resolved = resolveMedication(item, medications)
@@ -969,7 +911,7 @@ private fun MedicalHistorySectionCard(
     val catalogKeys = catalogItems.flatMap { listOf(it.key.lowercase(), it.labelEn.lowercase(), it.labelAr.lowercase()) }.toSet()
     val customCount = when (section) {
         MedicalHistorySection.ALLERGY -> allergies.count { it.lifecycleState == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.allergen.lowercase() !in catalogKeys }
-        MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
+        MedicalHistorySection.CONDITION -> conditions.count { it.clinicalStatus == "ACTIVE" && it.catalogKey != "pregnancy" && it.conditionName.trim().lowercase() !in pregnancyNames && it.normalizedName !in pregnancyNames && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
         MedicalHistorySection.MEDICATION -> medications.count { isMedicationCurrent(it) && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.medicationName.lowercase() !in catalogKeys }
     }
 
@@ -1088,7 +1030,15 @@ private fun MedicalHistorySectionCard(
                 }
 
                 MedicalHistorySection.CONDITION -> {
-                    val customConditions = conditions.filter { it.clinicalStatus == "ACTIVE" && (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) && it.conditionName.lowercase() !in catalogKeys && it.normalizedName.lowercase() !in catalogKeys }
+                    val customConditions = conditions.filter {
+                        it.clinicalStatus == "ACTIVE" &&
+                        it.catalogKey != "pregnancy" &&
+                        it.conditionName.trim().lowercase() !in pregnancyNames &&
+                        it.normalizedName !in pregnancyNames &&
+                        (it.catalogKey == null || it.catalogKey.lowercase() !in catalogKeys) &&
+                        it.conditionName.lowercase() !in catalogKeys &&
+                        it.normalizedName.lowercase() !in catalogKeys
+                    }
                     customConditions.forEach { cond ->
                         val onsetYear = if (cond.onsetDate > 0L) SimpleDateFormat("yyyy", Locale.ENGLISH).format(Date(cond.onsetDate)) else null
                         val severity = cond.severity.takeIf { it != "UNKNOWN" && it.isNotBlank() }
@@ -1147,7 +1097,7 @@ private fun MedicalHistorySectionCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = medHistL.add_other_row,
+                            text = addOtherText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = LocalAppColors.current.primary
@@ -1380,75 +1330,6 @@ private fun CustomRow(
     }
 }
 
-private fun hasOldRecordData(patient: PatientEntity): Boolean {
-    return patient.medicalHistory.isNotBlank() ||
-            patient.chronicMeds.isNotBlank() ||
-            patient.surgicalHistory.isNotBlank() ||
-            patient.forbiddenDrugs.isNotBlank() ||
-            patient.otherChronicConditions.isNotBlank() ||
-            patient.hasHeartDisease ||
-            patient.hasDiabetes ||
-            patient.hasAllergy ||
-            patient.isOnBloodThinners ||
-            patient.hasHepatitis ||
-            patient.hasPregnancy
-}
-
-@Composable
-private fun OldRecordCard(
-    patient: PatientEntity,
-    title: String,
-    strings: AppStrings
-) {
-    val medHistL = strings.medicalHistoryGroup
-    val patientL = strings.patientGroup
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = LocalAppColors.current.surface,
-        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = LocalAppColors.current.textMuted
-            )
-
-            HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
-
-            if (patient.medicalHistory.isNotBlank()) {
-                OldRecordRow(label = patientL.medical_history, value = patient.medicalHistory)
-            }
-            if (patient.chronicMeds.isNotBlank()) {
-                OldRecordRow(label = patientL.current_meds, value = patient.chronicMeds)
-            }
-            if (patient.surgicalHistory.isNotBlank()) {
-                OldRecordRow(label = medHistL.surgical_history, value = patient.surgicalHistory)
-            }
-            if (patient.forbiddenDrugs.isNotBlank()) {
-                OldRecordRow(label = patientL.forbidden_drugs, value = patient.forbiddenDrugs)
-            }
-            if (patient.otherChronicConditions.isNotBlank()) {
-                OldRecordRow(label = medHistL.other_conditions, value = patient.otherChronicConditions)
-            }
-
-            val yesText = medHistL.yes
-            if (patient.hasHeartDisease) OldRecordRow(label = medHistL.heart_disease, value = yesText)
-            if (patient.hasDiabetes) OldRecordRow(label = medHistL.diabetes, value = yesText)
-            if (patient.hasAllergy) OldRecordRow(label = medHistL.allergies, value = yesText)
-            if (patient.isOnBloodThinners) OldRecordRow(label = medHistL.bleeding_disorders, value = yesText)
-            if (patient.hasHepatitis) OldRecordRow(label = medHistL.hepatitis, value = yesText)
-            if (patient.hasPregnancy) OldRecordRow(label = medHistL.pregnancy, value = yesText)
-        }
-    }
-}
-
 private fun translateState(state: String, medHistL: MedicalHistoryStrings): String {
     return when (state.uppercase()) {
         "ACTIVE" -> medHistL.state_active
@@ -1489,5 +1370,46 @@ private fun OldRecordRow(label: String, value: String) {
             fontWeight = FontWeight.SemiBold,
             color = LocalAppColors.current.text
         )
+    }
+}
+
+private fun hasOldRecordData(patient: PatientEntity): Boolean {
+    return patient.hasDiabetes || patient.hasAllergy || patient.isOnBloodThinners || patient.hasHepatitis || patient.hasPregnancy || patient.medicalHistory.isNotBlank()
+}
+
+@Composable
+private fun OldRecordCard(
+    patient: PatientEntity,
+    title: String,
+    strings: AppStrings
+) {
+    val medHistL = strings.medicalHistoryGroup
+    val yesText = medHistL.yes
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = LocalAppColors.current.surface,
+        border = BorderStroke(0.5.dp, LocalAppColors.current.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = LocalAppColors.current.primary
+            )
+            HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
+            if (patient.medicalHistory.isNotBlank()) {
+                OldRecordRow(label = strings.patientGroup.medical_history, value = patient.medicalHistory)
+            }
+            if (patient.hasDiabetes) OldRecordRow(label = medHistL.diabetes, value = yesText)
+            if (patient.hasAllergy) OldRecordRow(label = medHistL.allergies, value = yesText)
+            if (patient.isOnBloodThinners) OldRecordRow(label = medHistL.bleeding_disorders, value = yesText)
+            if (patient.hasHepatitis) OldRecordRow(label = medHistL.hepatitis, value = yesText)
+            if (patient.hasPregnancy) OldRecordRow(label = medHistL.pregnancy, value = yesText)
+        }
     }
 }
