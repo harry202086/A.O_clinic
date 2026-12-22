@@ -217,21 +217,24 @@ fun AOClinicTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
     visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
     keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    textColor: Color? = null,
+    labelColor: Color? = null,
+    borderColor: Color? = null
 ) {
     val shape = RoundedCornerShape(20.dp)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = LocalAppColors.current.surfaceAlt,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(0.5.dp, borderColor ?: MaterialTheme.colorScheme.outline)
     ) {
         TextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             readOnly = readOnly,
-            label = { Text(label, color = Color.White.copy(0.6f)) },
+            label = { Text(label, color = labelColor ?: Color.White.copy(0.6f)) },
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             visualTransformation = visualTransformation,
@@ -239,8 +242,8 @@ fun AOClinicTextField(
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
+                focusedTextColor = textColor ?: Color.White,
+                unfocusedTextColor = textColor ?: Color.White,
                 cursorColor = PrimaryBlue,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,

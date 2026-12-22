@@ -1,11 +1,16 @@
 package com.aoclinic.ui.screens.patient
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -17,8 +22,10 @@ import com.aoclinic.data.db.PatientMedicationEntity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -647,6 +654,9 @@ fun EditMedicationDialog(
     }
 }
 
+internal fun localMidnightMillis(year: Int, month: Int, dayOfMonth: Int, timeZone: TimeZone = TimeZone.getDefault()): Long =
+    Calendar.getInstance(timeZone).apply { set(year, month, dayOfMonth, 0, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+
 @Composable
 fun EditPregnancyDialog(
     condition: PatientConditionEntity?,
@@ -654,6 +664,7 @@ fun EditPregnancyDialog(
     onDismiss: () -> Unit,
     onConfirm: (onsetDate: Long, lmpConfirmed: Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val L = LocalStrings.current
     val medHistL = L.medicalHistoryGroup
     var onsetDateStr by remember {
@@ -679,16 +690,69 @@ fun EditPregnancyDialog(
             ) {
                 AOClinicText(medHistL.pregnancy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    AOClinicTextField(
-                        value = onsetDateStr,
-                        onValueChange = { newValue ->
-                            if (newValue != onsetDateStr) lmpConfirmed = false
-                            onsetDateStr = newValue
-                            onsetDateError = null
-                        },
-                        label = medHistL.last_menstrual_period,
-                        readOnly = isSubmitting
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AOClinicTextField(
+                            value = onsetDateStr,
+                            onValueChange = {},
+                            modifier = Modifier.weight(1f),
+                            label = medHistL.last_menstrual_period,
+                            readOnly = true,
+                            textColor = LocalAppColors.current.text,
+                            labelColor = LocalAppColors.current.textMuted,
+                            borderColor = LocalAppColors.current.outline
+                        )
+                        if (onsetDateStr.isNotBlank() && !isSubmitting) {
+                            IconButton(
+                                onClick = {
+                                    onsetDateStr = ""
+                                    lmpConfirmed = false
+                                    onsetDateError = null
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = L.general.delete,
+                                    tint = LocalAppColors.current.textMuted
+                                )
+                            }
+                        }
+                        IconButton(
+                            enabled = !isSubmitting,
+                            onClick = {
+                                val parsedDate = try {
+                                    if (onsetDateStr.isNotBlank()) sdf.parse(onsetDateStr.trim()) else null
+                                } catch (_: Exception) { null }
+                                val seedMillis = parsedDate?.time ?: if (originalMillis > 0L) originalMillis else System.currentTimeMillis()
+                                val cal = Calendar.getInstance().apply { timeInMillis = seedMillis }
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        val pickedText = sdf.format(Date(localMidnightMillis(year, month, dayOfMonth)))
+                                        if (pickedText == originalText) {
+                                            onsetDateStr = originalText
+                                        } else {
+                                            onsetDateStr = pickedText
+                                            lmpConfirmed = false
+                                            onsetDateError = null
+                                        }
+                                    },
+                                    cal.get(Calendar.YEAR),
+                                    cal.get(Calendar.MONTH),
+                                    cal.get(Calendar.DAY_OF_MONTH)
+                                ).show()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = medHistL.last_menstrual_period,
+                                tint = LocalAppColors.current.primary
+                            )
+                        }
+                    }
                     if ((condition?.onsetDate ?: 0L) > 0L && condition?.dateSource != "LMP") {
                         Text(text = medHistL.lmp_unverified, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                     }
