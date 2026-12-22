@@ -605,7 +605,8 @@ val ArabicStrings = AppStrings(
         surgical_age_range_format = "الفئة العمرية: %1\$d-%2\$d سنة",
         surgical_year_format = "السنة: %1\$d",
         last_menstrual_period = "تاريخ آخر دورة (يوم/شهر/سنة)",
-        estimated_due_date_prefix = "الولادة المتوقعة تقريباً "
+        estimated_due_date_prefix = "الولادة المتوقعة تقريباً ",
+        pregnancy_needs_lmp = "سجّل تاريخ آخر دورة عشان نحسب الأسبوع وميعاد الولادة"
     ),
     syncHealthGroup = SyncHealthStrings(
         title = "صحة المزامنة والتشخيص",

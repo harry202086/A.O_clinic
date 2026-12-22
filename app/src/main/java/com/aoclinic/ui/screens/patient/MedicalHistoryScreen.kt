@@ -297,7 +297,9 @@ fun MedicalHistoryScreen(
                                 val pregnancyCondition = uiState.conditions.firstOrNull { !it.isDeleted && (it.catalogKey == "pregnancy" || it.conditionName.trim().lowercase() in pregnancyNames || it.normalizedName in pregnancyNames) }
                                 val isChecked = pregnancyCondition != null && pregnancyCondition.clinicalStatus == "ACTIVE"
 
-                                val pregnancyText = pregnancyCondition?.takeIf { isChecked && it.onsetDate > 0L }?.let { cond ->
+                                val pregnancyText = pregnancyCondition
+                                    ?.takeIf { isChecked && it.onsetDate > 0L && it.dateSource == "LMP" }
+                                    ?.let { cond ->
                                     val now = System.currentTimeMillis()
                                     val diffMs = now - cond.onsetDate
                                     val msIn294Days = 294L * 24 * 60 * 60 * 1000L
@@ -339,6 +341,7 @@ fun MedicalHistoryScreen(
                                         "$gestationalStr · $eddPrefix$eddStr"
                                     } else null
                                 }
+                                val pregnancyNeedsLmp = isChecked && pregnancyText == null
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -365,6 +368,14 @@ fun MedicalHistoryScreen(
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = pregnancyText,
+                                                    fontSize = 12.sp,
+                                                    color = LocalAppColors.current.textMuted
+                                                )
+                                            }
+                                            if (pregnancyNeedsLmp) {
+                                                Spacer(Modifier.height(4.dp))
+                                                Text(
+                                                    text = medHistL.pregnancy_needs_lmp,
                                                     fontSize = 12.sp,
                                                     color = LocalAppColors.current.textMuted
                                                 )
@@ -760,7 +771,8 @@ fun MedicalHistoryScreen(
                             severity = "UNKNOWN",
                             notes = "",
                             onsetDate = onsetDate,
-                            catalogKey = "pregnancy"
+                            catalogKey = "pregnancy",
+                            dateSource = if (onsetDate > 0L) "LMP" else null
                         )
                     } else {
                         vm.updateCondition(
@@ -768,7 +780,8 @@ fun MedicalHistoryScreen(
                             name = cond.conditionName,
                             severity = cond.severity,
                             notes = cond.notes,
-                            onsetDate = onsetDate
+                            onsetDate = onsetDate,
+                            dateSource = if (onsetDate > 0L) "LMP" else null
                         )
                     }
                     if (res is AppResult.Success) {

@@ -311,7 +311,8 @@ class MedicalHistoryVm @Inject constructor(
         severity: String,
         notes: String,
         onsetDate: Long = 0L,
-        catalogKey: String? = null
+        catalogKey: String? = null,
+        dateSource: String? = null
     ): AppResult<PatientConditionEntity> {
         if (_isConditionSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
         _isConditionSubmitting.value = true
@@ -323,7 +324,8 @@ class MedicalHistoryVm @Inject constructor(
                 severity = severity,
                 notes = notes,
                 onsetDate = onsetDate,
-                catalogKey = catalogKey
+                catalogKey = catalogKey,
+                dateSource = dateSource
             )
             if (res is AppResult.Error) _error.value = res.error
             return res
@@ -409,12 +411,19 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
-    suspend fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long): AppResult<PatientConditionEntity> {
+    suspend fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long, dateSource: String? = null): AppResult<PatientConditionEntity> {
         if (_isConditionSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
         _isConditionSubmitting.value = true
         _error.value = null
         try {
-            val res = conditionRepo.modifyCondition(id, name, severity, notes, onsetDate)
+            val res = conditionRepo.modifyCondition(
+                conditionId = id,
+                conditionName = name,
+                severity = severity,
+                notes = notes,
+                onsetDate = onsetDate,
+                dateSource = dateSource
+            )
             if (res is AppResult.Error) _error.value = res.error
             return res
         } finally {

@@ -605,7 +605,8 @@ val EnglishStrings = AppStrings(
         surgical_age_range_format = "Age range: %1\$d-%2\$dy",
         surgical_year_format = "Year: %1\$d",
         last_menstrual_period = "Last menstrual period (DD/MM/YYYY)",
-        estimated_due_date_prefix = "About "
+        estimated_due_date_prefix = "About ",
+        pregnancy_needs_lmp = "Record the last period date to show weeks and due date"
     ),
     syncHealthGroup = SyncHealthStrings(
         title = "Sync Health & Diagnostics",

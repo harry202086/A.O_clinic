@@ -831,6 +831,7 @@ data class MedicalHistoryStrings(
     val onset_date: String,
     val last_menstrual_period: String,
     val estimated_due_date_prefix: String,
+    val pregnancy_needs_lmp: String,
     val edit_condition: String,
     val clinical_notes: String,
     val invalid_date_format: String,
