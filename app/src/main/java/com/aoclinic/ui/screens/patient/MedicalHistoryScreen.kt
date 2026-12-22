@@ -213,7 +213,9 @@ fun MedicalHistoryScreen(
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { _, _, _ -> },
                             onAddOther = { showAddOtherSection = MedicalHistorySection.ALLERGY },
-                            onEditAllergy = { editingAllergy = it }
+                            onEditAllergy = { editingAllergy = it },
+                            onVerifyAllergy = { id -> vm.verifyAllergy(id) },
+                            onRefuteAllergy = { id -> vm.refuteAllergy(id) }
                         )
                     }
 
@@ -247,7 +249,10 @@ fun MedicalHistoryScreen(
                             },
                             onToggleMedication = { _, _, _ -> },
                             onAddOther = { showAddOtherSection = MedicalHistorySection.CONDITION },
-                            onEditCondition = { editingCondition = it }
+                            onEditCondition = { editingCondition = it },
+                            onVerifyCondition = { id -> vm.verifyCondition(id) },
+                            onRefuteCondition = { id -> vm.refuteCondition(id) },
+                            onResolveCondition = { id -> vm.resolveCondition(id) }
                         )
                     }
 
@@ -883,7 +888,12 @@ private fun MedicalHistorySectionCard(
     onAddOther: () -> Unit,
     onEditAllergy: (PatientAllergyEntity) -> Unit = {},
     onEditCondition: (PatientConditionEntity) -> Unit = {},
-    onEditMedication: (PatientMedicationEntity) -> Unit = {}
+    onEditMedication: (PatientMedicationEntity) -> Unit = {},
+    onVerifyAllergy: ((String) -> Unit)? = null,
+    onRefuteAllergy: ((String) -> Unit)? = null,
+    onVerifyCondition: ((String) -> Unit)? = null,
+    onRefuteCondition: ((String) -> Unit)? = null,
+    onResolveCondition: ((String) -> Unit)? = null
 ) {
     val medHistL = LocalStrings.current.medicalHistoryGroup
     var expanded by remember { mutableStateOf(false) }
@@ -955,7 +965,10 @@ private fun MedicalHistorySectionCard(
                                 secondaryText = reaction,
                                 canEdit = canEdit,
                                 onCheckedChange = { enable -> onToggleAllergy(item, enable, existing) },
-                                onRowClick = if (existing != null && isChecked) { { onEditAllergy(existing) } } else null
+                                onRowClick = if (existing != null && isChecked) { { onEditAllergy(existing) } } else null,
+                                verificationState = existing?.verificationState,
+                                onVerify = { existing?.let { onVerifyAllergy?.invoke(it.id) } },
+                                onRefute = { existing?.let { onRefuteAllergy?.invoke(it.id) } }
                             )
                         }
                     }
@@ -976,7 +989,11 @@ private fun MedicalHistorySectionCard(
                                 secondaryText = notes,
                                 canEdit = canEdit,
                                 onCheckedChange = { enable -> onToggleCondition(item, enable, existing) },
-                                onRowClick = if (existing != null && isChecked) { { onEditCondition(existing) } } else null
+                                onRowClick = if (existing != null && isChecked) { { onEditCondition(existing) } } else null,
+                                verificationStatus = existing?.verificationStatus,
+                                onVerify = { existing?.let { onVerifyCondition?.invoke(it.id) } },
+                                onRefute = { existing?.let { onRefuteCondition?.invoke(it.id) } },
+                                onResolve = { existing?.let { onResolveCondition?.invoke(it.id) } }
                             )
                         }
                     }
@@ -1024,7 +1041,10 @@ private fun MedicalHistorySectionCard(
                             secondaryText = reaction,
                             canEdit = canEdit,
                             onCheckedChange = { enable -> onToggleAllergy(MedicalHistoryItem(alg.allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY, MedicalHistoryAllergyType.DRUG), enable, alg) },
-                            onRowClick = { onEditAllergy(alg) }
+                            onRowClick = { onEditAllergy(alg) },
+                            verificationState = alg.verificationState,
+                            onVerify = { onVerifyAllergy?.invoke(alg.id) },
+                            onRefute = { onRefuteAllergy?.invoke(alg.id) }
                         )
                     }
                 }
@@ -1051,7 +1071,11 @@ private fun MedicalHistorySectionCard(
                             secondaryText = notes,
                             canEdit = canEdit,
                             onCheckedChange = { enable -> onToggleCondition(MedicalHistoryItem(cond.conditionName, cond.conditionName, cond.conditionName, MedicalHistorySection.CONDITION), enable, cond) },
-                            onRowClick = { onEditCondition(cond) }
+                            onRowClick = { onEditCondition(cond) },
+                            verificationStatus = cond.verificationStatus,
+                            onVerify = { onVerifyCondition?.invoke(cond.id) },
+                            onRefute = { onRefuteCondition?.invoke(cond.id) },
+                            onResolve = { onResolveCondition?.invoke(cond.id) }
                         )
                     }
                 }
@@ -1134,7 +1158,12 @@ private fun CatalogRow(
     secondaryText: String? = null,
     canEdit: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    onRowClick: (() -> Unit)? = null
+    onRowClick: (() -> Unit)? = null,
+    verificationState: String? = null,
+    verificationStatus: String? = null,
+    onVerify: (() -> Unit)? = null,
+    onRefute: (() -> Unit)? = null,
+    onResolve: (() -> Unit)? = null
 ) {
     val clickableModifier = if (isChecked && canEdit && onRowClick != null) {
         Modifier.clickable { onRowClick() }
@@ -1206,17 +1235,65 @@ private fun CatalogRow(
             }
         }
 
-        Switch(
-            checked = isChecked,
-            onCheckedChange = onCheckedChange,
-            enabled = canEdit,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = LocalAppColors.current.surface,
-                checkedTrackColor = LocalAppColors.current.primary,
-                uncheckedThumbColor = LocalAppColors.current.surface,
-                uncheckedTrackColor = LocalAppColors.current.outline
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val medHistL = LocalStrings.current.medicalHistoryGroup
+            val vState = verificationState ?: verificationStatus
+            if (isChecked && vState != null) {
+                if (vState == "CONFIRMED") {
+                    StatusBadge(BadgeStyle.DONE, translateState(vState, medHistL))
+                } else if (vState == "REFUTED") {
+                    StatusBadge(BadgeStyle.CANCELLED, translateState(vState, medHistL))
+                } else {
+                    if (canEdit) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            TextButton(
+                                onClick = { onVerify?.invoke() },
+                                contentPadding = PaddingValues(4.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text(medHistL.verify, fontSize = 10.sp, color = LocalAppColors.current.success)
+                            }
+                            TextButton(
+                                onClick = { onRefute?.invoke() },
+                                contentPadding = PaddingValues(4.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text(medHistL.refute, fontSize = 10.sp, color = LocalAppColors.current.danger)
+                            }
+                            if (onResolve != null) {
+                                TextButton(
+                                    onClick = { onResolve?.invoke() },
+                                    contentPadding = PaddingValues(4.dp),
+                                    modifier = Modifier.height(24.dp)
+                                ) {
+                                    Text("شفاء", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                }
+                            }
+                        }
+                    } else {
+                        StatusBadge(BadgeStyle.WARNING, translateState(vState, medHistL))
+                    }
+                }
+            }
+
+            Switch(
+                checked = isChecked,
+                onCheckedChange = onCheckedChange,
+                enabled = canEdit,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = LocalAppColors.current.surface,
+                    checkedTrackColor = LocalAppColors.current.primary,
+                    uncheckedThumbColor = LocalAppColors.current.surface,
+                    uncheckedTrackColor = LocalAppColors.current.outline
+                )
             )
-        )
+        }
     }
 }
 
@@ -1229,7 +1306,12 @@ private fun CustomRow(
     secondaryText: String? = null,
     canEdit: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    onRowClick: (() -> Unit)? = null
+    onRowClick: (() -> Unit)? = null,
+    verificationState: String? = null,
+    verificationStatus: String? = null,
+    onVerify: (() -> Unit)? = null,
+    onRefute: (() -> Unit)? = null,
+    onResolve: (() -> Unit)? = null
 ) {
     val clickableModifier = if (canEdit && onRowClick != null) {
         Modifier.clickable { onRowClick() }
@@ -1318,15 +1400,63 @@ private fun CustomRow(
             }
         }
 
-        Switch(
-            checked = true,
-            onCheckedChange = onCheckedChange,
-            enabled = canEdit,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = LocalAppColors.current.surface,
-                checkedTrackColor = LocalAppColors.current.primary
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val medHistL = LocalStrings.current.medicalHistoryGroup
+            val vState = verificationState ?: verificationStatus
+            if (vState != null) {
+                if (vState == "CONFIRMED") {
+                    StatusBadge(BadgeStyle.DONE, translateState(vState, medHistL))
+                } else if (vState == "REFUTED") {
+                    StatusBadge(BadgeStyle.CANCELLED, translateState(vState, medHistL))
+                } else {
+                    if (canEdit) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            TextButton(
+                                onClick = { onVerify?.invoke() },
+                                contentPadding = PaddingValues(4.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text(medHistL.verify, fontSize = 10.sp, color = LocalAppColors.current.success)
+                            }
+                            TextButton(
+                                onClick = { onRefute?.invoke() },
+                                contentPadding = PaddingValues(4.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text(medHistL.refute, fontSize = 10.sp, color = LocalAppColors.current.danger)
+                            }
+                            if (onResolve != null) {
+                                TextButton(
+                                    onClick = { onResolve?.invoke() },
+                                    contentPadding = PaddingValues(4.dp),
+                                    modifier = Modifier.height(24.dp)
+                                ) {
+                                    Text("شفاء", fontSize = 10.sp, color = LocalAppColors.current.success)
+                                }
+                            }
+                        }
+                    } else {
+                        StatusBadge(BadgeStyle.WARNING, translateState(vState, medHistL))
+                    }
+                }
+            }
+
+            Switch(
+                checked = true,
+                onCheckedChange = onCheckedChange,
+                enabled = canEdit,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = LocalAppColors.current.surface,
+                    checkedTrackColor = LocalAppColors.current.primary
+                )
             )
-        )
+        }
     }
 }
 

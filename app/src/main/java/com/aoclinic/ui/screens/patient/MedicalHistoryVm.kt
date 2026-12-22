@@ -446,4 +446,68 @@ class MedicalHistoryVm @Inject constructor(
             _isMedicationSubmitting.value = false
         }
     }
+
+    private fun launchAllergyMutation(block: suspend () -> AppResult<*>) {
+        if (_isAllergySubmitting.value) return
+        viewModelScope.launch {
+            _isAllergySubmitting.value = true
+            _error.value = null
+            try {
+                val result = block()
+                when (result) {
+                    is AppResult.Success -> { _error.value = null }
+                    is AppResult.Error -> { _error.value = result.error }
+                }
+            } finally {
+                _isAllergySubmitting.value = false
+            }
+        }
+    }
+
+    private fun launchConditionMutation(block: suspend () -> AppResult<*>) {
+        if (_isConditionSubmitting.value) return
+        viewModelScope.launch {
+            _isConditionSubmitting.value = true
+            _error.value = null
+            try {
+                val result = block()
+                when (result) {
+                    is AppResult.Success -> { _error.value = null }
+                    is AppResult.Error -> { _error.value = result.error }
+                }
+            } finally {
+                _isConditionSubmitting.value = false
+            }
+        }
+    }
+
+    fun verifyAllergy(allergyId: String) {
+        launchAllergyMutation {
+            allergyRepo.verifyAllergy(allergyId)
+        }
+    }
+
+    fun refuteAllergy(allergyId: String, reason: String = "Clinical refutation") {
+        launchAllergyMutation {
+            allergyRepo.refuteAllergy(allergyId, reason)
+        }
+    }
+
+    fun verifyCondition(conditionId: String) {
+        launchConditionMutation {
+            conditionRepo.verifyCondition(conditionId)
+        }
+    }
+
+    fun refuteCondition(conditionId: String, reason: String = "Clinical refutation") {
+        launchConditionMutation {
+            conditionRepo.refuteCondition(conditionId, reason)
+        }
+    }
+
+    fun resolveCondition(conditionId: String, reason: String = "Resolved") {
+        launchConditionMutation {
+            conditionRepo.resolveCondition(conditionId, reason)
+        }
+    }
 }

@@ -141,31 +141,6 @@ fun ClinicalTab(
                 )
             }
 
-            // -1. LONGITUDINAL SUMMARY CARD
-            item {
-                PatientLongitudinalSummaryCard(
-                    summary = longitudinalSummary,
-                    canEdit = canEditClinical && isDoctor,
-                    available = longitudinalAvailable,
-                    onAddAllergy = { showAddAllergy = true },
-                    onAddMedication = { showAddMedication = true },
-                    onAddCondition = { showAddCondition = true },
-                    onAddRisk = { showAddRisk = true },
-                    onAddSurgery = { showAddSurgery = true },
-                    onVerifyAllergy = { allergyId -> vm.verifyAllergy(allergyId) },
-                    onRefuteAllergy = { allergyId -> vm.refuteAllergy(allergyId) },
-                    onDeactivateAllergy = { allergyId -> vm.deactivateAllergy(allergyId) },
-                    onReactivateAllergy = { allergyId -> vm.reactivateAllergy(allergyId) },
-                    onEditAllergy = { alg -> editingAllergy = alg },
-                    onVerifyCondition = { condId -> vm.verifyCondition(condId) },
-                    onRefuteCondition = { condId -> vm.refuteCondition(condId) },
-                    onResolveCondition = { condId -> vm.resolveCondition(condId) },
-                    onInactivateCondition = { condId -> vm.inactivateCondition(condId) },
-                    onReactivateCondition = { condId -> vm.reactivateCondition(condId) },
-                    onEditCondition = { cond -> editingCondition = cond }
-                )
-            }
-
             // -0.5. LEGACY INTAKE INFORMATION — UNVERIFIED
             item {
                 LegacyIntakeCard(patient = patient, isDoctor = isDoctor)
