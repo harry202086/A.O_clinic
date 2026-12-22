@@ -606,7 +606,10 @@ val EnglishStrings = AppStrings(
         surgical_year_format = "Year: %1\$d",
         last_menstrual_period = "Last menstrual period (DD/MM/YYYY)",
         estimated_due_date_prefix = "About ",
-        pregnancy_needs_lmp = "Record the last period date to show weeks and due date"
+        pregnancy_needs_lmp = "Record the last period date to show weeks and due date",
+        lmp_confirmed = "This date is the last menstrual period",
+        lmp_unverified = "This date was not recorded as a last menstrual period",
+        pregnancy_date_out_of_range = "The recorded period date is outside the expected range"
     ),
     syncHealthGroup = SyncHealthStrings(
         title = "Sync Health & Diagnostics",

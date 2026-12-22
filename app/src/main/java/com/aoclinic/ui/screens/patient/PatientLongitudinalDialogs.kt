@@ -652,13 +652,16 @@ fun EditPregnancyDialog(
     condition: PatientConditionEntity?,
     isSubmitting: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (onsetDate: Long) -> Unit
+    onConfirm: (onsetDate: Long, lmpConfirmed: Boolean) -> Unit
 ) {
     val L = LocalStrings.current
     val medHistL = L.medicalHistoryGroup
     var onsetDateStr by remember {
         mutableStateOf(if (condition?.onsetDate ?: 0L > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(condition!!.onsetDate)) else "")
     }
+    val originalText = remember { onsetDateStr }
+    val originalMillis = remember { condition?.onsetDate ?: 0L }
+    var lmpConfirmed by remember { mutableStateOf(condition?.dateSource == "LMP") }
     var onsetDateError by remember { mutableStateOf<String?>(null) }
     val sdf = remember {
         SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
@@ -678,12 +681,24 @@ fun EditPregnancyDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     AOClinicTextField(
                         value = onsetDateStr,
-                        onValueChange = { onsetDateStr = it; onsetDateError = null },
+                        onValueChange = { newValue ->
+                            if (newValue != onsetDateStr) lmpConfirmed = false
+                            onsetDateStr = newValue
+                            onsetDateError = null
+                        },
                         label = medHistL.last_menstrual_period,
                         readOnly = isSubmitting
                     )
+                    if ((condition?.onsetDate ?: 0L) > 0L && condition?.dateSource != "LMP") {
+                        Text(text = medHistL.lmp_unverified, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                    }
                     onsetDateError?.let { err ->
                         Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = lmpConfirmed, onCheckedChange = { lmpConfirmed = it }, enabled = !isSubmitting && onsetDateStr.isNotBlank())
+                        Text(text = medHistL.lmp_confirmed, fontSize = 12.sp, color = LocalAppColors.current.textMuted)
                     }
                 }
 
@@ -691,7 +706,10 @@ fun EditPregnancyDialog(
                     AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
                     AOClinicButton(
                         onClick = {
-                            val parsedOnset = if (onsetDateStr.isBlank()) {
+                            val effectiveMillis = if (onsetDateStr.trim() == originalText.trim()) {
+                                onsetDateError = null
+                                originalMillis
+                            } else if (onsetDateStr.isBlank()) {
                                 onsetDateError = null
                                 0L
                             } else {
@@ -703,8 +721,8 @@ fun EditPregnancyDialog(
                                     null
                                 }
                             }
-                            if (parsedOnset != null && !isSubmitting) {
-                                onConfirm(parsedOnset)
+                            if (effectiveMillis != null && !isSubmitting) {
+                                onConfirm(effectiveMillis, lmpConfirmed && effectiveMillis > 0L)
                             }
                         },
                         text = if (isSubmitting) medHistL.saving else L.save,

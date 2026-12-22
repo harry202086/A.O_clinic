@@ -411,7 +411,7 @@ class MedicalHistoryVm @Inject constructor(
         }
     }
 
-    suspend fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long, dateSource: String? = null): AppResult<PatientConditionEntity> {
+    suspend fun updateCondition(id: String, name: String, severity: String, notes: String, onsetDate: Long, dateSource: String? = null, clearDateSource: Boolean = false): AppResult<PatientConditionEntity> {
         if (_isConditionSubmitting.value) return AppResult.Error(AppError.ValidationError("Mutation in flight"))
         _isConditionSubmitting.value = true
         _error.value = null
@@ -422,7 +422,8 @@ class MedicalHistoryVm @Inject constructor(
                 severity = severity,
                 notes = notes,
                 onsetDate = onsetDate,
-                dateSource = dateSource
+                dateSource = dateSource,
+                clearDateSource = clearDateSource
             )
             if (res is AppResult.Error) _error.value = res.error
             return res

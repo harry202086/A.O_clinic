@@ -341,7 +341,9 @@ fun MedicalHistoryScreen(
                                         "$gestationalStr · $eddPrefix$eddStr"
                                     } else null
                                 }
-                                val pregnancyNeedsLmp = isChecked && pregnancyText == null
+                                val pregnancyHasLmp = pregnancyCondition != null && pregnancyCondition.dateSource == "LMP" && pregnancyCondition.onsetDate > 0L
+                                val pregnancyNeedsLmp = isChecked && !pregnancyHasLmp
+                                val pregnancyDateOutOfRange = isChecked && pregnancyHasLmp && pregnancyText == null
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -372,14 +374,8 @@ fun MedicalHistoryScreen(
                                                     color = LocalAppColors.current.textMuted
                                                 )
                                             }
-                                            if (pregnancyNeedsLmp) {
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(
-                                                    text = medHistL.pregnancy_needs_lmp,
-                                                    fontSize = 12.sp,
-                                                    color = LocalAppColors.current.textMuted
-                                                )
-                                            }
+                                            if (pregnancyNeedsLmp && uiState.canEdit) { Spacer(Modifier.height(4.dp)); Text(text = medHistL.pregnancy_needs_lmp, fontSize = 12.sp, color = LocalAppColors.current.textMuted) }
+                                            if (pregnancyDateOutOfRange) { Spacer(Modifier.height(4.dp)); Text(text = medHistL.pregnancy_date_out_of_range, fontSize = 12.sp, color = LocalAppColors.current.textMuted) }
                                         }
 
                                         Switch(
@@ -763,30 +759,15 @@ fun MedicalHistoryScreen(
             condition = cond,
             isSubmitting = isConditionSubmitting,
             onDismiss = { if (!isConditionSubmitting) editingPregnancy = null },
-            onConfirm = { onsetDate ->
+            onConfirm = { onsetDate, lmpConfirmed ->
                 scope.launch {
+                    val certified = lmpConfirmed && onsetDate > 0L
                     val res = if (cond.id.isBlank()) {
-                        vm.addCondition(
-                            name = if (isArabic) "حمل" else "Pregnancy",
-                            severity = "UNKNOWN",
-                            notes = "",
-                            onsetDate = onsetDate,
-                            catalogKey = "pregnancy",
-                            dateSource = if (onsetDate > 0L) "LMP" else null
-                        )
+                        vm.addCondition(name = if (isArabic) "حمل" else "Pregnancy", severity = "UNKNOWN", notes = "", onsetDate = onsetDate, catalogKey = "pregnancy", dateSource = if (certified) "LMP" else null)
                     } else {
-                        vm.updateCondition(
-                            id = cond.id,
-                            name = cond.conditionName,
-                            severity = cond.severity,
-                            notes = cond.notes,
-                            onsetDate = onsetDate,
-                            dateSource = if (onsetDate > 0L) "LMP" else null
-                        )
+                        vm.updateCondition(id = cond.id, name = cond.conditionName, severity = cond.severity, notes = cond.notes, onsetDate = onsetDate, dateSource = if (certified) "LMP" else null, clearDateSource = !certified)
                     }
-                    if (res is AppResult.Success) {
-                        editingPregnancy = null
-                    }
+                    if (res is AppResult.Success) editingPregnancy = null
                 }
             }
         )
