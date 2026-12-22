@@ -138,7 +138,7 @@ fun PatientVisitsTab(
                                     text = "${L.patientGroup.charged_label}: ${vwf.calculatedCost.toInt()} ${L.general.currency}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = c.success,
+                                    color = c.text,
                                     fontFamily = FontFamily.Monospace
                                 )
                             }
@@ -285,15 +285,7 @@ fun PatientVisitsTab(
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Text("${L.patientGroup.charged_label}: ${vwf.calculatedCost.toInt()}", fontSize = 11.sp, color = c.textMuted)
-                                    }
-                                }
+                                Text("${L.patientGroup.charged_label}: ${vwf.calculatedCost.toInt()}", fontSize = 11.sp, color = c.textMuted)
 
                                 if (!isClosed) {
                                     Button(

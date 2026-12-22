@@ -85,7 +85,7 @@ fun FileTab(
 
                 DetailRow(label = L.full_name, value = patient.name)
                 DetailRow(label = L.age, value = "${patient.age}y")
-                DetailRow(label = L.gender, value = patient.gender)
+                genderDisplayLabel(patient.gender, strings)?.let { DetailRow(label = L.gender, value = it) }
                 DetailRow(label = L.phone, value = patient.phone)
                 if (!patient.phone2.isNullOrBlank()) {
                     DetailRow(label = "Second Phone", value = "${patient.phone2} (${patient.phoneOwner})")
