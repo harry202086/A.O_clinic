@@ -14,8 +14,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.ui.components.v2.*
+import com.aoclinic.ui.theme.AppStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.*
+
+internal fun genderDisplayLabel(value: String?, strings: AppStrings): String? = when (value?.trim()?.lowercase()) {
+    "male", "m", "ذكر" -> strings.patientGroup.male
+    "female", "f", "أنثى", "انثى", "انثي", "أنثي" -> strings.patientGroup.female
+    else -> null
+}
 
 @Composable
 fun PatientCommandCenterHeader(
@@ -27,6 +34,7 @@ fun PatientCommandCenterHeader(
 ) {
     val context = LocalContext.current
     val colors = LocalAppColors.current
+    val L = LocalStrings.current
 
     AoCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -44,7 +52,7 @@ fun PatientCommandCenterHeader(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${patient.age}y · ${patient.gender}",
+                    text = listOfNotNull("${patient.age}y", genderDisplayLabel(patient.gender, L)).joinToString(" · "),
                     style = AoCaptionStyle,
                     color = colors.textMuted
                 )

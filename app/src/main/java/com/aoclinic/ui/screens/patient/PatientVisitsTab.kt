@@ -135,7 +135,7 @@ fun PatientVisitsTab(
                                 }
 
                                 Text(
-                                    text = "${L.patientGroup.paid_label}: ${vwf.calculatedPaid.toInt()} ${L.general.currency}",
+                                    text = "${L.patientGroup.charged_label}: ${vwf.calculatedCost.toInt()} ${L.general.currency}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = c.success,
@@ -292,15 +292,7 @@ fun PatientVisitsTab(
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text("${L.patientGroup.charged_label}: ${vwf.calculatedCost.toInt()}", fontSize = 11.sp, color = c.textMuted)
-                                        Text("${L.patientGroup.paid_label}: ${vwf.calculatedPaid.toInt()}", fontSize = 11.sp, color = c.success)
                                     }
-                                    val dueColor = if (vwf.calculatedDue > 0.0) c.danger else c.textMuted
-                                    Text(
-                                        text = "${L.patientGroup.due_label}: ${vwf.calculatedDue.toInt()}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = dueColor
-                                    )
                                 }
 
                                 if (!isClosed) {

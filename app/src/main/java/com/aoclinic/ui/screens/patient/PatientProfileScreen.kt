@@ -698,7 +698,7 @@ fun PatientHeroCard(
                         letterSpacing = (-0.5).sp
                     )
                     Text(
-                        text = "${patient.age}y · ${patient.gender} · ${patient.phone}",
+                        text = listOfNotNull("${patient.age}y", genderDisplayLabel(patient.gender, L)).joinToString(" · ") + " · ${patient.phone}",
                         fontSize = 11.sp,
                         color = LocalAppColors.current.textMuted
                     )
