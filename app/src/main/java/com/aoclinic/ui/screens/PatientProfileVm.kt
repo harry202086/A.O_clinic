@@ -208,10 +208,10 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun addAllergy(allergen: String, type: String, severity: String, reaction: String) {
+    fun addAllergy(allergen: String, type: String, severity: String, reaction: String, onsetDate: Long = 0L) {
         val pId = _patientId.value ?: return
         launchAllergyMutation {
-            allergyRepo.createAllergy(patientId = pId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction)
+            allergyRepo.createAllergy(patientId = pId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction, onsetDate = onsetDate)
         }
     }
 
@@ -221,9 +221,9 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun updateAllergy(allergyId: String, allergen: String, type: String, severity: String, reaction: String) {
+    fun updateAllergy(allergyId: String, allergen: String, type: String, severity: String, reaction: String, onsetDate: Long = 0L) {
         launchAllergyMutation {
-            allergyRepo.updateAllergyDetails(allergyId = allergyId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction)
+            allergyRepo.updateAllergyDetails(allergyId = allergyId, allergen = allergen, allergyType = type, severity = severity, reactionDescription = reaction, onsetDate = onsetDate)
         }
     }
 

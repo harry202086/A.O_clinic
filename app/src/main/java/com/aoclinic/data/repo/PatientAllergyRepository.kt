@@ -197,7 +197,7 @@ class PatientAllergyRepository @Inject constructor(
         allergyType: String,
         severity: String,
         reactionDescription: String,
-        onsetDate: Long = 0L
+        onsetDate: Long
     ): AppResult<PatientAllergyEntity> {
         return try {
             val session = sessionManager.session.value

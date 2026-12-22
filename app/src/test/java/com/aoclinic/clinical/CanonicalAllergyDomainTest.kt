@@ -219,7 +219,8 @@ class CanonicalAllergyDomainTest {
             allergen = "Erythromycin Updated",
             allergyType = "DRUG",
             severity = "MILD",
-            reactionDescription = "Mild rash"
+            reactionDescription = "Mild rash",
+            onsetDate = allergy.onsetDate
         )
         assertTrue(res is AppResult.Success)
         val updated = (res as AppResult.Success).data

@@ -195,7 +195,19 @@ fun MedicalHistoryScreen(
                             addOtherText = medHistL.add_other,
                             showAllFormat = medHistL.show_all,
                             showLessText = medHistL.show_less,
-                            onToggleAllergy = { item, enable, existing -> vm.toggleAllergy(item, enable, existing) },
+                            onToggleAllergy = { item, enable, existing ->
+                                if (enable) {
+                                    editingAllergy = existing ?: PatientAllergyEntity(
+                                        id = "",
+                                        allergen = if (isArabic) item.labelAr else item.labelEn,
+                                        allergyType = (item.allergyType ?: MedicalHistoryAllergyType.DRUG).name,
+                                        severity = "MODERATE",
+                                        catalogKey = item.key
+                                    )
+                                } else {
+                                    vm.toggleAllergy(item, false, existing)
+                                }
+                            },
                             onToggleCondition = { _, _, _ -> },
                             onToggleMedication = { _, _, _ -> },
                             onAddOther = { showAddOtherSection = MedicalHistorySection.ALLERGY },
@@ -219,7 +231,18 @@ fun MedicalHistoryScreen(
                             showAllFormat = medHistL.show_all,
                             showLessText = medHistL.show_less,
                             onToggleAllergy = { _, _, _ -> },
-                            onToggleCondition = { item, enable, existing -> vm.toggleCondition(item, enable, existing) },
+                            onToggleCondition = { item, enable, existing ->
+                                if (enable) {
+                                    editingCondition = existing ?: PatientConditionEntity(
+                                        id = "",
+                                        conditionName = if (isArabic) item.labelAr else item.labelEn,
+                                        catalogKey = item.key,
+                                        severity = "MODERATE"
+                                    )
+                                } else {
+                                    vm.toggleCondition(item, false, existing)
+                                }
+                            },
                             onToggleMedication = { _, _, _ -> },
                             onAddOther = { showAddOtherSection = MedicalHistorySection.CONDITION },
                             onEditCondition = { editingCondition = it }
@@ -243,7 +266,17 @@ fun MedicalHistoryScreen(
                             showLessText = medHistL.show_less,
                             onToggleAllergy = { _, _, _ -> },
                             onToggleCondition = { _, _, _ -> },
-                            onToggleMedication = { item, enable, existing -> vm.toggleMedication(item, enable, existing) },
+                            onToggleMedication = { item, enable, existing ->
+                                if (enable) {
+                                    editingMedication = existing ?: PatientMedicationEntity(
+                                        id = "",
+                                        medicationName = if (isArabic) item.labelAr else item.labelEn,
+                                        catalogKey = item.key
+                                    )
+                                } else {
+                                    vm.toggleMedication(item, false, existing)
+                                }
+                            },
                             onAddOther = { showAddOtherSection = MedicalHistorySection.MEDICATION },
                             onEditMedication = { editingMedication = it }
                         )
@@ -533,11 +566,19 @@ fun MedicalHistoryScreen(
             allergy = alg,
             isSubmitting = isAllergySubmitting,
             onDismiss = { if (!isAllergySubmitting) editingAllergy = null },
-            onConfirm = { allergen, type, severity, reaction ->
+            onConfirm = { allergen, type, severity, reaction, onsetDate ->
                 scope.launch {
-                    val res = vm.updateAllergy(alg.id, allergen, type, severity, reaction)
-                    if (res is AppResult.Success) {
+                    if (alg.id.isBlank()) {
+                        vm.addAllergy(allergen, type, severity, reaction, onsetDate, catalogKey = alg.catalogKey)
                         editingAllergy = null
+                    } else {
+                        if (alg.lifecycleState != "ACTIVE") {
+                            vm.toggleAllergy(MedicalHistoryItem(alg.catalogKey ?: allergen, alg.allergen, alg.allergen, MedicalHistorySection.ALLERGY), true, alg)
+                        }
+                        val res = vm.updateAllergy(alg.id, allergen, type, severity, reaction, onsetDate)
+                        if (res is AppResult.Success) {
+                            editingAllergy = null
+                        }
                     }
                 }
             }
@@ -551,9 +592,17 @@ fun MedicalHistoryScreen(
             onDismiss = { if (!isConditionSubmitting) editingCondition = null },
             onConfirm = { name, severity, notes, onsetDate ->
                 scope.launch {
-                    val res = vm.updateCondition(cond.id, name, severity, notes, onsetDate)
-                    if (res is AppResult.Success) {
+                    if (cond.id.isBlank()) {
+                        vm.addCondition(name, severity, notes, onsetDate, catalogKey = cond.catalogKey)
                         editingCondition = null
+                    } else {
+                        if (cond.clinicalStatus != "ACTIVE") {
+                            vm.toggleCondition(MedicalHistoryItem(cond.catalogKey ?: name, cond.conditionName, cond.conditionName, MedicalHistorySection.CONDITION), true, cond)
+                        }
+                        val res = vm.updateCondition(cond.id, name, severity, notes, onsetDate)
+                        if (res is AppResult.Success) {
+                            editingCondition = null
+                        }
                     }
                 }
             }
@@ -567,9 +616,17 @@ fun MedicalHistoryScreen(
             onDismiss = { if (!isMedicationSubmitting) editingMedication = null },
             onConfirm = { name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes ->
                 scope.launch {
-                    val res = vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
-                    if (res is AppResult.Success) {
+                    if (med.id.isBlank()) {
+                        vm.addMedication(name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes, catalogKey = med.catalogKey)
                         editingMedication = null
+                    } else {
+                        if (!isMedicationCurrent(med)) {
+                            vm.toggleMedication(MedicalHistoryItem(med.catalogKey ?: name, med.medicationName, med.medicationName, MedicalHistorySection.MEDICATION), true, med)
+                        }
+                        val res = vm.updateMedication(med.id, name, dose, unit, route, frequency, indication, startDate, stopDate, status, notes)
+                        if (res is AppResult.Success) {
+                            editingMedication = null
+                        }
                     }
                 }
             }

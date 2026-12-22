@@ -57,22 +57,40 @@ fun formatAllergyType(type: String, medHistL: MedicalHistoryStrings): String {
 }
 
 @Composable
-fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit) {
+fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: String, severity: String, reaction: String, onsetDate: Long) -> Unit) {
     val L = LocalStrings.current
     val medHistL = L.medicalHistoryGroup
     var allergen by remember { mutableStateOf("") }
     var reaction by remember { mutableStateOf("") }
     var severity by remember { mutableStateOf("UNKNOWN") }
     var type by remember { mutableStateOf("UNKNOWN") }
+    var onsetDateStr by remember { mutableStateOf("") }
+    var onsetDateError by remember { mutableStateOf<String?>(null) }
 
     val types = listOf("DRUG", "FOOD", "ENVIRONMENTAL", "LATEX", "OTHER", "UNKNOWN")
     val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
+    val sdf = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
+            isLenient = false
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         AOClinicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 AOClinicText("Add Allergy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = "Allergen Substance *")
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it; onsetDateError = null }, label = medHistL.start_date)
+                    onsetDateError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
                 AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = "Reaction Description")
                 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -103,7 +121,30 @@ fun AddAllergyDialog(onDismiss: () -> Unit, onConfirm: (allergen: String, type: 
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f))
-                    AOClinicButton(onClick = { if (allergen.isNotBlank()) onConfirm(allergen, type, severity, reaction) }, text = "Add", variant = ButtonVariant.PRIMARY, modifier = Modifier.weight(1f))
+                    AOClinicButton(
+                        onClick = {
+                            if (allergen.isNotBlank()) {
+                                val parsedOnset = if (onsetDateStr.isBlank()) {
+                                    onsetDateError = null
+                                    0L
+                                } else {
+                                    try {
+                                        onsetDateError = null
+                                        sdf.parse(onsetDateStr.trim())?.time ?: 0L
+                                    } catch (_: Exception) {
+                                        onsetDateError = medHistL.invalid_date_format
+                                        null
+                                    }
+                                }
+                                if (parsedOnset != null) {
+                                    onConfirm(allergen, type, severity, reaction, parsedOnset)
+                                }
+                            }
+                        },
+                        text = "Add",
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -115,7 +156,7 @@ fun EditAllergyDialog(
     allergy: PatientAllergyEntity,
     isSubmitting: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (allergen: String, type: String, severity: String, reaction: String) -> Unit
+    onConfirm: (allergen: String, type: String, severity: String, reaction: String, onsetDate: Long) -> Unit
 ) {
     val L = LocalStrings.current
     val medHistL = L.medicalHistoryGroup
@@ -123,9 +164,18 @@ fun EditAllergyDialog(
     var reaction by remember { mutableStateOf(allergy.reactionDescription) }
     var severity by remember { mutableStateOf(allergy.severity) }
     var type by remember { mutableStateOf(allergy.allergyType) }
+    var onsetDateStr by remember {
+        mutableStateOf(if (allergy.onsetDate > 0L) SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(allergy.onsetDate)) else "")
+    }
+    var onsetDateError by remember { mutableStateOf<String?>(null) }
 
     val types = listOf("DRUG", "FOOD", "ENVIRONMENTAL", "LATEX", "OTHER", "UNKNOWN")
     val severities = listOf("MILD", "MODERATE", "SEVERE", "UNKNOWN")
+    val sdf = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).apply {
+            isLenient = false
+        }
+    }
 
     Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         AOClinicCard {
@@ -137,6 +187,12 @@ fun EditAllergyDialog(
             ) {
                 AOClinicText(medHistL.edit_allergy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 AOClinicTextField(value = allergen, onValueChange = { allergen = it }, label = medHistL.allergen_substance, readOnly = isSubmitting)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AOClinicTextField(value = onsetDateStr, onValueChange = { onsetDateStr = it; onsetDateError = null }, label = medHistL.start_date, readOnly = isSubmitting)
+                    onsetDateError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
                 AOClinicTextField(value = reaction, onValueChange = { reaction = it }, label = medHistL.reaction_description, readOnly = isSubmitting)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -170,7 +226,25 @@ fun EditAllergyDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AOClinicButton(onClick = onDismiss, text = L.cancel, variant = ButtonVariant.GHOST, modifier = Modifier.weight(1f), enabled = !isSubmitting)
                     AOClinicButton(
-                        onClick = { if (allergen.isNotBlank() && !isSubmitting) onConfirm(allergen, type, severity, reaction) },
+                        onClick = {
+                            if (allergen.isNotBlank() && !isSubmitting) {
+                                val parsedOnset = if (onsetDateStr.isBlank()) {
+                                    onsetDateError = null
+                                    0L
+                                } else {
+                                    try {
+                                        onsetDateError = null
+                                        sdf.parse(onsetDateStr.trim())?.time ?: 0L
+                                    } catch (_: Exception) {
+                                        onsetDateError = medHistL.invalid_date_format
+                                        null
+                                    }
+                                }
+                                if (parsedOnset != null) {
+                                    onConfirm(allergen, type, severity, reaction, parsedOnset)
+                                }
+                            }
+                        },
                         text = if (isSubmitting) medHistL.saving else L.save,
                         variant = ButtonVariant.PRIMARY,
                         modifier = Modifier.weight(1f),

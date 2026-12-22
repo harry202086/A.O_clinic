@@ -567,8 +567,8 @@ fun ClinicalTab(
 
 
     if (showAddAllergy) {
-        AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction ->
-            vm.addAllergy(allergen, type, severity, reaction)
+        AddAllergyDialog(onDismiss = { showAddAllergy = false }) { allergen, type, severity, reaction, onsetDate ->
+            vm.addAllergy(allergen, type, severity, reaction, onsetDate)
             showAddAllergy = false
         }
     }
@@ -613,8 +613,8 @@ fun ClinicalTab(
         EditAllergyDialog(
             allergy = editingAllergy!!,
             onDismiss = { editingAllergy = null }
-        ) { allergen, type, severity, reaction ->
-            vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction)
+        ) { allergen, type, severity, reaction, onsetDate ->
+            vm.updateAllergy(editingAllergy!!.id, allergen, type, severity, reaction, onsetDate)
             editingAllergy = null
         }
     }
