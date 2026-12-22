@@ -1201,42 +1201,42 @@ fun ActiveEncounterCard(
                     }
 
                     Spacer(Modifier.height(4.dp))
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(LocalAppColors.current.surfaceAlt)
-                        .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp)),
-                    color = Color.Transparent
-                ) {
-                    Row(
-                        Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(LocalAppColors.current.surfaceAlt)
+                            .border(0.5.dp, LocalAppColors.current.outline, RoundedCornerShape(16.dp)),
+                        color = Color.Transparent
                     ) {
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(LocalAppColors.current.surfaceAlt),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = LocalAppColors.current.textMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = strings.procedureGroup.no_visits,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = LocalAppColors.current.text
-                            )
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(LocalAppColors.current.surfaceAlt),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = null,
+                                    tint = LocalAppColors.current.textMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = strings.procedureGroup.no_open_visit,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalAppColors.current.text
+                                )
+                            }
                         }
                     }
                 }

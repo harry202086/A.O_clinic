@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aoclinic.ui.theme.*
 import com.aoclinic.LocalAppLanguage
+import com.aoclinic.LocalLanguageSetter
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.LocalThemeMode
@@ -187,6 +188,7 @@ fun SettingsScreen(
 
             item {
                 val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(LocalAppLanguage.current, context.resources.configuration.locales[0].language)
+                val setLanguage = LocalLanguageSetter.current
                 SettingsGroup(title = "PREFERENCES") {
                     SettingsRow(
                         icon = Icons.Rounded.BrightnessMedium,
@@ -235,15 +237,14 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Language,
                         label = "Language",
                         trailing = {
-                            var isEn by remember { mutableStateOf(true) }
                             Surface(
-                                onClick = { isEn = !isEn },
+                                onClick = { setLanguage(if (isArabic) AppLanguage.EN else AppLanguage.AR) },
                                 shape = RoundedCornerShape(8.dp),
                                 color = LocalAppColors.current.surfaceAlt,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                             ) {
                                 Text(
-                                    text = if (isEn) "EN" else "AR",
+                                    text = if (isArabic) "AR" else "EN",
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LocalAppColors.current.primary,

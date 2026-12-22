@@ -131,7 +131,7 @@ val ArabicStrings = AppStrings(
         amount = "المبلغ بالجنيه", session_added = "✓ تمت إضافة الجلسة", payment_recorded = "✓ تم تسجيل الدفعة",
         work_done = "العمل المنجز", amount_paid = "المبلغ المدفوع", save_active = "حفظ (إبقاء الزيارة مفتوحة)",
         save_completed = "إنهاء وإغلاق المعالجة", total_billed = "إجمالي التكلفة", total_due = "إجمالي المتبقي",
-        edit_chart = "تعديل الرسم", no_visits = "لا توجد زيارات بعد", add_payment = "إضافة دفعة",
+        edit_chart = "تعديل الرسم", no_visits = "لا توجد زيارات بعد", no_open_visit = "لا توجد زيارة مفتوحة", add_payment = "إضافة دفعة",
         save_payment = "حفظ الدفعة", session_entry = "تسجيل جلسة", chief_complaint = "الشكوى الرئيسية",
         treatment_plan_hint = "خطة العلاج", prescription_hint = "الروشتة / العناية المنزلية", prescription = "روشتة",
         paid_now = "المدفوع الآن", confirm_session = "تأكيد الجلسة", clinical_entry = "البيانات العيادية",

@@ -230,6 +230,7 @@ data class ProcedureStrings(
     val total_due: String,
     val edit_chart: String,
     val no_visits: String,
+    val no_open_visit: String,
     val add_payment: String,
     val save_payment: String,
     val session_entry: String,

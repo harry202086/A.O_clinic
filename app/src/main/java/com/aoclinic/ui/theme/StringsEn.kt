@@ -131,7 +131,7 @@ val EnglishStrings = AppStrings(
         amount = "Amount (EGP)", session_added = "✓ Session added", payment_recorded = "✓ Payment recorded",
         work_done = "Work Done", amount_paid = "Amount Paid", save_active = "Save Progress (Keep Open)",
         save_completed = "Finish & Close Treatment", total_billed = "Total Billed", total_due = "Total Due",
-        edit_chart = "Edit Chart", no_visits = "No visits yet", add_payment = "Add Payment",
+        edit_chart = "Edit Chart", no_visits = "No visits yet", no_open_visit = "No open visit", add_payment = "Add Payment",
         save_payment = "Save Payment", session_entry = "Session Entry", chief_complaint = "Chief Complaint",
         treatment_plan_hint = "Treatment Plan", prescription_hint = "Prescription / Home Care", prescription = "Prescription",
         paid_now = "Paid Now", confirm_session = "Confirm Session", clinical_entry = "Clinical Entry",
