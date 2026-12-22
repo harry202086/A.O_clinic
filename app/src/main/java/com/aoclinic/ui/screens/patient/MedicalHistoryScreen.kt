@@ -307,14 +307,14 @@ fun MedicalHistoryScreen(
                                                 1 -> "أسبوع واحد"
                                                 2 -> "أسبوعان"
                                                 in 3..10 -> "$weeks أسابيع"
-                                                else -> "$weeks أسبوع"
+                                                else -> "$weeks أسبوعاً"
                                             }
                                             val dText = when (days) {
                                                 0 -> ""
                                                 1 -> "يوم واحد"
                                                 2 -> "يومان"
                                                 in 3..10 -> "$days أيام"
-                                                else -> "$days يوم"
+                                                else -> "$days يوماً"
                                             }
                                             when {
                                                 weeks > 0 && days > 0 -> "$wText و $dText"
@@ -1374,7 +1374,17 @@ private fun OldRecordRow(label: String, value: String) {
 }
 
 private fun hasOldRecordData(patient: PatientEntity): Boolean {
-    return patient.hasDiabetes || patient.hasAllergy || patient.isOnBloodThinners || patient.hasHepatitis || patient.hasPregnancy || patient.medicalHistory.isNotBlank()
+    return patient.medicalHistory.isNotBlank() ||
+            patient.chronicMeds.isNotBlank() ||
+            patient.surgicalHistory.isNotBlank() ||
+            patient.forbiddenDrugs.isNotBlank() ||
+            patient.otherChronicConditions.isNotBlank() ||
+            patient.hasHeartDisease ||
+            patient.hasDiabetes ||
+            patient.hasAllergy ||
+            patient.isOnBloodThinners ||
+            patient.hasHepatitis ||
+            patient.hasPregnancy
 }
 
 @Composable
@@ -1384,6 +1394,7 @@ private fun OldRecordCard(
     strings: AppStrings
 ) {
     val medHistL = strings.medicalHistoryGroup
+    val patientL = strings.patientGroup
     val yesText = medHistL.yes
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1403,8 +1414,21 @@ private fun OldRecordCard(
             )
             HorizontalDivider(color = LocalAppColors.current.outline.copy(alpha = 0.5f))
             if (patient.medicalHistory.isNotBlank()) {
-                OldRecordRow(label = strings.patientGroup.medical_history, value = patient.medicalHistory)
+                OldRecordRow(label = patientL.medical_history, value = patient.medicalHistory)
             }
+            if (patient.chronicMeds.isNotBlank()) {
+                OldRecordRow(label = patientL.current_meds, value = patient.chronicMeds)
+            }
+            if (patient.surgicalHistory.isNotBlank()) {
+                OldRecordRow(label = medHistL.surgical_history, value = patient.surgicalHistory)
+            }
+            if (patient.forbiddenDrugs.isNotBlank()) {
+                OldRecordRow(label = patientL.forbidden_drugs, value = patient.forbiddenDrugs)
+            }
+            if (patient.otherChronicConditions.isNotBlank()) {
+                OldRecordRow(label = medHistL.other_conditions, value = patient.otherChronicConditions)
+            }
+            if (patient.hasHeartDisease) OldRecordRow(label = medHistL.heart_disease, value = yesText)
             if (patient.hasDiabetes) OldRecordRow(label = medHistL.diabetes, value = yesText)
             if (patient.hasAllergy) OldRecordRow(label = medHistL.allergies, value = yesText)
             if (patient.isOnBloodThinners) OldRecordRow(label = medHistL.bleeding_disorders, value = yesText)
