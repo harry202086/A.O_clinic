@@ -756,6 +756,10 @@ class ProcedureWorkspaceVm @Inject constructor(
                     _uiState.update { it.copy(validationError = "No active procedure record to cancel", isLoading = false) }
                     return@launch
                 }
+                if (record.status == RecordStatus.CANCELLED) {
+                    _uiState.update { it.copy(validationError = "This procedure is already cancelled.", isLoading = false) }
+                    return@launch
+                }
 
                 if (record.status == RecordStatus.COMPLETED && !_uiState.value.canCancelCompleted) {
                     _uiState.update { it.copy(validationError = "Only a doctor can cancel a completed procedure.", isLoading = false) }

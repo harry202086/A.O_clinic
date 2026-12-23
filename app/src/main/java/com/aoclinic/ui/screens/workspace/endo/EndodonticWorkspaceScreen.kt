@@ -124,6 +124,11 @@ fun EndodonticWorkspaceScreen(
     val restorationDone = details.postAndCore?.done == true
     val canComplete = obturationComplete && restorationDone && uiState.currentRecord?.status != RecordStatus.COMPLETED
 
+    val recordStatus = uiState.currentRecord?.status
+    val canOfferCancel = recordStatus != null &&
+        recordStatus != RecordStatus.CANCELLED &&
+        (recordStatus != RecordStatus.COMPLETED || uiState.canCancelCompleted)
+
     val colors = LocalAppColors.current
 
     Scaffold(
@@ -213,17 +218,19 @@ fun EndodonticWorkspaceScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Cancel button
-                    OutlinedButton(
-                        onClick = { showCancelDialog = true },
-                        enabled = cancelEnabled(uiState.isLoading, uiState.canDelete),
-                        modifier = Modifier
-                            .widthIn(min = 72.dp)
-                            .heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, colors.outline)
-                    ) {
-                        Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
+                    if (canOfferCancel) {
+                        OutlinedButton(
+                            onClick = { showCancelDialog = true },
+                            enabled = cancelEnabled(uiState.isLoading, uiState.canDelete),
+                            modifier = Modifier
+                                .widthIn(min = 72.dp)
+                                .heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, colors.outline)
+                        ) {
+                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
+                        }
                     }
 
                     if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
@@ -886,7 +893,7 @@ fun EndodonticWorkspaceScreen(
                         root.copy(canals = root.canals.filter { it.name != canal.name })
                     } else root
                 }
-                onUpdateDetails(details.copy(rootCanals = updatedRoots))
+                onUpdateDetails(details.withRootCanals(updatedRoots))
                 activeCanalDeleteTarget = null
             }
         )
@@ -907,7 +914,7 @@ fun EndodonticWorkspaceScreen(
                 } else {
                     details.effectiveRootCanals + ProcedureDetails.RctDetails.RootCanalConfig(rootName = rootName, canals = listOf(newCanal))
                 }
-                onUpdateDetails(details.copy(rootCanals = updatedRoots))
+                onUpdateDetails(details.withRootCanals(updatedRoots))
                 showAddCanalSheet = false
             }
         )
@@ -1124,8 +1131,6 @@ fun CanalRowCard(
     colors: AppColors,
     onDelete: () -> Unit
 ) {
-    val displayName = canal.name
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -1147,35 +1152,23 @@ fun CanalRowCard(
                 Spacer(Modifier.width(18.dp))
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = colors.primary
             ) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = colors.textMuted
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.primary
+                Box(
+                    modifier = Modifier.size(width = 32.dp, height = 22.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 32.dp, height = 22.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = canal.name,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
-                            ),
-                            color = colors.onPrimary
-                        )
-                    }
+                    Text(
+                        text = canal.name,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        ),
+                        color = colors.onPrimary
+                    )
                 }
             }
         }
@@ -1328,7 +1321,7 @@ fun TabBiomechContent(
                                                 r.copy(canals = r.canals.map { c -> if (c.name == canal.name) updatedCanal else c })
                                             } else r
                                         }
-                                        onUpdateDetails(details.copy(rootCanals = updatedRoots))
+                                        onUpdateDetails(details.withRootCanals(updatedRoots))
                                     },
                                     onOpenFieldDialog = onOpenFieldDialog
                                 )
@@ -1375,34 +1368,23 @@ fun BiomechCanalCard(
                     )
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.primary
                 ) {
-                    Text(
-                        text = canal.name,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = colors.textMuted
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.primary
+                    Box(
+                        modifier = Modifier.size(width = 32.dp, height = 22.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.size(width = 32.dp, height = 22.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = canal.name,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                color = colors.onPrimary
-                            )
-                        }
+                        Text(
+                            text = canal.name,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            ),
+                            color = colors.onPrimary
+                        )
                     }
                 }
             }
@@ -1637,7 +1619,7 @@ fun TabObturationContent(
                                                 r.copy(canals = r.canals.map { c -> if (c.name == canal.name) updatedCanal else c })
                                             } else r
                                         }
-                                        onUpdateDetails(details.copy(rootCanals = updatedRoots))
+                                        onUpdateDetails(details.withRootCanals(updatedRoots))
                                     },
                                     onOpenFieldDialog = onOpenFieldDialog
                                 )
@@ -1727,34 +1709,23 @@ fun ObturationCanalRow(
                     )
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.primary
                 ) {
-                    Text(
-                        text = canal.name,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = colors.textMuted
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.primary
+                    Box(
+                        modifier = Modifier.size(width = 32.dp, height = 22.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.size(width = 32.dp, height = 22.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = canal.name,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                color = colors.onPrimary
-                            )
-                        }
+                        Text(
+                            text = canal.name,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            ),
+                            color = colors.onPrimary
+                        )
                     }
                 }
             }
@@ -2393,3 +2364,7 @@ fun CancelProcedureDialog(
         containerColor = colors.surface
     )
 }
+
+private fun ProcedureDetails.RctDetails.withRootCanals(
+    roots: List<ProcedureDetails.RctDetails.RootCanalConfig>
+) = copy(rootCanals = roots, legacyCanals = null)
