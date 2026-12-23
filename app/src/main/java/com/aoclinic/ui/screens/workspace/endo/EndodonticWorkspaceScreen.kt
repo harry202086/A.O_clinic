@@ -817,7 +817,7 @@ fun EndodonticWorkspaceScreen(
             colors = colors,
             onDismiss = { activeCanalDeleteTarget = null },
             onConfirm = {
-                val updatedRoots = details.rootCanals.map { root ->
+                val updatedRoots = details.effectiveRootCanals.map { root ->
                     if (root.rootName == rootName) {
                         root.copy(canals = root.canals.filter { it.name != canal.name })
                     } else root
@@ -836,12 +836,12 @@ fun EndodonticWorkspaceScreen(
             onDismiss = { showAddCanalSheet = false },
             onAdd = { rootName, code ->
                 val newCanal = ProcedureDetails.RctDetails.Canal(name = code, isCustom = true)
-                val updatedRoots = if (details.rootCanals.any { it.rootName == rootName }) {
-                    details.rootCanals.map { root ->
+                val updatedRoots = if (details.effectiveRootCanals.any { it.rootName == rootName }) {
+                    details.effectiveRootCanals.map { root ->
                         if (root.rootName == rootName) root.copy(canals = root.canals + newCanal) else root
                     }
                 } else {
-                    details.rootCanals + ProcedureDetails.RctDetails.RootCanalConfig(rootName = rootName, canals = listOf(newCanal))
+                    details.effectiveRootCanals + ProcedureDetails.RctDetails.RootCanalConfig(rootName = rootName, canals = listOf(newCanal))
                 }
                 onUpdateDetails(details.copy(rootCanals = updatedRoots))
                 showAddCanalSheet = false
@@ -946,7 +946,7 @@ fun TabAccessContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), "%d قنوات · %d جذور", details.canals.size, details.rootCanals.size),
+                        text = String.format(Locale.forLanguageTag("ar"), "%d قنوات · %d جذور", details.canals.size, details.effectiveRootCanals.size),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                         color = colors.textMuted
                     )
@@ -957,7 +957,7 @@ fun TabAccessContent(
                     )
                 }
 
-                if (details.rootCanals.isEmpty() && details.legacyCanals.isNullOrEmpty()) {
+                if (details.effectiveRootCanals.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -967,7 +967,7 @@ fun TabAccessContent(
                         Text(strings.no_canals, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
                     }
                 } else {
-                    details.rootCanals.forEach { root ->
+                    details.effectiveRootCanals.forEach { root ->
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1060,18 +1060,7 @@ fun CanalRowCard(
     colors: AppColors,
     onDelete: () -> Unit
 ) {
-    val displayName = when (canal.name.uppercase()) {
-        "MB" -> strings.canal_mb
-        "MB2" -> strings.canal_mb2
-        "ML" -> strings.canal_ml
-        "DB" -> strings.canal_db
-        "DL" -> strings.canal_dl
-        "B" -> strings.canal_b
-        "P" -> strings.canal_p
-        "D" -> strings.canal_d
-        "MAIN", "UNSPECIFIED" -> strings.canal_main
-        else -> canal.name
-    }
+    val displayName = canal.name
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1240,7 +1229,7 @@ fun TabBiomechContent(
                         Text(strings.no_canals, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
                     }
                 } else {
-                    details.rootCanals.forEach { root ->
+                    details.effectiveRootCanals.forEach { root ->
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1270,7 +1259,7 @@ fun TabBiomechContent(
                                     strings = strings,
                                     colors = colors,
                                     onUpdateCanal = { updatedCanal ->
-                                        val updatedRoots = details.rootCanals.map { r ->
+                                        val updatedRoots = details.effectiveRootCanals.map { r ->
                                             if (r.rootName == root.rootName) {
                                                 r.copy(canals = r.canals.map { c -> if (c.name == canal.name) updatedCanal else c })
                                             } else r
@@ -1327,18 +1316,7 @@ fun BiomechCanalCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = when (canal.name.uppercase()) {
-                            "MB" -> strings.canal_mb
-                            "MB2" -> strings.canal_mb2
-                            "ML" -> strings.canal_ml
-                            "DB" -> strings.canal_db
-                            "DL" -> strings.canal_dl
-                            "B" -> strings.canal_b
-                            "P" -> strings.canal_p
-                            "D" -> strings.canal_d
-                            "MAIN", "UNSPECIFIED" -> strings.canal_main
-                            else -> canal.name
-                        },
+                        text = canal.name,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = colors.textMuted
                     )
@@ -1557,10 +1535,10 @@ fun TabObturationContent(
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(strings.no_canals, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
+                        Text("لا قنوات بعد", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
                     }
                 } else {
-                    details.rootCanals.forEach { root ->
+                    details.effectiveRootCanals.forEach { root ->
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1590,7 +1568,7 @@ fun TabObturationContent(
                                     strings = strings,
                                     colors = colors,
                                     onUpdateCanal = { updatedCanal ->
-                                        val updatedRoots = details.rootCanals.map { r ->
+                                        val updatedRoots = details.effectiveRootCanals.map { r ->
                                             if (r.rootName == root.rootName) {
                                                 r.copy(canals = r.canals.map { c -> if (c.name == canal.name) updatedCanal else c })
                                             } else r
@@ -1690,18 +1668,7 @@ fun ObturationCanalRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = when (canal.name.uppercase()) {
-                            "MB" -> strings.canal_mb
-                            "MB2" -> strings.canal_mb2
-                            "ML" -> strings.canal_ml
-                            "DB" -> strings.canal_db
-                            "DL" -> strings.canal_dl
-                            "B" -> strings.canal_b
-                            "P" -> strings.canal_p
-                            "D" -> strings.canal_d
-                            "MAIN", "UNSPECIFIED" -> strings.canal_main
-                            else -> canal.name
-                        },
+                        text = canal.name,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         color = colors.textMuted
                     )
@@ -2213,7 +2180,7 @@ fun AddCanalSheet(
     onDismiss: () -> Unit,
     onAdd: (String, String) -> Unit
 ) {
-    val existingRootNames = details.rootCanals.map { it.rootName }
+    val existingRootNames = details.effectiveRootCanals.map { it.rootName }
     var selectedRootName by remember { mutableStateOf(existingRootNames.firstOrNull() ?: strings.new_root) }
     var newRootNameInput by remember { mutableStateOf("") }
     val targetRootName = if (selectedRootName == strings.new_root) newRootNameInput else selectedRootName

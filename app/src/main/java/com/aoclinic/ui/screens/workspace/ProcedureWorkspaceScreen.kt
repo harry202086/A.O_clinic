@@ -46,6 +46,19 @@ fun ProcedureWorkspaceScreen(
         )
     }
 
+    if (uiState.procedureDetails is ProcedureDetails.RctDetails) {
+        EndodonticWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) }
+        )
+        return
+    }
+
     ProcedureWorkspaceShell(
         uiState = uiState,
         onBack = onBack,
@@ -98,15 +111,6 @@ fun ProcedureWorkspaceScreen(
                     )
                 }
             }
-            is ProcedureDetails.RctDetails -> EndodonticWorkspaceScreen(
-                uiState = uiState,
-                onBack = onBack,
-                onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
-                onComplete = { vm.completeProcedure(onSuccess = onBack) },
-                onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
-                onOverrideCost = { vm.overrideCost(it) },
-                onUpdateDetails = { vm.updateProcedureDetails(it) }
-            )
             is ProcedureDetails.PulpotomyDetails, is ProcedureDetails.PulpectomyDetails, is ProcedureDetails.VitalPulpDetails -> EndodonticWorkspaceModule(
                 details = details,
                 procedureType = procedureType,
