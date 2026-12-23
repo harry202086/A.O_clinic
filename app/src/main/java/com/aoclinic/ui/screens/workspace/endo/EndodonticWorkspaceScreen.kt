@@ -2041,6 +2041,27 @@ fun PriceDialog(
     )
 }
 
+private enum class NumberKind { NONE, INTEGER, DECIMAL }
+
+private fun numberKindOf(title: String, strings: EndoStrings): NumberKind = when (title) {
+    strings.wl -> NumberKind.DECIMAL
+    strings.maf -> NumberKind.INTEGER
+    strings.master_cone_label -> NumberKind.DECIMAL
+    else -> NumberKind.NONE
+}
+
+private fun keepDigits(raw: String) = raw.filter { it.isDigit() }
+
+private fun keepOneSeparator(raw: String, separator: Char): String {
+    var used = false
+    return buildString {
+        raw.forEach { c ->
+            if (c.isDigit()) append(c)
+            else if (c == separator && !used) { used = true; append(c) }
+        }
+    }
+}
+
 @Composable
 fun TextEditDialog(
     title: String,
@@ -2054,6 +2075,12 @@ fun TextEditDialog(
 ) {
     var value by remember { mutableStateOf(initialValue) }
     val isAccessTypeDialog = title == strings.access_type
+    val numberKind = numberKindOf(title, strings)
+    val keyboardType = when (numberKind) {
+        NumberKind.DECIMAL -> KeyboardType.Decimal
+        NumberKind.INTEGER -> KeyboardType.Number
+        else -> KeyboardType.Text
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2090,7 +2117,14 @@ fun TextEditDialog(
                 }
                 OutlinedTextField(
                     value = value,
-                    onValueChange = { value = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    onValueChange = { typed ->
+                        value = when (numberKind) {
+                            NumberKind.NONE -> typed
+                            NumberKind.INTEGER -> keepDigits(typed)
+                            NumberKind.DECIMAL -> keepOneSeparator(typed, '.')
+                        }
+                    },
                     singleLine = singleLine,
                     maxLines = maxLines,
                     shape = RoundedCornerShape(10.dp),
