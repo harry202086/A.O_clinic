@@ -355,7 +355,7 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("CHG_$recordId")?.let { push(it) }
                 db.ledgerDao().getById("DSC_$recordId")?.let { push(it) }
                 if (p(labFee) > 0L && !labOrderId.isNullOrBlank()) {
-                    db.expenseDao().getByIdOnce(expId)?.let { exp ->
+                    db.expenseDao().getAnyByIdOnce(targetClinicId, expId)?.let { exp ->
                         try { syncManager.pushExpense(exp) } catch (_: Exception) {}
                     }
                     db.labOrderDao().getByIdOnce(labOrderId)?.let { lo ->
@@ -504,7 +504,7 @@ class LedgerEngine @Inject constructor(
                     try { syncManager.deleteExpense(id) } catch (_: Exception) {}
                 }
                 expIdToPush?.let { expId ->
-                    db.expenseDao().getByIdOnce(expId)?.let { exp ->
+                    db.expenseDao().getAnyByIdOnce(targetClinicId, expId)?.let { exp ->
                         try { syncManager.pushExpense(exp) } catch (_: Exception) {}
                     }
                 }
