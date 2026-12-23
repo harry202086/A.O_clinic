@@ -25,7 +25,6 @@ class ExpenseRepository @Inject constructor(
 
     fun allExpensesFlow(): Flow<List<ExpenseEntity>> = expenseDao.allExpensesFlow()
     fun getTotalExpensesFlow(since: Long): Flow<Double> = expenseDao.getTotalExpensesFlow(since)
-    suspend fun getExpenseByIdOnce(id: String): ExpenseEntity? = expenseDao.getByIdOnce(id)
     suspend fun getExpenseAnyByIdOnce(clinicId: String, id: String): ExpenseEntity? = expenseDao.getAnyByIdOnce(clinicId, id)
 
     suspend fun upsertExpense(expense: ExpenseEntity): AppResult<Unit> = try {

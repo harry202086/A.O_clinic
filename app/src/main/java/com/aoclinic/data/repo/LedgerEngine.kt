@@ -216,7 +216,7 @@ class LedgerEngine @Inject constructor(
                 db.expenseDao().getAllOnce(targetClinicId)
                     .filter { it.procedureId == recordId && it.id.startsWith("EXP_LAB_") && !it.isDeleted }
                     .forEach { exp ->
-                        val retired = exp.copy(isDeleted = true, updatedAt = reversalDate)
+                        val retired = exp.copy(isDeleted = true, updatedAt = reversalDate, version = exp.version + 1)
                         db.expenseDao().upsert(retired)
                         db.pendingPushDao().insert(
                             PendingPushEntity(
