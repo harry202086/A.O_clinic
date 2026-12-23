@@ -10,6 +10,7 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
+import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 
 @Composable
@@ -97,7 +98,16 @@ fun ProcedureWorkspaceScreen(
                     )
                 }
             }
-            is ProcedureDetails.RctDetails, is ProcedureDetails.PulpotomyDetails, is ProcedureDetails.PulpectomyDetails, is ProcedureDetails.VitalPulpDetails -> EndodonticWorkspaceModule(
+            is ProcedureDetails.RctDetails -> EndodonticWorkspaceScreen(
+                uiState = uiState,
+                onBack = onBack,
+                onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+                onComplete = { vm.completeProcedure(onSuccess = onBack) },
+                onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+                onOverrideCost = { vm.overrideCost(it) },
+                onUpdateDetails = { vm.updateProcedureDetails(it) }
+            )
+            is ProcedureDetails.PulpotomyDetails, is ProcedureDetails.PulpectomyDetails, is ProcedureDetails.VitalPulpDetails -> EndodonticWorkspaceModule(
                 details = details,
                 procedureType = procedureType,
                 readOnly = readOnly,
