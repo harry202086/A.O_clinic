@@ -138,7 +138,8 @@ class LedgerEngine @Inject constructor(
         if (p(labFee) > 0L && labOrderId.isNullOrBlank()) {
             throw IllegalStateException("LAB_ORDER_REQUIRED: يجب تحديد طلب معمل (Lab Order) لتسجيل رسوم المعمل.")
         }
-        val expId = if (!labOrderId.isNullOrBlank()) "EXP_LAB_${recordId}_$labOrderId" else "EXP_LAB_$recordId"
+        var pushedLabExpId: String? = null
+        var finalExpId = ""
 
         db.withTransaction {
             if (p(cost) > 0L) {
@@ -355,7 +356,7 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("CHG_$recordId")?.let { push(it) }
                 db.ledgerDao().getById("DSC_$recordId")?.let { push(it) }
                 if (p(labFee) > 0L && !labOrderId.isNullOrBlank()) {
-                    db.expenseDao().getAnyByIdOnce(targetClinicId, expId)?.let { exp ->
+                    db.expenseDao().getAnyByIdOnce(targetClinicId, finalExpId)?.let { exp ->
                         try { syncManager.pushExpense(exp) } catch (_: Exception) {}
                     }
                     db.labOrderDao().getByIdOnce(labOrderId)?.let { lo ->
@@ -394,6 +395,8 @@ class LedgerEngine @Inject constructor(
             val exactCycleExpense = activeExpenses.find { it.id == cycleExpId || it.id.endsWith("_c$cycle") }
             val legacyCycle0Expense = if (cycle == 0) activeExpenses.find { !it.id.contains("_c") } ?: activeExpenses.firstOrNull() else null
             val currentCycleExpense = exactCycleExpense ?: legacyCycle0Expense
+
+            val finalExpId = currentCycleExpense?.id ?: cycleExpId
 
             val hasActiveExpenseCost = newFee != null && newFee > 0.0
 
@@ -438,11 +441,10 @@ class LedgerEngine @Inject constructor(
                 }
             } else if (hasActiveExpenseCost) {
                 val feeVal = newFee!!
-                val expId = cycleExpId
-                expIdToPush = expId
+                expIdToPush = finalExpId
 
                 val activeExpense = ExpenseEntity(
-                    id = expId,
+                    id = finalExpId,
                     clinicId = targetClinicId,
                     patientId = patientId,
                     procedureId = procedureId,

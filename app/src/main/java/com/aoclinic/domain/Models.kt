@@ -677,7 +677,8 @@ data class TreatmentSession(
     @SerialName("refund") val refund: Double = 0.0,
     @SerialName("xRayImages") val xRayImages: List<String> = emptyList(),
     @SerialName("clinicalSnapshotJson") val clinicalSnapshotJson: String? = null,
-    @SerialName("phases") val phases: List<String> = emptyList()
+    @SerialName("phases") val phases: List<String> = emptyList(),
+    @SerialName("restorativeSteps") val restorativeSteps: List<String> = emptyList()
 )
 
 data class FinancialSummary(
@@ -958,8 +959,19 @@ sealed class ProcedureDetails {
         @SerialName("notes") val notes: String = "",
         @SerialName("linkedTeeth") val linkedTeeth: List<Int> = emptyList(),
         @SerialName("xRayImages") override val xRayImages: List<String> = emptyList(),
-        @SerialName("sessions") override val sessions: List<TreatmentSession> = emptyList()
-    ) : ProcedureDetails()
+        @SerialName("sessions") override val sessions: List<TreatmentSession> = emptyList(),
+        @SerialName("cariesRemovalMethod") val cariesRemovalMethod: String = "",
+        @SerialName("isolation") val isolation: String = "",
+        @SerialName("matrix") val matrix: String = "",
+        @SerialName("complications") val complications: List<ComplicationTag> = emptyList(),
+        @SerialName("followUpReviewDate") val followUpReviewDate: Long? = null
+    ) : ProcedureDetails() {
+        @Serializable
+        data class ComplicationTag(
+            @SerialName("tag") val tag: String = "",
+            @SerialName("detail") val detail: String = ""
+        )
+    }
 
     @Serializable
     @SerialName("rct")
