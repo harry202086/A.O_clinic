@@ -676,7 +676,8 @@ data class TreatmentSession(
     @SerialName("isFromWallet") val isFromWallet: Boolean = false,
     @SerialName("refund") val refund: Double = 0.0,
     @SerialName("xRayImages") val xRayImages: List<String> = emptyList(),
-    @SerialName("clinicalSnapshotJson") val clinicalSnapshotJson: String? = null
+    @SerialName("clinicalSnapshotJson") val clinicalSnapshotJson: String? = null,
+    @SerialName("phases") val phases: List<String> = emptyList()
 )
 
 data class FinancialSummary(
@@ -998,7 +999,9 @@ sealed class ProcedureDetails {
         val revascMedication: String = "",
         val revascScaffold: String = "",
         val revascBarrierMaterial: String = "",
-        val bloodClotAchieved: Boolean = false
+        val bloodClotAchieved: Boolean = false,
+        @SerialName("accessType") val accessType: String = "",
+        @SerialName("accessComplete") val accessComplete: Boolean? = null
     ) : ProcedureDetails() {
         constructor(
             canals: List<Canal>,
@@ -1028,7 +1031,9 @@ sealed class ProcedureDetails {
             revascMedication: String = "",
             revascScaffold: String = "",
             revascBarrierMaterial: String = "",
-            bloodClotAchieved: Boolean = false
+            bloodClotAchieved: Boolean = false,
+            accessType: String = "",
+            accessComplete: Boolean? = null
         ) : this(
             rootCanals = listOf(RootCanalConfig("Root 1", canals)),
             legacyCanals = null,
@@ -1058,7 +1063,9 @@ sealed class ProcedureDetails {
             revascMedication = revascMedication,
             revascScaffold = revascScaffold,
             revascBarrierMaterial = revascBarrierMaterial,
-            bloodClotAchieved = bloodClotAchieved
+            bloodClotAchieved = bloodClotAchieved,
+            accessType = accessType,
+            accessComplete = accessComplete
         )
 
         @Serializable
