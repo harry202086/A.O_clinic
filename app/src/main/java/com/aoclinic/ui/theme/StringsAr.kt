@@ -703,6 +703,7 @@ val ArabicStrings = AppStrings(
         custom_chip = "مخصص",
         list_price_format = "القائمة %1\$s",
         edit_price = "تعديل السعر",
+        edit_notes = "تعديل الملاحظات",
         unpriced = "غير مسعّر",
         stage_of_format = "المرحلة %1\$d من 4",
         canals_discovered_format = "%1\$d قنوات مكتشفة",

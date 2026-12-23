@@ -864,6 +864,18 @@ class ClinicalRepository @Inject constructor(
                                 labOrderId = labOrderId,
                                 date = visitObj.visitDate.takeIf { it > 0 } ?: now
                             )
+                        } else if (procedureType != ProcedureType.DRUG_PRESCRIPTION && existingChargeBeforeSave != null) {
+                            ledgerEngine.chargeForProcedure(
+                                recordId = toothRecord.id,
+                                patientId = patientId,
+                                visitId = visitObj.id,
+                                cost = 0.0,
+                                discount = 0.0,
+                                doctorId = doctorId,
+                                labFee = 0.0,
+                                labOrderId = null,
+                                date = visitObj.visitDate.takeIf { it > 0 } ?: now
+                            )
                         }
                     }
 

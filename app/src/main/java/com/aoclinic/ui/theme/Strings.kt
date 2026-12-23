@@ -951,6 +951,7 @@ data class EndoStrings(
     val custom_chip: String,
     val list_price_format: String,
     val edit_price: String,
+    val edit_notes: String,
     val unpriced: String,
     val stage_of_format: String,
     val canals_discovered_format: String,

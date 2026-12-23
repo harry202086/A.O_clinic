@@ -703,6 +703,7 @@ val EnglishStrings = AppStrings(
         custom_chip = "Custom",
         list_price_format = "List %1\$s",
         edit_price = "Edit price",
+        edit_notes = "Edit notes",
         unpriced = "Unpriced",
         stage_of_format = "Stage %1\$d of 4",
         canals_discovered_format = "%1\$d canals discovered",

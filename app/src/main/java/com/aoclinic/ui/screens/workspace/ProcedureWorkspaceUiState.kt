@@ -52,6 +52,8 @@ data class ProcedureWorkspaceUiState(
     val historicalVisitDate: Long? = null,
     val isFromHistoricalLookup: Boolean = false,
 
+    val fieldSuggestions: Map<String, List<String>> = emptyMap(),
+
     // Clinical Findings & Diagnosis
     val findings: List<CanonicalClinicalFindingEntity> = emptyList(),
     val toothStates: List<CanonicalToothStateEntity> = emptyList(),

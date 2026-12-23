@@ -765,7 +765,7 @@ fun EndodonticWorkspaceScreen(
                                 ) {
                                     Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
                                     Spacer(Modifier.width(4.dp))
-                                    Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
+                                    Text(strings.edit_notes, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
                                 }
 
                                 Row(
@@ -861,6 +861,7 @@ fun EndodonticWorkspaceScreen(
             maxLines = 1,
             strings = strings,
             colors = colors,
+            suggestions = uiState.fieldSuggestions[suggestionKeyFor(title, strings)].orEmpty(),
             onDismiss = { activeFieldDialog = null },
             onSave = { newVal ->
                 callback(newVal)
@@ -2062,6 +2063,16 @@ private fun keepOneSeparator(raw: String, separator: Char): String {
     }
 }
 
+private fun suggestionKeyFor(title: String, strings: EndoStrings): String? = when (title) {
+    strings.irrigation -> "irrigation"
+    strings.rotary -> "rotary"
+    strings.apex_locator -> "apex"
+    strings.technique -> "obturation"
+    strings.post_type -> "post"
+    strings.core_material -> "core"
+    else -> null
+}
+
 @Composable
 fun TextEditDialog(
     title: String,
@@ -2070,6 +2081,7 @@ fun TextEditDialog(
     maxLines: Int,
     strings: EndoStrings,
     colors: AppColors,
+    suggestions: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
@@ -2087,31 +2099,50 @@ fun TextEditDialog(
         title = { Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isAccessTypeDialog) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            onClick = { value = strings.access_suggestion_coronal },
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.surfaceAlt
-                        ) {
-                            Text(
-                                text = strings.access_suggestion_coronal,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                if (isAccessTypeDialog || suggestions.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isAccessTypeDialog) {
+                            Surface(
+                                onClick = { value = strings.access_suggestion_coronal },
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceAlt
+                            ) {
+                                Text(
+                                    text = strings.access_suggestion_coronal,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = { value = strings.access_suggestion_conventional },
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceAlt
+                            ) {
+                                Text(
+                                    text = strings.access_suggestion_conventional,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
-                        Surface(
-                            onClick = { value = strings.access_suggestion_conventional },
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.surfaceAlt
-                        ) {
-                            Text(
-                                text = strings.access_suggestion_conventional,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                        suggestions.forEach { sug ->
+                            Surface(
+                                onClick = { value = sug },
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceAlt
+                            ) {
+                                Text(
+                                    text = sug,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

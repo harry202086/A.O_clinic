@@ -433,6 +433,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     )
                 }
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_FINISH")
+                loadFieldSuggestions()
             } catch (e: Exception) {
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_EXCEPTION: ${e.message}", e)
                 _uiState.update { it.copy(validationError = e.message ?: "Failed to initialize workspace", isLoading = false) }
@@ -440,7 +441,32 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
-
+    private fun loadFieldSuggestions() {
+        viewModelScope.launch {
+            val map = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = linkedMapOf<String, MutableList<String>>()
+                    fun add(k: String, raw: String) {
+                        val v = raw.trim()
+                        val list = out.getOrPut(k) { mutableListOf() }
+                        if (v.isNotEmpty() && list.size < 8 && v !in list) list.add(v)
+                    }
+                    val records = toothRecordRepo.allToothRecordsFlow().first()
+                    for (rec in records.toList().sortedByDescending { it.updatedAt }.take(300)) {
+                        val d = ProcedureSerializer.parse(rec.detailsJson, rec.procedureType)
+                            as? ProcedureDetails.RctDetails ?: continue
+                        with(d) {
+                            add("irrigation", irrigation); add("rotary", rotarySystem); add("apex", apexLocator)
+                            add("obturation", obturationType); add("post", postAndCore?.postType.orEmpty())
+                            add("core", postAndCore?.coreMaterial.orEmpty())
+                        }
+                    }
+                    out.mapValues { it.value.toList() }
+                }.getOrDefault(emptyMap())
+            }
+            _uiState.update { it.copy(fieldSuggestions = map) }
+        }
+    }
 
     fun selectArrivedAppointment(appointmentId: String) {
         val state = _uiState.value
