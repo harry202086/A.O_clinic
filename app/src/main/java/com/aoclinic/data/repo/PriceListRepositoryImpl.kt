@@ -8,6 +8,7 @@ import com.aoclinic.data.db.PriceListDao
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.data.db.seedDiagnosesForClinic
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.ProcedureTypeCatalog
 import com.aoclinic.domain.pricing.PriceVariantCatalog
 import com.aoclinic.domain.Piastres
 import kotlinx.coroutines.flow.Flow
@@ -120,7 +121,7 @@ class PriceListRepositoryImpl @Inject constructor(
         val toCreate = mutableListOf<PriceListEntity>()
 
         ProcedureType.entries
-            .filter { it !in PriceVariantCatalog.unpricedTypes }
+            .filter { it !in PriceVariantCatalog.unpricedTypes && it !in ProcedureTypeCatalog.notOfferedTypes }
             .forEach { type ->
                 PriceVariantCatalog.variantsFor(type).forEach { def ->
                     validKeys.add(type to def.key.uppercase())

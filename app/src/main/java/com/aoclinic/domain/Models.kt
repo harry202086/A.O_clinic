@@ -72,6 +72,19 @@ enum class ProcedureType {
     @SerialName("OTHER") OTHER
 }
 
+object ProcedureTypeCatalog {
+    val notOfferedTypes: Set<ProcedureType> = setOf(
+        ProcedureType.FOLLOW_UP, ProcedureType.PERIODONTAL_CHART, ProcedureType.CARIES,
+        ProcedureType.MISSING, ProcedureType.EXISTING_RESTO, ProcedureType.EXISTING_PROSTHO,
+        ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX, ProcedureType.TMJ_THERAPY,
+        ProcedureType.HOSPITAL_REFERRAL, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.BONE_GRAFT,
+        ProcedureType.INTACT, ProcedureType.FRACTURED, ProcedureType.GUM_GRAFT,
+        ProcedureType.DRUG_PRESCRIPTION, ProcedureType.PERIODONTAL_POCKET,
+        ProcedureType.PERIAPICAL_LESION, ProcedureType.TOOTH_WEAR, ProcedureType.OTHER
+    )
+    val offeredTypes: List<ProcedureType> = ProcedureType.entries.filter { it !in notOfferedTypes }
+}
+
 val ProcedureType.defaultPrice: Double
     get() = when (this) {
         ProcedureType.FILLING -> 50.0

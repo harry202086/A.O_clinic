@@ -25,6 +25,7 @@ import com.aoclinic.data.db.CanonicalToothStateEntity
 import com.aoclinic.data.db.ClinicDiagnosisCatalogEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.*
+import com.aoclinic.domain.ProcedureTypeCatalog
 import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
 import com.aoclinic.ui.components.clinical.SectionCard
 import com.aoclinic.ui.components.clinical.ToothDiagnosisSection
@@ -577,12 +578,7 @@ private fun LazyListScope.allProceduresItem(
                 singleLine = true
             )
 
-            val allTypes = remember {
-                ProcedureType.entries.filter {
-                    it != ProcedureType.CARIES && it != ProcedureType.MISSING &&
-                    it != ProcedureType.EXISTING_PROSTHO && it != ProcedureType.EXISTING_RESTO
-                }
-            }
+            val allTypes = remember { ProcedureTypeCatalog.offeredTypes }
 
             val filteredTypes = allTypes.filter { type ->
                 val locName = getLocalizedProcedureName(type, L)
