@@ -97,12 +97,12 @@ fun EndodonticWorkspaceScreen(
 
     val createdAt = uiState.visit?.visitDate ?: System.currentTimeMillis()
     val daysOpen = ((System.currentTimeMillis() - createdAt) / (1000 * 60 * 60 * 24)).toInt()
-    val openDaysText = if (daysOpen <= 0) strings.open_today else String.format(Locale.forLanguageTag("ar"), strings.open_for_days_format, daysOpen)
+    val openDaysText = if (daysOpen <= 0) strings.open_today else String.format(Locale.getDefault(), strings.open_for_days_format, daysOpen)
 
     val diagnosisText = if (uiState.diagnosisNames.isEmpty()) {
         strings.no_diagnosis
     } else {
-        String.format(Locale.forLanguageTag("ar"), strings.diagnosis_prefix, uiState.diagnosisNames.joinToString("، "))
+        String.format(Locale.getDefault(), strings.diagnosis_prefix, uiState.diagnosisNames.joinToString(strings.list_separator))
     }
 
     val procedureType = uiState.canonicalContext?.procedureType ?: ProcedureType.RCT
@@ -157,10 +157,10 @@ fun EndodonticWorkspaceScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val visitDateStr = uiState.visit?.visitDate?.let {
-                        SimpleDateFormat("d MMMM", Locale.forLanguageTag("ar")).format(Date(it))
+                        SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(it))
                     } ?: ""
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), "زيارة %s", visitDateStr),
+                        text = String.format(Locale.getDefault(), strings.visit_with_date, visitDateStr),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         color = colors.textMuted
                     )
@@ -209,12 +209,13 @@ fun EndodonticWorkspaceScreen(
                     OutlinedButton(
                         onClick = { showCancelDialog = true },
                         modifier = Modifier
-                            .width(56.dp)
-                            .height(48.dp),
+                            .widthIn(min = 72.dp)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, colors.outline)
                     ) {
-                        Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
+                        Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
                     }
 
                     // Finish treatment button
@@ -222,15 +223,17 @@ fun EndodonticWorkspaceScreen(
                         onClick = onComplete,
                         enabled = !uiState.isLoading && canComplete && !readOnly,
                         modifier = Modifier
-                            .width(132.dp)
-                            .height(48.dp),
+                            .widthIn(min = 132.dp)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, colors.outline)
                     ) {
                         Text(
                             text = strings.finish_treatment,
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                            color = if (canComplete && !readOnly) colors.text else colors.textMuted
+                            color = if (canComplete && !readOnly) colors.text else colors.textMuted,
+                            maxLines = 1
                         )
                     }
 
@@ -320,7 +323,7 @@ fun EndodonticWorkspaceScreen(
                             )
                             if (uiState.resolvedCost > 0.0) {
                                 Text(
-                                    text = String.format(Locale.forLanguageTag("ar"), "%,.0f %s", uiState.resolvedCost, generalStrings.currency),
+                                    text = String.format(Locale.getDefault(), "%,.0f %s", uiState.resolvedCost, generalStrings.currency),
                                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold),
                                     color = colors.text
                                 )
@@ -339,7 +342,7 @@ fun EndodonticWorkspaceScreen(
                                 }
                                 uiState.selectedVariant?.let { variant ->
                                     Text(
-                                        text = String.format(Locale.forLanguageTag("ar"), strings.list_price_format, variant.label),
+                                        text = String.format(Locale.getDefault(), strings.list_price_format, variant.label),
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
                                         color = colors.textMuted
                                     )
@@ -377,7 +380,7 @@ fun EndodonticWorkspaceScreen(
                                 textAlign = TextAlign.Right
                             )
                             Text(
-                                text = String.format(Locale.forLanguageTag("ar"), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, openDaysText),
+                                text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, openDaysText),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = colors.textMuted,
                                 textAlign = TextAlign.Right
@@ -437,7 +440,7 @@ fun EndodonticWorkspaceScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = String.format(Locale.forLanguageTag("ar"), "${strings.session_of_format} · 4 مراحل", sessionNumber, totalSessionsCount),
+                                text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, String.format(Locale.getDefault(), strings.session_phases_count_format, 4)),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                                 color = colors.textMuted
                             )
@@ -497,7 +500,8 @@ fun EndodonticWorkspaceScreen(
                                             text = label,
                                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
                                             color = if (selected) colors.primary else colors.textMuted,
-                                            maxLines = 1
+                                            maxLines = 2,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -509,7 +513,7 @@ fun EndodonticWorkspaceScreen(
                         if (earlierSessions.isNotEmpty()) {
                             HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
                             val earlierTexts = earlierSessions.mapIndexed { index, sess ->
-                                val dateStr = SimpleDateFormat("d MMM", Locale.forLanguageTag("ar")).format(Date(sess.date))
+                                val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(sess.date))
                                 val phaseNames = sess.phases.map { code ->
                                     when (code) {
                                         "ACCESS" -> strings.phase_access
@@ -520,9 +524,9 @@ fun EndodonticWorkspaceScreen(
                                     }
                                 }
                                 if (phaseNames.isNotEmpty()) {
-                                    String.format(Locale.forLanguageTag("ar"), "الجلسة %d · %s (%s)", index + 1, dateStr, phaseNames.joinToString("، "))
+                                    String.format(Locale.getDefault(), strings.session_label_phases_format, index + 1, dateStr, phaseNames.joinToString(strings.list_separator))
                                 } else {
-                                    String.format(Locale.forLanguageTag("ar"), "الجلسة %d · %s", index + 1, dateStr)
+                                    String.format(Locale.getDefault(), strings.session_label_format, index + 1, dateStr)
                                 }
                             }
                             Text(
@@ -603,9 +607,9 @@ fun EndodonticWorkspaceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val counterText = when (selectedTab) {
-                            0 -> String.format(Locale.forLanguageTag("ar"), strings.canals_discovered_format, totalCanalsCount)
-                            1 -> String.format(Locale.forLanguageTag("ar"), strings.measured_count_format, totalCanalsCount, measuredCanalsCount)
-                            2 -> String.format(Locale.forLanguageTag("ar"), "%d من %d محشوة", obturatedCount, totalCanalsCount)
+                            0 -> String.format(Locale.getDefault(), strings.canals_discovered_format, totalCanalsCount)
+                            1 -> String.format(Locale.getDefault(), strings.measured_count_format, totalCanalsCount, measuredCanalsCount)
+                            2 -> String.format(Locale.getDefault(), strings.obturated_of_canals_format, obturatedCount, totalCanalsCount)
                             3 -> when {
                                 !obturationComplete -> strings.waiting_obturation
                                 !restorationDone -> strings.waiting_restoration
@@ -619,7 +623,7 @@ fun EndodonticWorkspaceScreen(
                             color = colors.textMuted
                         )
                         Text(
-                            text = String.format(Locale.forLanguageTag("ar"), strings.stage_of_format, selectedTab + 1),
+                            text = String.format(Locale.getDefault(), strings.stage_of_format, selectedTab + 1),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                             color = colors.textMuted
                         )
@@ -946,7 +950,7 @@ fun TabAccessContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), "%d قنوات · %d جذور", details.canals.size, details.effectiveRootCanals.size),
+                        text = String.format(Locale.getDefault(), strings.canals_and_roots_format, details.canals.size, details.effectiveRootCanals.size),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                         color = colors.textMuted
                     )
@@ -1208,7 +1212,7 @@ fun TabBiomechContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), "%d قنوات", details.canals.size),
+                        text = String.format(Locale.getDefault(), strings.canals_count_format, details.canals.size),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                         color = colors.textMuted
                     )
@@ -1498,7 +1502,7 @@ fun TabObturationContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), "%d من %d", obturatedX, totalY),
+                        text = String.format(Locale.getDefault(), strings.obturated_of_format, obturatedX, totalY),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                         color = colors.textMuted
                     )
@@ -1535,7 +1539,7 @@ fun TabObturationContent(
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("لا قنوات بعد", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
+                        Text(strings.no_canals, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted)
                     }
                 } else {
                     details.effectiveRootCanals.forEach { root ->
@@ -1821,14 +1825,14 @@ fun TabRestorationContent(
 
                 ReadinessRow(
                     label = strings.readiness_obturation,
-                    statusText = String.format(Locale.forLanguageTag("ar"), "%d من %d", obturatedCount, totalCanals),
+                    statusText = String.format(Locale.getDefault(), strings.obturated_of_format, obturatedCount, totalCanals),
                     satisfied = obturationSatisfied,
                     colors = colors
                 )
                 HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
                 ReadinessRow(
                     label = strings.readiness_master_cone,
-                    statusText = String.format(Locale.forLanguageTag("ar"), "%d من %d", masterConeCount, totalCanals),
+                    statusText = String.format(Locale.getDefault(), strings.obturated_of_format, masterConeCount, totalCanals),
                     satisfied = masterConeSatisfied,
                     colors = colors
                 )
@@ -1974,7 +1978,7 @@ fun PriceDialog(
                 )
                 variantLabel?.let { label ->
                     Text(
-                        text = String.format(Locale.forLanguageTag("ar"), strings.list_price_format, label),
+                        text = String.format(Locale.getDefault(), strings.list_price_format, label),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         color = colors.textMuted
                     )
@@ -1984,7 +1988,7 @@ fun PriceDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onOverride(null) }) {
-                    Text(strings.edit_price.replace("تعديل", "استخدام سعر"), color = colors.textMuted)
+                    Text(strings.use_price, color = colors.textMuted)
                 }
                 Button(
                     onClick = {
@@ -2145,7 +2149,7 @@ fun CanalDeleteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(String.format(Locale.forLanguageTag("ar"), strings.delete_canal_title, canal.name), style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Text(String.format(Locale.getDefault(), strings.delete_canal_title, canal.name), style = MaterialTheme.typography.titleMedium, color = colors.text)
         },
         text = {
             Text(
@@ -2204,7 +2208,7 @@ fun AddCanalSheet(
         ) {
             Text(strings.add_canal, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
 
-            Text("الجذر", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            Text(strings.root_label, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)

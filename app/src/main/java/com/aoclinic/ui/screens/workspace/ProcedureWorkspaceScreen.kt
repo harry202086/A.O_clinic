@@ -46,7 +46,8 @@ fun ProcedureWorkspaceScreen(
         )
     }
 
-    if (uiState.procedureDetails is ProcedureDetails.RctDetails) {
+    val endoTypes = setOf(ProcedureType.RCT, ProcedureType.ENDO_REtreatment, ProcedureType.APEXIFICATION, ProcedureType.REVASCULARIZATION)
+    if (procedureType in endoTypes || uiState.procedureDetails is ProcedureDetails.RctDetails) {
         EndodonticWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,

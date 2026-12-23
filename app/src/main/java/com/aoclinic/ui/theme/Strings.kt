@@ -1033,7 +1033,17 @@ data class EndoStrings(
     val retained_amount_hint: String,
     val reason_hint: String,
     val confirm_cancellation: String,
-    val keep_procedure: String
+    val keep_procedure: String,
+    val list_separator: String,
+    val visit_with_date: String,
+    val session_label_format: String,
+    val session_label_phases_format: String,
+    val session_phases_count_format: String,
+    val obturated_of_format: String,
+    val obturated_of_canals_format: String,
+    val canals_count_format: String,
+    val use_price: String,
+    val root_label: String
 )
 
 class AppStrings(

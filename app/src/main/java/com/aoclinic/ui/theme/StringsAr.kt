@@ -785,6 +785,16 @@ val ArabicStrings = AppStrings(
         retained_amount_hint = "المبلغ المحتفظ به",
         reason_hint = "السبب",
         confirm_cancellation = "تأكيد",
-        keep_procedure = "استمرار الإجراء"
+        keep_procedure = "استمرار الإجراء",
+        list_separator = "، ",
+        visit_with_date = "زيارة %1\$s",
+        session_label_format = "الجلسة %1\$d · %2\$s",
+        session_label_phases_format = "الجلسة %1\$d · %2\$s (%3\$s)",
+        session_phases_count_format = "%1\$d مراحل",
+        obturated_of_format = "%1\$d من %2\$d",
+        obturated_of_canals_format = "%1\$d من %2\$d محشوة",
+        canals_count_format = "%1\$d قنوات",
+        use_price = "استخدام سعر",
+        root_label = "الجذر"
     )
 )
