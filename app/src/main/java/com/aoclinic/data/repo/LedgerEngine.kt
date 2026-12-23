@@ -209,9 +209,27 @@ class LedgerEngine @Inject constructor(
             } else {
                 val existingChg = db.ledgerDao().getById("CHG_$recordId")
                 val existingRev = db.ledgerDao().getById("REV_$recordId")
+                val reversalDate = existingChg?.date?.takeIf { it > 0 } ?: date
                 if (existingChg != null && !existingChg.isDeleted && (existingRev == null || existingRev.isDeleted)) {
-                    reverseProcedureCharge(recordId, patientId, visitId, existingChg.amount, doctorId, LedgerEntryType.CHARGE)
+                    reverseProcedureCharge(recordId, patientId, visitId, existingChg.amount, doctorId, LedgerEntryType.CHARGE, date = reversalDate)
                 }
+                db.expenseDao().getAllOnce(targetClinicId)
+                    .filter { it.procedureId == recordId && it.id.startsWith("EXP_LAB_") && !it.isDeleted }
+                    .forEach { exp ->
+                        val retired = exp.copy(isDeleted = true, updatedAt = reversalDate)
+                        db.expenseDao().upsert(retired)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = retired.id,
+                                collection = "expenses",
+                                documentId = retired.id,
+                                clinicId = targetClinicId,
+                                dataJson = "",
+                                createdAt = reversalDate,
+                                isDelete = false
+                            )
+                        )
+                    }
             }
             if (p(discount) > 0L) {
                 val existingRevDsc = db.ledgerDao().getById("REV_DSC_$recordId")
@@ -760,7 +778,8 @@ class LedgerEngine @Inject constructor(
         visitId: String?,
         amount: Double,
         doctorId: String = "",
-        type: LedgerEntryType = LedgerEntryType.CHARGE
+        type: LedgerEntryType = LedgerEntryType.CHARGE,
+        date: Long = System.currentTimeMillis()
     ) {
         if (p(amount) <= 0L) return
         val targetClinicId = getAuthenticatedClinicId()
@@ -778,7 +797,7 @@ class LedgerEngine @Inject constructor(
                 amount = -amount,
                 amountPiastres = -p(amount),
                 note = if (type == LedgerEntryType.DISCOUNT) "Reversal for cancelled discount" else "Reversal for cancelled procedure",
-                date = now,
+                date = date,
                 doctorId = doctorId,
                 isDeleted = false,
                 updatedAt = now,
