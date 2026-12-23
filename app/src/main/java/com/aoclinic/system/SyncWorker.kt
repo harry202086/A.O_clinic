@@ -63,6 +63,8 @@ class SyncWorker @AssistedInject constructor(
             return Result.retry()
         }
 
+        pendingPushDao.requeueParkedExpensePushes()
+
         val pending = pendingPushDao.getProcessablePushes()
         if (pending.isEmpty()) return Result.success()
 
@@ -98,7 +100,7 @@ class SyncWorker @AssistedInject constructor(
                         "tooth_records" -> entity = toothRecordRepo.getToothRecordByIdOnce(push.documentId)
                         "visits" -> entity = clinicalRepository.getVisitById(push.documentId)
                         "appointments" -> entity = dbInstance.appointmentDao().getAnyByIdOnce(push.clinicId, push.documentId)
-                        "expenses" -> entity = expenseRepository.getExpenseByIdOnce(push.documentId)
+                        "expenses" -> entity = expenseRepository.getExpenseAnyByIdOnce(push.clinicId, push.documentId)
                         "lab_orders" -> entity = dbInstance.labOrderDao().getAnyByIdOnce(push.clinicId, push.documentId)
                         "lab_order_history" -> entity = dbInstance.labOrderHistoryDao().getByIdOnce(push.documentId)
                         "memos" -> entity = dbInstance.memoDao().getAnyByIdOnce(push.documentId)

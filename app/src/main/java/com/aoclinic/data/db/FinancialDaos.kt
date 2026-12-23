@@ -18,6 +18,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(clinicId: String, id: String): ExpenseEntity?
 
+    @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND id = :id LIMIT 1")
+    suspend fun getAnyByIdOnce(clinicId: String, id: String): ExpenseEntity?
+
     @Query("SELECT * FROM expenses WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(id: String): ExpenseEntity? = getByIdOnce("DEFAULT_CLINIC", id)
 

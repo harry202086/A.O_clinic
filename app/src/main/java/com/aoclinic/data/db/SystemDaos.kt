@@ -59,6 +59,9 @@ interface PendingPushDao {
     @Query("UPDATE pending_pushes SET status = :status, attempts = 0 WHERE id = :id")
     suspend fun resetAttemptsAndStatus(id: String, status: PendingPushStatus)
 
+    @Query("UPDATE pending_pushes SET status = 'PENDING', attempts = 0 WHERE collection = 'expenses' AND status = 'PERMANENT_FAILURE'")
+    suspend fun requeueParkedExpensePushes(): Int
+
     @Query("UPDATE pending_pushes SET attempts = :attempts, status = :status WHERE id = :id")
     suspend fun updateAttemptsAndStatus(id: String, attempts: Int, status: PendingPushStatus)
 

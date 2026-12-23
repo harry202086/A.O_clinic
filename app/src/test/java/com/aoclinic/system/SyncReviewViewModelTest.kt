@@ -54,6 +54,7 @@ class SyncReviewViewModelTest {
         override suspend fun insert(entity: PendingPushEntity) {}
         override suspend fun update(entity: PendingPushEntity) {}
         override suspend fun getProcessablePushes(): List<PendingPushEntity> = emptyList()
+        override suspend fun requeueParkedExpensePushes(): Int = 0
         override fun countPendingFlow(): Flow<Int> = MutableStateFlow(0)
         override fun countReviewableFlow(): Flow<Int> = MutableStateFlow(0)
         override suspend fun getAuthorizationBlocked(): List<PendingPushEntity> = emptyList()

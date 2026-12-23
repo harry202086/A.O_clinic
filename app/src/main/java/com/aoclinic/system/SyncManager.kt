@@ -554,7 +554,7 @@ class SyncManager @Inject constructor(
         val normalized = remote.copy(
             amountPiastres = Piastres.resolve(remote.amount, remote.amountPiastres)
         )
-        val local = dbInstance.expenseDao().getByIdOnce(clinicId, docId)
+        val local = dbInstance.expenseDao().getAnyByIdOnce(clinicId, docId)
         if (local == null || remote.version >= local.version) {
             dbInstance.expenseDao().upsert(normalized)
         }
