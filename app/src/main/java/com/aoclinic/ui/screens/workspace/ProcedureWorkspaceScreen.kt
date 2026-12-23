@@ -55,7 +55,16 @@ fun ProcedureWorkspaceScreen(
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
             onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
             onOverrideCost = { vm.overrideCost(it) },
-            onUpdateDetails = { vm.updateProcedureDetails(it) }
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
         )
         return
     }

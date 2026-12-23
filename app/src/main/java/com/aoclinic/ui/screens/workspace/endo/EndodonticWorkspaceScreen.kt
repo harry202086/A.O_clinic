@@ -24,6 +24,8 @@ import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
 import com.aoclinic.ui.components.map.ToothAnatomyType
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
+import com.aoclinic.ui.screens.workspace.components.cancelEnabled
 import com.aoclinic.ui.theme.EndoStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.AppColors
@@ -40,6 +42,11 @@ fun EndodonticWorkspaceScreen(
     onCancel: (Double, String) -> Unit,
     onOverrideCost: (Double?) -> Unit,
     onUpdateDetails: (ProcedureDetails) -> Unit,
+    onClearError: () -> Unit,
+    onSelectAppointment: (String) -> Unit,
+    onDismissNextAppointment: () -> Unit,
+    onReactivate: () -> Unit,
+    onOpenPrescription: (() -> Unit)? = null
 ) {
     val strings = LocalStrings.current.endo
     val generalStrings = LocalStrings.current
@@ -208,6 +215,7 @@ fun EndodonticWorkspaceScreen(
                     // Cancel button
                     OutlinedButton(
                         onClick = { showCancelDialog = true },
+                        enabled = cancelEnabled(uiState.isLoading, uiState.canDelete),
                         modifier = Modifier
                             .widthIn(min = 72.dp)
                             .heightIn(min = 48.dp),
@@ -218,49 +226,67 @@ fun EndodonticWorkspaceScreen(
                         Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
                     }
 
-                    // Finish treatment button
-                    OutlinedButton(
-                        onClick = onComplete,
-                        enabled = !uiState.isLoading && canComplete && !readOnly,
-                        modifier = Modifier
-                            .widthIn(min = 132.dp)
-                            .heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, colors.outline)
-                    ) {
-                        Text(
-                            text = strings.finish_treatment,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                            color = if (canComplete && !readOnly) colors.text else colors.textMuted,
-                            maxLines = 1
-                        )
-                    }
-
-                    // Save primary button
-                    Button(
-                        onClick = onSaveActive,
-                        enabled = !uiState.isLoading && (uiState.canCreate || uiState.canEdit) && !readOnly,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                    if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
+                        Button(
+                            onClick = onReactivate,
+                            enabled = !uiState.isLoading && uiState.canCreate,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                         ) {
                             Text(
-                                text = strings.save,
+                                text = generalStrings.procedureGroup.reactivate,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                 color = colors.onPrimary
                             )
+                        }
+                    } else {
+                        // Finish treatment button
+                        OutlinedButton(
+                            onClick = onComplete,
+                            enabled = !uiState.isLoading && canComplete && !readOnly,
+                            modifier = Modifier
+                                .widthIn(min = 132.dp)
+                                .heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, colors.outline)
+                        ) {
                             Text(
-                                text = strings.keep_open,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                color = colors.onPrimary.copy(alpha = 0.8f)
+                                text = strings.finish_treatment,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                color = if (canComplete && !readOnly) colors.text else colors.textMuted,
+                                maxLines = 1
                             )
+                        }
+
+                        // Save primary button
+                        Button(
+                            onClick = onSaveActive,
+                            enabled = !uiState.isLoading && (uiState.canCreate || uiState.canEdit) && !readOnly,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = strings.save,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.onPrimary
+                                )
+                                Text(
+                                    text = strings.keep_open,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                    color = colors.onPrimary.copy(alpha = 0.8f)
+                                )
+                            }
                         }
                     }
                 }
@@ -268,269 +294,513 @@ fun EndodonticWorkspaceScreen(
         },
         containerColor = colors.background
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Spacer(Modifier.height(4.dp)) }
-
-            // Closed visit notice if applicable
-            if (uiState.isFromHistoricalLookup) {
-                item {
-                    val dateStr = uiState.historicalVisitDate?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: ""
-                    val msg = String.format(Locale.US, generalStrings.procedureGroup.completed_cancel_info, dateStr)
-                    Surface(
-                        color = colors.surfaceAlt,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
+            if (uiState.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // SUMMARY CARD
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(0.5.dp, colors.outline)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Left Column: Price
-                        Column(
-                            horizontalAlignment = Alignment.End
+            WorkspaceContextBar(
+                canEdit = uiState.canEdit,
+                encounterConflict = uiState.encounterConflict,
+                validationError = uiState.validationError,
+                showNextAppointmentPrompt = uiState.showNextAppointmentPrompt,
+                onSelectAppointment = onSelectAppointment,
+                onDismissNextAppointment = onDismissNextAppointment,
+                onClearError = onClearError
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onOpenPrescription != null) {
+                    item {
+                        OutlinedButton(
+                            onClick = onOpenPrescription,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Description, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(generalStrings.prescription, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                item { Spacer(Modifier.height(4.dp)) }
+
+                // Closed visit notice if applicable
+                if (uiState.isFromHistoricalLookup) {
+                    item {
+                        val dateStr = uiState.historicalVisitDate?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: ""
+                        val msg = String.format(Locale.US, generalStrings.procedureGroup.completed_cancel_info, dateStr)
+                        Surface(
+                            color = colors.surfaceAlt,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = strings.procedure_value,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                color = colors.textMuted
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textMuted,
+                                modifier = Modifier.padding(12.dp)
                             )
-                            if (uiState.resolvedCost > 0.0) {
+                        }
+                    }
+                }
+
+                // SUMMARY CARD
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
+                        border = BorderStroke(0.5.dp, colors.outline)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Left Column: Price
+                            Column(
+                                horizontalAlignment = Alignment.End
+                            ) {
                                 Text(
-                                    text = String.format(Locale.getDefault(), "%,.0f %s", uiState.resolvedCost, generalStrings.currency),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold),
-                                    color = colors.text
+                                    text = strings.procedure_value,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                    color = colors.textMuted
                                 )
-                                if (uiState.manualCostOverride != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = colors.surfaceAlt
-                                    ) {
+                                if (uiState.resolvedCost > 0.0) {
+                                    Text(
+                                        text = String.format(Locale.getDefault(), "%,.0f %s", uiState.resolvedCost, generalStrings.currency),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.text
+                                    )
+                                    if (uiState.manualCostOverride != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = colors.surfaceAlt
+                                        ) {
+                                            Text(
+                                                text = strings.custom_chip,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                                color = colors.primary,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    uiState.selectedVariant?.let { variant ->
                                         Text(
-                                            text = strings.custom_chip,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                            color = colors.primary,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            text = String.format(Locale.getDefault(), strings.list_price_format, variant.label),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                            color = colors.textMuted
                                         )
                                     }
-                                }
-                                uiState.selectedVariant?.let { variant ->
+                                } else {
                                     Text(
-                                        text = String.format(Locale.getDefault(), strings.list_price_format, variant.label),
+                                        text = strings.unpriced,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                        color = colors.textMuted
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { showPriceDialog = true },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.height(24.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
+                                }
+                            }
+
+                            // Middle Column: Info (Aligned Right)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp),
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = procedureName,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text,
+                                    textAlign = TextAlign.Right
+                                )
+                                Text(
+                                    text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, openDaysText),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.textMuted,
+                                    textAlign = TextAlign.Right
+                                )
+                                Text(
+                                    text = diagnosisText,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.textMuted,
+                                    textAlign = TextAlign.Right
+                                )
+                            }
+
+                            // Right Side: Tooth Badge (44x44)
+                            Surface(
+                                modifier = Modifier.size(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.surfaceAlt
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = if (toothNumber > 0) toothNumber.toString() else "—",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.text
+                                    )
+                                    Text(
+                                        text = anatomyLabel,
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
                                         color = colors.textMuted
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = strings.unpriced,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                    color = colors.textMuted
-                                )
-                            }
-                            TextButton(
-                                onClick = { showPriceDialog = true },
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.height(24.dp)
-                            ) {
-                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
-                                Spacer(Modifier.width(4.dp))
-                                Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
                             }
                         }
+                    }
+                }
 
-                        // Middle Column: Info (Aligned Right)
+                // SESSION CARD
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
+                        border = BorderStroke(0.5.dp, colors.outline)
+                    ) {
                         Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = procedureName,
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                                color = colors.text,
-                                textAlign = TextAlign.Right
-                            )
-                            Text(
-                                text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, openDaysText),
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.textMuted,
-                                textAlign = TextAlign.Right
-                            )
-                            Text(
-                                text = diagnosisText,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.textMuted,
-                                textAlign = TextAlign.Right
-                            )
-                        }
-
-                        // Right Side: Tooth Badge (44x44)
-                        Surface(
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.surfaceAlt
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (toothNumber > 0) toothNumber.toString() else "—",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                                    color = colors.text
+                                    text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, String.format(Locale.getDefault(), strings.session_phases_count_format, 4)),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                    color = colors.textMuted
                                 )
                                 Text(
-                                    text = anatomyLabel,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                    color = colors.textMuted
+                                    text = strings.this_session,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text
+                                )
+                            }
+
+                            // Four Phase Chips Row
+                            val phaseCodes = listOf("ACCESS", "BIOMECHANICAL", "OBTURATION", "RESTORATION")
+                            val phaseLabels = listOf(strings.phase_access, strings.phase_biomech, strings.phase_obturation, strings.phase_restoration)
+                            val currentPhases = currentSession.phases
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                phaseCodes.indices.forEach { idx ->
+                                    val code = phaseCodes[idx]
+                                    val label = phaseLabels[idx]
+                                    val selected = currentPhases.contains(code)
+
+                                    Surface(
+                                        onClick = {
+                                            if (!readOnly) {
+                                                val updated = if (selected) currentPhases - code else currentPhases + code
+                                                updateCurrentSessionPhases(updated)
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp),
+                                        shape = RoundedCornerShape(17.dp),
+                                        color = if (selected) colors.primary.copy(alpha = 0.14f) else colors.surfaceAlt,
+                                        border = BorderStroke(
+                                            width = if (selected) 1.dp else 0.5.dp,
+                                            color = if (selected) colors.primary.copy(alpha = 0.35f) else colors.outline
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(12.dp),
+                                                    tint = colors.primary
+                                                )
+                                                Spacer(Modifier.width(2.dp))
+                                            }
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+                                                color = if (selected) colors.primary else colors.textMuted,
+                                                maxLines = 2,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Previous sessions line
+                            val earlierSessions = sortedSessions.filter { it.visitId != currentVisitId }
+                            if (earlierSessions.isNotEmpty()) {
+                                HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+                                val earlierTexts = earlierSessions.mapIndexed { index, sess ->
+                                    val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(sess.date))
+                                    val phaseNames = sess.phases.map { code ->
+                                        when (code) {
+                                            "ACCESS" -> strings.phase_access
+                                            "BIOMECHANICAL" -> strings.phase_biomech
+                                            "OBTURATION" -> strings.phase_obturation
+                                            "RESTORATION" -> strings.phase_restoration
+                                            else -> code
+                                        }
+                                    }
+                                    if (phaseNames.isNotEmpty()) {
+                                        String.format(Locale.getDefault(), strings.session_label_phases_format, index + 1, dateStr, phaseNames.joinToString(strings.list_separator))
+                                    } else {
+                                        String.format(Locale.getDefault(), strings.session_label_format, index + 1, dateStr)
+                                    }
+                                }
+                                Text(
+                                    text = earlierTexts.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                    color = colors.textMuted,
+                                    textAlign = TextAlign.Right,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // SESSION CARD
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(0.5.dp, colors.outline)
-                ) {
+                // TAB STRIP
+                item {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.surfaceAlt
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp)
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val tabLabels = listOf(strings.tab_access, strings.tab_biomech, strings.tab_obturation, strings.tab_restoration)
+                                val tabNumbers = listOf("1", "2", "3", "4")
+
+                                tabLabels.indices.forEach { idx ->
+                                    val active = selectedTab == idx
+                                    Surface(
+                                        onClick = { selectedTab = idx },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxSize(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (active) colors.surface else Color.Transparent,
+                                        border = if (active) BorderStroke(0.5.dp, colors.outline) else null
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = tabLabels[idx],
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                                                ),
+                                                color = if (active) colors.primary else colors.textMuted,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = tabNumbers[idx],
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                                color = if (active) colors.textMuted else colors.textMuted.copy(alpha = 0.6f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Meta row under tab strip
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val counterText = when (selectedTab) {
+                                0 -> String.format(Locale.getDefault(), strings.canals_discovered_format, totalCanalsCount)
+                                1 -> String.format(Locale.getDefault(), strings.measured_count_format, totalCanalsCount, measuredCanalsCount)
+                                2 -> String.format(Locale.getDefault(), strings.obturated_of_canals_format, obturatedCount, totalCanalsCount)
+                                3 -> when {
+                                    !obturationComplete -> strings.waiting_obturation
+                                    !restorationDone -> strings.waiting_restoration
+                                    else -> strings.ready_to_finish
+                                }
+                                else -> ""
+                            }
                             Text(
-                                text = String.format(Locale.getDefault(), "${strings.session_of_format} · %s", sessionNumber, totalSessionsCount, String.format(Locale.getDefault(), strings.session_phases_count_format, 4)),
+                                text = counterText,
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                                 color = colors.textMuted
                             )
                             Text(
-                                text = strings.this_session,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = colors.text
+                                text = String.format(Locale.getDefault(), strings.stage_of_format, selectedTab + 1),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                color = colors.textMuted
                             )
                         }
+                    }
+                }
 
-                        // Four Phase Chips Row
-                        val phaseCodes = listOf("ACCESS", "BIOMECHANICAL", "OBTURATION", "RESTORATION")
-                        val phaseLabels = listOf(strings.phase_access, strings.phase_biomech, strings.phase_obturation, strings.phase_restoration)
-                        val currentPhases = currentSession.phases
+                // TAB CONTENT
+                item {
+                    when (selectedTab) {
+                        0 -> TabAccessContent(
+                            details = details,
+                            readOnly = readOnly,
+                            strings = strings,
+                            colors = colors,
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) },
+                            onOpenAccessStatusSheet = { showAccessStatusSheet = true },
+                            onDeleteCanal = { rootName, canal -> activeCanalDeleteTarget = Pair(rootName, canal) },
+                            onAddCanal = { showAddCanalSheet = true }
+                        )
+                        1 -> TabBiomechContent(
+                            details = details,
+                            readOnly = readOnly,
+                            strings = strings,
+                            colors = colors,
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
+                        )
+                        2 -> TabObturationContent(
+                            details = details,
+                            readOnly = readOnly,
+                            strings = strings,
+                            colors = colors,
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
+                        )
+                        3 -> TabRestorationContent(
+                            details = details,
+                            readOnly = readOnly,
+                            strings = strings,
+                            colors = colors,
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
+                        )
+                    }
+                }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                // SHARED NOTES CARD
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
+                        border = BorderStroke(0.5.dp, colors.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { if (!readOnly) showNotesDialog = true }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            phaseCodes.indices.forEach { idx ->
-                                val code = phaseCodes[idx]
-                                val label = phaseLabels[idx]
-                                val selected = currentPhases.contains(code)
-
-                                Surface(
-                                    onClick = {
-                                        if (!readOnly) {
-                                            val updated = if (selected) currentPhases - code else currentPhases + code
-                                            updateCurrentSessionPhases(updated)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp),
-                                    shape = RoundedCornerShape(17.dp),
-                                    color = if (selected) colors.primary.copy(alpha = 0.14f) else colors.surfaceAlt,
-                                    border = BorderStroke(
-                                        width = if (selected) 1.dp else 0.5.dp,
-                                        color = if (selected) colors.primary.copy(alpha = 0.35f) else colors.outline
-                                    )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { if (!readOnly) showNotesDialog = true },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.height(24.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = colors.primary.copy(alpha = 0.12f)
                                     ) {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = colors.primary
-                                            )
-                                            Spacer(Modifier.width(2.dp))
-                                        }
                                         Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
-                                            color = if (selected) colors.primary else colors.textMuted,
-                                            maxLines = 2,
-                                            textAlign = TextAlign.Center
+                                            text = strings.shared_chip,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                            color = colors.primary,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                         )
                                     }
+                                    Text(
+                                        text = strings.notes_card,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.text
+                                    )
                                 }
                             }
-                        }
 
-                        // Previous sessions line
-                        val earlierSessions = sortedSessions.filter { it.visitId != currentVisitId }
-                        if (earlierSessions.isNotEmpty()) {
-                            HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
-                            val earlierTexts = earlierSessions.mapIndexed { index, sess ->
-                                val dateStr = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(sess.date))
-                                val phaseNames = sess.phases.map { code ->
-                                    when (code) {
-                                        "ACCESS" -> strings.phase_access
-                                        "BIOMECHANICAL" -> strings.phase_biomech
-                                        "OBTURATION" -> strings.phase_obturation
-                                        "RESTORATION" -> strings.phase_restoration
-                                        else -> code
-                                    }
-                                }
-                                if (phaseNames.isNotEmpty()) {
-                                    String.format(Locale.getDefault(), strings.session_label_phases_format, index + 1, dateStr, phaseNames.joinToString(strings.list_separator))
-                                } else {
-                                    String.format(Locale.getDefault(), strings.session_label_format, index + 1, dateStr)
-                                }
+                            if (details.notes.isBlank()) {
+                                Text(
+                                    text = strings.no_notes,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    color = colors.textMuted
+                                )
+                            } else {
+                                Text(
+                                    text = details.notes,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 18.sp),
+                                    color = colors.text
+                                )
                             }
+
+                            HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
                             Text(
-                                text = earlierTexts.joinToString(" · "),
+                                text = strings.notes_footnote,
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                                 color = colors.textMuted,
                                 textAlign = TextAlign.Right,
@@ -539,219 +809,9 @@ fun EndodonticWorkspaceScreen(
                         }
                     }
                 }
+
+                item { Spacer(Modifier.height(24.dp)) }
             }
-
-            // TAB STRIP
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.surfaceAlt
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp)
-                                .height(56.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val tabLabels = listOf(strings.tab_access, strings.tab_biomech, strings.tab_obturation, strings.tab_restoration)
-                            val tabNumbers = listOf("1", "2", "3", "4")
-
-                            tabLabels.indices.forEach { idx ->
-                                val active = selectedTab == idx
-                                Surface(
-                                    onClick = { selectedTab = idx },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxSize(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (active) colors.surface else Color.Transparent,
-                                    border = if (active) BorderStroke(0.5.dp, colors.outline) else null
-                                ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = tabLabels[idx],
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 11.sp,
-                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                                            ),
-                                            color = if (active) colors.primary else colors.textMuted,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = tabNumbers[idx],
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                            color = if (active) colors.textMuted else colors.textMuted.copy(alpha = 0.6f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Meta row under tab strip
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val counterText = when (selectedTab) {
-                            0 -> String.format(Locale.getDefault(), strings.canals_discovered_format, totalCanalsCount)
-                            1 -> String.format(Locale.getDefault(), strings.measured_count_format, totalCanalsCount, measuredCanalsCount)
-                            2 -> String.format(Locale.getDefault(), strings.obturated_of_canals_format, obturatedCount, totalCanalsCount)
-                            3 -> when {
-                                !obturationComplete -> strings.waiting_obturation
-                                !restorationDone -> strings.waiting_restoration
-                                else -> strings.ready_to_finish
-                            }
-                            else -> ""
-                        }
-                        Text(
-                            text = counterText,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                            color = colors.textMuted
-                        )
-                        Text(
-                            text = String.format(Locale.getDefault(), strings.stage_of_format, selectedTab + 1),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                            color = colors.textMuted
-                        )
-                    }
-                }
-            }
-
-            // TAB CONTENT
-            item {
-                when (selectedTab) {
-                    0 -> TabAccessContent(
-                        details = details,
-                        readOnly = readOnly,
-                        strings = strings,
-                        colors = colors,
-                        onUpdateDetails = onUpdateDetails,
-                        onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) },
-                        onOpenAccessStatusSheet = { showAccessStatusSheet = true },
-                        onDeleteCanal = { rootName, canal -> activeCanalDeleteTarget = Pair(rootName, canal) },
-                        onAddCanal = { showAddCanalSheet = true }
-                    )
-                    1 -> TabBiomechContent(
-                        details = details,
-                        readOnly = readOnly,
-                        strings = strings,
-                        colors = colors,
-                        onUpdateDetails = onUpdateDetails,
-                        onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
-                    )
-                    2 -> TabObturationContent(
-                        details = details,
-                        readOnly = readOnly,
-                        strings = strings,
-                        colors = colors,
-                        onUpdateDetails = onUpdateDetails,
-                        onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
-                    )
-                    3 -> TabRestorationContent(
-                        details = details,
-                        readOnly = readOnly,
-                        strings = strings,
-                        colors = colors,
-                        onUpdateDetails = onUpdateDetails,
-                        onOpenFieldDialog = { title, value, callback -> activeFieldDialog = Triple(title, value, callback) }
-                    )
-                }
-            }
-
-            // SHARED NOTES CARD
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(0.5.dp, colors.outline)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { if (!readOnly) showNotesDialog = true }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(
-                                onClick = { if (!readOnly) showNotesDialog = true },
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.height(24.dp)
-                            ) {
-                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
-                                Spacer(Modifier.width(4.dp))
-                                Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = colors.primary.copy(alpha = 0.12f)
-                                ) {
-                                    Text(
-                                        text = strings.shared_chip,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                        color = colors.primary,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Text(
-                                    text = strings.notes_card,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                    color = colors.text
-                                )
-                            }
-                        }
-
-                        if (details.notes.isBlank()) {
-                            Text(
-                                text = strings.no_notes,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = colors.textMuted
-                            )
-                        } else {
-                            Text(
-                                text = details.notes,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 18.sp),
-                                color = colors.text
-                            )
-                        }
-
-                        HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
-                        Text(
-                            text = strings.notes_footnote,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                            color = colors.textMuted,
-                            textAlign = TextAlign.Right,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 
