@@ -1187,7 +1187,23 @@ sealed class ProcedureDetails {
         @SerialName("notes") val notes: String = "",
         @SerialName("linkedTeeth") val linkedTeeth: List<Int> = emptyList(),
         @SerialName("xRayImages") override val xRayImages: List<String> = emptyList(),
-        @SerialName("sessions") override val sessions: List<TreatmentSession> = emptyList()
+        @SerialName("sessions") override val sessions: List<TreatmentSession> = emptyList(),
+        @SerialName("extractionType") val extractionType: String = "",
+        @SerialName("anesthesiaAgent") val anesthesiaAgent: String = "",
+        @SerialName("anesthesiaCartridges") val anesthesiaCartridges: String = "",
+        @SerialName("medicalAlertsChecked") val medicalAlertsChecked: Boolean = false,
+        @SerialName("technique") val technique: List<String> = emptyList(),
+        @SerialName("fracturedRoot") val fracturedRoot: Boolean = false,
+        @SerialName("fracturedRootNote") val fracturedRootNote: String = "",
+        @SerialName("bleedingControl") val bleedingControl: List<String> = emptyList(),
+        @SerialName("socketPacked") val socketPacked: Boolean = false,
+        @SerialName("socketPackingMaterial") val socketPackingMaterial: String = "",
+        @SerialName("socketState") val socketState: String = "",
+        @SerialName("instructionsSent") val instructionsSent: List<String> = emptyList(),
+        @SerialName("instructionsSentAt") val instructionsSentAt: Long? = null,
+        @SerialName("reviewDate") val reviewDate: Long? = null,
+        @SerialName("sutureRemovalRequired") val sutureRemovalRequired: Boolean = false,
+        @SerialName("complications") val complications: List<ProcedureDetails.FillingDetails.ComplicationTag> = emptyList()
     ) : ProcedureDetails()
 
     @Serializable
