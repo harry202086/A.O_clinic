@@ -29,11 +29,17 @@ class ExtractionPricingTest {
 
     @Test
     fun testResolveCost() {
-        // override 500 with a price of 250 gives 500
         assertEquals(500.0, ExtractionPricing.resolveCost(250.0, 500.0), 0.001)
-        // price 250 with no override gives 250
         assertEquals(250.0, ExtractionPricing.resolveCost(250.0, null), 0.001)
-        // both null gives 0.0
         assertEquals(0.0, ExtractionPricing.resolveCost(null, null), 0.001)
+    }
+
+    @Test
+    fun testSnapshotVariantFor() {
+        assertEquals("SURGICAL", ExtractionPricing.snapshotVariantFor("SURGICAL", null))
+        assertEquals("SURGICAL", ExtractionPricing.snapshotVariantFor("surgical", "DEFAULT"))
+        assertEquals("DEFAULT", ExtractionPricing.snapshotVariantFor("SIMPLE", "SURGICAL"))
+        assertEquals("COMPOSITE", ExtractionPricing.snapshotVariantFor("", "COMPOSITE"))
+        assertEquals("DEFAULT", ExtractionPricing.snapshotVariantFor("", null))
     }
 }

@@ -1110,6 +1110,7 @@ data class SurgicalStrings(
     val send_to_patient: String,
     val sent: String,
     val sent_at_format: String,
+    val sent_with_time_format: String,
     val send_again: String,
     val card_review: String,
     val review_date: String,

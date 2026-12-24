@@ -7,8 +7,10 @@ import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.LedgerEngine
+import com.aoclinic.domain.pricing.ExtractionPricing
 import com.aoclinic.domain.workspace.ExtractionWrites
 import com.aoclinic.system.*
+import com.aoclinic.ui.theme.EnglishStrings
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -100,6 +102,61 @@ class ExtractionWritesTest {
     }
 
     @Test
+    fun testWhatsAppMessageBuilderOrderAndFormatting() {
+        val shuffledCodes = listOf("PAIN_RELIEF", "NO_RINSING_24H", "CALL_IF_BLEEDING", "COLD_COMPRESS", "SOFT_DIET")
+        var details = ProcedureDetails.ExtractionDetails()
+        shuffledCodes.forEach { code ->
+            details = ExtractionWrites.toggleInstruction(details, code)
+        }
+
+        val template = EnglishStrings.whatsapp_post_op
+        val message = ExtractionWrites.buildAfterCareWhatsAppMessage(
+            details.instructionsSent,
+            { code -> "Label $code" },
+            "Jane Doe",
+            template
+        )
+
+        assertTrue(message.contains("Jane Doe"))
+        assertFalse(message.contains("{name}"))
+        assertFalse(message.contains("{instructions}"))
+
+        val expectedCodesInOrder = ExtractionWrites.INSTRUCTION_CODES.filter { it != "NO_SMOKING" }
+        val lines = message.lines().filter { it.startsWith("• ") }
+        assertEquals(5, lines.size)
+        expectedCodesInOrder.forEachIndexed { index, code ->
+            assertEquals("• Label $code", lines[index])
+        }
+        assertFalse(message.contains("NO_SMOKING"))
+    }
+
+    @Test
+    fun testResolvePickerSelectionGuard() {
+        val options = listOf("ARTICAINE_100" to "Articaine 1:100k", "LIDO_80" to "Lidocaine 1:80k")
+        val rejected = listOf("Not set", "غير محدد")
+
+        assertNull(ExtractionWrites.resolvePickerSelection("", options, rejected))
+        assertNull(ExtractionWrites.resolvePickerSelection("   ", options, rejected))
+        assertNull(ExtractionWrites.resolvePickerSelection("Not set", options, rejected))
+        assertNull(ExtractionWrites.resolvePickerSelection("غير محدد", options, rejected))
+
+        assertEquals("ARTICAINE_100", ExtractionWrites.resolvePickerSelection("ARTICAINE_100", options, rejected))
+        assertEquals("ARTICAINE_100", ExtractionWrites.resolvePickerSelection("articaine_100", options, rejected))
+        assertEquals("ARTICAINE_100", ExtractionWrites.resolvePickerSelection("Articaine 1:100k", options, rejected))
+
+        assertEquals("Custom Other Agent", ExtractionWrites.resolvePickerSelection("Custom Other Agent", options, rejected))
+    }
+
+    @Test
+    fun testSnapshotVariantFor() {
+        assertEquals("SURGICAL", ExtractionPricing.snapshotVariantFor("SURGICAL", null))
+        assertEquals("SURGICAL", ExtractionPricing.snapshotVariantFor("surgical", "DEFAULT"))
+        assertEquals("DEFAULT", ExtractionPricing.snapshotVariantFor("SIMPLE", "SURGICAL"))
+        assertEquals("COMPOSITE", ExtractionPricing.snapshotVariantFor("", "COMPOSITE"))
+        assertEquals("DEFAULT", ExtractionPricing.snapshotVariantFor("", null))
+    }
+
+    @Test
     fun testExtractionWritesAndPersistenceEdit() = runBlocking {
         var details = ProcedureDetails.ExtractionDetails()
 
@@ -128,15 +185,16 @@ class ExtractionWritesTest {
             procedureType = ProcedureType.EXTRACTION,
             status = RecordStatus.ACTIVE,
             details = details,
-            cost = 300.0
+            cost = 300.0,
+            snapshotVariant = ExtractionPricing.snapshotVariantFor(details.extractionType, null)
         )
         assertTrue(save1 is AppResult.Success)
         val (_, record1) = (save1 as AppResult.Success).data
 
         // Edit details: toggle FORCEPS off and ELEVATION on, tick sixth instruction, move review date, markSent with new millis, drive all 9 helpers
-        details = ExtractionWrites.toggleTechnique(details, "FORCEPS") // removes FORCEPS
-        details = ExtractionWrites.toggleTechnique(details, "ELEVATION") // adds ELEVATION
-        details = ExtractionWrites.toggleInstruction(details, ExtractionWrites.INSTRUCTION_CODES.last()) // ticks 6th instruction
+        details = ExtractionWrites.toggleTechnique(details, "FORCEPS")
+        details = ExtractionWrites.toggleTechnique(details, "ELEVATION")
+        details = ExtractionWrites.toggleInstruction(details, ExtractionWrites.INSTRUCTION_CODES.last())
         val cal2 = Calendar.getInstance().apply { set(2025, Calendar.FEBRUARY, 15, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
         val reviewMillis2 = cal2.timeInMillis
         details = ExtractionWrites.setReviewDate(details, reviewMillis2)
@@ -161,6 +219,7 @@ class ExtractionWritesTest {
             status = RecordStatus.ACTIVE,
             details = details,
             cost = 350.0,
+            snapshotVariant = ExtractionPricing.snapshotVariantFor(details.extractionType, null),
             existingRecordId = record1.id
         )
         assertTrue(save2 is AppResult.Success)
@@ -171,6 +230,7 @@ class ExtractionWritesTest {
         val parsed = ProcedureSerializer.parse(entity!!.detailsJson, ProcedureType.EXTRACTION) as ProcedureDetails.ExtractionDetails
 
         assertEquals("SURGICAL", parsed.extractionType)
+        assertEquals("SURGICAL", entity.snapshotVariant)
         assertEquals(listOf("ELEVATION"), parsed.technique)
         assertEquals(listOf("SUTURE"), parsed.bleedingControl)
         assertEquals(6, parsed.instructionsSent.size)

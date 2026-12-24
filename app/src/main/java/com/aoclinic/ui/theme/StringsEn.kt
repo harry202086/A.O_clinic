@@ -956,6 +956,7 @@ val EnglishStrings = AppStrings(
         send_to_patient = "Send Post-Op Instructions",
         sent = "Sent to patient",
         sent_at_format = "%s",
+        sent_with_time_format = "%1\$s · %2\$s",
         send_again = "Send Again",
         card_review = "FOLLOW-UP & SUTURES",
         review_date = "Review Date",

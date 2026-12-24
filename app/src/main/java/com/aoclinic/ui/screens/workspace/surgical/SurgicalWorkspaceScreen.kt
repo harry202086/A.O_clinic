@@ -693,7 +693,7 @@ fun SurgicalWorkspaceScreen(
             colors = colors,
             onDismiss = { showNotesDialog = false },
             onSave = { newNotes ->
-                customOnUpdateDetails(details.copy(notes = newNotes))
+                customOnUpdateDetails(ExtractionWrites.setNotes(details, newNotes))
                 showNotesDialog = false
             }
         )
@@ -709,7 +709,7 @@ fun SurgicalWorkspaceScreen(
             colors = colors,
             onDismiss = { showFractureNoteEditDialog = false },
             onSave = { newNote ->
-                customOnUpdateDetails(details.copy(fracturedRootNote = newNote))
+                customOnUpdateDetails(ExtractionWrites.setFractureNote(details, newNote))
                 showFractureNoteEditDialog = false
             }
         )
@@ -725,7 +725,7 @@ fun SurgicalWorkspaceScreen(
             colors = colors,
             onDismiss = { showCustomCartridgesDialog = false },
             onSave = { typedCartridges ->
-                customOnUpdateDetails(details.copy(anesthesiaCartridges = typedCartridges))
+                customOnUpdateDetails(ExtractionWrites.setCartridges(details, typedCartridges))
                 showCustomCartridgesDialog = false
             }
         )
@@ -803,9 +803,9 @@ fun SurgicalWorkspaceScreen(
                     showCustomCartridgesDialog = true
                 } else {
                     val newDetails = when (field) {
-                        "agent" -> details.copy(anesthesiaAgent = selectedVal)
-                        "cartridges" -> details.copy(anesthesiaCartridges = selectedVal)
-                        "packing" -> details.copy(socketPackingMaterial = selectedVal)
+                        "agent" -> ExtractionWrites.setAgent(details, selectedVal)
+                        "cartridges" -> ExtractionWrites.setCartridges(details, selectedVal)
+                        "packing" -> ExtractionWrites.setPackingMaterial(details, selectedVal)
                         else -> details
                     }
                     customOnUpdateDetails(newDetails)
@@ -1013,7 +1013,7 @@ fun SurgicalTabExtraction(
                     Text(strings.medical_alerts_checked, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Switch(
                         checked = details.medicalAlertsChecked,
-                        onCheckedChange = { if (!readOnly) onUpdateDetails(details.copy(medicalAlertsChecked = it)) },
+                        onCheckedChange = { if (!readOnly) onUpdateDetails(ExtractionWrites.setMedicalAlertsChecked(details, it)) },
                         enabled = !readOnly,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.primary,
@@ -1133,7 +1133,7 @@ fun SurgicalTabExtraction(
                     Text(strings.card_fractured, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp), color = colors.textMuted)
                     Switch(
                         checked = details.fracturedRoot,
-                        onCheckedChange = { if (!readOnly) onUpdateDetails(details.copy(fracturedRoot = it)) },
+                        onCheckedChange = { if (!readOnly) onUpdateDetails(ExtractionWrites.setFracturedRoot(details, it)) },
                         enabled = !readOnly,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.primary,
@@ -1294,7 +1294,7 @@ fun SurgicalTabSocket(
                     Text(strings.packed, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Switch(
                         checked = details.socketPacked,
-                        onCheckedChange = { if (!readOnly) onUpdateDetails(details.copy(socketPacked = it)) },
+                        onCheckedChange = { if (!readOnly) onUpdateDetails(ExtractionWrites.setSocketPacked(details, it)) },
                         enabled = !readOnly,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.primary,
@@ -1515,7 +1515,7 @@ fun SurgicalTabAfterCare(
                             val sentTimeStr = SimpleDateFormat("HH:mm, dd/MM/yyyy", Locale.getDefault()).format(Date(details.instructionsSentAt))
                             val sentFormatted = String.format(Locale.getDefault(), strings.sent_at_format, sentTimeStr)
                             Text(
-                                text = "${strings.sent} · $sentFormatted",
+                                text = String.format(Locale.getDefault(), strings.sent_with_time_format, strings.sent, sentFormatted),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 color = colors.textMuted
                             )
@@ -1603,7 +1603,7 @@ fun SurgicalTabAfterCare(
                     Text(strings.suture_removal, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Switch(
                         checked = details.sutureRemovalRequired,
-                        onCheckedChange = { if (!readOnly) onUpdateDetails(details.copy(sutureRemovalRequired = it)) },
+                        onCheckedChange = { if (!readOnly) onUpdateDetails(ExtractionWrites.setSutureRemovalRequired(details, it)) },
                         enabled = !readOnly,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.primary,
@@ -1800,7 +1800,9 @@ fun SurgicalOptionPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    var showOtherInput by remember { mutableStateOf(options.none { it.first.equals(currentSelected, true) } && currentSelected.isNotBlank()) }
+    var showOtherInput by remember {
+        mutableStateOf(currentSelected.isNotBlank() && options.none { it.first.equals(currentSelected, true) || it.second.equals(currentSelected, true) })
+    }
     var otherText by remember { mutableStateOf(if (showOtherInput) currentSelected else "") }
 
     AlertDialog(
@@ -1819,6 +1821,7 @@ fun SurgicalOptionPickerDialog(
                         onClick = {
                             if (code.equals("OTHER", true)) {
                                 showOtherInput = true
+                                otherText = ""
                             } else {
                                 showOtherInput = false
                                 onSelect(code)
@@ -1854,8 +1857,14 @@ fun SurgicalOptionPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
+                    val resolvedSelection = ExtractionWrites.resolvePickerSelection(otherText, options, listOf(strings.unset, restorativeStrings.unset))
                     Button(
-                        onClick = { if (otherText.isNotBlank()) onSelect(otherText.trim()) },
+                        onClick = {
+                            if (resolvedSelection != null) {
+                                onSelect(resolvedSelection)
+                            }
+                        },
+                        enabled = resolvedSelection != null,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.primary)

@@ -17,4 +17,12 @@ object ExtractionPricing {
     fun resolveCost(price: Double?, override: Double?): Double {
         return override ?: price ?: 0.0
     }
+
+    fun snapshotVariantFor(extractionType: String, selectedVariantKey: String?): String {
+        return if (extractionType.isNotBlank()) {
+            priceKeyFor(extractionType) ?: "DEFAULT"
+        } else {
+            selectedVariantKey ?: "DEFAULT"
+        }
+    }
 }

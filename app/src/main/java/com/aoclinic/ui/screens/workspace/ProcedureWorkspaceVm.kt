@@ -366,8 +366,10 @@ class ProcedureWorkspaceVm @Inject constructor(
                         }
                 }
 
-                val resolvedVariant = matchedVariant
-                    ?: variants.find { it.variant.equals("DEFAULT", true) }
+                val resolvedVariant = when (initialDetails) {
+                    is ProcedureDetails.ExtractionDetails -> matchedVariant
+                    else -> matchedVariant ?: variants.find { it.variant.equals("DEFAULT", true) }
+                }
 
                 val initialCost = if (existingRecord != null) {
                     existingRecord.cost
@@ -723,7 +725,10 @@ class ProcedureWorkspaceVm @Inject constructor(
                     details = state.procedureDetails,
                     cost = finalCost,
                     discount = 0.0,
-                    snapshotVariant = state.selectedVariant?.variant ?: "DEFAULT",
+                    snapshotVariant = com.aoclinic.domain.pricing.ExtractionPricing.snapshotVariantFor(
+                        (state.procedureDetails as? ProcedureDetails.ExtractionDetails)?.extractionType.orEmpty(),
+                        state.selectedVariant?.variant
+                    ),
                     groupId = groupId,
                     existingRecordId = existingRecordId,
                     doctorId = currentUserUid ?: "",

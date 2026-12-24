@@ -956,6 +956,7 @@ val ArabicStrings = AppStrings(
         send_to_patient = "إرسال تعليمات ما بعد الخلع للمريض",
         sent = "تم الإرسال للمريض",
         sent_at_format = "%s",
+        sent_with_time_format = "%1\$s · %2\$s",
         send_again = "إعادة الإرسال",
         card_review = "المراجعة والغرز",
         review_date = "تاريخ المراجعة",
