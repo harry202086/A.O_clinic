@@ -307,7 +307,7 @@ class LedgerEngine @Inject constructor(
                 val currentCycleExpense = exactCycleExpense ?: legacyCycle0Expense
                 val now = date
 
-                val finalExpId = currentCycleExpense?.id ?: cycleExpId
+                finalExpId = currentCycleExpense?.id ?: cycleExpId
 
                 val labExpense = ExpenseEntity(
                     id = finalExpId,
