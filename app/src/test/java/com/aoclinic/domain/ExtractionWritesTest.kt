@@ -7,7 +7,9 @@ import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.LedgerEngine
+import com.aoclinic.data.repo.PriceListRepositoryImpl
 import com.aoclinic.domain.pricing.ExtractionPricing
+import com.aoclinic.domain.pricing.MissingPricePrompt
 import com.aoclinic.domain.workspace.ExtractionWrites
 import com.aoclinic.system.*
 import com.aoclinic.ui.theme.EnglishStrings
@@ -191,7 +193,6 @@ class ExtractionWritesTest {
         assertTrue(save1 is AppResult.Success)
         val (_, record1) = (save1 as AppResult.Success).data
 
-        // Edit details: toggle FORCEPS off and ELEVATION on, tick sixth instruction, move review date, markSent with new millis, drive all 9 helpers
         details = ExtractionWrites.toggleTechnique(details, "FORCEPS")
         details = ExtractionWrites.toggleTechnique(details, "ELEVATION")
         details = ExtractionWrites.toggleInstruction(details, ExtractionWrites.INSTRUCTION_CODES.last())
@@ -251,5 +252,90 @@ class ExtractionWritesTest {
         assertEquals(1, parsed.complications.size)
         assertEquals("FRACTURE", parsed.complications.first().tag)
         assertEquals("root fracture", parsed.complications.first().detail)
+    }
+
+    @Test
+    fun testMissingPricePersistenceAndRepoWrite() = runBlocking {
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        val lazySyncManager = object : dagger.Lazy<SyncManager> {
+            override fun get(): SyncManager = syncManager
+        }
+        val priceRepo = PriceListRepositoryImpl(
+            db.priceListDao(),
+            db.clinicDiagnosisCatalogDao(),
+            db.pendingPushDao(),
+            lazySyncManager
+        )
+
+        val clinicId = "clinic-A"
+        val initialPrices = priceRepo.getPricesForProcedure(clinicId, ProcedureType.EXTRACTION)
+        assertNull(initialPrices.find { it.variant.equals("SURGICAL", true) })
+
+        val typedPrice = 375.0
+        val priceLabel = "Surgical"
+
+        val existingRow = initialPrices.find { it.variant.equals("SURGICAL", true) }
+        val row = MissingPricePrompt.priceListRow(clinicId, ProcedureType.EXTRACTION, "SURGICAL", priceLabel, typedPrice, existingRow)
+        val written = MissingPricePrompt.writeDefaultPrice { priceRepo.upsertPrice(row) }
+        assertTrue(written)
+
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_MISSING_PRICE_1", null)
+        val visit = (visitRes as AppResult.Success).data
+        val details = ExtractionWrites.setType(ProcedureDetails.ExtractionDetails(), ExtractionWrites.TYPE_SURGICAL)
+
+        val saveRes = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_MISSING_PRICE_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.EXTRACTION,
+            status = RecordStatus.COMPLETED,
+            details = details,
+            cost = typedPrice,
+            snapshotVariant = ExtractionPricing.snapshotVariantFor(details.extractionType, null)
+        )
+        assertTrue(saveRes is AppResult.Success)
+        val (_, record) = (saveRes as AppResult.Success).data
+
+        val savedEntity = db.toothRecordDao().getByIdOnce(record.id)
+        assertNotNull(savedEntity)
+        assertEquals(375.0, savedEntity!!.cost, 0.001)
+        assertEquals("SURGICAL", savedEntity.snapshotVariant)
+
+        val updatedPrices = priceRepo.getPricesForProcedure(clinicId, ProcedureType.EXTRACTION)
+        val surgicalRow = updatedPrices.find { it.variant.equals("SURGICAL", true) }
+        assertNotNull(surgicalRow)
+        assertEquals(375.0, surgicalRow!!.price, 0.001)
+        assertEquals("Surgical", surgicalRow.label)
+    }
+
+    @Test
+    fun testMissingPriceFailedWriteDoesNotBlockProcedureSave() = runBlocking {
+        val typedPrice = 375.0
+        val reportWriteSuccess = MissingPricePrompt.writeDefaultPrice {
+            throw RuntimeException("Database error during price-list write")
+        }
+        assertFalse(reportWriteSuccess)
+
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_FAIL_SAVE", null)
+        val visit = (visitRes as AppResult.Success).data
+        val details = ExtractionWrites.setType(ProcedureDetails.ExtractionDetails(), ExtractionWrites.TYPE_SURGICAL)
+
+        val saveRes = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_FAIL_SAVE",
+            explicitVisitId = visit.id,
+            toothNumber = 18,
+            procedureType = ProcedureType.EXTRACTION,
+            status = RecordStatus.COMPLETED,
+            details = details,
+            cost = typedPrice,
+            snapshotVariant = ExtractionPricing.snapshotVariantFor(details.extractionType, null)
+        )
+        assertTrue(saveRes is AppResult.Success)
+        val (_, record) = (saveRes as AppResult.Success).data
+
+        val savedEntity = db.toothRecordDao().getByIdOnce(record.id)
+        assertNotNull(savedEntity)
+        assertEquals(375.0, savedEntity!!.cost, 0.001)
+        assertEquals("SURGICAL", savedEntity.snapshotVariant)
     }
 }

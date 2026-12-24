@@ -14,6 +14,7 @@ import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.restorative.RestorativeWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
+import com.aoclinic.ui.theme.LocalStrings
 
 @Composable
 fun ProcedureWorkspaceScreen(
@@ -94,11 +95,20 @@ fun ProcedureWorkspaceScreen(
     }
 
     if (procedureType == ProcedureType.EXTRACTION || uiState.procedureDetails is ProcedureDetails.ExtractionDetails) {
+        val surgicalStrings = LocalStrings.current.surgical
         SurgicalWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,
             onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCompleteWithPrice = { price, saveAsDefault ->
+                val resolvedTypeLabel = when {
+                    (uiState.procedureDetails as? ProcedureDetails.ExtractionDetails)?.extractionType?.equals("SURGICAL", true) == true -> surgicalStrings.type_surgical
+                    else -> surgicalStrings.type_simple
+                }
+                vm.completeWithMissingPrice(price, saveAsDefault, resolvedTypeLabel, onSuccess = onBack)
+            },
+            onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
             onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
             onOverrideCost = { vm.overrideCost(it) },
             onUpdateDetails = { vm.updateProcedureDetails(it) },
@@ -222,17 +232,5 @@ fun ProcedureWorkspaceScreen(
                 onDetailsChange = { vm.updateProcedureDetails(it) }
             )
         }
-    }
-
-    uiState.labOrderCreateConfirmation?.let { orders ->
-        ExistingLabOrderDialog(
-            orders = orders,
-            onOpenExisting = { order ->
-                vm.dismissLabOrderCreateConfirmation()
-                onOpenLabOrder(order)
-            },
-            onCreateNew = vm::confirmCreateNewLabOrder,
-            onDismiss = vm::dismissLabOrderCreateConfirmation
-        )
     }
 }

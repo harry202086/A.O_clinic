@@ -34,6 +34,7 @@ data class ProcedureWorkspaceUiState(
     val canEdit: Boolean = false,
     val canDelete: Boolean = false,
     val canCancelCompleted: Boolean = false,
+    val canManagePrices: Boolean = false,
 
     // Conflict States
     val encounterConflict: ProcedureEncounterConflictState? = null,
@@ -58,5 +59,8 @@ data class ProcedureWorkspaceUiState(
     val findings: List<CanonicalClinicalFindingEntity> = emptyList(),
     val toothStates: List<CanonicalToothStateEntity> = emptyList(),
     val diagnosisNames: List<String> = emptyList(),
-    val diagnosisLoadError: Boolean = false
+    val diagnosisLoadError: Boolean = false,
+
+    // Price list write failure notice
+    val priceListWriteFailed: Boolean = false
 )

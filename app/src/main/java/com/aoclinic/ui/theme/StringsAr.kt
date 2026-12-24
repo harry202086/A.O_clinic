@@ -1004,6 +1004,13 @@ val ArabicStrings = AppStrings(
         complications_count_format = "%1\$d مضاعفات",
         history_date_pattern = "yyyy-MM-dd",
         validation_missing_phone = "رقم هاتف المريض غير متوفر",
-        validation_send_failed = "فشل فتح تطبيق واتساب"
+        validation_send_failed = "فشل فتح تطبيق واتساب",
+        missing_price_title = "تحديد سعر الإجراء",
+        missing_price_body_format = "مفيش سعر لـ %1\$s لسه",
+        missing_price_field = "السعر",
+        missing_price_save_default = "احفظه كسعر افتراضي للنوع ده",
+        missing_price_confirm = "حفظ ومتابعة",
+        missing_price_invalid = "أدخل سعراً صحيحاً أكبر من الصفر",
+        price_list_write_failed = "تم تطبيق السعر على الإجراء، وتعذر حفظه في قائمة الأسعار"
     )
 )

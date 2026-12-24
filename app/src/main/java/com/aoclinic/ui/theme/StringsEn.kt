@@ -1004,6 +1004,13 @@ val EnglishStrings = AppStrings(
         complications_count_format = "%1\$d complications",
         history_date_pattern = "yyyy-MM-dd",
         validation_missing_phone = "Patient phone number missing",
-        validation_send_failed = "Failed to open WhatsApp"
+        validation_send_failed = "Failed to open WhatsApp",
+        missing_price_title = "Set Procedure Price",
+        missing_price_body_format = "No price for %1\$s yet",
+        missing_price_field = "Price",
+        missing_price_save_default = "Save as the default price for this type",
+        missing_price_confirm = "Save & Continue",
+        missing_price_invalid = "Enter a valid price greater than zero",
+        price_list_write_failed = "Price applied to procedure, but could not be saved to price list"
     )
 )

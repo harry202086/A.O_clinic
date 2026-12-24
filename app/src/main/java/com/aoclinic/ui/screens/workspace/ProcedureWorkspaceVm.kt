@@ -79,6 +79,7 @@ class ProcedureWorkspaceVm @Inject constructor(
             val canView = accessPolicy.can(Capability.PROCEDURE_VIEW, session)
             val canCreate = accessPolicy.can(Capability.PROCEDURE_CREATE, session)
             val canEdit = accessPolicy.can(Capability.PROCEDURE_EDIT, session)
+            val canManagePrices = accessPolicy.can(Capability.PRICE_LIST_MANAGE, session)
             val isDoctor = session.role == UserRole.OWNER || session.role == UserRole.SPECIALIST
             _uiState.update { 
                 it.copy(
@@ -86,7 +87,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                     canCreate = canCreate,
                     canEdit = canEdit,
                     canDelete = canEdit,
-                    canCancelCompleted = isDoctor
+                    canCancelCompleted = isDoctor,
+                    canManagePrices = canManagePrices
                 )
             }
         }.launchIn(viewModelScope)
@@ -647,6 +649,44 @@ class ProcedureWorkspaceVm @Inject constructor(
         val corr = "SAVE_" + UUID.randomUUID().toString().substring(0, 8)
         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$corr] SAVE_VM_ENTRY | status=COMPLETED")
         saveProcedureInternal(status = RecordStatus.COMPLETED, correlationId = corr, onSuccess = onSuccess, onError = onError)
+    }
+
+    fun clearPriceListWriteFailure() {
+        _uiState.update { it.copy(priceListWriteFailed = false) }
+    }
+
+    fun completeWithMissingPrice(
+        price: Double,
+        saveAsDefault: Boolean,
+        priceLabel: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.isLoading) return
+        overrideCost(price)
+        val state = _uiState.value
+        val clinicId = state.canonicalContext?.clinicId ?: currentClinicId ?: ""
+        val details = state.procedureDetails as? ProcedureDetails.ExtractionDetails
+        val procedureType = state.canonicalContext?.procedureType ?: ProcedureType.EXTRACTION
+        val key = details?.extractionType?.let { com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(it) }
+
+        if (saveAsDefault && state.canManagePrices && details != null && key != null && clinicId.isNotBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val existing = priceRepo.getPricesForProcedure(clinicId, procedureType).find { it.variant.equals(key, true) }
+                val row = com.aoclinic.domain.pricing.MissingPricePrompt.priceListRow(clinicId, procedureType, key, priceLabel, price, existing)
+                val success = com.aoclinic.domain.pricing.MissingPricePrompt.writeDefaultPrice { priceRepo.upsertPrice(row) }
+                withContext(Dispatchers.Main) {
+                    if (!success) {
+                        _uiState.update { it.copy(priceListWriteFailed = true) }
+                        completeProcedure(onSuccess = {}, onError = onError)
+                    } else {
+                        completeProcedure(onSuccess = onSuccess, onError = onError)
+                    }
+                }
+            }
+        } else {
+            completeProcedure(onSuccess = onSuccess, onError = onError)
+        }
     }
 
     private fun saveProcedureInternal(status: RecordStatus, correlationId: String, onSuccess: () -> Unit, onError: (String) -> Unit = {}) {

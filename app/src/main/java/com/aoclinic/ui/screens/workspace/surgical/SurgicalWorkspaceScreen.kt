@@ -26,10 +26,13 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.*
 import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
+import com.aoclinic.domain.pricing.ExtractionPricing
+import com.aoclinic.domain.pricing.MissingPricePrompt
 import com.aoclinic.domain.workspace.ExtractionWrites
 import com.aoclinic.ui.components.map.ToothAnatomyType
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.ui.screens.workspace.components.MissingPriceDialog
 import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.cancelEnabled
 import com.aoclinic.ui.screens.workspace.restorative.PriceDialog
@@ -49,6 +52,8 @@ fun SurgicalWorkspaceScreen(
     onBack: () -> Unit,
     onSaveActive: () -> Unit,
     onComplete: () -> Unit,
+    onCompleteWithPrice: (Double, Boolean) -> Unit = { _, _ -> },
+    onClearPriceListFailure: () -> Unit = {},
     onCancel: (Double, String) -> Unit,
     onOverrideCost: (Double?) -> Unit,
     onUpdateDetails: (ProcedureDetails) -> Unit,
@@ -68,6 +73,7 @@ fun SurgicalWorkspaceScreen(
     var showPriceDialog by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showMissingPriceDialog by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     var showFractureNoteEditDialog by remember { mutableStateOf(false) }
@@ -323,97 +329,137 @@ fun SurgicalWorkspaceScreen(
             }
         },
         bottomBar = {
-            Surface(
-                tonalElevation = 8.dp,
-                shadowElevation = 8.dp,
-                color = colors.surface,
-                modifier = Modifier.border(BorderStroke(0.5.dp, colors.outline))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (canOfferCancel) {
-                        OutlinedButton(
-                            onClick = {
-                                if (uiState.isLoading) return@OutlinedButton
-                                showCancelDialog = true
-                            },
-                            enabled = cancelEnabled(uiState.canDelete),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (uiState.priceListWriteFailed) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.danger.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, colors.danger)
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .widthIn(min = 72.dp)
-                                .heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
+                            Text(
+                                text = strings.price_list_write_failed,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = colors.danger,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = onClearPriceListFailure,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Icon(Icons.Rounded.Close, null, modifier = Modifier.size(14.dp), tint = colors.danger)
+                            }
                         }
                     }
+                }
 
-                    if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
-                        Button(
-                            onClick = onReactivate,
-                            enabled = !uiState.isLoading && uiState.canCreate,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                        ) {
-                            Text(
-                                text = generalStrings.procedureGroup.reactivate,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = colors.onPrimary
-                            )
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                if (details.extractionType.isBlank()) {
-                                    localError = strings.validation_missing_type
-                                } else {
-                                    onComplete()
-                                }
-                            },
-                            enabled = canSaveOrComplete,
-                            modifier = Modifier
-                                .widthIn(min = 132.dp)
-                                .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.outline)
-                        ) {
-                            Text(
-                                text = strings.finish_treatment,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = colors.text,
-                                maxLines = 1
-                            )
+                Surface(
+                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp,
+                    color = colors.surface,
+                    modifier = Modifier.border(BorderStroke(0.5.dp, colors.outline))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (canOfferCancel) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (uiState.isLoading) return@OutlinedButton
+                                    showCancelDialog = true
+                                },
+                                enabled = cancelEnabled(uiState.canDelete),
+                                modifier = Modifier
+                                    .widthIn(min = 72.dp)
+                                    .heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
+                            ) {
+                                Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
+                            }
                         }
 
-                        Button(
-                            onClick = onSaveActive,
-                            enabled = canSaveOrComplete,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
+                            Button(
+                                onClick = onReactivate,
+                                enabled = !uiState.isLoading && uiState.canCreate,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                            ) {
                                 Text(
-                                    text = strings.save,
+                                    text = generalStrings.procedureGroup.reactivate,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                     color = colors.onPrimary
                                 )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = {
+                                    if (details.extractionType.isBlank()) {
+                                        localError = strings.validation_missing_type
+                                    } else {
+                                        val priceKey = ExtractionPricing.priceKeyFor(details.extractionType)
+                                        val hasPrice = priceKey != null && uiState.availableVariants.any { it.variant.equals(priceKey, true) }
+                                        if (MissingPricePrompt.shouldAsk(hasPrice, uiState.manualCostOverride, details.extractionType.isNotBlank())) {
+                                            showMissingPriceDialog = true
+                                        } else {
+                                            onComplete()
+                                        }
+                                    }
+                                },
+                                enabled = canSaveOrComplete,
+                                modifier = Modifier
+                                    .widthIn(min = 132.dp)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.outline)
+                            ) {
                                 Text(
-                                    text = strings.keep_open,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                    color = colors.onPrimary.copy(alpha = 0.8f)
+                                    text = strings.finish_treatment,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text,
+                                    maxLines = 1
                                 )
+                            }
+
+                            Button(
+                                onClick = onSaveActive,
+                                enabled = canSaveOrComplete,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = strings.save,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.onPrimary
+                                    )
+                                    Text(
+                                        text = strings.keep_open,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                        color = colors.onPrimary.copy(alpha = 0.8f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -667,6 +713,26 @@ fun SurgicalWorkspaceScreen(
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
+    }
+
+    if (showMissingPriceDialog) {
+        MissingPriceDialog(
+            title = strings.missing_price_title,
+            body = String.format(Locale.getDefault(), strings.missing_price_body_format, resolvedTypeLabel),
+            fieldLabel = strings.missing_price_field,
+            saveAsDefaultLabel = strings.missing_price_save_default,
+            confirmLabel = strings.missing_price_confirm,
+            cancelLabel = strings.cancel,
+            invalidLabel = strings.missing_price_invalid,
+            currency = generalStrings.currency,
+            canSaveAsDefault = uiState.canManagePrices,
+            colors = colors,
+            onDismiss = { showMissingPriceDialog = false },
+            onConfirm = { price, saveAsDefault ->
+                showMissingPriceDialog = false
+                onCompleteWithPrice(price, saveAsDefault)
+            }
+        )
     }
 
     if (showPriceDialog) {
