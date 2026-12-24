@@ -192,9 +192,13 @@ fun WorkspaceActionBar(
             // Full-width Cancel procedure OutlinedButton after the Row closes
             if (config.showCancelButton) {
                 OutlinedButton(
-                    onClick = { showCancelDialog = true },
+                    onClick = {
+                        if (isLoading) return@OutlinedButton
+                        showCancelDialog = true
+                    },
                     enabled = cancelEnabled(canDelete),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger)
                 ) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))

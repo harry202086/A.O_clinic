@@ -94,6 +94,15 @@ fun RestorativeWorkspaceScreen(
     var showCancelDialog by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
+    val baseOnUpdateDetails = onUpdateDetails
+    val onUpdateDetails: (ProcedureDetails) -> Unit = { newDetails ->
+        val filling = newDetails as? ProcedureDetails.FillingDetails
+        if (filling != null && filling.surfaces.isNotEmpty() && filling.material.isNotBlank()) {
+            localError = null
+        }
+        baseOnUpdateDetails(newDetails)
+    }
+
     var activePickerField by remember { mutableStateOf<String?>(null) } // "shade", "base", "matrix"
 
     val currentVisitId = uiState.canonicalContext?.visitId ?: uiState.visit?.id ?: "current"
@@ -369,16 +378,19 @@ fun RestorativeWorkspaceScreen(
                 ) {
                     if (canOfferCancel) {
                         OutlinedButton(
-                            onClick = { showCancelDialog = true },
+                            onClick = {
+                                if (uiState.isLoading) return@OutlinedButton
+                                showCancelDialog = true
+                            },
                             enabled = cancelEnabled(uiState.canDelete),
                             modifier = Modifier
                                 .widthIn(min = 72.dp)
                                 .heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.outline)
+                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
                         ) {
-                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
+                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
                         }
                     }
 
@@ -1835,10 +1847,10 @@ fun OptionPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 options.forEach { (code, label) ->
-                    val selected = currentSelected.equals(code, true) || (code == strings.option_other && showOtherInput)
+                    val selected = currentSelected.equals(code, true) || (code.equals("OTHER", true) && showOtherInput)
                     Surface(
                         onClick = {
-                            if (code == strings.option_other) {
+                            if (code.equals("OTHER", true)) {
                                 showOtherInput = true
                             } else {
                                 showOtherInput = false

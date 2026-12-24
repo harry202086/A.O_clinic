@@ -220,16 +220,19 @@ fun EndodonticWorkspaceScreen(
                     // Cancel button
                     if (canOfferCancel) {
                         OutlinedButton(
-                            onClick = { showCancelDialog = true },
+                            onClick = {
+                                if (uiState.isLoading) return@OutlinedButton
+                                showCancelDialog = true
+                            },
                             enabled = cancelEnabled(uiState.canDelete),
                             modifier = Modifier
                                 .widthIn(min = 72.dp)
                                 .heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.outline)
+                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
                         ) {
-                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
+                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
                         }
                     }
 
