@@ -124,7 +124,7 @@ class CanonicalForensicEvidenceGateTest {
         // 6. FILLING
         val fillingDetails = ProcedureSerializer.parse("{\"material\":\"COMPOSITE\",\"surfaces\":[\"M\",\"O\"]}", ProcedureType.FILLING)
         assertTrue(fillingDetails is ProcedureDetails.FillingDetails)
-        assertEquals(FillingMaterial.COMPOSITE, (fillingDetails as ProcedureDetails.FillingDetails).material)
+        assertEquals("COMPOSITE", (fillingDetails as ProcedureDetails.FillingDetails).material)
         assertEquals(listOf("M", "O"), fillingDetails.surfaces)
     }
 

@@ -994,7 +994,7 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun chartExistingRestorationCondition(toothNumber: Int, material: FillingMaterial, surfaces: List<String>, notes: String, existingId: String? = null) {
+    fun chartExistingRestorationCondition(toothNumber: Int, material: String, surfaces: List<String>, notes: String, existingId: String? = null) {
         val pid = _patientId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val details = ProcedureDetails.FillingDetails(
@@ -1011,6 +1011,10 @@ class PatientProfileVm @Inject constructor(
                 existingRecordId = existingId
             )
         }
+    }
+
+    fun chartExistingRestorationCondition(toothNumber: Int, material: FillingMaterial, surfaces: List<String>, notes: String, existingId: String? = null) {
+        chartExistingRestorationCondition(toothNumber, material.name, surfaces, notes, existingId)
     }
 
     fun onEvent(event: PatientProfileUiEvent) {

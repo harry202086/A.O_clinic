@@ -11,6 +11,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
 import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.restorative.RestorativeWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 
 @Composable
@@ -69,6 +70,28 @@ fun ProcedureWorkspaceScreen(
         return
     }
 
+    if (procedureType == ProcedureType.FILLING || uiState.procedureDetails is ProcedureDetails.FillingDetails) {
+        RestorativeWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
+        )
+        return
+    }
+
     ProcedureWorkspaceShell(
         uiState = uiState,
         onBack = onBack,
@@ -88,7 +111,7 @@ fun ProcedureWorkspaceScreen(
     ) {
         val readOnly = !uiState.canEdit
         when (val details = uiState.procedureDetails) {
-            is ProcedureDetails.FillingDetails, is ProcedureDetails.ProsthodonticDetails, is ProcedureDetails.RpdDetails, is ProcedureDetails.RestorativeIndirectDetails -> {
+            is ProcedureDetails.ProsthodonticDetails, is ProcedureDetails.RpdDetails, is ProcedureDetails.RestorativeIndirectDetails -> {
                 if (procedureType in setOf(ProcedureType.FILLING, ProcedureType.CARIES, ProcedureType.EXISTING_RESTO, ProcedureType.INLAY, ProcedureType.ONLAY, ProcedureType.OVERLAY, ProcedureType.ENDOCROWN)) {
                     RestorativeWorkspaceModule(
                         details = details,

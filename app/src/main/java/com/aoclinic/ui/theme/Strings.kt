@@ -932,6 +932,38 @@ data class SyncHealthStrings(
     val system_idle: String
 )
 
+data class RestorativeStrings(
+    val tab_surfaces: String,
+    val tab_material: String,
+    val tab_steps: String,
+    val tab_notes: String,
+    val step_anesthesia: String,
+    val step_caries_removal: String,
+    val step_etch: String,
+    val step_bond: String,
+    val step_increments: String,
+    val step_curing: String,
+    val step_occlusion: String,
+    val step_finishing: String,
+    val step_polish: String,
+    val comp_sensitivity: String,
+    val comp_high_spot: String,
+    val comp_overhang: String,
+    val comp_fracture: String,
+    val comp_pulpitis: String,
+    val comp_free_tag: String,
+    val iso_rubber_dam: String,
+    val iso_cotton_roll: String,
+    val caries_bur: String,
+    val caries_excavator: String,
+    val caries_chemo: String,
+    val shade: String,
+    val matrix: String,
+    val base_liner: String,
+    val dme: String,
+    val follow_up_date: String
+)
+
 data class EndoStrings(
     val tab_access: String,
     val tab_biomech: String,
@@ -1071,7 +1103,8 @@ class AppStrings(
     val medicalHistoryGroup: MedicalHistoryStrings,
     val syncHealthGroup: SyncHealthStrings,
     val backupGroup: BackupStrings,
-    val endoGroup: EndoStrings
+    val endoGroup: EndoStrings,
+    val restorativeGroup: RestorativeStrings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -1507,4 +1540,5 @@ class AppStrings(
     val save_open: String get() = additionalGroup.save_open
     val sync_health: String get() = moreV2.sync_health
     val endo: EndoStrings get() = endoGroup
+    val restorative: RestorativeStrings get() = restorativeGroup
 }

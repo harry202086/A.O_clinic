@@ -338,7 +338,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                 // Match persisted or default material against available price variants without arbitrary first variant fallback
                 val matchedVariant = when (initialDetails) {
                     is ProcedureDetails.FillingDetails ->
-                        variants.find { it.variant.equals(initialDetails.material.variant, true) }
+                        variants.find { it.variant.equals(initialDetails.material, true) }
                     is ProcedureDetails.ProsthodonticDetails ->
                         variants.find { it.variant.equals(initialDetails.material.name, true) }
                     is ProcedureDetails.RestorativeIndirectDetails ->
@@ -488,7 +488,7 @@ class ProcedureWorkspaceVm @Inject constructor(
         val variants = _uiState.value.availableVariants
         val matchedVariant = when (newDetails) {
             is ProcedureDetails.FillingDetails ->
-                variants.find { it.variant.equals(newDetails.material.variant, true) }
+                variants.find { it.variant.equals(newDetails.material, true) }
             is ProcedureDetails.ProsthodonticDetails ->
                 variants.find { it.variant.equals(newDetails.material.name, true) }
             is ProcedureDetails.RestorativeIndirectDetails ->
@@ -520,13 +520,17 @@ class ProcedureWorkspaceVm @Inject constructor(
         }
     }
 
-    fun updateRestorativeMaterial(material: FillingMaterial) {
+    fun updateRestorativeMaterial(material: String) {
         val current = _uiState.value.procedureDetails
         val updatedDetails = if (current is ProcedureDetails.FillingDetails) {
             current.copy(material = material)
         } else current
 
         updateProcedureDetails(updatedDetails)
+    }
+
+    fun updateRestorativeMaterial(material: FillingMaterial) {
+        updateRestorativeMaterial(material.name)
     }
 
     fun updateProsthoMaterial(material: ProsthoMaterial) {

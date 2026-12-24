@@ -614,7 +614,7 @@ fun formatRecordDetailsSummary(record: ToothRecordEntity, isArabic: Boolean): St
             }
             is ProcedureDetails.FillingDetails -> {
                 val surfStr = if (details.surfaces.isNotEmpty()) details.surfaces.joinToString("") else ""
-                val matStr = details.material.name
+                val matStr = details.material.materialLabel
                 val shadeStr = details.shade.takeIf { it.isNotBlank() }?.let { "Shade $it" } ?: ""
                 listOf(matStr, surfStr, shadeStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
             }

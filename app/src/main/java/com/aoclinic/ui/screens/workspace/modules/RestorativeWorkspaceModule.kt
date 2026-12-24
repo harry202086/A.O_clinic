@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.*
+import com.aoclinic.domain.materialLabel
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -29,7 +30,7 @@ fun RestorativeWorkspaceModule(
     selectedLabOrderId: String?,
     readOnly: Boolean,
     onDetailsChange: (ProcedureDetails) -> Unit,
-    onMaterialChange: (FillingMaterial) -> Unit,
+    onMaterialChange: (String) -> Unit,
     onSelectLabOrder: (String?) -> Unit,
     onCreateLabOrder: () -> Unit = {},
     labOrderCreationEnabled: Boolean = true,
@@ -123,7 +124,7 @@ fun RestorativeWorkspaceModule(
                 WorkflowAccordionCard(
                     stageNumber = 1,
                     title = "Existing Restoration Mapping",
-                    badgeText = fillDetails.material.label,
+                    badgeText = fillDetails.material.materialLabel,
                     defaultExpanded = true
                 ) {
                     Text(text = "Restoration Surfaces ($toothStr)", style = MaterialTheme.typography.labelMedium)
@@ -152,7 +153,7 @@ fun RestorativeWorkspaceModule(
                         onExpandedChange = { if (!readOnly) materialExpanded = !materialExpanded }
                     ) {
                         OutlinedTextField(
-                            value = fillDetails.material.label,
+                            value = fillDetails.material.materialLabel,
                             onValueChange = {},
                             readOnly = true,
                             enabled = !readOnly,
@@ -171,7 +172,7 @@ fun RestorativeWorkspaceModule(
                                 DropdownMenuItem(
                                     text = { Text(mat.label) },
                                     onClick = {
-                                        onMaterialChange(mat)
+                                        onMaterialChange(mat.name)
                                         materialExpanded = false
                                     }
                                 )
@@ -514,7 +515,7 @@ fun RestorativeWorkspaceModule(
                 WorkflowAccordionCard(
                     stageNumber = 3,
                     title = "Restoration Material & Aesthetics",
-                    badgeText = fillDetails.material.label,
+                    badgeText = fillDetails.material.materialLabel,
                     defaultExpanded = true
                 ) {
                     ExposedDropdownMenuBox(
@@ -522,7 +523,7 @@ fun RestorativeWorkspaceModule(
                         onExpandedChange = { if (!readOnly) materialExpanded = !materialExpanded }
                     ) {
                         OutlinedTextField(
-                            value = fillDetails.material.label,
+                            value = fillDetails.material.materialLabel,
                             onValueChange = {},
                             readOnly = true,
                             enabled = !readOnly,
@@ -541,7 +542,7 @@ fun RestorativeWorkspaceModule(
                                 DropdownMenuItem(
                                     text = { Text(mat.label) },
                                     onClick = {
-                                        onMaterialChange(mat)
+                                        onMaterialChange(mat.name)
                                         materialExpanded = false
                                     }
                                 )

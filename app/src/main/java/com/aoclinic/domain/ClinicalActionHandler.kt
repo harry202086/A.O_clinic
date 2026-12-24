@@ -67,7 +67,7 @@ class ClinicalActionHandler @Inject constructor(
         )
     }
 
-    suspend fun chartExistingRestorationCondition(patientId: String, toothNumber: Int, material: FillingMaterial, surfaces: List<String>, notes: String, existingId: String? = null) {
+    suspend fun chartExistingRestorationCondition(patientId: String, toothNumber: Int, material: String, surfaces: List<String>, notes: String, existingId: String? = null) {
         val details = ProcedureDetails.FillingDetails(
             material = material,
             surfaces = surfaces,
@@ -81,5 +81,9 @@ class ClinicalActionHandler @Inject constructor(
             details = details,
             existingRecordId = existingId
         )
+    }
+
+    suspend fun chartExistingRestorationCondition(patientId: String, toothNumber: Int, material: FillingMaterial, surfaces: List<String>, notes: String, existingId: String? = null) {
+        chartExistingRestorationCondition(patientId, toothNumber, material.name, surfaces, notes, existingId)
     }
 }

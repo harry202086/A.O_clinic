@@ -26,7 +26,7 @@ object PriceVariantResolver {
         when (procedureType) {
             ProcedureType.RCT, ProcedureType.ENDO_REtreatment -> forTooth(procedureType, toothNumber)
             ProcedureType.FILLING ->
-                (details as? ProcedureDetails.FillingDetails)?.material?.variant ?: DEFAULT
+                (details as? ProcedureDetails.FillingDetails)?.material ?: DEFAULT
             ProcedureType.RPD ->
                 (details as? ProcedureDetails.RpdDetails)?.frameworkMaterial
                     ?.uppercase()?.filter { it.isLetterOrDigit() } ?: DEFAULT

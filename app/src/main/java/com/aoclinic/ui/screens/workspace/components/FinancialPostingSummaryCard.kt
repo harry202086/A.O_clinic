@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aoclinic.domain.ProcedureDetails
+import com.aoclinic.domain.materialLabel
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.util.Locale
@@ -29,7 +30,7 @@ fun FinancialPostingSummaryCard(
 ) {
     val strings = LocalStrings.current
     val clinicalMaterialName = when (procedureDetails) {
-        is ProcedureDetails.FillingDetails -> procedureDetails.material.label
+        is ProcedureDetails.FillingDetails -> procedureDetails.material.materialLabel
         is ProcedureDetails.ProsthodonticDetails -> procedureDetails.material.label
         is ProcedureDetails.VitalPulpDetails -> procedureDetails.material.ifBlank { "N/A" }
         is ProcedureDetails.PulpectomyDetails -> procedureDetails.material.ifBlank { "N/A" }

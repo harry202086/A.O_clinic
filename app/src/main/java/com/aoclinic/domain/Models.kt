@@ -811,6 +811,12 @@ enum class FillingMaterial(val label: String, val variant: String) {
     IRM("IRM — Temporary", "IRM")
 }
 
+val String.materialLabel: String
+    get() = FillingMaterial.entries.find { it.name.equals(this, true) || it.variant.equals(this, true) }?.label ?: this
+
+val String.materialVariant: String
+    get() = FillingMaterial.entries.find { it.name.equals(this, true) || it.variant.equals(this, true) }?.variant ?: this
+
 enum class CariesDepth(val label: String) {
     ENAMEL("Enamel Only"),
     DENTIN("Dentin"),
@@ -950,7 +956,7 @@ sealed class ProcedureDetails {
     @Serializable
     @SerialName("filling")
     data class FillingDetails(
-        @SerialName("material") val material: FillingMaterial = FillingMaterial.COMPOSITE,
+        @SerialName("material") val material: String = "COMPOSITE",
         @SerialName("shade") val shade: String = "",
         @SerialName("surfaces") override val surfaces: List<String> = emptyList(),
         @SerialName("cariesDepth") val cariesDepth: CariesDepth = CariesDepth.ENAMEL,
@@ -966,6 +972,40 @@ sealed class ProcedureDetails {
         @SerialName("complications") val complications: List<ComplicationTag> = emptyList(),
         @SerialName("followUpReviewDate") val followUpReviewDate: Long? = null
     ) : ProcedureDetails() {
+        constructor(
+            material: FillingMaterial,
+            shade: String = "",
+            surfaces: List<String> = emptyList(),
+            cariesDepth: CariesDepth = CariesDepth.ENAMEL,
+            baseUsed: String = "",
+            dme: Boolean = false,
+            notes: String = "",
+            linkedTeeth: List<Int> = emptyList(),
+            xRayImages: List<String> = emptyList(),
+            sessions: List<TreatmentSession> = emptyList(),
+            cariesRemovalMethod: String = "",
+            isolation: String = "",
+            matrix: String = "",
+            complications: List<ComplicationTag> = emptyList(),
+            followUpReviewDate: Long? = null
+        ) : this(
+            material = material.name,
+            shade = shade,
+            surfaces = surfaces,
+            cariesDepth = cariesDepth,
+            baseUsed = baseUsed,
+            dme = dme,
+            notes = notes,
+            linkedTeeth = linkedTeeth,
+            xRayImages = xRayImages,
+            sessions = sessions,
+            cariesRemovalMethod = cariesRemovalMethod,
+            isolation = isolation,
+            matrix = matrix,
+            complications = complications,
+            followUpReviewDate = followUpReviewDate
+        )
+
         @Serializable
         data class ComplicationTag(
             @SerialName("tag") val tag: String = "",

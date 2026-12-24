@@ -84,7 +84,7 @@ object ClinicalRepresentationBuilder {
         }
 
         val surfaces = (details as? ProcedureDetails.FillingDetails)?.surfaces ?: emptyList()
-        val material = (details as? ProcedureDetails.FillingDetails)?.material?.label
+        val material = (details as? ProcedureDetails.FillingDetails)?.material?.materialLabel
 
         val context = ClinicalSemanticContext(
             type = if (surfaces.isNotEmpty()) SemanticContextType.SURFACE else SemanticContextType.TOOTH,
@@ -261,7 +261,7 @@ object ClinicalRepresentationBuilder {
 
         return createRepresentation(record, context, details).copy(
             surfaces = details.surfaces,
-            material = details.material.label,
+            material = details.material.materialLabel,
             shade = details.shade.ifBlank { null },
             linkedTeeth = details.linkedTeeth
         )

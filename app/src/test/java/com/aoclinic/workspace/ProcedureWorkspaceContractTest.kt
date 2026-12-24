@@ -576,7 +576,7 @@ class ProcedureWorkspaceContractTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertEquals("Default material must be COMPOSITE", FillingMaterial.COMPOSITE, (state.procedureDetails as ProcedureDetails.FillingDetails).material)
+        assertEquals("Default material must be COMPOSITE", "COMPOSITE", (state.procedureDetails as ProcedureDetails.FillingDetails).material)
         assertEquals("Selected variant must match COMPOSITE variant", "COMPOSITE", state.selectedVariant?.variant)
         assertEquals("Resolved cost must be COMPOSITE price (150.0), not first variant Amalgam (50.0)", 150.0, state.resolvedCost, 0.01)
     }
@@ -631,7 +631,7 @@ class ProcedureWorkspaceContractTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertEquals("Default material must be COMPOSITE", FillingMaterial.COMPOSITE, (state.procedureDetails as ProcedureDetails.FillingDetails).material)
+        assertEquals("Default material must be COMPOSITE", "COMPOSITE", (state.procedureDetails as ProcedureDetails.FillingDetails).material)
         assertNull("Selected variant must be null when no matching price variant exists (must not fallback to first variant Amalgam)", state.selectedVariant)
         assertEquals("Resolved cost must be 0.0 when no matching price exists", 0.0, state.resolvedCost, 0.01)
     }
