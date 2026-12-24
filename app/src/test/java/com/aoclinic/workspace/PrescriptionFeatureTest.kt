@@ -656,7 +656,7 @@ class PrescriptionFeatureTest {
         val flow = field.get(vm) as MutableStateFlow<*>
         @Suppress("UNCHECKED_CAST")
         val stateFlow = flow as MutableStateFlow<ProcedureWorkspaceUiState>
-        stateFlow.value = stateFlow.value.copy(currentRecord = activeRecord, patient = PatientEntity(id = "PAT_1", clinicId = "clinic-A", name = "Test"))
+        stateFlow.value = stateFlow.value.copy(currentRecord = activeRecord, patient = PatientEntity(id = "PAT_1", clinicId = "clinic-A", name = "Test"), isLoading = false)
 
         vm.cancelProcedure(retainedAmount = 123.45, reasonNote = "Test retained note") {}
         advanceUntilIdle()
@@ -667,10 +667,8 @@ class PrescriptionFeatureTest {
 
     @Test
     fun testWorkspaceActionBarPermissionGatingDisablesCancelWhenCanDeleteIsFalse() {
-        assertFalse(cancelEnabled(isLoading = false, canDelete = false))
-        assertTrue(cancelEnabled(isLoading = false, canDelete = true))
-        assertFalse(cancelEnabled(isLoading = true, canDelete = false))
-        assertFalse(cancelEnabled(isLoading = true, canDelete = true))
+        assertFalse(cancelEnabled(canDelete = false))
+        assertTrue(cancelEnabled(canDelete = true))
     }
 
     @Test

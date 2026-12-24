@@ -569,7 +569,8 @@ class ClinicalRepository @Inject constructor(
 
                     if (matchedSessionIndex >= 0) {
                         val existing = existingSessions[matchedSessionIndex]
-                        existingSessions[matchedSessionIndex] = existing.copy(
+                        val incoming = details.sessions.firstOrNull { it.visitId == visitObj.id }
+                        existingSessions[matchedSessionIndex] = (incoming ?: existing).copy(
                             id = deterministicSessionId,
                             date = existing.date,
                             doctorId = if (visitObj.isClosed) existing.doctorId else effectiveDoctorId.ifBlank { existing.doctorId },

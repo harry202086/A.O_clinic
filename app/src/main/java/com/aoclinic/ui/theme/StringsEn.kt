@@ -902,6 +902,12 @@ val EnglishStrings = AppStrings(
         finish_treatment = "Finish treatment",
         keep_open = "Keep procedure open",
         validation_missing_surface = "At least one surface must be selected",
-        validation_missing_material = "A filling material must be selected"
+        validation_missing_material = "A filling material must be selected",
+        existing_restoration = "Existing Restoration",
+        none = "None",
+        depth_enamel = "Enamel Only",
+        depth_dentin = "Dentin",
+        depth_near_pulp = "Near Pulp",
+        depth_pulp_exposure = "Pulp Exposure"
     )
 )

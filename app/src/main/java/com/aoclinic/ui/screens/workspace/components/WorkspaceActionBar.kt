@@ -34,8 +34,8 @@ fun cancelConfirmEnabled(recordStatus: RecordStatus?, noteText: String): Boolean
     return recordStatus != RecordStatus.COMPLETED || noteText.isNotBlank()
 }
 
-fun cancelEnabled(isLoading: Boolean, canDelete: Boolean): Boolean {
-    return !isLoading && canDelete
+fun cancelEnabled(canDelete: Boolean): Boolean {
+    return canDelete
 }
 
 fun resolveWorkspaceActionBarConfig(
@@ -193,9 +193,8 @@ fun WorkspaceActionBar(
             if (config.showCancelButton) {
                 OutlinedButton(
                     onClick = { showCancelDialog = true },
-                    enabled = cancelEnabled(isLoading, canDelete),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger)
+                    enabled = cancelEnabled(canDelete),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))

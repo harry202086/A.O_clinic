@@ -92,6 +92,7 @@ fun RestorativeWorkspaceScreen(
     var showPriceDialog by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf<String?>(null) }
 
     var activePickerField by remember { mutableStateOf<String?>(null) } // "shade", "base", "matrix"
 
@@ -154,21 +155,8 @@ fun RestorativeWorkspaceScreen(
     val isAnterior = toothNumber > 0 && toothNumber % 10 <= 3
     val applicableSurfaces = if (isAnterior) listOf("M", "D", "B", "L", "I") else listOf("M", "O", "D", "B", "L")
 
-    val materialStepsCountMap = remember(details.material, strings) {
-        when (details.material.uppercase()) {
-            "AMALGAM" -> 7
-            "GIC" -> 6
-            "IRM" -> 5
-            else -> 9
-        }
-    }
     val currentMaterialStepsCount = remember(currentSession.restorativeSteps, details.material) {
-        val validCodes = when (details.material.uppercase()) {
-            "AMALGAM" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "CONDENSATION", "CARVING", "OCCLUSION", "FINISHING", "POLISH")
-            "GIC" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "CONDITIONER", "MIXING", "PLACEMENT", "FINISHING")
-            "IRM" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "MIXING", "PLACEMENT", "OCCLUSION")
-            else -> setOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH", "BOND", "INCREMENTS", "CURING", "OCCLUSION", "FINISHING", "POLISH")
-        }
+        val validCodes = stepCodesFor(details.material).toSet()
         currentSession.restorativeSteps.count { it in validCodes }
     }
 
@@ -382,7 +370,7 @@ fun RestorativeWorkspaceScreen(
                     if (canOfferCancel) {
                         OutlinedButton(
                             onClick = { showCancelDialog = true },
-                            enabled = cancelEnabled(uiState.isLoading, uiState.canDelete),
+                            enabled = cancelEnabled(uiState.canDelete),
                             modifier = Modifier
                                 .widthIn(min = 72.dp)
                                 .heightIn(min = 48.dp),
@@ -415,7 +403,7 @@ fun RestorativeWorkspaceScreen(
                             onClick = {
                                 if (details.surfaces.isEmpty() || details.material.isBlank()) {
                                     val err = if (details.surfaces.isEmpty()) strings.validation_missing_surface else strings.validation_missing_material
-                                    onUpdateDetails(details)
+                                    localError = err
                                 } else {
                                     onComplete()
                                 }
@@ -475,11 +463,14 @@ fun RestorativeWorkspaceScreen(
             WorkspaceContextBar(
                 canEdit = uiState.canEdit,
                 encounterConflict = uiState.encounterConflict,
-                validationError = uiState.validationError,
+                validationError = localError ?: uiState.validationError,
                 showNextAppointmentPrompt = uiState.showNextAppointmentPrompt,
                 onSelectAppointment = onSelectAppointment,
                 onDismissNextAppointment = onDismissNextAppointment,
-                onClearError = onClearError
+                onClearError = {
+                    localError = null
+                    onClearError()
+                }
             )
 
             LazyColumn(
@@ -539,7 +530,7 @@ fun RestorativeWorkspaceScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(4.dp)
-                                    .height(60.dp),
+                                    .heightIn(min = 60.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 val tabLabels = listOf(strings.tab_surfaces, strings.tab_material, strings.tab_steps, strings.tab_notes)
@@ -551,13 +542,15 @@ fun RestorativeWorkspaceScreen(
                                         onClick = { selectedTab = idx },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .fillMaxSize(),
+                                            .fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (active) colors.surface else Color.Transparent,
                                         border = if (active) BorderStroke(0.5.dp, colors.outline) else null
                                     ) {
                                         Column(
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
@@ -598,7 +591,7 @@ fun RestorativeWorkspaceScreen(
                             val counterText = when (selectedTab) {
                                 0 -> String.format(Locale.getDefault(), strings.counter_format, details.surfaces.size, applicableSurfaces.size)
                                 1 -> strings.material_hint
-                                2 -> String.format(Locale.getDefault(), strings.steps_count_format, currentMaterialStepsCount, materialStepsCountMap)
+                                2 -> String.format(Locale.getDefault(), strings.steps_count_format, currentMaterialStepsCount, stepCodesFor(details.material).size)
                                 3 -> String.format(Locale.getDefault(), strings.complications_format, details.complications.size)
                                 else -> ""
                             }
@@ -641,14 +634,19 @@ fun RestorativeWorkspaceScreen(
                             colors = colors,
                             onUpdateSteps = { updateCurrentSessionSteps(it) }
                         )
-                        3 -> RestorativeTabNotes(
-                            details = details,
-                            readOnly = readOnly,
-                            strings = strings,
-                            colors = colors,
-                            onUpdateDetails = onUpdateDetails,
-                            onOpenNotesDialog = { showNotesDialog = true }
-                        )
+                        3 -> Column(
+                            modifier = Modifier.fillParentMaxHeight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            RestorativeTabNotes(
+                                details = details,
+                                readOnly = readOnly,
+                                strings = strings,
+                                colors = colors,
+                                onUpdateDetails = onUpdateDetails,
+                                onOpenNotesDialog = { showNotesDialog = true }
+                            )
+                        }
                     }
                 }
 
@@ -709,34 +707,34 @@ fun RestorativeWorkspaceScreen(
         }
         val options = when (field) {
             "shade" -> listOf(
-                strings.shade_a1 to strings.shade_a1, strings.shade_a2 to strings.shade_a2,
-                strings.shade_a3 to strings.shade_a3, strings.shade_a3_5 to strings.shade_a3_5,
-                strings.shade_a4 to strings.shade_a4, strings.shade_b1 to strings.shade_b1,
-                strings.shade_b2 to strings.shade_b2, strings.shade_b3 to strings.shade_b3,
-                strings.shade_b4 to strings.shade_b4, strings.shade_c1 to strings.shade_c1,
-                strings.shade_c2 to strings.shade_c2, strings.shade_c3 to strings.shade_c3,
-                strings.shade_c4 to strings.shade_c4, strings.shade_d2 to strings.shade_d2,
-                strings.shade_d3 to strings.shade_d3, strings.shade_d4 to strings.shade_d4,
-                strings.option_other to strings.option_other
+                "A1" to strings.shade_a1, "A2" to strings.shade_a2,
+                "A3" to strings.shade_a3, "A3.5" to strings.shade_a3_5,
+                "A4" to strings.shade_a4, "B1" to strings.shade_b1,
+                "B2" to strings.shade_b2, "B3" to strings.shade_b3,
+                "B4" to strings.shade_b4, "C1" to strings.shade_c1,
+                "C2" to strings.shade_c2, "C3" to strings.shade_c3,
+                "C4" to strings.shade_c4, "D2" to strings.shade_d2,
+                "D3" to strings.shade_d3, "D4" to strings.shade_d4,
+                "OTHER" to strings.option_other
             )
             "base" -> listOf(
-                strings.base_rmgi to strings.base_rmgi, strings.base_gi to strings.base_gi,
-                strings.base_caoh to strings.base_caoh, strings.base_zoe to strings.base_zoe,
-                strings.base_flow to strings.base_flow, strings.option_other to strings.option_other
+                "RMGI" to strings.base_rmgi, "GI" to strings.base_gi,
+                "CAOH" to strings.base_caoh, "ZOE" to strings.base_zoe,
+                "FLOW" to strings.base_flow, "OTHER" to strings.option_other
             )
             "matrix" -> listOf(
-                strings.matrix_sectional to strings.matrix_sectional,
-                strings.matrix_tofflemire to strings.matrix_tofflemire,
-                strings.matrix_transparent to strings.matrix_transparent,
-                strings.matrix_wedge to strings.matrix_wedge,
-                strings.option_other to strings.option_other
+                "SECTIONAL" to strings.matrix_sectional,
+                "TOFFLEMIRE" to strings.matrix_tofflemire,
+                "TRANSPARENT" to strings.matrix_transparent,
+                "WEDGE" to strings.matrix_wedge,
+                "OTHER" to strings.option_other
             )
             else -> emptyList()
         }
         val currentVal = when (field) {
-            "shade" -> details.shade
-            "base" -> details.baseUsed
-            "matrix" -> details.matrix
+            "shade" -> resolveShadeCode(details.shade, strings)
+            "base" -> resolveBaseCode(details.baseUsed, strings)
+            "matrix" -> resolveMatrixCode(details.matrix, strings)
             else -> ""
         }
 
@@ -887,8 +885,8 @@ fun RestorativeTabSurfaces(
                 } else {
                     val activeSurfs = (details.surfaces + impliedSurfaces).distinct()
                     val lettersDot = activeSurfs.joinToString(" · ")
-                    val namesComma = activeSurfs.map { surfaceNamesMap[it] ?: it }.joinToString("، ")
-                    val depthName = details.cariesDepth.label
+                    val namesComma = activeSurfs.map { surfaceNamesMap[it] ?: it }.joinToString(" · ")
+                    val depthName = cariesDepthLabel(details.cariesDepth, strings)
                     String.format(Locale.getDefault(), strings.surfaces_summary_format, lettersDot, namesComma, depthName)
                 }
                 Text(
@@ -946,7 +944,7 @@ fun RestorativeTabSurfaces(
                         ) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = depth.label,
+                                    text = cariesDepthLabel(depth, strings),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 13.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
@@ -1032,7 +1030,7 @@ fun RestorativeTabSurfaces(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Existing Restoration",
+                    text = strings.existing_restoration,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     color = colors.text
                 )
@@ -1186,7 +1184,7 @@ fun RestorativeTabMaterial(
                     Text(strings.shade, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = details.shade.ifBlank { strings.unset },
+                            text = renderShadeLabel(details.shade, strings),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = colors.textMuted
                         )
@@ -1207,7 +1205,7 @@ fun RestorativeTabMaterial(
                     Text(strings.base_liner, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = details.baseUsed.ifBlank { strings.unset },
+                            text = renderBaseLabel(details.baseUsed, strings),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = colors.textMuted
                         )
@@ -1228,7 +1226,7 @@ fun RestorativeTabMaterial(
                     Text(strings.matrix, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = details.matrix.ifBlank { strings.unset },
+                            text = renderMatrixLabel(details.matrix, strings),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = colors.textMuted
                         )
@@ -1546,7 +1544,7 @@ fun RestorativeTabNotes(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "None",
+                                text = strings.none,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 13.sp,
                                     fontWeight = if (isNoneSelected) FontWeight.Bold else FontWeight.Normal
@@ -2036,4 +2034,111 @@ fun CancelProcedureDialog(
         },
         containerColor = colors.surface
     )
+}
+
+private fun stepCodesFor(material: String): List<String> {
+    return when (material.uppercase()) {
+        "AMALGAM" -> listOf("ANESTHESIA", "CARIES_REMOVAL", "CONDENSATION", "CARVING", "OCCLUSION", "FINISHING", "POLISH")
+        "GIC" -> listOf("ANESTHESIA", "CARIES_REMOVAL", "CONDITIONER", "MIXING", "PLACEMENT", "FINISHING")
+        "IRM" -> listOf("ANESTHESIA", "CARIES_REMOVAL", "MIXING", "PLACEMENT", "OCCLUSION")
+        else -> listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH", "BOND", "INCREMENTS", "CURING", "OCCLUSION", "FINISHING", "POLISH")
+    }
+}
+
+private fun cariesDepthLabel(depth: CariesDepth, strings: RestorativeStrings): String {
+    return when (depth) {
+        CariesDepth.ENAMEL -> strings.depth_enamel
+        CariesDepth.DENTIN -> strings.depth_dentin
+        CariesDepth.NEAR_PULP -> strings.depth_near_pulp
+        CariesDepth.PULP_EXPOSURE -> strings.depth_pulp_exposure
+    }
+}
+
+fun resolveShadeCode(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return ""
+    val options = listOf(
+        "A1" to strings.shade_a1, "A2" to strings.shade_a2, "A3" to strings.shade_a3, "A3.5" to strings.shade_a3_5,
+        "A4" to strings.shade_a4, "B1" to strings.shade_b1, "B2" to strings.shade_b2, "B3" to strings.shade_b3,
+        "B4" to strings.shade_b4, "C1" to strings.shade_c1, "C2" to strings.shade_c2, "C3" to strings.shade_c3,
+        "C4" to strings.shade_c4, "D2" to strings.shade_d2, "D3" to strings.shade_d3, "D4" to strings.shade_d4
+    )
+    if (options.any { it.first.equals(stored, true) }) return stored
+    val match = options.find { it.second.equals(stored, true) }
+    if (match != null) return match.first
+    val enLabels = mapOf(
+        "A1" to "A1", "A2" to "A2", "A3" to "A3", "A3.5" to "A3.5", "A4" to "A4",
+        "B1" to "B1", "B2" to "B2", "B3" to "B3", "B4" to "B4",
+        "C1" to "C1", "C2" to "C2", "C3" to "C3", "C4" to "C4",
+        "D2" to "D2", "D3" to "D3", "D4" to "D4"
+    )
+    for ((code, label) in enLabels) {
+        if (label.equals(stored, true)) return code
+    }
+    return stored
+}
+
+fun renderShadeLabel(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return strings.unset
+    val code = resolveShadeCode(stored, strings)
+    val optionsMap = mapOf(
+        "A1" to strings.shade_a1, "A2" to strings.shade_a2, "A3" to strings.shade_a3, "A3.5" to strings.shade_a3_5,
+        "A4" to strings.shade_a4, "B1" to strings.shade_b1, "B2" to strings.shade_b2, "B3" to strings.shade_b3,
+        "B4" to strings.shade_b4, "C1" to strings.shade_c1, "C2" to strings.shade_c2, "C3" to strings.shade_c3,
+        "C4" to strings.shade_c4, "D2" to strings.shade_d2, "D3" to strings.shade_d3, "D4" to strings.shade_d4
+    )
+    return optionsMap[code] ?: stored
+}
+
+fun resolveBaseCode(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return ""
+    val options = listOf(
+        "RMGI" to strings.base_rmgi, "GI" to strings.base_gi,
+        "CAOH" to strings.base_caoh, "ZOE" to strings.base_zoe, "FLOW" to strings.base_flow
+    )
+    if (options.any { it.first.equals(stored, true) }) return stored
+    val match = options.find { it.second.equals(stored, true) }
+    if (match != null) return match.first
+    val enLabels = mapOf(
+        "RMGI" to "RMGI", "GI" to "Glass ionomer", "CAOH" to "Calcium hydroxide", "ZOE" to "Zinc oxide eugenol", "FLOW" to "Flowable composite"
+    )
+    for ((code, label) in enLabels) {
+        if (label.equals(stored, true)) return code
+    }
+    return stored
+}
+
+fun renderBaseLabel(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return strings.unset
+    val code = resolveBaseCode(stored, strings)
+    val optionsMap = mapOf(
+        "RMGI" to strings.base_rmgi, "GI" to strings.base_gi, "CAOH" to strings.base_caoh, "ZOE" to strings.base_zoe, "FLOW" to strings.base_flow
+    )
+    return optionsMap[code] ?: stored
+}
+
+fun resolveMatrixCode(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return ""
+    val options = listOf(
+        "SECTIONAL" to strings.matrix_sectional, "TOFFLEMIRE" to strings.matrix_tofflemire,
+        "TRANSPARENT" to strings.matrix_transparent, "WEDGE" to strings.matrix_wedge
+    )
+    if (options.any { it.first.equals(stored, true) }) return stored
+    val match = options.find { it.second.equals(stored, true) }
+    if (match != null) return match.first
+    val enLabels = mapOf(
+        "SECTIONAL" to "Sectional metal", "TOFFLEMIRE" to "Tofflemire", "TRANSPARENT" to "Transparent matrix", "WEDGE" to "Wedge"
+    )
+    for ((code, label) in enLabels) {
+        if (label.equals(stored, true)) return code
+    }
+    return stored
+}
+
+fun renderMatrixLabel(stored: String, strings: RestorativeStrings): String {
+    if (stored.isBlank()) return strings.unset
+    val code = resolveMatrixCode(stored, strings)
+    val optionsMap = mapOf(
+        "SECTIONAL" to strings.matrix_sectional, "TOFFLEMIRE" to strings.matrix_tofflemire, "TRANSPARENT" to strings.matrix_transparent, "WEDGE" to strings.matrix_wedge
+    )
+    return optionsMap[code] ?: stored
 }

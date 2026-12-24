@@ -902,6 +902,12 @@ val ArabicStrings = AppStrings(
         finish_treatment = "إنهاء المعالجة",
         keep_open = "إبقاء الإجراء مفتوح",
         validation_missing_surface = "يجب اختيار سطح واحد على الأقل",
-        validation_missing_material = "يجب اختيار مادة الحشو"
+        validation_missing_material = "يجب اختيار مادة الحشو",
+        existing_restoration = "حشوة سابقة",
+        none = "بدون",
+        depth_enamel = "طبقة المينا فقط",
+        depth_dentin = "عاج السن",
+        depth_near_pulp = "قريب من العصب",
+        depth_pulp_exposure = "انكشاف العصب"
     )
 )

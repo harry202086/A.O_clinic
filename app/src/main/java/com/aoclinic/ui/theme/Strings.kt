@@ -1055,7 +1055,13 @@ data class RestorativeStrings(
     val finish_treatment: String,
     val keep_open: String,
     val validation_missing_surface: String,
-    val validation_missing_material: String
+    val validation_missing_material: String,
+    val existing_restoration: String,
+    val none: String,
+    val depth_enamel: String,
+    val depth_dentin: String,
+    val depth_near_pulp: String,
+    val depth_pulp_exposure: String
 )
 
 data class EndoStrings(

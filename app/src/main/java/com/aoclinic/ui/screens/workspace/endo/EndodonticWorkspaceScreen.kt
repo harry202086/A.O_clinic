@@ -221,7 +221,7 @@ fun EndodonticWorkspaceScreen(
                     if (canOfferCancel) {
                         OutlinedButton(
                             onClick = { showCancelDialog = true },
-                            enabled = cancelEnabled(uiState.isLoading, uiState.canDelete),
+                            enabled = cancelEnabled(uiState.canDelete),
                             modifier = Modifier
                                 .widthIn(min = 72.dp)
                                 .heightIn(min = 48.dp),

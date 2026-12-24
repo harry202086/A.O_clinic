@@ -215,4 +215,61 @@ class ClosedVisitLateEditTest {
         assertNotNull(latestAudit)
         assertEquals(AuditActions.SAVE_PROCEDURE, latestAudit!!.action)
     }
+
+    @Test
+    fun testIncomingRestorativeStepsAndPhasesPreservedOnSave() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_1", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        val initialSave = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(
+                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = emptyList(), phases = emptyList()))
+            ),
+            cost = 100.0
+        )
+        val (_, record) = (initialSave as AppResult.Success).data
+
+        db.visitDao().upsert(visit.copy(isClosed = true))
+
+        val save1 = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(
+                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL"), phases = listOf("ACCESS", "BIOMECH")))
+            ),
+            cost = 100.0,
+            existingRecordId = record.id
+        )
+        assertTrue(save1 is AppResult.Success)
+        val (_, updatedRecord1) = (save1 as AppResult.Success).data
+        val parsed1 = ProcedureSerializer.parse(updatedRecord1.detailsJson, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
+        assertEquals(listOf("ANESTHESIA", "CARIES_REMOVAL"), parsed1.sessions.first().restorativeSteps)
+        assertEquals(listOf("ACCESS", "BIOMECH"), parsed1.sessions.first().phases)
+
+        val save2 = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_1",
+            explicitVisitId = visit.id,
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.ACTIVE,
+            details = ProcedureDetails.FillingDetails(
+                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH"), phases = listOf("ACCESS", "BIOMECH", "OBTURATION")))
+            ),
+            cost = 100.0,
+            existingRecordId = record.id
+        )
+        assertTrue(save2 is AppResult.Success)
+        val (_, updatedRecord2) = (save2 as AppResult.Success).data
+        val parsed2 = ProcedureSerializer.parse(updatedRecord2.detailsJson, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
+        assertEquals(listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH"), parsed2.sessions.first().restorativeSteps)
+        assertEquals(listOf("ACCESS", "BIOMECH", "OBTURATION"), parsed2.sessions.first().phases)
+    }
 }

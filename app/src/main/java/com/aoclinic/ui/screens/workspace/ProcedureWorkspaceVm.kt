@@ -779,6 +779,7 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun cancelProcedure(retainedAmount: Double = 0.0, reasonNote: String = "", onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
+            if (_uiState.value.isLoading) return@launch
             _uiState.update { it.copy(isLoading = true, validationError = null) }
             try {
                 val record = _uiState.value.currentRecord
