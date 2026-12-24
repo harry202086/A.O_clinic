@@ -9,18 +9,39 @@ import org.junit.Test
 class MissingPricePromptTest {
 
     @Test
+    fun testHasPricedVariant() {
+        val variants = listOf("SURGICAL" to 0.0, "DEFAULT" to 400.0)
+
+        // False for null key
+        assertFalse(MissingPricePrompt.hasPricedVariant(variants, null))
+
+        // False when matching row holds 0.0
+        assertFalse(MissingPricePrompt.hasPricedVariant(variants, "SURGICAL"))
+
+        // True when matching row holds 400.0
+        assertTrue(MissingPricePrompt.hasPricedVariant(variants, "DEFAULT"))
+    }
+
+    @Test
     fun testShouldAsk() {
-        // True only for no price (hasPrice = false), no override (override = null), and chosen type (selectionChosen = true)
-        assertTrue(MissingPricePrompt.shouldAsk(hasPriceForSelection = false, override = null, selectionChosen = true))
+        // False when priced variant exists
+        assertFalse(MissingPricePrompt.shouldAsk(hasPricedVariant = true, savedCost = null, override = null, selectionChosen = true))
 
-        // False when price row exists
-        assertFalse(MissingPricePrompt.shouldAsk(hasPriceForSelection = true, override = null, selectionChosen = true))
+        // False when record carries saved cost of 375.0 even with no price row
+        assertFalse(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = 375.0, override = null, selectionChosen = true))
 
-        // False when override exists even with no price row
-        assertFalse(MissingPricePrompt.shouldAsk(hasPriceForSelection = false, override = 200.0, selectionChosen = true))
+        // False when override of 200.0 is present
+        assertFalse(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = null, override = 200.0, selectionChosen = true))
 
         // False when nothing was chosen
-        assertFalse(MissingPricePrompt.shouldAsk(hasPriceForSelection = false, override = null, selectionChosen = false))
+        assertFalse(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = null, override = null, selectionChosen = false))
+
+        // True only when type is chosen and every one of the three answers is absent or zero (0.0)
+        assertTrue(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = null, override = null, selectionChosen = true))
+        assertTrue(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = 0.0, override = 0.0, selectionChosen = true))
+
+        // Explicit zero-row case: 0.0 row (hasPricedVariant = false) plus no saved cost (or 0.0) and no override must ask
+        assertTrue(MissingPricePrompt.shouldAsk(hasPricedVariant = false, savedCost = 0.0, override = null, selectionChosen = true))
     }
 
     @Test

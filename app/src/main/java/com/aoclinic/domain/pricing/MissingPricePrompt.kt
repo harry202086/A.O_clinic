@@ -4,8 +4,11 @@ import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.ProcedureType
 
 object MissingPricePrompt {
-    fun shouldAsk(hasPriceForSelection: Boolean, override: Double?, selectionChosen: Boolean): Boolean =
-        selectionChosen && !hasPriceForSelection && override == null
+    fun hasPricedVariant(variants: List<Pair<String, Double>>, priceKey: String?): Boolean =
+        priceKey != null && variants.any { it.first.equals(priceKey, true) && it.second > 0.0 }
+
+    fun shouldAsk(hasPricedVariant: Boolean, savedCost: Double?, override: Double?, selectionChosen: Boolean): Boolean =
+        selectionChosen && !hasPricedVariant && (savedCost ?: 0.0) <= 0.0 && (override ?: 0.0) <= 0.0
 
     fun priceListRow(
         clinicId: String,

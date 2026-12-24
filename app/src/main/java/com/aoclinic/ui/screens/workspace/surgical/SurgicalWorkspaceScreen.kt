@@ -416,8 +416,8 @@ fun SurgicalWorkspaceScreen(
                                         localError = strings.validation_missing_type
                                     } else {
                                         val priceKey = ExtractionPricing.priceKeyFor(details.extractionType)
-                                        val hasPrice = priceKey != null && uiState.availableVariants.any { it.variant.equals(priceKey, true) }
-                                        if (MissingPricePrompt.shouldAsk(hasPrice, uiState.manualCostOverride, details.extractionType.isNotBlank())) {
+                                        val hasPrice = MissingPricePrompt.hasPricedVariant(uiState.availableVariants.map { Pair(it.variant, it.price) }, priceKey)
+                                        if (MissingPricePrompt.shouldAsk(hasPrice, uiState.currentRecord?.cost, uiState.manualCostOverride, details.extractionType.isNotBlank())) {
                                             showMissingPriceDialog = true
                                         } else {
                                             onComplete()

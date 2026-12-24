@@ -8,6 +8,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.workspace.LabOrderGate
 import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
 import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
@@ -153,7 +154,7 @@ fun ProcedureWorkspaceScreen(
                         patientLabOrders = uiState.patientLabOrders,
                         selectedLabOrderId = uiState.selectedLabOrderId,
                         readOnly = readOnly,
-                        labOrderCreationEnabled = !uiState.isLoading && uiState.labOrderCreateConfirmation == null,
+                        labOrderCreationEnabled = LabOrderGate.creationEnabled(uiState.isLoading, LabOrderGate.confirmationPending(uiState.labOrderCreateConfirmation)),
                         onDetailsChange = { vm.updateProcedureDetails(it) },
                         onMaterialChange = { vm.updateRestorativeMaterial(it) },
                         onSelectLabOrder = { vm.selectLabOrder(it) },
@@ -168,7 +169,7 @@ fun ProcedureWorkspaceScreen(
                         patientLabOrders = uiState.patientLabOrders,
                         selectedLabOrderId = uiState.selectedLabOrderId,
                         readOnly = readOnly,
-                        labOrderCreationEnabled = !uiState.isLoading && uiState.labOrderCreateConfirmation == null,
+                        labOrderCreationEnabled = LabOrderGate.creationEnabled(uiState.isLoading, LabOrderGate.confirmationPending(uiState.labOrderCreateConfirmation)),
                         onDetailsChange = { vm.updateProcedureDetails(it) },
                         onSelectLabOrder = { vm.selectLabOrder(it) },
                         onCreateLabOrder = { vm.createLabOrderFromWorkspace() },
@@ -230,6 +231,18 @@ fun ProcedureWorkspaceScreen(
                 details = details,
                 readOnly = readOnly,
                 onDetailsChange = { vm.updateProcedureDetails(it) }
+            )
+        }
+    }
+
+    if (LabOrderGate.confirmationPending(uiState.labOrderCreateConfirmation)) {
+        val orders: List<LabOrderEntity>? = uiState.labOrderCreateConfirmation
+        if (!orders.isNullOrEmpty()) {
+            ExistingLabOrderDialog(
+                orders = orders,
+                onOpenExisting = { order -> vm.dismissLabOrderCreateConfirmation(); onOpenLabOrder(order) },
+                onCreateNew = vm::confirmCreateNewLabOrder,
+                onDismiss = vm::dismissLabOrderCreateConfirmation
             )
         }
     }
