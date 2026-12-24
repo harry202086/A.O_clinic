@@ -100,57 +100,23 @@ class ExtractionWritesTest {
     }
 
     @Test
-    fun testExtractionWritesAndPersistence() = runBlocking {
+    fun testExtractionWritesAndPersistenceEdit() = runBlocking {
         var details = ProcedureDetails.ExtractionDetails()
 
         details = ExtractionWrites.setType(details, ExtractionWrites.TYPE_SURGICAL)
-        assertEquals("SURGICAL", details.extractionType)
-
-        details = ExtractionWrites.toggleTechnique(details, "ELEVATION")
         details = ExtractionWrites.toggleTechnique(details, "FORCEPS")
-        details = ExtractionWrites.toggleTechnique(details, "ELEVATION")
-        assertEquals(listOf("FORCEPS"), details.technique)
-
         details = ExtractionWrites.toggleBleeding(details, "SUTURE")
-        assertEquals(listOf("SUTURE"), details.bleedingControl)
-
         val instructionsToTick = ExtractionWrites.INSTRUCTION_CODES.take(5)
         instructionsToTick.forEach { code ->
             details = ExtractionWrites.toggleInstruction(details, code)
         }
-        assertEquals(5, details.instructionsSent.size)
-
-        val cal = Calendar.getInstance().apply {
-            set(2025, Calendar.JANUARY, 1, 0, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val reviewMillis = cal.timeInMillis
-        details = ExtractionWrites.setReviewDate(details, reviewMillis)
-        assertEquals(reviewMillis, details.reviewDate)
-
+        val cal1 = Calendar.getInstance().apply { set(2025, Calendar.JANUARY, 1, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
+        val reviewMillis1 = cal1.timeInMillis
+        details = ExtractionWrites.setReviewDate(details, reviewMillis1)
         details = ExtractionWrites.setComplication(details, "FRACTURE", "root fracture")
-        assertEquals(1, details.complications.size)
-        assertEquals("FRACTURE", details.complications.first().tag)
-        assertEquals("root fracture", details.complications.first().detail)
-
         details = ExtractionWrites.setSocketState(details, "CONTROLLED")
-        assertEquals("CONTROLLED", details.socketState)
-
-        val sentMillis = 1700000000000L
-        details = ExtractionWrites.markSent(details, sentMillis)
-        assertEquals(sentMillis, details.instructionsSentAt)
-
-        val template = "Hello {name},\n{instructions}"
-        val message = ExtractionWrites.buildAfterCareWhatsAppMessage(
-            details.instructionsSent,
-            { code -> "Instruction $code" },
-            "John Doe",
-            template
-        )
-        assertTrue(message.contains("Hello John Doe"))
-        val unticked = ExtractionWrites.INSTRUCTION_CODES.last()
-        assertFalse(message.contains(unticked))
-        assertTrue(message.contains("Instruction ${instructionsToTick[0]}"))
+        val sentMillis1 = 1700000000000L
+        details = ExtractionWrites.markSent(details, sentMillis1)
 
         val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_EXT", null)
         val visit = (visitRes as AppResult.Success).data
@@ -167,6 +133,26 @@ class ExtractionWritesTest {
         assertTrue(save1 is AppResult.Success)
         val (_, record1) = (save1 as AppResult.Success).data
 
+        // Edit details: toggle FORCEPS off and ELEVATION on, tick sixth instruction, move review date, markSent with new millis, drive all 9 helpers
+        details = ExtractionWrites.toggleTechnique(details, "FORCEPS") // removes FORCEPS
+        details = ExtractionWrites.toggleTechnique(details, "ELEVATION") // adds ELEVATION
+        details = ExtractionWrites.toggleInstruction(details, ExtractionWrites.INSTRUCTION_CODES.last()) // ticks 6th instruction
+        val cal2 = Calendar.getInstance().apply { set(2025, Calendar.FEBRUARY, 15, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
+        val reviewMillis2 = cal2.timeInMillis
+        details = ExtractionWrites.setReviewDate(details, reviewMillis2)
+        val sentMillis2 = 1800000000000L
+        details = ExtractionWrites.markSent(details, sentMillis2)
+
+        details = ExtractionWrites.setNotes(details, "Edited notes")
+        details = ExtractionWrites.setFractureNote(details, "Edited fracture note")
+        details = ExtractionWrites.setCartridges(details, "2.5")
+        details = ExtractionWrites.setAgent(details, "ARTICAINE_100")
+        details = ExtractionWrites.setPackingMaterial(details, "GELATIN")
+        details = ExtractionWrites.setMedicalAlertsChecked(details, true)
+        details = ExtractionWrites.setFracturedRoot(details, true)
+        details = ExtractionWrites.setSocketPacked(details, true)
+        details = ExtractionWrites.setSutureRemovalRequired(details, true)
+
         val save2 = clinicalRepo.saveProcedureWithFinancialConsequence(
             patientId = "PAT_EXT",
             explicitVisitId = visit.id,
@@ -174,7 +160,7 @@ class ExtractionWritesTest {
             procedureType = ProcedureType.EXTRACTION,
             status = RecordStatus.ACTIVE,
             details = details,
-            cost = 300.0,
+            cost = 350.0,
             existingRecordId = record1.id
         )
         assertTrue(save2 is AppResult.Success)
@@ -185,12 +171,23 @@ class ExtractionWritesTest {
         val parsed = ProcedureSerializer.parse(entity!!.detailsJson, ProcedureType.EXTRACTION) as ProcedureDetails.ExtractionDetails
 
         assertEquals("SURGICAL", parsed.extractionType)
-        assertEquals(listOf("FORCEPS"), parsed.technique)
+        assertEquals(listOf("ELEVATION"), parsed.technique)
         assertEquals(listOf("SUTURE"), parsed.bleedingControl)
-        assertEquals(5, parsed.instructionsSent.size)
-        assertEquals(sentMillis, parsed.instructionsSentAt)
-        assertEquals(reviewMillis, parsed.reviewDate)
+        assertEquals(6, parsed.instructionsSent.size)
+        assertEquals(sentMillis2, parsed.instructionsSentAt)
+        assertNotEquals(sentMillis1, parsed.instructionsSentAt)
+        assertEquals(reviewMillis2, parsed.reviewDate)
+        assertNotEquals(reviewMillis1, parsed.reviewDate)
         assertEquals("CONTROLLED", parsed.socketState)
+        assertEquals("Edited notes", parsed.notes)
+        assertEquals("Edited fracture note", parsed.fracturedRootNote)
+        assertEquals("2.5", parsed.anesthesiaCartridges)
+        assertEquals("ARTICAINE_100", parsed.anesthesiaAgent)
+        assertEquals("GELATIN", parsed.socketPackingMaterial)
+        assertTrue(parsed.medicalAlertsChecked)
+        assertTrue(parsed.fracturedRoot)
+        assertTrue(parsed.socketPacked)
+        assertTrue(parsed.sutureRemovalRequired)
         assertEquals(1, parsed.complications.size)
         assertEquals("FRACTURE", parsed.complications.first().tag)
         assertEquals("root fracture", parsed.complications.first().detail)

@@ -81,6 +81,24 @@ object ExtractionWrites {
         return details.copy(instructionsSentAt = millis)
     }
 
+    fun setNotes(details: ProcedureDetails.ExtractionDetails, notes: String): ProcedureDetails.ExtractionDetails = details.copy(notes = notes)
+
+    fun setFractureNote(details: ProcedureDetails.ExtractionDetails, note: String): ProcedureDetails.ExtractionDetails = details.copy(fracturedRootNote = note)
+
+    fun setCartridges(details: ProcedureDetails.ExtractionDetails, cartridges: String): ProcedureDetails.ExtractionDetails = details.copy(anesthesiaCartridges = cartridges)
+
+    fun setAgent(details: ProcedureDetails.ExtractionDetails, agent: String): ProcedureDetails.ExtractionDetails = details.copy(anesthesiaAgent = agent)
+
+    fun setPackingMaterial(details: ProcedureDetails.ExtractionDetails, material: String): ProcedureDetails.ExtractionDetails = details.copy(socketPackingMaterial = material)
+
+    fun setMedicalAlertsChecked(details: ProcedureDetails.ExtractionDetails, checked: Boolean): ProcedureDetails.ExtractionDetails = details.copy(medicalAlertsChecked = checked)
+
+    fun setFracturedRoot(details: ProcedureDetails.ExtractionDetails, fractured: Boolean): ProcedureDetails.ExtractionDetails = details.copy(fracturedRoot = fractured)
+
+    fun setSocketPacked(details: ProcedureDetails.ExtractionDetails, packed: Boolean): ProcedureDetails.ExtractionDetails = details.copy(socketPacked = packed)
+
+    fun setSutureRemovalRequired(details: ProcedureDetails.ExtractionDetails, required: Boolean): ProcedureDetails.ExtractionDetails = details.copy(sutureRemovalRequired = required)
+
     fun buildAfterCareWhatsAppMessage(
         instructions: List<String>,
         labelFor: (String) -> String,

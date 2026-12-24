@@ -9,7 +9,12 @@ object ExtractionPricing {
         }
     }
 
-    fun resolveCost(priceKey: String?, variantPrice: Double?, override: Double?): Double {
-        return override ?: variantPrice ?: 0.0
+    fun variantPrice(priceKey: String?, variants: List<Pair<String, Double>>): Double? {
+        if (priceKey == null) return null
+        return variants.find { it.first.equals(priceKey, true) }?.second
+    }
+
+    fun resolveCost(price: Double?, override: Double?): Double {
+        return override ?: price ?: 0.0
     }
 }

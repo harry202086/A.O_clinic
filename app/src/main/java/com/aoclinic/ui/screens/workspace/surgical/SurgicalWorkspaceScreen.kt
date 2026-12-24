@@ -1513,8 +1513,9 @@ fun SurgicalTabAfterCare(
                         ) {
                             Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(16.dp), tint = colors.success)
                             val sentTimeStr = SimpleDateFormat("HH:mm, dd/MM/yyyy", Locale.getDefault()).format(Date(details.instructionsSentAt))
+                            val sentFormatted = String.format(Locale.getDefault(), strings.sent_at_format, sentTimeStr)
                             Text(
-                                text = String.format(Locale.getDefault(), strings.sent_at_format, sentTimeStr),
+                                text = "${strings.sent} · $sentFormatted",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 color = colors.textMuted
                             )
@@ -1570,7 +1571,7 @@ fun SurgicalTabAfterCare(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         val dateText = details.reviewDate?.let {
                             SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
-                        } ?: strings.unset
+                        } ?: strings.no_review_date
 
                         Text(
                             text = dateText,
@@ -1931,7 +1932,7 @@ fun CancelProcedureDialog(
 }
 
 fun resolveAgentCode(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return strings.unset
+    if (stored.isBlank()) return ""
     val options = listOf(
         "ARTICAINE_100" to strings.agent_articaine_100,
         "ARTICAINE_200" to strings.agent_articaine_200,
@@ -1963,7 +1964,7 @@ fun renderAgentLabel(stored: String, strings: SurgicalStrings): String {
 }
 
 fun resolvePackCode(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return strings.unset
+    if (stored.isBlank()) return ""
     val options = listOf(
         "GELATIN" to strings.pack_gelatin,
         "COLLAGEN" to strings.pack_collagen,

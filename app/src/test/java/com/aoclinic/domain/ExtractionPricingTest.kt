@@ -18,10 +18,22 @@ class ExtractionPricingTest {
     }
 
     @Test
+    fun testVariantPrice() {
+        val variants = listOf("DEFAULT" to 400.0)
+        assertNull(ExtractionPricing.variantPrice("SURGICAL", variants))
+        assertEquals(400.0, ExtractionPricing.variantPrice("DEFAULT", variants) ?: 0.0, 0.001)
+
+        val variantsWithSurgical = listOf("DEFAULT" to 400.0, "SURGICAL" to 650.0)
+        assertEquals(650.0, ExtractionPricing.variantPrice("SURGICAL", variantsWithSurgical) ?: 0.0, 0.001)
+    }
+
+    @Test
     fun testResolveCost() {
-        assertEquals(500.0, ExtractionPricing.resolveCost("SURGICAL", 250.0, 500.0), 0.001)
-        assertEquals(250.0, ExtractionPricing.resolveCost("SURGICAL", 250.0, null), 0.001)
-        assertEquals(0.0, ExtractionPricing.resolveCost("SURGICAL", null, null), 0.001)
-        assertEquals(0.0, ExtractionPricing.resolveCost("SURGICAL", null, null), 0.001)
+        // override 500 with a price of 250 gives 500
+        assertEquals(500.0, ExtractionPricing.resolveCost(250.0, 500.0), 0.001)
+        // price 250 with no override gives 250
+        assertEquals(250.0, ExtractionPricing.resolveCost(250.0, null), 0.001)
+        // both null gives 0.0
+        assertEquals(0.0, ExtractionPricing.resolveCost(null, null), 0.001)
     }
 }

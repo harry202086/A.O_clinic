@@ -351,10 +351,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                             )
                         }
                     is ProcedureDetails.ExtractionDetails ->
-                        if (initialDetails.extractionType.equals("SURGICAL", true)) {
-                            variants.find { it.variant.equals("SURGICAL", true) }
-                        } else if (initialDetails.extractionType.equals("SIMPLE", true)) {
-                            variants.find { it.variant.equals("DEFAULT", true) }
+                        if (initialDetails.extractionType.isNotBlank()) {
+                            val key = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(initialDetails.extractionType)
+                            variants.find { it.variant.equals(key, true) }
                         } else {
                             null
                         }
@@ -373,7 +372,17 @@ class ProcedureWorkspaceVm @Inject constructor(
                 val initialCost = if (existingRecord != null) {
                     existingRecord.cost
                 } else {
-                    resolvedVariant?.price ?: 0.0
+                    when (initialDetails) {
+                        is ProcedureDetails.ExtractionDetails ->
+                            if (initialDetails.extractionType.isNotBlank()) {
+                                val key = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(initialDetails.extractionType)
+                                val vPrice = com.aoclinic.domain.pricing.ExtractionPricing.variantPrice(key, variants.map { it.variant to it.price })
+                                com.aoclinic.domain.pricing.ExtractionPricing.resolveCost(vPrice, null)
+                            } else {
+                                resolvedVariant?.price ?: 0.0
+                            }
+                        else -> resolvedVariant?.price ?: 0.0
+                    }
                 }
 
                 // Load Patient Lab Orders
@@ -524,11 +533,11 @@ class ProcedureWorkspaceVm @Inject constructor(
             else -> matchedVariant ?: _uiState.value.selectedVariant
         }
         val newCost = when (newDetails) {
-            is ProcedureDetails.ExtractionDetails -> com.aoclinic.domain.pricing.ExtractionPricing.resolveCost(
-                priceKey = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(newDetails.extractionType),
-                variantPrice = matchedVariant?.price,
-                override = _uiState.value.manualCostOverride
-            )
+            is ProcedureDetails.ExtractionDetails -> {
+                val pKey = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(newDetails.extractionType)
+                val vPrice = com.aoclinic.domain.pricing.ExtractionPricing.variantPrice(pKey, variants.map { Pair(it.variant, it.price) })
+                com.aoclinic.domain.pricing.ExtractionPricing.resolveCost(vPrice, _uiState.value.manualCostOverride)
+            }
             else -> resolveCostLogic(
                 currentRecord = _uiState.value.currentRecord,
                 details = newDetails,
