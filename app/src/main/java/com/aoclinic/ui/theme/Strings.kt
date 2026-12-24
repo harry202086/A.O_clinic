@@ -1146,7 +1146,18 @@ data class SurgicalStrings(
     val pack_oxidised: String,
     val pack_graft: String,
     val pack_prf: String,
-    val pack_other: String
+    val pack_other: String,
+    val instruction_no_rinsing: String,
+    val instruction_soft_diet: String,
+    val instruction_cold_compress: String,
+    val instruction_pain_relief: String,
+    val instruction_no_smoking: String,
+    val instruction_call_bleeding: String,
+    val unset: String,
+    val complications_count_format: String,
+    val history_date_pattern: String,
+    val validation_missing_phone: String,
+    val validation_send_failed: String
 )
 
 data class EndoStrings(

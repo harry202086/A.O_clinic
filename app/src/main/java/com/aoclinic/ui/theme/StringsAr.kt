@@ -992,6 +992,17 @@ val ArabicStrings = AppStrings(
         pack_oxidised = "سليلوز مؤكسد (Oxidised Cellulose)",
         pack_graft = "طعم عظمي (Bone Graft)",
         pack_prf = "PRF / تجلط دماغي",
-        pack_other = "أخرى"
+        pack_other = "أخرى",
+        instruction_no_rinsing = "عدم المضمضة أو البصق لمدة 24 ساعة",
+        instruction_soft_diet = "تناول أطعمة لينة وأطعمة باردة اليوم",
+        instruction_cold_compress = "كمادات باردة على الخد بشكل متقطع",
+        instruction_pain_relief = "مسكنات الألم حسب الوصفة الطبية",
+        instruction_no_smoking = "عدم التدخين أو استخدام الشفاطات لمدة 48 ساعة",
+        instruction_call_bleeding = "الاتصال بالعيادة في حال حدوث نزيف شديد",
+        unset = "غير محدد",
+        complications_count_format = "%1\$d مضاعفات",
+        history_date_pattern = "yyyy-MM-dd",
+        validation_missing_phone = "رقم هاتف المريض غير متوفر",
+        validation_send_failed = "فشل فتح تطبيق واتساب"
     )
 )

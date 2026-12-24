@@ -1,6 +1,8 @@
 package com.aoclinic.ui.screens.workspace.surgical
 
 import android.app.DatePickerDialog
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.PriceListEntity
 import com.aoclinic.domain.*
 import com.aoclinic.domain.anatomy.FdiAnatomyRegistry
+import com.aoclinic.domain.workspace.ExtractionWrites
 import com.aoclinic.ui.components.map.ToothAnatomyType
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
@@ -31,6 +34,7 @@ import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.cancelEnabled
 import com.aoclinic.ui.screens.workspace.restorative.PriceDialog
 import com.aoclinic.ui.screens.workspace.restorative.TextEditDialog
+import com.aoclinic.ui.theme.AppStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.SurgicalStrings
 import com.aoclinic.ui.theme.v2.AppColors
@@ -68,22 +72,19 @@ fun SurgicalWorkspaceScreen(
 
     var showFractureNoteEditDialog by remember { mutableStateOf(false) }
 
-    val baseOnUpdateDetails = onUpdateDetails
     val customOnUpdateDetails: (ProcedureDetails) -> Unit = { newDetails ->
         val ext = newDetails as? ProcedureDetails.ExtractionDetails
         if (ext != null && ext.extractionType.isNotBlank()) {
             localError = null
         }
-        baseOnUpdateDetails(newDetails)
+        onUpdateDetails(newDetails)
     }
 
-    var activePickerField by remember { mutableStateOf<String?>(null) } // "agent", "cartridges", "packing"
+    var activePickerField by remember { mutableStateOf<String?>(null) }
     var showCustomCartridgesDialog by remember { mutableStateOf(false) }
 
     val currentVisitId = uiState.canonicalContext?.visitId?.takeIf { it.isNotBlank() } ?: uiState.visit?.id?.takeIf { it.isNotBlank() } ?: ""
     val hasRealVisit = currentVisitId.isNotBlank()
-    val sortedSessions = remember(details.sessions) { details.sessions.sortedBy { it.date } }
-    val existingSession = sortedSessions.find { it.visitId == currentVisitId }
 
     val toothNumber = uiState.canonicalContext?.toothNumber ?: 0
     val anatomySpec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
@@ -94,6 +95,16 @@ fun SurgicalWorkspaceScreen(
         anatomySpec.anatomyType == ToothAnatomyType.CANINE -> generalStrings.endo.tooth_canine
         anatomySpec.anatomyType == ToothAnatomyType.INCISOR -> generalStrings.endo.tooth_incisor
         else -> strings.general_badge
+    }
+
+    val createdAt = uiState.visit?.visitDate ?: System.currentTimeMillis()
+    val daysOpen = ((System.currentTimeMillis() - createdAt) / (1000 * 60 * 60 * 24)).toInt()
+    val openDaysText = if (daysOpen <= 0) strings.open_today else String.format(Locale.US, strings.open_for_days_format, daysOpen)
+
+    val diagnosisText = if (uiState.diagnosisNames.isEmpty()) {
+        strings.no_diagnosis
+    } else {
+        String.format(Locale.US, strings.diagnosis_format, uiState.diagnosisNames.joinToString(", "))
     }
 
     val procedureType = uiState.canonicalContext?.procedureType ?: ProcedureType.EXTRACTION
@@ -114,7 +125,7 @@ fun SurgicalWorkspaceScreen(
     val resolvedTypeLabel = when {
         details.extractionType.equals("SURGICAL", true) -> strings.type_surgical
         details.extractionType.equals("SIMPLE", true) -> strings.type_simple
-        else -> details.extractionType.ifBlank { restorativeStrings.unset }
+        else -> details.extractionType.ifBlank { strings.unset }
     }
 
     val recordStatus = uiState.currentRecord?.status
@@ -191,66 +202,121 @@ fun SurgicalWorkspaceScreen(
                     }
                 }
 
-                // Row 2: Tooth Badge, Procedure Badge, Price Pill
-                Row(
+                // Row 2: Filling Header Card format with extraction type badge
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surface,
+                    border = BorderStroke(0.5.dp, colors.outline)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.primary.copy(alpha = 0.12f)
+                        // Tooth Badge with Type Badge
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.primary.copy(alpha = 0.10f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = if (toothNumber > 0) "$toothNumber" else strings.general_badge,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.primary
+                                    )
+                                    Text(
+                                        text = toothTypeLabel,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                        color = colors.textMuted
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceAlt,
+                                border = BorderStroke(0.5.dp, colors.outline)
+                            ) {
+                                Text(
+                                    text = resolvedTypeLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.textMuted,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        // Middle Info Column
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = if (toothNumber > 0) "Tooth #$toothNumber ($toothTypeLabel)" else procedureName,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                color = colors.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                text = procedureName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                color = colors.text
+                            )
+                            Text(
+                                text = openDaysText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = colors.textMuted
+                            )
+                            Text(
+                                text = diagnosisText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = colors.textMuted
                             )
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.surfaceAlt,
-                            border = BorderStroke(0.5.dp, colors.outline)
+                        // End Price Column
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = resolvedTypeLabel,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.textMuted,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                text = strings.procedure_value_label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                                color = colors.textMuted
                             )
-                        }
-                    }
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = priceText,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text
+                                )
+                            }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.primary.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = priceText,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                color = colors.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
+                            matchedVariant?.let { v ->
+                                Text(
+                                    text = String.format(Locale.getDefault(), strings.list_price_format, String.format(Locale.getDefault(), "%.0f", v.price)),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = colors.textMuted
+                                )
+                            }
 
-                        TextButton(
-                            onClick = { showPriceDialog = true },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(24.dp)
-                        ) {
-                            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
-                            Spacer(Modifier.width(4.dp))
-                            Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.primary)
+                            TextButton(
+                                onClick = { showPriceDialog = true },
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.primary)
+                            }
                         }
                     }
                 }
@@ -393,7 +459,7 @@ fun SurgicalWorkspaceScreen(
                             border = BorderStroke(0.5.dp, colors.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(uiState.historicalVisitDate))
+                            val dateStr = SimpleDateFormat(strings.history_date_pattern, Locale.US).format(Date(uiState.historicalVisitDate))
                             val msg = String.format(Locale.US, generalStrings.recorded_on_closed_visit, dateStr)
                             Text(
                                 text = msg,
@@ -414,7 +480,7 @@ fun SurgicalWorkspaceScreen(
                         ) {
                             Icon(Icons.Rounded.Medication, null, modifier = Modifier.size(16.dp), tint = colors.primary)
                             Spacer(Modifier.width(6.dp))
-                            Text(generalStrings.prescription_saved_visit_notice, style = MaterialTheme.typography.bodySmall, color = colors.primary)
+                            Text(generalStrings.prescription, style = MaterialTheme.typography.bodySmall, color = colors.primary)
                         }
                     }
                 }
@@ -496,7 +562,7 @@ fun SurgicalWorkspaceScreen(
                                 0 -> resolvedTypeLabel
                                 1 -> renderSocketStateLabel(details.socketState, strings)
                                 2 -> String.format(Locale.getDefault(), strings.instructions_counter_format, details.instructionsSent.size, 6)
-                                3 -> String.format(Locale.getDefault(), strings.instructions_counter_format, details.complications.size, 1)
+                                3 -> String.format(Locale.getDefault(), strings.complications_count_format, details.complications.size)
                                 else -> ""
                             }
                             Text(
@@ -573,10 +639,13 @@ fun SurgicalWorkspaceScreen(
                             )
                             2 -> SurgicalTabAfterCare(
                                 details = details,
+                                uiState = uiState,
                                 readOnly = readOnly,
                                 strings = strings,
+                                generalStrings = generalStrings,
                                 colors = colors,
-                                onUpdateDetails = customOnUpdateDetails
+                                onUpdateDetails = customOnUpdateDetails,
+                                onError = { localError = it }
                             )
                         }
                     }
@@ -675,7 +744,6 @@ fun SurgicalWorkspaceScreen(
         )
     }
 
-    // Picker Dialogs for Agent, Cartridges, Packing
     activePickerField?.let { field ->
         val title = when (field) {
             "agent" -> strings.agent
@@ -802,7 +870,7 @@ fun SurgicalTabExtraction(
                 ) {
                     val isSimple = details.extractionType.equals("SIMPLE", true)
                     Surface(
-                        onClick = { if (!readOnly) onUpdateDetails(details.copy(extractionType = "SIMPLE")) },
+                        onClick = { if (!readOnly) onUpdateDetails(ExtractionWrites.setType(details, ExtractionWrites.TYPE_SIMPLE)) },
                         modifier = Modifier
                             .weight(1f)
                             .height(64.dp),
@@ -836,7 +904,7 @@ fun SurgicalTabExtraction(
 
                     val isSurgical = details.extractionType.equals("SURGICAL", true)
                     Surface(
-                        onClick = { if (!readOnly) onUpdateDetails(details.copy(extractionType = "SURGICAL")) },
+                        onClick = { if (!readOnly) onUpdateDetails(ExtractionWrites.setType(details, ExtractionWrites.TYPE_SURGICAL)) },
                         modifier = Modifier
                             .weight(1f)
                             .height(64.dp),
@@ -890,7 +958,6 @@ fun SurgicalTabExtraction(
                     color = colors.textMuted
                 )
 
-                // Agent Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -911,7 +978,6 @@ fun SurgicalTabExtraction(
                 }
                 HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
 
-                // Cartridges Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -925,7 +991,7 @@ fun SurgicalTabExtraction(
                         val cartridgesText = if (details.anesthesiaCartridges.isNotBlank()) {
                             String.format(Locale.getDefault(), strings.cartridges_value_format, details.anesthesiaCartridges)
                         } else {
-                            renderAgentLabel("", strings) // Unset string
+                            renderAgentLabel("", strings)
                         }
                         Text(
                             text = cartridgesText,
@@ -937,7 +1003,6 @@ fun SurgicalTabExtraction(
                 }
                 HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
 
-                // Medical Alerts Checked Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1003,8 +1068,7 @@ fun SurgicalTabExtraction(
                         Surface(
                             onClick = {
                                 if (readOnly) return@Surface
-                                val newTech = if (isSelected) details.technique.filter { !it.equals(code, true) } else details.technique + code
-                                onUpdateDetails(details.copy(technique = newTech))
+                                onUpdateDetails(ExtractionWrites.toggleTechnique(details, code))
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -1159,8 +1223,7 @@ fun SurgicalTabSocket(
                         Surface(
                             onClick = {
                                 if (readOnly) return@Surface
-                                val newBleeding = if (isSelected) details.bleedingControl.filter { !it.equals(code, true) } else details.bleedingControl + code
-                                onUpdateDetails(details.copy(bleedingControl = newBleeding))
+                                onUpdateDetails(ExtractionWrites.toggleBleeding(details, code))
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -1221,7 +1284,6 @@ fun SurgicalTabSocket(
                     color = colors.textMuted
                 )
 
-                // Socket Packed Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1243,7 +1305,6 @@ fun SurgicalTabSocket(
 
                 if (details.socketPacked) {
                     HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
-                    // Packing Material Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1266,7 +1327,6 @@ fun SurgicalTabSocket(
 
                 HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
 
-                // Socket State at End Section
                 Text(
                     text = strings.socket_at_end,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
@@ -1286,7 +1346,7 @@ fun SurgicalTabSocket(
                     socketStates.forEach { (code, label) ->
                         val isSelected = details.socketState.equals(code, true)
                         Surface(
-                            onClick = { if (!readOnly) onUpdateDetails(details.copy(socketState = code)) },
+                            onClick = { if (!readOnly) onUpdateDetails(ExtractionWrites.setSocketState(details, code)) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(44.dp),
@@ -1313,15 +1373,53 @@ fun SurgicalTabSocket(
     }
 }
 
+fun labelForInstruction(code: String, strings: SurgicalStrings): String {
+    return when (code.uppercase()) {
+        "NO_RINSING_24H" -> strings.instruction_no_rinsing
+        "SOFT_DIET" -> strings.instruction_soft_diet
+        "COLD_COMPRESS" -> strings.instruction_cold_compress
+        "PAIN_RELIEF" -> strings.instruction_pain_relief
+        "NO_SMOKING" -> strings.instruction_no_smoking
+        "CALL_IF_BLEEDING" -> strings.instruction_call_bleeding
+        else -> code
+    }
+}
+
 @Composable
 fun SurgicalTabAfterCare(
     details: ProcedureDetails.ExtractionDetails,
+    uiState: ProcedureWorkspaceUiState,
     readOnly: Boolean,
     strings: SurgicalStrings,
+    generalStrings: AppStrings,
     colors: AppColors,
-    onUpdateDetails: (ProcedureDetails) -> Unit
+    onUpdateDetails: (ProcedureDetails) -> Unit,
+    onError: (String) -> Unit
 ) {
     val context = LocalContext.current
+
+    val sendAfterCare: () -> Unit = {
+        val phone = uiState.patient?.phone.orEmpty()
+        val normalized = validateAndBuildWhatsAppNumber(phone)
+        if (normalized == null) {
+            onError(strings.validation_missing_phone)
+        } else {
+            val body = ExtractionWrites.buildAfterCareWhatsAppMessage(
+                details.instructionsSent,
+                { code -> labelForInstruction(code, strings) },
+                uiState.patient?.name.orEmpty(),
+                generalStrings.whatsapp_post_op
+            )
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$normalized&text=${Uri.encode(body)}"))
+            runCatching {
+                context.startActivity(intent)
+            }.onSuccess {
+                onUpdateDetails(ExtractionWrites.markSent(details, System.currentTimeMillis()))
+            }.onFailure {
+                onError(strings.validation_send_failed)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1357,24 +1455,15 @@ fun SurgicalTabAfterCare(
                     )
                 }
 
-                val instructionCodes = listOf(
-                    "NO_RINSING_24H" to "No rinsing or spitting for 24 hours",
-                    "SOFT_DIET" to "Soft diet & cool foods today",
-                    "COLD_COMPRESS" to "Cold compress on cheek intermittent",
-                    "PAIN_RELIEF" to "Analgesics as prescribed",
-                    "NO_SMOKING" to "No smoking or straws for 48 hours",
-                    "CALL_IF_BLEEDING" to "Contact clinic if severe bleeding occurs"
-                )
-
-                instructionCodes.forEach { (code, label) ->
+                ExtractionWrites.INSTRUCTION_CODES.forEach { code ->
+                    val label = labelForInstruction(code, strings)
                     val checked = details.instructionsSent.any { it.equals(code, true) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp)
                             .clickable(enabled = !readOnly) {
-                                val newInstructions = if (checked) details.instructionsSent.filter { !it.equals(code, true) } else details.instructionsSent + code
-                                onUpdateDetails(details.copy(instructionsSent = newInstructions))
+                                onUpdateDetails(ExtractionWrites.toggleInstruction(details, code))
                             },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -1400,13 +1489,10 @@ fun SurgicalTabAfterCare(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Send Button / Status
                 if (details.instructionsSentAt == null) {
                     Button(
-                        onClick = {
-                            if (!readOnly) onUpdateDetails(details.copy(instructionsSentAt = System.currentTimeMillis()))
-                        },
-                        enabled = !readOnly,
+                        onClick = sendAfterCare,
+                        enabled = !readOnly && details.instructionsSent.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
@@ -1435,10 +1521,8 @@ fun SurgicalTabAfterCare(
                         }
 
                         TextButton(
-                            onClick = {
-                                if (!readOnly) onUpdateDetails(details.copy(instructionsSentAt = System.currentTimeMillis()))
-                            },
-                            enabled = !readOnly
+                            onClick = sendAfterCare,
+                            enabled = !readOnly && details.instructionsSent.isNotEmpty()
                         ) {
                             Text(strings.send_again, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.primary)
                         }
@@ -1466,7 +1550,6 @@ fun SurgicalTabAfterCare(
                     color = colors.textMuted
                 )
 
-                // Review Date Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1477,7 +1560,7 @@ fun SurgicalTabAfterCare(
                             DatePickerDialog(context, { _, y, m, d ->
                                 cal.set(y, m, d, 0, 0, 0)
                                 cal.set(Calendar.MILLISECOND, 0)
-                                onUpdateDetails(details.copy(reviewDate = cal.timeInMillis))
+                                onUpdateDetails(ExtractionWrites.setReviewDate(details, cal.timeInMillis))
                             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
                         },
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1487,7 +1570,7 @@ fun SurgicalTabAfterCare(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         val dateText = details.reviewDate?.let {
                             SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
-                        } ?: strings.no_review_date
+                        } ?: strings.unset
 
                         Text(
                             text = dateText,
@@ -1496,7 +1579,7 @@ fun SurgicalTabAfterCare(
                         )
                         if (details.reviewDate != null && !readOnly) {
                             IconButton(
-                                onClick = { onUpdateDetails(details.copy(reviewDate = null)) },
+                                onClick = { onUpdateDetails(ExtractionWrites.clearReviewDate(details)) },
                                 modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(Icons.Rounded.Close, null, modifier = Modifier.size(14.dp), tint = colors.danger)
@@ -1509,7 +1592,6 @@ fun SurgicalTabAfterCare(
 
                 HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
 
-                // Suture Removal Required Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1592,11 +1674,8 @@ fun SurgicalTabComplications(
                     Surface(
                         onClick = {
                             if (readOnly) return@Surface
-                            if (code == "NONE") {
-                                onUpdateDetails(details.copy(complications = emptyList()))
-                            } else {
-                                onUpdateDetails(details.copy(complications = listOf(ProcedureDetails.FillingDetails.ComplicationTag(tag = code, detail = activeComp?.detail ?: ""))))
-                            }
+                            val newDetails = ExtractionWrites.setComplication(details, if (code == "NONE") "" else code, activeComp?.detail ?: "")
+                            onUpdateDetails(newDetails)
                         },
                         shape = RoundedCornerShape(50.dp),
                         modifier = Modifier.height(36.dp),
@@ -1624,7 +1703,8 @@ fun SurgicalTabComplications(
                 OutlinedTextField(
                     value = activeComp.detail,
                     onValueChange = { newDetail ->
-                        onUpdateDetails(details.copy(complications = listOf(activeComp.copy(detail = newDetail))))
+                        val newDetails = ExtractionWrites.setComplication(details, activeComp.tag, newDetail)
+                        onUpdateDetails(newDetails)
                     },
                     enabled = !readOnly,
                     placeholder = { Text(strings.optional) },
@@ -1851,7 +1931,7 @@ fun CancelProcedureDialog(
 }
 
 fun resolveAgentCode(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return ""
+    if (stored.isBlank()) return strings.unset
     val options = listOf(
         "ARTICAINE_100" to strings.agent_articaine_100,
         "ARTICAINE_200" to strings.agent_articaine_200,
@@ -1868,7 +1948,7 @@ fun resolveAgentCode(stored: String, strings: SurgicalStrings): String {
 }
 
 fun renderAgentLabel(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return "Not set"
+    if (stored.isBlank()) return strings.unset
     val code = resolveAgentCode(stored, strings)
     val optionsMap = mapOf(
         "ARTICAINE_100" to strings.agent_articaine_100,
@@ -1883,7 +1963,7 @@ fun renderAgentLabel(stored: String, strings: SurgicalStrings): String {
 }
 
 fun resolvePackCode(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return ""
+    if (stored.isBlank()) return strings.unset
     val options = listOf(
         "GELATIN" to strings.pack_gelatin,
         "COLLAGEN" to strings.pack_collagen,
@@ -1898,7 +1978,7 @@ fun resolvePackCode(stored: String, strings: SurgicalStrings): String {
 }
 
 fun renderPackLabel(stored: String, strings: SurgicalStrings): String {
-    if (stored.isBlank()) return "Not set"
+    if (stored.isBlank()) return strings.unset
     val code = resolvePackCode(stored, strings)
     val optionsMap = mapOf(
         "GELATIN" to strings.pack_gelatin,
@@ -1915,6 +1995,6 @@ fun renderSocketStateLabel(stored: String, strings: SurgicalStrings): String {
         "DRY" -> strings.state_dry
         "OOZING" -> strings.state_oozing
         "CONTROLLED" -> strings.state_controlled
-        else -> stored.ifBlank { "Not set" }
+        else -> stored.ifBlank { strings.unset }
     }
 }

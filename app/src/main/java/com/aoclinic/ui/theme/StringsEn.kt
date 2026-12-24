@@ -992,6 +992,17 @@ val EnglishStrings = AppStrings(
         pack_oxidised = "Oxidised Cellulose",
         pack_graft = "Bone Graft Material",
         pack_prf = "PRF / Blood Clot",
-        pack_other = "Other"
+        pack_other = "Other",
+        instruction_no_rinsing = "No rinsing or spitting for 24 hours",
+        instruction_soft_diet = "Soft diet & cool foods today",
+        instruction_cold_compress = "Cold compress on cheek intermittent",
+        instruction_pain_relief = "Analgesics as prescribed",
+        instruction_no_smoking = "No smoking or straws for 48 hours",
+        instruction_call_bleeding = "Contact clinic if severe bleeding occurs",
+        unset = "Not set",
+        complications_count_format = "%1\$d complications",
+        history_date_pattern = "yyyy-MM-dd",
+        validation_missing_phone = "Patient phone number missing",
+        validation_send_failed = "Failed to open WhatsApp"
     )
 )

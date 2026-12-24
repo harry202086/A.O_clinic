@@ -494,7 +494,7 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun updateProcedureDetails(newDetails: ProcedureDetails) {
         val variants = _uiState.value.availableVariants
-        val matchedVariant = when (newDetails) {
+        val matchedVariant: PriceListEntity? = when (newDetails) {
             is ProcedureDetails.FillingDetails ->
                 variants.find { it.variant.equals(newDetails.material, true) }
             is ProcedureDetails.ProsthodonticDetails ->
@@ -508,24 +508,34 @@ class ProcedureWorkspaceVm @Inject constructor(
                         true
                     )
                 }
-            is ProcedureDetails.ExtractionDetails ->
-                if (newDetails.extractionType.equals("SURGICAL", true)) {
-                    variants.find { it.variant.equals("SURGICAL", true) }
-                } else if (newDetails.extractionType.equals("SIMPLE", true)) {
-                    variants.find { it.variant.equals("DEFAULT", true) }
+            is ProcedureDetails.ExtractionDetails -> {
+                val pKey = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(newDetails.extractionType)
+                if (pKey != null) {
+                    variants.find { it.variant.equals(pKey, true) }
                 } else {
                     null
                 }
+            }
             else -> _uiState.value.selectedVariant
         }
 
-        val newVariant = matchedVariant ?: _uiState.value.selectedVariant
-        val newCost = resolveCostLogic(
-            currentRecord = _uiState.value.currentRecord,
-            details = newDetails,
-            variant = newVariant,
-            override = _uiState.value.manualCostOverride
-        )
+        val newVariant = when (newDetails) {
+            is ProcedureDetails.ExtractionDetails -> matchedVariant
+            else -> matchedVariant ?: _uiState.value.selectedVariant
+        }
+        val newCost = when (newDetails) {
+            is ProcedureDetails.ExtractionDetails -> com.aoclinic.domain.pricing.ExtractionPricing.resolveCost(
+                priceKey = com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(newDetails.extractionType),
+                variantPrice = matchedVariant?.price,
+                override = _uiState.value.manualCostOverride
+            )
+            else -> resolveCostLogic(
+                currentRecord = _uiState.value.currentRecord,
+                details = newDetails,
+                variant = newVariant,
+                override = _uiState.value.manualCostOverride
+            )
+        }
 
         _uiState.update { 
             it.copy(
