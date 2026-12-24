@@ -666,11 +666,15 @@ class ProcedureWorkspaceVm @Inject constructor(
         overrideCost(price)
         val state = _uiState.value
         val clinicId = state.canonicalContext?.clinicId ?: currentClinicId ?: ""
-        val details = state.procedureDetails as? ProcedureDetails.ExtractionDetails
+        val details = state.procedureDetails
         val procedureType = state.canonicalContext?.procedureType ?: ProcedureType.EXTRACTION
-        val key = details?.extractionType?.let { com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(it) }
+        val key = when (details) {
+            is ProcedureDetails.ExtractionDetails -> com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(details.extractionType)
+            is ProcedureDetails.FillingDetails -> details.material.ifBlank { null }
+            else -> null
+        }
 
-        if (saveAsDefault && state.canManagePrices && details != null && key != null && clinicId.isNotBlank()) {
+        if (saveAsDefault && state.canManagePrices && key != null && clinicId.isNotBlank()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val existing = priceRepo.getPricesForProcedure(clinicId, procedureType).find { it.variant.equals(key, true) }
                 val row = com.aoclinic.domain.pricing.MissingPricePrompt.priceListRow(clinicId, procedureType, key, priceLabel, price, existing)

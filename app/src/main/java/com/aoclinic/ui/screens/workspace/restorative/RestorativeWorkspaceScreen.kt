@@ -29,6 +29,10 @@ import com.aoclinic.ui.components.clinical.decodeFindingSurfaces
 import com.aoclinic.ui.components.map.ToothAnatomyType
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
+import com.aoclinic.domain.pricing.MissingPricePrompt
+import com.aoclinic.domain.workspace.OptionPickerSelection
+import com.aoclinic.domain.workspace.RestorativeWrites
+import com.aoclinic.ui.screens.workspace.components.MissingPriceDialog
 import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.cancelEnabled
 import com.aoclinic.ui.theme.LocalStrings
@@ -67,6 +71,18 @@ private fun extractSurfaceTokens(text: String, applicable: List<String>): List<S
     return result.toList()
 }
 
+fun materialLabelFor(stored: String, variantLabel: String?, strings: RestorativeStrings): String {
+    if (!variantLabel.isNullOrBlank()) return variantLabel
+    val map = mapOf(
+        "COMPOSITE" to strings.mat_composite,
+        "AMALGAM" to strings.mat_amalgam,
+        "GIC" to strings.mat_gic,
+        "RESIN_CEMENT" to strings.mat_resin_cement,
+        "IRM" to strings.mat_irm
+    )
+    return map[stored.uppercase()] ?: stored
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RestorativeWorkspaceScreen(
@@ -74,6 +90,8 @@ fun RestorativeWorkspaceScreen(
     onBack: () -> Unit,
     onSaveActive: () -> Unit,
     onComplete: () -> Unit,
+    onCompleteWithPrice: (Double, Boolean) -> Unit = { _, _ -> },
+    onClearPriceListFailure: () -> Unit = {},
     onCancel: (Double, String) -> Unit,
     onOverrideCost: (Double?) -> Unit,
     onUpdateDetails: (ProcedureDetails) -> Unit,
@@ -92,6 +110,7 @@ fun RestorativeWorkspaceScreen(
     var showPriceDialog by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showMissingPriceDialog by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val customOnUpdateDetails: (ProcedureDetails) -> Unit = { newDetails ->
@@ -155,7 +174,7 @@ fun RestorativeWorkspaceScreen(
     val procedureName = getLocalizedProcedureName(procedureType, generalStrings)
 
     val matchedVariant = uiState.availableVariants.find { it.variant.equals(details.material, true) }
-    val resolvedMaterialLabel = matchedVariant?.label?.takeIf { it.isNotBlank() } ?: details.material
+    val resolvedMaterialLabel = materialLabelFor(details.material, matchedVariant?.label, strings)
     val resolvedPrice = uiState.manualCostOverride ?: matchedVariant?.price ?: uiState.resolvedCost
     val priceText = if (matchedVariant != null || uiState.manualCostOverride != null || resolvedPrice > 0.0) {
         String.format(Locale.getDefault(), "%.0f %s", resolvedPrice, generalStrings.currency)
@@ -365,98 +384,138 @@ fun RestorativeWorkspaceScreen(
             }
         },
         bottomBar = {
-            Surface(
-                tonalElevation = 8.dp,
-                shadowElevation = 8.dp,
-                color = colors.surface,
-                modifier = Modifier.border(BorderStroke(0.5.dp, colors.outline))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (canOfferCancel) {
-                        OutlinedButton(
-                            onClick = {
-                                if (uiState.isLoading) return@OutlinedButton
-                                showCancelDialog = true
-                            },
-                            enabled = cancelEnabled(uiState.canDelete),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (uiState.priceListWriteFailed) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.danger.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, colors.danger)
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .widthIn(min = 72.dp)
-                                .heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
+                            Text(
+                                text = strings.price_list_write_failed,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = colors.danger,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = onClearPriceListFailure,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Icon(Icons.Rounded.Close, null, modifier = Modifier.size(14.dp), tint = colors.danger)
+                            }
                         }
                     }
+                }
 
-                    if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
-                        Button(
-                            onClick = onReactivate,
-                            enabled = !uiState.isLoading && uiState.canCreate,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                        ) {
-                            Text(
-                                text = generalStrings.procedureGroup.reactivate,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = colors.onPrimary
-                            )
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                if (details.surfaces.isEmpty() || details.material.isBlank()) {
-                                    val err = if (details.surfaces.isEmpty()) strings.validation_missing_surface else strings.validation_missing_material
-                                    localError = err
-                                } else {
-                                    onComplete()
-                                }
-                            },
-                            enabled = canSaveOrComplete,
-                            modifier = Modifier
-                                .widthIn(min = 132.dp)
-                                .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, colors.outline)
-                        ) {
-                            Text(
-                                text = strings.finish_treatment,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = colors.text,
-                                maxLines = 1
-                            )
+                Surface(
+                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp,
+                    color = colors.surface,
+                    modifier = Modifier.border(BorderStroke(0.5.dp, colors.outline))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (canOfferCancel) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (uiState.isLoading) return@OutlinedButton
+                                    showCancelDialog = true
+                                },
+                                enabled = cancelEnabled(uiState.canDelete),
+                                modifier = Modifier
+                                    .widthIn(min = 72.dp)
+                                    .heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f))
+                            ) {
+                                Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.danger, maxLines = 1)
+                            }
                         }
 
-                        Button(
-                            onClick = onSaveActive,
-                            enabled = canSaveOrComplete,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (uiState.currentRecord?.status == RecordStatus.CANCELLED) {
+                            Button(
+                                onClick = onReactivate,
+                                enabled = !uiState.isLoading && uiState.canCreate,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                            ) {
                                 Text(
-                                    text = strings.save,
+                                    text = generalStrings.procedureGroup.reactivate,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                     color = colors.onPrimary
                                 )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = {
+                                    if (details.surfaces.isEmpty() || details.material.isBlank()) {
+                                        val err = if (details.surfaces.isEmpty()) strings.validation_missing_surface else strings.validation_missing_material
+                                        localError = err
+                                    } else {
+                                        val priceKey = details.material
+                                        val hasPrice = MissingPricePrompt.hasPricedVariant(uiState.availableVariants.map { Pair(it.variant, it.price) }, priceKey)
+                                        if (MissingPricePrompt.shouldAsk(hasPrice, uiState.currentRecord?.cost, uiState.manualCostOverride, details.material.isNotBlank())) {
+                                            showMissingPriceDialog = true
+                                        } else {
+                                            onComplete()
+                                        }
+                                    }
+                                },
+                                enabled = canSaveOrComplete,
+                                modifier = Modifier
+                                    .widthIn(min = 132.dp)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.outline)
+                            ) {
                                 Text(
-                                    text = strings.keep_open,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                    color = colors.onPrimary.copy(alpha = 0.8f)
+                                    text = strings.finish_treatment,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text,
+                                    maxLines = 1
                                 )
+                            }
+
+                            Button(
+                                onClick = onSaveActive,
+                                enabled = canSaveOrComplete,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = strings.save,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.onPrimary
+                                    )
+                                    Text(
+                                        text = strings.keep_open,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                        color = colors.onPrimary.copy(alpha = 0.8f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -647,7 +706,8 @@ fun RestorativeWorkspaceScreen(
                             readOnly = readOnly,
                             strings = strings,
                             colors = colors,
-                            onUpdateDetails = customOnUpdateDetails
+                            onUpdateDetails = customOnUpdateDetails,
+                            matchedVariantLabel = matchedVariant?.label
                         )
                         1 -> RestorativeTabMaterial(
                             details = details,
@@ -687,10 +747,30 @@ fun RestorativeWorkspaceScreen(
         }
     }
 
+    if (showMissingPriceDialog) {
+        MissingPriceDialog(
+            title = strings.missing_price_title,
+            body = String.format(Locale.getDefault(), strings.missing_price_body_format, resolvedMaterialLabel),
+            fieldLabel = strings.missing_price_field,
+            saveAsDefaultLabel = strings.missing_price_save_default,
+            confirmLabel = strings.missing_price_confirm,
+            cancelLabel = strings.cancel,
+            invalidLabel = strings.missing_price_invalid,
+            currency = generalStrings.currency,
+            canSaveAsDefault = uiState.canManagePrices,
+            colors = colors,
+            onDismiss = { showMissingPriceDialog = false },
+            onConfirm = { price, saveAsDefault ->
+                showMissingPriceDialog = false
+                onCompleteWithPrice(price, saveAsDefault)
+            }
+        )
+    }
+
     if (showPriceDialog) {
         PriceDialog(
             initialCost = resolvedPrice,
-            variantLabel = matchedVariant?.label ?: details.material,
+            variantLabel = materialLabelFor(details.material, matchedVariant?.label, strings),
             strings = strings,
             colors = colors,
             onDismiss = { showPriceDialog = false },
@@ -711,7 +791,7 @@ fun RestorativeWorkspaceScreen(
             colors = colors,
             onDismiss = { showNotesDialog = false },
             onSave = { newNotes ->
-                onUpdateDetails(details.copy(notes = newNotes))
+                onUpdateDetails(RestorativeWrites.setNotes(details, newNotes))
                 showNotesDialog = false
             }
         )
@@ -780,9 +860,9 @@ fun RestorativeWorkspaceScreen(
             onDismiss = { activePickerField = null },
             onSelect = { selectedVal ->
                 val newDetails = when (field) {
-                    "shade" -> details.copy(shade = selectedVal)
-                    "base" -> details.copy(baseUsed = selectedVal)
-                    "matrix" -> details.copy(matrix = selectedVal)
+                    "shade" -> RestorativeWrites.setShade(details, selectedVal)
+                    "base" -> RestorativeWrites.setBase(details, selectedVal)
+                    "matrix" -> RestorativeWrites.setMatrix(details, selectedVal)
                     else -> details
                 }
                 onUpdateDetails(newDetails)
@@ -802,7 +882,8 @@ fun RestorativeTabSurfaces(
     readOnly: Boolean,
     strings: RestorativeStrings,
     colors: AppColors,
-    onUpdateDetails: (ProcedureDetails) -> Unit
+    onUpdateDetails: (ProcedureDetails) -> Unit,
+    matchedVariantLabel: String? = null
 ) {
     val isAnterior = toothNumber > 0 && toothNumber % 10 <= 3
     val applicableSurfaces = if (isAnterior) listOf("M", "D", "B", "L", "I") else listOf("M", "O", "D", "B", "L")
@@ -1070,7 +1151,7 @@ fun RestorativeTabSurfaces(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = if (details.surfaces.isNotEmpty()) "${details.material.materialLabel} (${details.surfaces.joinToString("")})" else details.material.materialLabel,
+                        text = if (details.surfaces.isNotEmpty()) "${materialLabelFor(details.material, matchedVariantLabel, strings)} (${details.surfaces.joinToString("")})" else materialLabelFor(details.material, matchedVariantLabel, strings),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                         color = colors.textMuted
                     )
@@ -1148,7 +1229,7 @@ fun RestorativeTabMaterial(
                             .fillMaxWidth()
                             .height(52.dp)
                             .clickable(enabled = !readOnly) {
-                                onUpdateDetails(details.copy(material = v.variant))
+                                onUpdateDetails(RestorativeWrites.setMaterial(details, v.variant))
                             },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -1159,7 +1240,7 @@ fun RestorativeTabMaterial(
                         ) {
                             RadioButton(
                                 selected = selected,
-                                onClick = { if (!readOnly) onUpdateDetails(details.copy(material = v.variant)) },
+                                onClick = { if (!readOnly) onUpdateDetails(RestorativeWrites.setMaterial(details, v.variant)) },
                                 colors = RadioButtonDefaults.colors(selectedColor = colors.primary),
                                 enabled = !readOnly,
                                 modifier = Modifier.size(20.dp)
@@ -1847,7 +1928,9 @@ fun OptionPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    var showOtherInput by remember { mutableStateOf(options.none { it.first.equals(currentSelected, true) } && currentSelected.isNotBlank()) }
+    var showOtherInput by remember {
+        mutableStateOf(currentSelected.isNotBlank() && options.none { it.first.equals(currentSelected, true) || it.second.equals(currentSelected, true) })
+    }
     var otherText by remember { mutableStateOf(if (showOtherInput) currentSelected else "") }
 
     AlertDialog(
@@ -1866,6 +1949,7 @@ fun OptionPickerDialog(
                         onClick = {
                             if (code.equals("OTHER", true)) {
                                 showOtherInput = true
+                                otherText = ""
                             } else {
                                 showOtherInput = false
                                 onSelect(code)
@@ -1901,8 +1985,14 @@ fun OptionPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
+                    val resolvedSelection = OptionPickerSelection.resolve(otherText, options, listOf(strings.unset))
                     Button(
-                        onClick = { if (otherText.isNotBlank()) onSelect(otherText.trim()) },
+                        onClick = {
+                            if (resolvedSelection != null) {
+                                onSelect(resolvedSelection)
+                            }
+                        },
+                        enabled = resolvedSelection != null,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.primary)

@@ -1061,7 +1061,19 @@ data class RestorativeStrings(
     val depth_enamel: String,
     val depth_dentin: String,
     val depth_near_pulp: String,
-    val depth_pulp_exposure: String
+    val depth_pulp_exposure: String,
+    val mat_composite: String,
+    val mat_amalgam: String,
+    val mat_gic: String,
+    val mat_resin_cement: String,
+    val mat_irm: String,
+    val missing_price_title: String,
+    val missing_price_body_format: String,
+    val missing_price_field: String,
+    val missing_price_save_default: String,
+    val missing_price_confirm: String,
+    val missing_price_invalid: String,
+    val price_list_write_failed: String
 )
 
 data class SurgicalStrings(
