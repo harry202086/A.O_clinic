@@ -65,7 +65,8 @@ fun EndodonticWorkspaceScreen(
     var showAddCanalSheet by remember { mutableStateOf(false) }
 
     // Current visit session management
-    val currentVisitId = uiState.canonicalContext?.visitId ?: uiState.visit?.id ?: "current"
+    val currentVisitId = uiState.canonicalContext?.visitId?.takeIf { it.isNotBlank() } ?: uiState.visit?.id?.takeIf { it.isNotBlank() } ?: ""
+    val hasRealVisit = currentVisitId.isNotBlank()
     val sortedSessions = remember(details.sessions) { details.sessions.sortedBy { it.date } }
     val existingSession = sortedSessions.find { it.visitId == currentVisitId }
     val currentSession = existingSession ?: TreatmentSession(
@@ -76,6 +77,7 @@ fun EndodonticWorkspaceScreen(
     )
 
     fun updateCurrentSessionPhases(newPhases: List<String>) {
+        if (!hasRealVisit) return
         val updatedSession = currentSession.copy(phases = newPhases)
         val newSessions = if (existingSession == null) {
             details.sessions + updatedSession
@@ -926,6 +928,7 @@ fun EndodonticWorkspaceScreen(
 
     if (showCancelDialog) {
         CancelProcedureDialog(
+            isLoading = uiState.isLoading,
             strings = strings,
             colors = colors,
             onDismiss = { showCancelDialog = false },
@@ -2382,6 +2385,7 @@ fun AddCanalSheet(
 
 @Composable
 fun CancelProcedureDialog(
+    isLoading: Boolean,
     strings: EndoStrings,
     colors: AppColors,
     onDismiss: () -> Unit,
@@ -2416,9 +2420,11 @@ fun CancelProcedureDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (isLoading) return@Button
                     val retained = retainedText.toDoubleOrNull() ?: 0.0
                     onConfirm(retained, noteText)
                 },
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.danger)
             ) {
                 Text(strings.confirm_cancellation, color = colors.onPrimary)

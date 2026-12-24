@@ -10,6 +10,7 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.ui.theme.EnglishStrings
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -243,7 +244,7 @@ class ClosedVisitLateEditTest {
             procedureType = ProcedureType.FILLING,
             status = RecordStatus.ACTIVE,
             details = ProcedureDetails.FillingDetails(
-                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL"), phases = listOf("ACCESS", "BIOMECH")))
+                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL"), phases = listOf("ACCESS", "BIOMECH"), labFee = 50.0))
             ),
             cost = 100.0,
             existingRecordId = record.id
@@ -253,6 +254,7 @@ class ClosedVisitLateEditTest {
         val parsed1 = ProcedureSerializer.parse(updatedRecord1.detailsJson, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
         assertEquals(listOf("ANESTHESIA", "CARIES_REMOVAL"), parsed1.sessions.first().restorativeSteps)
         assertEquals(listOf("ACCESS", "BIOMECH"), parsed1.sessions.first().phases)
+        assertEquals(50.0, parsed1.sessions.first().labFee, 0.001)
 
         val save2 = clinicalRepo.saveProcedureWithFinancialConsequence(
             patientId = "PAT_1",
@@ -261,7 +263,7 @@ class ClosedVisitLateEditTest {
             procedureType = ProcedureType.FILLING,
             status = RecordStatus.ACTIVE,
             details = ProcedureDetails.FillingDetails(
-                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH"), phases = listOf("ACCESS", "BIOMECH", "OBTURATION")))
+                sessions = listOf(TreatmentSession(visitId = visit.id, restorativeSteps = listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH"), phases = listOf("ACCESS", "BIOMECH", "OBTURATION"), labFee = 75.0))
             ),
             cost = 100.0,
             existingRecordId = record.id
@@ -271,5 +273,15 @@ class ClosedVisitLateEditTest {
         val parsed2 = ProcedureSerializer.parse(updatedRecord2.detailsJson, ProcedureType.FILLING) as ProcedureDetails.FillingDetails
         assertEquals(listOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH"), parsed2.sessions.first().restorativeSteps)
         assertEquals(listOf("ACCESS", "BIOMECH", "OBTURATION"), parsed2.sessions.first().phases)
+        assertEquals(75.0, parsed2.sessions.first().labFee, 0.001)
+    }
+
+    @Test
+    fun testPickerCodesAndLegacyResolution() {
+        val strings = EnglishStrings.restorative
+        assertEquals("A1", com.aoclinic.ui.screens.workspace.restorative.resolveShadeCode("A1", strings))
+        assertEquals("GI", com.aoclinic.ui.screens.workspace.restorative.resolveBaseCode("Glass ionomer", strings))
+        assertEquals("SECTIONAL", com.aoclinic.ui.screens.workspace.restorative.resolveMatrixCode("Sectional metal", strings))
+        assertEquals("Custom Shade X", com.aoclinic.ui.screens.workspace.restorative.resolveShadeCode("Custom Shade X", strings))
     }
 }

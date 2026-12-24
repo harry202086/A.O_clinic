@@ -39,16 +39,16 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 private fun extractSurfaceTokens(text: String, applicable: List<String>): List<String> {
-    val tokens = text.lowercase().split(Regex("[^a-z0-9]+"))
+    val tokens = text.lowercase().split(Regex("[^a-z0-9\\u0600-\\u06FF]+"))
     val result = mutableSetOf<String>()
     tokens.forEach { token ->
         when (token) {
-            "m", "mesial" -> if ("M" in applicable) result.add("M")
-            "o", "occlusal" -> if ("O" in applicable) result.add("O")
-            "d", "distal" -> if ("D" in applicable) result.add("D")
-            "b", "buccal" -> if ("B" in applicable) result.add("B")
-            "l", "lingual" -> if ("L" in applicable) result.add("L")
-            "i", "incisal" -> if ("I" in applicable) result.add("I")
+            "m", "mesial", "إنسي", "ميزيال" -> if ("M" in applicable) result.add("M")
+            "o", "occlusal", "إطباقي", "أوكليزال" -> if ("O" in applicable) result.add("O")
+            "d", "distal", "وحشي", "ديستال" -> if ("D" in applicable) result.add("D")
+            "b", "buccal", "دهليزي", "بوكال", "شفوي" -> if ("B" in applicable) result.add("B")
+            "l", "lingual", "لساني", "حنكي" -> if ("L" in applicable) result.add("L")
+            "i", "incisal", "قمي", "قطعي" -> if ("I" in applicable) result.add("I")
             "mod" -> {
                 if ("M" in applicable) result.add("M")
                 if ("O" in applicable) result.add("O")
@@ -94,18 +94,18 @@ fun RestorativeWorkspaceScreen(
     var showCancelDialog by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
-    val baseOnUpdateDetails = onUpdateDetails
-    val onUpdateDetails: (ProcedureDetails) -> Unit = { newDetails ->
+    val customOnUpdateDetails: (ProcedureDetails) -> Unit = { newDetails ->
         val filling = newDetails as? ProcedureDetails.FillingDetails
         if (filling != null && filling.surfaces.isNotEmpty() && filling.material.isNotBlank()) {
             localError = null
         }
-        baseOnUpdateDetails(newDetails)
+        onUpdateDetails(newDetails)
     }
 
     var activePickerField by remember { mutableStateOf<String?>(null) } // "shade", "base", "matrix"
 
-    val currentVisitId = uiState.canonicalContext?.visitId ?: uiState.visit?.id ?: "current"
+    val currentVisitId = uiState.canonicalContext?.visitId?.takeIf { it.isNotBlank() } ?: uiState.visit?.id?.takeIf { it.isNotBlank() } ?: ""
+    val hasRealVisit = currentVisitId.isNotBlank()
     val sortedSessions = remember(details.sessions) { details.sessions.sortedBy { it.date } }
     val existingSession = sortedSessions.find { it.visitId == currentVisitId }
     val currentSession = existingSession ?: TreatmentSession(
@@ -116,13 +116,14 @@ fun RestorativeWorkspaceScreen(
     )
 
     fun updateCurrentSessionSteps(newSteps: List<String>) {
+        if (!hasRealVisit) return
         val updatedSession = currentSession.copy(restorativeSteps = newSteps)
         val newSessions = if (existingSession == null) {
             details.sessions + updatedSession
         } else {
             details.sessions.map { if (it.visitId == currentVisitId) updatedSession else it }
         }
-        onUpdateDetails(details.copy(sessions = newSessions))
+        customOnUpdateDetails(details.copy(sessions = newSessions))
     }
 
     val toothNumber = uiState.canonicalContext?.toothNumber ?: 0
@@ -154,6 +155,7 @@ fun RestorativeWorkspaceScreen(
     val procedureName = getLocalizedProcedureName(procedureType, generalStrings)
 
     val matchedVariant = uiState.availableVariants.find { it.variant.equals(details.material, true) }
+    val resolvedMaterialLabel = matchedVariant?.label?.takeIf { it.isNotBlank() } ?: details.material
     val resolvedPrice = uiState.manualCostOverride ?: matchedVariant?.price ?: uiState.resolvedCost
     val priceText = if (matchedVariant != null || uiState.manualCostOverride != null || resolvedPrice > 0.0) {
         String.format(Locale.getDefault(), "%.0f %s", resolvedPrice, generalStrings.currency)
@@ -333,7 +335,7 @@ fun RestorativeWorkspaceScreen(
                                     color = colors.primary.copy(alpha = 0.12f)
                                 ) {
                                     Text(
-                                        text = details.material,
+                                        text = resolvedMaterialLabel,
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                         color = colors.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -616,6 +618,24 @@ fun RestorativeWorkspaceScreen(
                     }
                 }
 
+                if (!hasRealVisit) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = colors.surfaceAlt,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(0.5.dp, colors.outline)
+                        ) {
+                            Text(
+                                text = generalStrings.procedureGroup.no_open_visit,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textMuted
+                            )
+                        }
+                    }
+                }
+
                 // TAB CONTENT
                 item {
                     when (selectedTab) {
@@ -627,7 +647,7 @@ fun RestorativeWorkspaceScreen(
                             readOnly = readOnly,
                             strings = strings,
                             colors = colors,
-                            onUpdateDetails = onUpdateDetails
+                            onUpdateDetails = customOnUpdateDetails
                         )
                         1 -> RestorativeTabMaterial(
                             details = details,
@@ -635,13 +655,13 @@ fun RestorativeWorkspaceScreen(
                             readOnly = readOnly,
                             strings = strings,
                             colors = colors,
-                            onUpdateDetails = onUpdateDetails,
+                            onUpdateDetails = customOnUpdateDetails,
                             onOpenPicker = { field -> activePickerField = field }
                         )
                         2 -> RestorativeTabSteps(
                             details = details,
                             currentSession = currentSession,
-                            readOnly = readOnly,
+                            readOnly = readOnly || !hasRealVisit,
                             strings = strings,
                             colors = colors,
                             onUpdateSteps = { updateCurrentSessionSteps(it) }
@@ -655,7 +675,7 @@ fun RestorativeWorkspaceScreen(
                                 readOnly = readOnly,
                                 strings = strings,
                                 colors = colors,
-                                onUpdateDetails = onUpdateDetails,
+                                onUpdateDetails = customOnUpdateDetails,
                                 onOpenNotesDialog = { showNotesDialog = true }
                             )
                         }
@@ -699,6 +719,7 @@ fun RestorativeWorkspaceScreen(
 
     if (showCancelDialog) {
         CancelProcedureDialog(
+            isLoading = uiState.isLoading,
             strings = strings,
             colors = colors,
             onDismiss = { showCancelDialog = false },
@@ -844,11 +865,12 @@ fun RestorativeTabSurfaces(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     applicableSurfaces.forEach { surf ->
-                        val selected = details.surfaces.contains(surf) || impliedSurfaces.contains(surf)
+                        val isExplicit = details.surfaces.contains(surf)
+                        val selected = isExplicit || impliedSurfaces.contains(surf)
                         Surface(
                             onClick = {
                                 if (readOnly) return@Surface
-                                val newSurfaces = if (selected) details.surfaces - surf else details.surfaces + surf
+                                val newSurfaces = if (isExplicit) details.surfaces - surf else details.surfaces + surf
                                 onUpdateDetails(details.copy(surfaces = newSurfaces.distinct()))
                             },
                             modifier = Modifier
@@ -1048,7 +1070,7 @@ fun RestorativeTabSurfaces(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = if (details.surfaces.isNotEmpty()) "${details.material} (${details.surfaces.joinToString("")})" else details.material,
+                        text = if (details.surfaces.isNotEmpty()) "${details.material.materialLabel} (${details.surfaces.joinToString("")})" else details.material.materialLabel,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                         color = colors.textMuted
                     )
@@ -1337,24 +1359,16 @@ fun RestorativeTabSteps(
     val materialUpper = details.material.uppercase()
 
     val (prepSteps, restoSteps) = remember(materialUpper, strings) {
-        when (materialUpper) {
-            "AMALGAM" -> Pair(
-                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal),
-                listOf("CONDENSATION" to strings.step_condensation, "CARVING" to strings.step_carving, "OCCLUSION" to strings.step_occlusion, "FINISHING" to strings.step_finishing, "POLISH" to strings.step_polish)
-            )
-            "GIC" -> Pair(
-                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "CONDITIONER" to strings.step_conditioner, "MIXING" to strings.step_mixing),
-                listOf("PLACEMENT" to strings.step_placement, "FINISHING" to strings.step_finishing)
-            )
-            "IRM" -> Pair(
-                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "MIXING" to strings.step_mixing),
-                listOf("PLACEMENT" to strings.step_placement, "OCCLUSION" to strings.step_occlusion)
-            )
-            else -> Pair(
-                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "ETCH" to strings.step_etch, "BOND" to strings.step_bond),
-                listOf("INCREMENTS" to strings.step_increments, "CURING" to strings.step_curing, "OCCLUSION" to strings.step_occlusion, "FINISHING" to strings.step_finishing, "POLISH" to strings.step_polish)
-            )
+        val allCodes = stepCodesFor(materialUpper)
+        val prepCount = when (materialUpper) {
+            "AMALGAM" -> 2
+            "GIC" -> 4
+            "IRM" -> 3
+            else -> 4
         }
+        val prep = allCodes.take(prepCount).map { it to stepLabelFor(it, strings) }
+        val resto = allCodes.drop(prepCount).map { it to stepLabelFor(it, strings) }
+        Pair(prep, resto)
     }
 
     val currentSteps = currentSession.restorativeSteps
@@ -1997,6 +2011,7 @@ fun TextEditDialog(
 
 @Composable
 fun CancelProcedureDialog(
+    isLoading: Boolean,
     strings: RestorativeStrings,
     colors: AppColors,
     onDismiss: () -> Unit,
@@ -2031,9 +2046,11 @@ fun CancelProcedureDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (isLoading) return@Button
                     val retained = retainedText.toDoubleOrNull() ?: 0.0
                     onConfirm(retained, noteText)
                 },
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.danger)
             ) {
                 Text(strings.confirm, color = colors.onPrimary)
@@ -2153,4 +2170,24 @@ fun renderMatrixLabel(stored: String, strings: RestorativeStrings): String {
         "SECTIONAL" to strings.matrix_sectional, "TOFFLEMIRE" to strings.matrix_tofflemire, "TRANSPARENT" to strings.matrix_transparent, "WEDGE" to strings.matrix_wedge
     )
     return optionsMap[code] ?: stored
+}
+
+private fun stepLabelFor(code: String, strings: RestorativeStrings): String {
+    return when (code) {
+        "ANESTHESIA" -> strings.step_anesthesia
+        "CARIES_REMOVAL" -> strings.step_caries_removal
+        "ETCH" -> strings.step_etch
+        "BOND" -> strings.step_bond
+        "INCREMENTS" -> strings.step_increments
+        "CURING" -> strings.step_curing
+        "OCCLUSION" -> strings.step_occlusion
+        "FINISHING" -> strings.step_finishing
+        "POLISH" -> strings.step_polish
+        "CONDENSATION" -> strings.step_condensation
+        "CARVING" -> strings.step_carving
+        "CONDITIONER" -> strings.step_conditioner
+        "MIXING" -> strings.step_mixing
+        "PLACEMENT" -> strings.step_placement
+        else -> code
+    }
 }
