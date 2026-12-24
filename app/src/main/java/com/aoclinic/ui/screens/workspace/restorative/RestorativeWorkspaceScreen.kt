@@ -4,9 +4,11 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,6 +38,35 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
+private fun extractSurfaceTokens(text: String, applicable: List<String>): List<String> {
+    val tokens = text.lowercase().split(Regex("[^a-z0-9]+"))
+    val result = mutableSetOf<String>()
+    tokens.forEach { token ->
+        when (token) {
+            "m", "mesial" -> if ("M" in applicable) result.add("M")
+            "o", "occlusal" -> if ("O" in applicable) result.add("O")
+            "d", "distal" -> if ("D" in applicable) result.add("D")
+            "b", "buccal" -> if ("B" in applicable) result.add("B")
+            "l", "lingual" -> if ("L" in applicable) result.add("L")
+            "i", "incisal" -> if ("I" in applicable) result.add("I")
+            "mod" -> {
+                if ("M" in applicable) result.add("M")
+                if ("O" in applicable) result.add("O")
+                if ("D" in applicable) result.add("D")
+            }
+            "mo" -> {
+                if ("M" in applicable) result.add("M")
+                if ("O" in applicable) result.add("O")
+            }
+            "do" -> {
+                if ("D" in applicable) result.add("D")
+                if ("O" in applicable) result.add("O")
+            }
+        }
+    }
+    return result.toList()
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RestorativeWorkspaceScreen(
@@ -62,6 +93,8 @@ fun RestorativeWorkspaceScreen(
     var showNotesDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
 
+    var activePickerField by remember { mutableStateOf<String?>(null) } // "shade", "base", "matrix"
+
     val currentVisitId = uiState.canonicalContext?.visitId ?: uiState.visit?.id ?: "current"
     val sortedSessions = remember(details.sessions) { details.sessions.sortedBy { it.date } }
     val existingSession = sortedSessions.find { it.visitId == currentVisitId }
@@ -83,7 +116,15 @@ fun RestorativeWorkspaceScreen(
     }
 
     val toothNumber = uiState.canonicalContext?.toothNumber ?: 0
-    val toothStr = if (toothNumber == 0) generalStrings.procedureGroup.general_badge else "Tooth #$toothNumber"
+    val anatomySpec = remember(toothNumber) { FdiAnatomyRegistry.getSpec(toothNumber) }
+    val toothTypeLabel = when {
+        toothNumber == 0 -> strings.general_badge
+        anatomySpec.anatomyType == ToothAnatomyType.MOLAR -> generalStrings.endo.tooth_molar
+        anatomySpec.anatomyType == ToothAnatomyType.PREMOLAR -> generalStrings.endo.tooth_premolar
+        anatomySpec.anatomyType == ToothAnatomyType.CANINE -> generalStrings.endo.tooth_canine
+        anatomySpec.anatomyType == ToothAnatomyType.INCISOR -> generalStrings.endo.tooth_incisor
+        else -> strings.general_badge
+    }
 
     val currentSessionIndex = sortedSessions.indexOfFirst { it.visitId == currentVisitId }
     val sessionNumber = if (currentSessionIndex >= 0) currentSessionIndex + 1 else sortedSessions.size + 1
@@ -91,12 +132,12 @@ fun RestorativeWorkspaceScreen(
 
     val createdAt = uiState.visit?.visitDate ?: System.currentTimeMillis()
     val daysOpen = ((System.currentTimeMillis() - createdAt) / (1000 * 60 * 60 * 24)).toInt()
-    val openDaysText = if (daysOpen <= 0) "Open today" else "Open for $daysOpen days"
+    val openDaysText = if (daysOpen <= 0) strings.open_today else String.format(Locale.US, strings.open_for_days_format, daysOpen)
 
     val diagnosisText = if (uiState.diagnosisNames.isEmpty()) {
-        "No diagnosis recorded"
+        strings.no_diagnosis
     } else {
-        "Diagnosis: ${uiState.diagnosisNames.joinToString(", ")}"
+        String.format(Locale.US, strings.diagnosis_format, uiState.diagnosisNames.joinToString(", "))
     }
 
     val procedureType = uiState.canonicalContext?.procedureType ?: ProcedureType.FILLING
@@ -105,15 +146,38 @@ fun RestorativeWorkspaceScreen(
     val matchedVariant = uiState.availableVariants.find { it.variant.equals(details.material, true) }
     val resolvedPrice = uiState.manualCostOverride ?: matchedVariant?.price ?: uiState.resolvedCost
     val priceText = if (matchedVariant != null || uiState.manualCostOverride != null || resolvedPrice > 0.0) {
-        String.format(Locale.US, "%.0f %s", resolvedPrice, generalStrings.currency)
+        String.format(Locale.getDefault(), "%.0f %s", resolvedPrice, generalStrings.currency)
     } else {
         generalStrings.unpriced
+    }
+
+    val isAnterior = toothNumber > 0 && toothNumber % 10 <= 3
+    val applicableSurfaces = if (isAnterior) listOf("M", "D", "B", "L", "I") else listOf("M", "O", "D", "B", "L")
+
+    val materialStepsCountMap = remember(details.material, strings) {
+        when (details.material.uppercase()) {
+            "AMALGAM" -> 7
+            "GIC" -> 6
+            "IRM" -> 5
+            else -> 9
+        }
+    }
+    val currentMaterialStepsCount = remember(currentSession.restorativeSteps, details.material) {
+        val validCodes = when (details.material.uppercase()) {
+            "AMALGAM" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "CONDENSATION", "CARVING", "OCCLUSION", "FINISHING", "POLISH")
+            "GIC" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "CONDITIONER", "MIXING", "PLACEMENT", "FINISHING")
+            "IRM" -> setOf("ANESTHESIA", "CARIES_REMOVAL", "MIXING", "PLACEMENT", "OCCLUSION")
+            else -> setOf("ANESTHESIA", "CARIES_REMOVAL", "ETCH", "BOND", "INCREMENTS", "CURING", "OCCLUSION", "FINISHING", "POLISH")
+        }
+        currentSession.restorativeSteps.count { it in validCodes }
     }
 
     val recordStatus = uiState.currentRecord?.status
     val canOfferCancel = recordStatus != null &&
         recordStatus != RecordStatus.CANCELLED &&
         (recordStatus != RecordStatus.COMPLETED || uiState.canCancelCompleted)
+
+    val canSaveOrComplete = !uiState.isLoading && uiState.canCreate && (uiState.currentRecord == null || uiState.canEdit)
 
     val colors = LocalAppColors.current
 
@@ -127,102 +191,177 @@ fun RestorativeWorkspaceScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Row 1: Back button, Patient name, Sync pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = uiState.patient?.name ?: "",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = colors.text
-                    )
-                    IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.ArrowForward, null, tint = colors.text)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = priceText,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = colors.primary
-                        )
-                        TextButton(
-                            onClick = { showPriceDialog = true },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(24.dp)
-                        ) {
-                            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Edit price", style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
+                        IconButton(onClick = onBack, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = colors.text)
                         }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = procedureName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                            color = colors.text,
-                            textAlign = TextAlign.Right
-                        )
-                        Text(
-                            text = "Session $sessionNumber of $totalSessionsCount · $openDaysText",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = colors.textMuted,
-                            textAlign = TextAlign.Right,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(0.5.dp, colors.primary.copy(alpha = 0.3f))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
+                        Column {
                             Text(
-                                text = if (toothNumber > 0) "#$toothNumber" else "General",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
-                                color = colors.primary
+                                text = uiState.patient?.name ?: "",
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                color = colors.text
                             )
+                            val visitDateFormatted = uiState.visit?.visitDate?.let {
+                                SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
+                            } ?: ""
                             Text(
-                                text = toothStr,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                text = String.format(Locale.getDefault(), strings.visit_subtitle_format, visitDateFormatted),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = colors.textMuted
                             )
                         }
                     }
+
+                    if (uiState.syncStatus == "SYNCED") {
+                        Surface(
+                            shape = RoundedCornerShape(50.dp),
+                            color = colors.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(colors.primary, CircleShape)
+                                )
+                                Text(
+                                    text = strings.sync_synced,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.primary
+                                )
+                            }
+                        }
+                    }
                 }
 
+                // Row 2: Header Card
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.surfaceAlt
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surface,
+                    border = BorderStroke(0.5.dp, colors.outline)
                 ) {
-                    Text(
-                        text = diagnosisText,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Tooth Badge
+                        Surface(
+                            modifier = Modifier.size(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.primary.copy(alpha = 0.10f)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = if (toothNumber > 0) "$toothNumber" else strings.general_badge,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.primary
+                                )
+                                Text(
+                                    text = toothTypeLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                    color = colors.textMuted
+                                )
+                            }
+                        }
+
+                        // Middle Info Column
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = procedureName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                color = colors.text
+                            )
+                            Text(
+                                text = String.format(Locale.getDefault(), strings.session_format, sessionNumber, totalSessionsCount, openDaysText),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = colors.textMuted
+                            )
+                            Text(
+                                text = diagnosisText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = colors.textMuted
+                            )
+                        }
+
+                        // End Price Column
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = strings.procedure_value_label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                                color = colors.textMuted
+                            )
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = priceText,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.text
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.primary.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = details.material,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                                matchedVariant?.let { v ->
+                                    Text(
+                                        text = String.format(Locale.getDefault(), strings.list_price_format, String.format(Locale.getDefault(), "%.0f", v.price)),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                        color = colors.textMuted
+                                    )
+                                }
+                            }
+
+                            TextButton(
+                                onClick = { showPriceDialog = true },
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.edit_price, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.primary)
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -251,7 +390,7 @@ fun RestorativeWorkspaceScreen(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, colors.outline)
                         ) {
-                            Text("Cancel", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
+                            Text(strings.cancel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.textMuted, maxLines = 1)
                         }
                     }
 
@@ -272,37 +411,51 @@ fun RestorativeWorkspaceScreen(
                             )
                         }
                     } else {
-                        Button(
-                            onClick = onSaveActive,
-                            enabled = !uiState.isLoading && uiState.canCreate,
+                        OutlinedButton(
+                            onClick = {
+                                if (details.surfaces.isEmpty() || details.material.isBlank()) {
+                                    val err = if (details.surfaces.isEmpty()) strings.validation_missing_surface else strings.validation_missing_material
+                                    onUpdateDetails(details)
+                                } else {
+                                    onComplete()
+                                }
+                            },
+                            enabled = canSaveOrComplete,
                             modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
+                                .widthIn(min = 132.dp)
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceAlt),
                             border = BorderStroke(1.dp, colors.outline)
                         ) {
                             Text(
-                                text = generalStrings.save_open,
+                                text = strings.finish_treatment,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = colors.text
+                                color = colors.text,
+                                maxLines = 1
                             )
                         }
 
                         Button(
-                            onClick = onComplete,
-                            enabled = !uiState.isLoading && uiState.canCreate,
+                            onClick = onSaveActive,
+                            enabled = canSaveOrComplete,
                             modifier = Modifier
-                                .weight(1.2f)
+                                .weight(1f)
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                         ) {
-                            Text(
-                                text = generalStrings.finalizeGroup.finalize,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = colors.onPrimary
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = strings.save,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.onPrimary
+                                )
+                                Text(
+                                    text = strings.keep_open,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                    color = colors.onPrimary.copy(alpha = 0.8f)
+                                )
+                            }
                         }
                     }
                 }
@@ -315,6 +468,10 @@ fun RestorativeWorkspaceScreen(
                 .padding(paddingVals)
                 .background(colors.background)
         ) {
+            if (uiState.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
             WorkspaceContextBar(
                 canEdit = uiState.canEdit,
                 encounterConflict = uiState.encounterConflict,
@@ -375,18 +532,18 @@ fun RestorativeWorkspaceScreen(
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = colors.surfaceAlt
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(4.dp)
-                                    .height(56.dp),
+                                    .height(60.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 val tabLabels = listOf(strings.tab_surfaces, strings.tab_material, strings.tab_steps, strings.tab_notes)
-                                val tabNumbers = listOf("1", "2", "3", "4")
+                                val tabNumbers = listOf("01", "02", "03", "04")
 
                                 tabLabels.indices.forEach { idx ->
                                     val active = selectedTab == idx
@@ -405,18 +562,19 @@ fun RestorativeWorkspaceScreen(
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Text(
+                                                text = tabNumbers[idx],
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                                color = if (active) colors.textMuted else colors.textMuted.copy(alpha = 0.6f)
+                                            )
+                                            Text(
                                                 text = tabLabels[idx],
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
                                                 ),
                                                 color = if (active) colors.primary else colors.textMuted,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                text = tabNumbers[idx],
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                                color = if (active) colors.textMuted else colors.textMuted.copy(alpha = 0.6f)
+                                                maxLines = 2,
+                                                textAlign = TextAlign.Center
                                             )
                                         }
                                     }
@@ -424,6 +582,7 @@ fun RestorativeWorkspaceScreen(
                             }
                         }
 
+                        // Meta Row under tab strip
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -432,19 +591,20 @@ fun RestorativeWorkspaceScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = when (selectedTab) {
-                                    0 -> "${details.surfaces.size} surfaces selected"
-                                    1 -> details.material
-                                    2 -> "${currentSession.restorativeSteps.size} steps recorded"
-                                    3 -> "${details.complications.size} complications"
-                                    else -> ""
-                                },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                text = String.format(Locale.getDefault(), strings.stage_format, selectedTab + 1),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = colors.textMuted
                             )
+                            val counterText = when (selectedTab) {
+                                0 -> String.format(Locale.getDefault(), strings.counter_format, details.surfaces.size, applicableSurfaces.size)
+                                1 -> strings.material_hint
+                                2 -> String.format(Locale.getDefault(), strings.steps_count_format, currentMaterialStepsCount, materialStepsCountMap)
+                                3 -> String.format(Locale.getDefault(), strings.complications_format, details.complications.size)
+                                else -> ""
+                            }
                             Text(
-                                text = "Stage ${selectedTab + 1} of 4",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                text = counterText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = colors.textMuted
                             )
                         }
@@ -470,9 +630,11 @@ fun RestorativeWorkspaceScreen(
                             readOnly = readOnly,
                             strings = strings,
                             colors = colors,
-                            onUpdateDetails = onUpdateDetails
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenPicker = { field -> activePickerField = field }
                         )
                         2 -> RestorativeTabSteps(
+                            details = details,
                             currentSession = currentSession,
                             readOnly = readOnly,
                             strings = strings,
@@ -484,87 +646,9 @@ fun RestorativeWorkspaceScreen(
                             readOnly = readOnly,
                             strings = strings,
                             colors = colors,
-                            onUpdateDetails = onUpdateDetails
+                            onUpdateDetails = onUpdateDetails,
+                            onOpenNotesDialog = { showNotesDialog = true }
                         )
-                    }
-                }
-
-                // SHARED NOTES CARD
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.5.dp, colors.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { if (!readOnly) showNotesDialog = true }
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                TextButton(
-                                    onClick = { if (!readOnly) showNotesDialog = true },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.height(24.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Edit notes", style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
-                                }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = colors.primary.copy(alpha = 0.12f)
-                                    ) {
-                                        Text(
-                                            text = "Shared",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                            color = colors.primary,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "Notes",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                        color = colors.text
-                                    )
-                                }
-                            }
-
-                            if (details.notes.isBlank()) {
-                                Text(
-                                    text = "No notes yet",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = colors.textMuted
-                                )
-                            } else {
-                                Text(
-                                    text = details.notes,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 18.sp),
-                                    color = colors.text
-                                )
-                            }
-
-                            HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
-                            Text(
-                                text = "A single text at the procedure level appears in all four tabs.",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                color = colors.textMuted,
-                                textAlign = TextAlign.Right,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 }
 
@@ -589,7 +673,7 @@ fun RestorativeWorkspaceScreen(
 
     if (showNotesDialog) {
         TextEditDialog(
-            title = "Notes",
+            title = strings.notes,
             initialValue = details.notes,
             singleLine = false,
             maxLines = 8,
@@ -614,6 +698,67 @@ fun RestorativeWorkspaceScreen(
             }
         )
     }
+
+    // Picker Dialogs for Shade, Base, Matrix
+    activePickerField?.let { field ->
+        val title = when (field) {
+            "shade" -> strings.shade
+            "base" -> strings.base_liner
+            "matrix" -> strings.matrix
+            else -> ""
+        }
+        val options = when (field) {
+            "shade" -> listOf(
+                strings.shade_a1 to strings.shade_a1, strings.shade_a2 to strings.shade_a2,
+                strings.shade_a3 to strings.shade_a3, strings.shade_a3_5 to strings.shade_a3_5,
+                strings.shade_a4 to strings.shade_a4, strings.shade_b1 to strings.shade_b1,
+                strings.shade_b2 to strings.shade_b2, strings.shade_b3 to strings.shade_b3,
+                strings.shade_b4 to strings.shade_b4, strings.shade_c1 to strings.shade_c1,
+                strings.shade_c2 to strings.shade_c2, strings.shade_c3 to strings.shade_c3,
+                strings.shade_c4 to strings.shade_c4, strings.shade_d2 to strings.shade_d2,
+                strings.shade_d3 to strings.shade_d3, strings.shade_d4 to strings.shade_d4,
+                strings.option_other to strings.option_other
+            )
+            "base" -> listOf(
+                strings.base_rmgi to strings.base_rmgi, strings.base_gi to strings.base_gi,
+                strings.base_caoh to strings.base_caoh, strings.base_zoe to strings.base_zoe,
+                strings.base_flow to strings.base_flow, strings.option_other to strings.option_other
+            )
+            "matrix" -> listOf(
+                strings.matrix_sectional to strings.matrix_sectional,
+                strings.matrix_tofflemire to strings.matrix_tofflemire,
+                strings.matrix_transparent to strings.matrix_transparent,
+                strings.matrix_wedge to strings.matrix_wedge,
+                strings.option_other to strings.option_other
+            )
+            else -> emptyList()
+        }
+        val currentVal = when (field) {
+            "shade" -> details.shade
+            "base" -> details.baseUsed
+            "matrix" -> details.matrix
+            else -> ""
+        }
+
+        OptionPickerDialog(
+            title = title,
+            options = options,
+            currentSelected = currentVal,
+            strings = strings,
+            colors = colors,
+            onDismiss = { activePickerField = null },
+            onSelect = { selectedVal ->
+                val newDetails = when (field) {
+                    "shade" -> details.copy(shade = selectedVal)
+                    "base" -> details.copy(baseUsed = selectedVal)
+                    "matrix" -> details.copy(matrix = selectedVal)
+                    else -> details
+                }
+                onUpdateDetails(newDetails)
+                activePickerField = null
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -630,16 +775,31 @@ fun RestorativeTabSurfaces(
 ) {
     val isAnterior = toothNumber > 0 && toothNumber % 10 <= 3
     val applicableSurfaces = if (isAnterior) listOf("M", "D", "B", "L", "I") else listOf("M", "O", "D", "B", "L")
-    val findingSurfaces = findings.flatMap { decodeFindingSurfaces(it.detailsJson) }
-    val diagSurfaces = diagnosisNames.flatMap { diag ->
-        applicableSurfaces.filter { diag.contains(it, true) }
+
+    val findingSurfaces = remember(findings, applicableSurfaces) {
+        findings.flatMap { f ->
+            decodeFindingSurfaces(f.detailsJson) + extractSurfaceTokens(f.description, applicableSurfaces)
+        }
     }
-    val displaySurfaces = (applicableSurfaces + details.surfaces + findingSurfaces + diagSurfaces).distinct()
+    val diagSurfaces = remember(diagnosisNames, applicableSurfaces) {
+        diagnosisNames.flatMap { diag -> extractSurfaceTokens(diag, applicableSurfaces) }
+    }
+    val impliedSurfaces = (findingSurfaces + diagSurfaces).distinct()
+
+    val surfaceNamesMap = mapOf(
+        "M" to strings.surf_m,
+        "O" to strings.surf_o,
+        "D" to strings.surf_d,
+        "B" to strings.surf_b,
+        "L" to strings.surf_l,
+        "I" to strings.surf_i
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Surfaces Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -647,31 +807,99 @@ fun RestorativeTabSurfaces(
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Involved Surfaces", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    displaySurfaces.forEach { surf ->
-                        val selected = details.surfaces.contains(surf)
-                        FilterChip(
-                            selected = selected,
-                            enabled = !readOnly,
+                    Text(
+                        text = strings.card_surfaces,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                        color = colors.textMuted
+                    )
+                    Text(
+                        text = String.format(Locale.getDefault(), strings.counter_format, details.surfaces.size, applicableSurfaces.size),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = colors.textMuted
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    applicableSurfaces.forEach { surf ->
+                        val selected = details.surfaces.contains(surf) || impliedSurfaces.contains(surf)
+                        Surface(
                             onClick = {
+                                if (readOnly) return@Surface
                                 val newSurfaces = if (selected) details.surfaces - surf else details.surfaces + surf
-                                onUpdateDetails(details.copy(surfaces = newSurfaces))
+                                onUpdateDetails(details.copy(surfaces = newSurfaces.distinct()))
                             },
-                            label = { Text(surf, fontWeight = FontWeight.Bold) }
-                        )
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(0.66f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) colors.primary.copy(alpha = 0.10f) else colors.surface,
+                            border = BorderStroke(1.dp, if (selected) colors.primary else colors.outline)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(18.dp)
+                                            .background(colors.primary, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Check, null, modifier = Modifier.size(12.dp), tint = colors.onPrimary)
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = surf,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                                        color = colors.primary
+                                    )
+                                    Text(
+                                        text = surfaceNamesMap[surf] ?: surf,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                        color = colors.textMuted
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+
+                val summaryText = if (details.surfaces.isEmpty() && impliedSurfaces.isEmpty()) {
+                    strings.surfaces_summary_empty
+                } else {
+                    val activeSurfs = (details.surfaces + impliedSurfaces).distinct()
+                    val lettersDot = activeSurfs.joinToString(" · ")
+                    val namesComma = activeSurfs.map { surfaceNamesMap[it] ?: it }.joinToString("، ")
+                    val depthName = details.cariesDepth.label
+                    String.format(Locale.getDefault(), strings.surfaces_summary_format, lettersDot, namesComma, depthName)
+                }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = colors.textMuted
+                )
             }
         }
 
+        // Caries Depth Card (DRAWN ONCE)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -679,27 +907,61 @@ fun RestorativeTabSurfaces(
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Caries Depth", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.card_caries_depth,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                        color = colors.textMuted
+                    )
+                    Text(
+                        text = strings.caries_depth_hint,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = colors.textMuted
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     CariesDepth.entries.forEach { depth ->
-                        FilterChip(
-                            selected = details.cariesDepth == depth,
-                            enabled = !readOnly,
-                            onClick = { onUpdateDetails(details.copy(cariesDepth = depth)) },
-                            label = { Text(depth.label) }
-                        )
+                        val selected = details.cariesDepth == depth
+                        Surface(
+                            onClick = { if (!readOnly) onUpdateDetails(details.copy(cariesDepth = depth)) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) colors.primary.copy(alpha = 0.12f) else colors.surface,
+                            border = if (selected) null else BorderStroke(1.dp, colors.outline)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = depth.label,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) colors.primary else colors.text,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // Caries Removal Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -707,31 +969,86 @@ fun RestorativeTabSurfaces(
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Caries Removal Method", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = strings.card_caries_method,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                    color = colors.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val methods = listOf("BUR" to strings.caries_bur, "EXCAVATOR" to strings.caries_excavator, "CHEMO_MECHANICAL" to strings.caries_chemo)
+                    val methods = listOf(
+                        "BUR" to strings.caries_bur,
+                        "EXCAVATOR" to strings.caries_excavator,
+                        "CHEMO_MECHANICAL" to strings.caries_chemo
+                    )
                     methods.forEach { (code, label) ->
-                        FilterChip(
-                            selected = details.cariesRemovalMethod == code,
-                            enabled = !readOnly,
-                            onClick = { onUpdateDetails(details.copy(cariesRemovalMethod = code)) },
-                            label = { Text(label) }
-                        )
+                        val selected = details.cariesRemovalMethod.equals(code, true)
+                        Surface(
+                            onClick = { if (!readOnly) onUpdateDetails(details.copy(cariesRemovalMethod = code)) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) colors.primary.copy(alpha = 0.12f) else colors.surface,
+                            border = if (selected) null else BorderStroke(1.dp, colors.outline)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) colors.primary else colors.text,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
+                }
+            }
+        }
+
+        // Existing Restoration Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(0.5.dp, colors.outline)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Existing Restoration",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = colors.text
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = if (details.surfaces.isNotEmpty()) "${details.material} (${details.surfaces.joinToString("")})" else details.material,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = colors.textMuted
+                    )
+                    Icon(Icons.Rounded.ChevronRight, null, modifier = Modifier.size(18.dp), tint = colors.textMuted)
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RestorativeTabMaterial(
     details: ProcedureDetails.FillingDetails,
@@ -739,12 +1056,14 @@ fun RestorativeTabMaterial(
     readOnly: Boolean,
     strings: RestorativeStrings,
     colors: AppColors,
-    onUpdateDetails: (ProcedureDetails) -> Unit
+    onUpdateDetails: (ProcedureDetails) -> Unit,
+    onOpenPicker: (String) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Material Price List Card (Radio list)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -752,99 +1071,243 @@ fun RestorativeTabMaterial(
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Material", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val variants = availableVariants.ifEmpty {
-                        FillingMaterial.entries.map { PriceListEntity(id = it.name, clinicId = "", procedureType = ProcedureType.FILLING, variant = it.name, label = it.label, price = 0.0, updatedAt = 0) }
-                    }
-                    variants.forEach { v ->
-                        val displayLabel = v.label.ifBlank { v.variant }
-                        val selected = details.material.equals(v.variant, true)
-                        FilterChip(
-                            selected = selected,
-                            enabled = !readOnly,
-                            onClick = { onUpdateDetails(details.copy(material = v.variant)) },
-                            label = { Text(displayLabel) }
-                        )
-                    }
-                }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.5.dp, colors.outline)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Clinical Parameters", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-
-                OutlinedTextField(
-                    value = details.shade,
-                    onValueChange = { onUpdateDetails(details.copy(shade = it)) },
-                    enabled = !readOnly,
-                    label = { Text(strings.shade) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                )
-
-                OutlinedTextField(
-                    value = details.baseUsed,
-                    onValueChange = { onUpdateDetails(details.copy(baseUsed = it)) },
-                    enabled = !readOnly,
-                    label = { Text(strings.base_liner) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                )
-
-                OutlinedTextField(
-                    value = details.matrix,
-                    onValueChange = { onUpdateDetails(details.copy(matrix = it)) },
-                    enabled = !readOnly,
-                    label = { Text(strings.matrix) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                )
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(strings.dme, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                    Switch(
-                        checked = details.dme,
-                        onCheckedChange = { onUpdateDetails(details.copy(dme = it)) },
-                        enabled = !readOnly
+                    Text(
+                        text = strings.material_price_list,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                        color = colors.textMuted
+                    )
+                    Text(
+                        text = strings.material_hint,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = colors.textMuted
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
-                Text("Isolation", style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val isolations = listOf("RUBBER_DAM" to strings.iso_rubber_dam, "COTTON_ROLL" to strings.iso_cotton_roll)
-                    isolations.forEach { (code, label) ->
-                        FilterChip(
-                            selected = details.isolation.equals(code, true),
-                            enabled = !readOnly,
-                            onClick = { onUpdateDetails(details.copy(isolation = code)) },
-                            label = { Text(label) }
+                val variants = availableVariants.ifEmpty {
+                    FillingMaterial.entries.map {
+                        PriceListEntity(
+                            id = it.name,
+                            clinicId = "",
+                            procedureType = ProcedureType.FILLING,
+                            variant = it.name,
+                            label = it.label,
+                            price = 0.0,
+                            updatedAt = 0
                         )
+                    }
+                }
+
+                variants.forEachIndexed { idx, v ->
+                    val displayLabel = v.label.ifBlank { v.variant }
+                    val selected = details.material.equals(v.variant, true)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clickable(enabled = !readOnly) {
+                                onUpdateDetails(details.copy(material = v.variant))
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = { if (!readOnly) onUpdateDetails(details.copy(material = v.variant)) },
+                                colors = RadioButtonDefaults.colors(selectedColor = colors.primary),
+                                enabled = !readOnly,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = displayLabel,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                color = if (selected) colors.primary else colors.text
+                            )
+                        }
+                        Text(
+                            text = if (v.price > 0.0) String.format(Locale.getDefault(), "%.0f %s", v.price, LocalStrings.current.currency) else LocalStrings.current.unpriced,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = colors.textMuted
+                        )
+                    }
+
+                    if (idx < variants.size - 1) {
+                        HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+                    }
+                }
+            }
+        }
+
+        // Clinical Parameters Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(0.5.dp, colors.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = strings.card_parameters,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                    color = colors.textMuted
+                )
+
+                // Shade Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clickable(enabled = !readOnly) { onOpenPicker("shade") },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.shade, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = details.shade.ifBlank { strings.unset },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = colors.textMuted
+                        )
+                        Icon(Icons.Rounded.ChevronRight, null, modifier = Modifier.size(18.dp), tint = colors.textMuted)
+                    }
+                }
+                HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+
+                // Base / Liner Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clickable(enabled = !readOnly) { onOpenPicker("base") },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.base_liner, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = details.baseUsed.ifBlank { strings.unset },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = colors.textMuted
+                        )
+                        Icon(Icons.Rounded.ChevronRight, null, modifier = Modifier.size(18.dp), tint = colors.textMuted)
+                    }
+                }
+                HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+
+                // Matrix Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clickable(enabled = !readOnly) { onOpenPicker("matrix") },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.matrix, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = details.matrix.ifBlank { strings.unset },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = colors.textMuted
+                        )
+                        Icon(Icons.Rounded.ChevronRight, null, modifier = Modifier.size(18.dp), tint = colors.textMuted)
+                    }
+                }
+                HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+
+                // DME Switch Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.dme, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.text)
+                    Switch(
+                        checked = details.dme,
+                        onCheckedChange = { if (!readOnly) onUpdateDetails(details.copy(dme = it)) },
+                        enabled = !readOnly,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = colors.primary,
+                            checkedTrackColor = colors.primary.copy(alpha = 0.3f)
+                        )
+                    )
+                }
+            }
+        }
+
+        // Isolation Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(0.5.dp, colors.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = strings.card_isolation,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                    color = colors.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val isolations = listOf(
+                        "RUBBER_DAM" to strings.iso_rubber_dam,
+                        "COTTON_ROLL" to strings.iso_cotton_roll
+                    )
+                    isolations.forEach { (code, label) ->
+                        val selected = details.isolation.equals(code, true)
+                        Surface(
+                            onClick = { if (!readOnly) onUpdateDetails(details.copy(isolation = code)) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) colors.primary.copy(alpha = 0.12f) else colors.surface,
+                            border = if (selected) null else BorderStroke(1.dp, colors.outline)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) colors.primary else colors.text,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -854,139 +1317,146 @@ fun RestorativeTabMaterial(
 
 @Composable
 fun RestorativeTabSteps(
+    details: ProcedureDetails.FillingDetails,
     currentSession: TreatmentSession,
     readOnly: Boolean,
     strings: RestorativeStrings,
     colors: AppColors,
     onUpdateSteps: (List<String>) -> Unit
 ) {
-    val prepSteps = listOf(
-        "ANESTHESIA" to strings.step_anesthesia,
-        "CARIES_REMOVAL" to strings.step_caries_removal
-    )
-    val restoSteps = listOf(
-        "ETCH" to strings.step_etch,
-        "BOND" to strings.step_bond,
-        "INCREMENTS" to strings.step_increments,
-        "CURING" to strings.step_curing,
-        "OCCLUSION" to strings.step_occlusion,
-        "FINISHING" to strings.step_finishing,
-        "POLISH" to strings.step_polish
-    )
+    val materialUpper = details.material.uppercase()
+
+    val (prepSteps, restoSteps) = remember(materialUpper, strings) {
+        when (materialUpper) {
+            "AMALGAM" -> Pair(
+                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal),
+                listOf("CONDENSATION" to strings.step_condensation, "CARVING" to strings.step_carving, "OCCLUSION" to strings.step_occlusion, "FINISHING" to strings.step_finishing, "POLISH" to strings.step_polish)
+            )
+            "GIC" -> Pair(
+                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "CONDITIONER" to strings.step_conditioner, "MIXING" to strings.step_mixing),
+                listOf("PLACEMENT" to strings.step_placement, "FINISHING" to strings.step_finishing)
+            )
+            "IRM" -> Pair(
+                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "MIXING" to strings.step_mixing),
+                listOf("PLACEMENT" to strings.step_placement, "OCCLUSION" to strings.step_occlusion)
+            )
+            else -> Pair(
+                listOf("ANESTHESIA" to strings.step_anesthesia, "CARIES_REMOVAL" to strings.step_caries_removal, "ETCH" to strings.step_etch, "BOND" to strings.step_bond),
+                listOf("INCREMENTS" to strings.step_increments, "CURING" to strings.step_curing, "OCCLUSION" to strings.step_occlusion, "FINISHING" to strings.step_finishing, "POLISH" to strings.step_polish)
+            )
+        }
+    }
 
     val currentSteps = currentSession.restorativeSteps
+    val totalMaterialStepsCount = prepSteps.size + restoSteps.size
+    val activeMaterialCodes = (prepSteps.map { it.first } + restoSteps.map { it.first }).toSet()
+    val completedStepsForMaterialCount = currentSteps.count { it in activeMaterialCodes }
 
-    Column(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(0.5.dp, colors.outline)
     ) {
-        val prepCount = prepSteps.count { it.first in currentSteps }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.5.dp, colors.outline)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = strings.chair_side_steps,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                    color = colors.textMuted
+                )
+                Text(
+                    text = String.format(Locale.getDefault(), strings.steps_count_format, completedStepsForMaterialCount, totalMaterialStepsCount),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    color = colors.primary
+                )
+            }
+
+            // Tooth Preparation Group
+            Text(
+                text = strings.group_preparation,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                color = colors.textMuted,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            prepSteps.forEach { (code, label) ->
+                val checked = code in currentSteps
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clickable(enabled = !readOnly) {
+                            val updated = if (checked) currentSteps - code else currentSteps + code
+                            onUpdateSteps(updated)
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Tooth Preparation", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.primary.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "$prepCount / ${prepSteps.size}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                prepSteps.forEach { (code, label) ->
-                    val checked = code in currentSteps
-                    Row(
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color = if (checked) colors.textMuted else colors.text
+                    )
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !readOnly) {
-                                val updated = if (checked) currentSteps - code else currentSteps + code
-                                onUpdateSteps(updated)
-                            }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(20.dp)
+                            .background(if (checked) colors.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                            .border(if (checked) BorderStroke(0.dp, Color.Transparent) else BorderStroke(1.5.dp, colors.outline), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                val updated = if (isChecked) currentSteps + code else currentSteps - code
-                                onUpdateSteps(updated)
-                            },
-                            enabled = !readOnly
-                        )
+                        if (checked) {
+                            Icon(Icons.Rounded.Check, null, modifier = Modifier.size(14.dp), tint = colors.onPrimary)
+                        }
                     }
                 }
             }
-        }
 
-        val restoCount = restoSteps.count { it.first in currentSteps }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.5.dp, colors.outline)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            // Restoration Placement Group
+            Text(
+                text = strings.group_restoration,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                color = colors.textMuted,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            restoSteps.forEach { (code, label) ->
+                val checked = code in currentSteps
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clickable(enabled = !readOnly) {
+                            val updated = if (checked) currentSteps - code else currentSteps + code
+                            onUpdateSteps(updated)
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Restoration Placement", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.primary.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "$restoCount / ${restoSteps.size}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                restoSteps.forEach { (code, label) ->
-                    val checked = code in currentSteps
-                    Row(
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color = if (checked) colors.textMuted else colors.text
+                    )
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !readOnly) {
-                                val updated = if (checked) currentSteps - code else currentSteps + code
-                                onUpdateSteps(updated)
-                            }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(20.dp)
+                            .background(if (checked) colors.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                            .border(if (checked) BorderStroke(0.dp, Color.Transparent) else BorderStroke(1.5.dp, colors.outline), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                val updated = if (isChecked) currentSteps + code else currentSteps - code
-                                onUpdateSteps(updated)
-                            },
-                            enabled = !readOnly
-                        )
+                        if (checked) {
+                            Icon(Icons.Rounded.Check, null, modifier = Modifier.size(14.dp), tint = colors.onPrimary)
+                        }
                     }
                 }
             }
@@ -1000,7 +1470,8 @@ fun RestorativeTabNotes(
     readOnly: Boolean,
     strings: RestorativeStrings,
     colors: AppColors,
-    onUpdateDetails: (ProcedureDetails) -> Unit
+    onUpdateDetails: (ProcedureDetails) -> Unit,
+    onOpenNotesDialog: () -> Unit
 ) {
     val context = LocalContext.current
     val complicationCodes = listOf(
@@ -1011,10 +1482,16 @@ fun RestorativeTabNotes(
         "PULPITIS" to strings.comp_pulpitis
     )
 
+    var selectedTag by remember(details.complications) {
+        mutableStateOf(details.complications.firstOrNull()?.tag ?: "")
+    }
+    var freeTagInput by remember { mutableStateOf("") }
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Complications Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -1022,45 +1499,170 @@ fun RestorativeTabNotes(
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Complications", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.card_complications,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 1.sp),
+                        color = colors.textMuted
+                    )
+                    Text(
+                        text = strings.optional,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = colors.textMuted
+                    )
+                }
 
-                complicationCodes.forEach { (code, label) ->
-                    val existing = details.complications.find { it.tag.equals(code, true) }
-                    val selected = existing != null
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // None chip
+                    val isNoneSelected = details.complications.isEmpty()
+                    Surface(
+                        onClick = {
+                            if (!readOnly) {
+                                selectedTag = ""
+                                onUpdateDetails(details.copy(complications = emptyList()))
+                            }
+                        },
+                        shape = RoundedCornerShape(50.dp),
+                        modifier = Modifier.height(36.dp),
+                        color = if (isNoneSelected) colors.primary.copy(alpha = 0.15f) else colors.surface,
+                        border = if (isNoneSelected) null else BorderStroke(1.dp, colors.outline)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                            Checkbox(
-                                checked = selected,
-                                onCheckedChange = { checked ->
-                                    val newComps = if (checked) {
-                                        details.complications + ProcedureDetails.FillingDetails.ComplicationTag(tag = code, detail = "")
-                                    } else {
-                                        details.complications.filter { !it.tag.equals(code, true) }
-                                    }
-                                    onUpdateDetails(details.copy(complications = newComps))
-                                },
-                                enabled = !readOnly
+                            Text(
+                                text = "None",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isNoneSelected) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                color = if (isNoneSelected) colors.primary else colors.text
                             )
                         }
-                        if (selected) {
-                            OutlinedTextField(
-                                value = existing?.detail ?: "",
-                                onValueChange = { newDetail ->
-                                    val newComps = details.complications.map {
-                                        if (it.tag.equals(code, true)) it.copy(detail = newDetail) else it
-                                    }
+                    }
+
+                    // Fixed tag chips
+                    complicationCodes.forEach { (code, label) ->
+                        val isSelected = details.complications.any { it.tag.equals(code, true) }
+                        Surface(
+                            onClick = {
+                                if (readOnly) return@Surface
+                                val existingComp = details.complications.find { it.tag.equals(code, true) }
+                                if (isSelected) {
+                                    onUpdateDetails(details.copy(complications = details.complications.filter { !it.tag.equals(code, true) }))
+                                    if (selectedTag.equals(code, true)) selectedTag = ""
+                                } else {
+                                    val newComps = details.complications + ProcedureDetails.FillingDetails.ComplicationTag(tag = code, detail = "")
                                     onUpdateDetails(details.copy(complications = newComps))
+                                    selectedTag = code
+                                }
+                            },
+                            shape = RoundedCornerShape(50.dp),
+                            modifier = Modifier.height(36.dp),
+                            color = if (isSelected) colors.primary.copy(alpha = 0.15f) else colors.surface,
+                            border = if (isSelected) null else BorderStroke(1.dp, colors.outline)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (isSelected) colors.primary else colors.text
+                                )
+                            }
+                        }
+                    }
+
+                    // Free Tag chip
+                    val isFreeSelected = selectedTag == "FREE" || (details.complications.any { comp -> complicationCodes.none { it.first.equals(comp.tag, true) } && comp.tag.isNotBlank() })
+                    Surface(
+                        onClick = {
+                            if (!readOnly) selectedTag = "FREE"
+                        },
+                        shape = RoundedCornerShape(50.dp),
+                        modifier = Modifier.height(36.dp),
+                        color = if (isFreeSelected) colors.primary.copy(alpha = 0.15f) else colors.surface,
+                        border = if (isFreeSelected) null else BorderStroke(1.dp, colors.outline)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = strings.comp_free_tag,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isFreeSelected) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                color = if (isFreeSelected) colors.primary else colors.text
+                            )
+                        }
+                    }
+                }
+
+                // Selected complication detail box
+                if (details.complications.isNotEmpty() || selectedTag == "FREE") {
+                    val activeComp = details.complications.find { it.tag.equals(selectedTag, true) }
+                        ?: details.complications.lastOrNull()
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.surfaceAlt,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (selectedTag == "FREE") {
+                                OutlinedTextField(
+                                    value = freeTagInput,
+                                    onValueChange = { tagInput ->
+                                        freeTagInput = tagInput
+                                        if (tagInput.isNotBlank()) {
+                                            val otherComps = details.complications.filter { comp -> complicationCodes.any { it.first.equals(comp.tag, true) } }
+                                            onUpdateDetails(details.copy(complications = otherComps + ProcedureDetails.FillingDetails.ComplicationTag(tag = tagInput, detail = activeComp?.detail ?: "")))
+                                        }
+                                    },
+                                    enabled = !readOnly,
+                                    label = { Text(strings.comp_free_tag) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = activeComp?.detail ?: "",
+                                onValueChange = { newDetail ->
+                                    activeComp?.let { comp ->
+                                        val updatedComps = details.complications.map {
+                                            if (it.tag.equals(comp.tag, true)) it.copy(detail = newDetail) else it
+                                        }
+                                        onUpdateDetails(details.copy(complications = updatedComps))
+                                    }
                                 },
                                 enabled = !readOnly,
-                                placeholder = { Text("Detail (optional)") },
+                                placeholder = { Text(strings.detail_optional) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(8.dp)
                             )
@@ -1070,54 +1672,230 @@ fun RestorativeTabNotes(
             }
         }
 
+        // Follow-up Review Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(0.5.dp, colors.outline)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clickable(enabled = !readOnly) {
+                        val cal = Calendar.getInstance()
+                        details.followUpReviewDate?.let { cal.timeInMillis = it }
+                        DatePickerDialog(context, { _, y, m, d ->
+                            cal.set(y, m, d, 0, 0, 0)
+                            cal.set(Calendar.MILLISECOND, 0)
+                            onUpdateDetails(details.copy(followUpReviewDate = cal.timeInMillis))
+                        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                    }
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(strings.follow_up_date, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.text)
-
-                val dateStr = details.followUpReviewDate?.let {
-                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it))
-                } ?: "No review date set"
-
+                Text(
+                    text = strings.follow_up,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = colors.text
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(dateStr, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (details.followUpReviewDate != null && !readOnly) {
-                            TextButton(onClick = { onUpdateDetails(details.copy(followUpReviewDate = null)) }) {
-                                Text("Clear", color = colors.danger)
-                            }
-                        }
-                        Button(
-                            onClick = {
-                                if (readOnly) return@Button
-                                val cal = Calendar.getInstance()
-                                details.followUpReviewDate?.let { cal.timeInMillis = it }
-                                DatePickerDialog(context, { _, y, m, d ->
-                                    cal.set(y, m, d)
-                                    onUpdateDetails(details.copy(followUpReviewDate = cal.timeInMillis))
-                                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                            },
-                            enabled = !readOnly,
-                            shape = RoundedCornerShape(10.dp)
+                    val dateText = details.followUpReviewDate?.let {
+                        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
+                    } ?: strings.no_review_date
+
+                    Text(
+                        text = dateText,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = colors.textMuted
+                    )
+                    if (details.followUpReviewDate != null && !readOnly) {
+                        IconButton(
+                            onClick = { onUpdateDetails(details.copy(followUpReviewDate = null)) },
+                            modifier = Modifier.size(24.dp)
                         ) {
-                            Text("Select Date")
+                            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(14.dp), tint = colors.danger)
                         }
+                    } else {
+                        Icon(Icons.Rounded.ChevronRight, null, modifier = Modifier.size(18.dp), tint = colors.textMuted)
                     }
                 }
             }
         }
+
+        // Shared Notes Card (Pinned / Weighted to fill bottom space)
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(0.5.dp, colors.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(enabled = !readOnly) { onOpenNotesDialog() }
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onOpenNotesDialog,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.height(24.dp)
+                        ) {
+                            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(12.dp), tint = colors.primary)
+                            Spacer(Modifier.width(4.dp))
+                            Text(strings.edit_notes, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = colors.primary)
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = colors.primary.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = strings.shared,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = strings.notes,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                color = colors.text
+                            )
+                        }
+                    }
+
+                    if (details.notes.isBlank()) {
+                        Text(
+                            text = strings.no_notes,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = colors.textMuted
+                        )
+                    } else {
+                        Text(
+                            text = details.notes,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                            color = colors.text
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+                    Text(
+                        text = strings.notes_footnote,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Right,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+fun OptionPickerDialog(
+    title: String,
+    options: List<Pair<String, String>>,
+    currentSelected: String,
+    strings: RestorativeStrings,
+    colors: AppColors,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    var showOtherInput by remember { mutableStateOf(options.none { it.first.equals(currentSelected, true) } && currentSelected.isNotBlank()) }
+    var otherText by remember { mutableStateOf(if (showOtherInput) currentSelected else "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold, color = colors.text) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                options.forEach { (code, label) ->
+                    val selected = currentSelected.equals(code, true) || (code == strings.option_other && showOtherInput)
+                    Surface(
+                        onClick = {
+                            if (code == strings.option_other) {
+                                showOtherInput = true
+                            } else {
+                                showOtherInput = false
+                                onSelect(code)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) colors.primary.copy(alpha = 0.12f) else colors.surfaceAlt
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) colors.primary else colors.text)
+                            if (selected) {
+                                Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp), tint = colors.primary)
+                            }
+                        }
+                    }
+                }
+
+                if (showOtherInput) {
+                    OutlinedTextField(
+                        value = otherText,
+                        onValueChange = { otherText = it },
+                        placeholder = { Text(strings.option_other) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    Button(
+                        onClick = { if (otherText.isNotBlank()) onSelect(otherText.trim()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                    ) {
+                        Text(strings.save, color = colors.onPrimary)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.cancel, color = colors.textMuted)
+            }
+        },
+        containerColor = colors.surface
+    )
 }
 
 @Composable
@@ -1132,16 +1910,16 @@ fun PriceDialog(
     var text by remember { mutableStateOf(if (initialCost > 0.0) initialCost.toInt().toString() else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit price", fontWeight = FontWeight.Bold, color = colors.text) },
+        title = { Text(strings.edit_price, fontWeight = FontWeight.Bold, color = colors.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 variantLabel?.let {
-                    Text("Variant: $it", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                    Text(String.format(Locale.getDefault(), strings.variant_format, it), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                 }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.all { c -> c.isDigit() }) text = it },
-                    label = { Text("Price") },
+                    label = { Text(strings.price) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
@@ -1153,12 +1931,12 @@ fun PriceDialog(
                 onClick = { onOverride(text.toDoubleOrNull()) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
             ) {
-                Text("Save", color = colors.onPrimary)
+                Text(strings.save, color = colors.onPrimary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textMuted)
+                Text(strings.cancel, color = colors.textMuted)
             }
         },
         containerColor = colors.surface
@@ -1195,12 +1973,12 @@ fun TextEditDialog(
                 onClick = { onSave(text) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
             ) {
-                Text("Save", color = colors.onPrimary)
+                Text(strings.save, color = colors.onPrimary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textMuted)
+                Text(strings.cancel, color = colors.textMuted)
             }
         },
         containerColor = colors.surface
@@ -1219,13 +1997,13 @@ fun CancelProcedureDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cancel procedure", fontWeight = FontWeight.Bold, color = colors.text) },
+        title = { Text(strings.cancel_procedure_title, fontWeight = FontWeight.Bold, color = colors.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = retainedText,
                     onValueChange = { if (it.all { c -> c.isDigit() }) retainedText = it },
-                    label = { Text("Retained amount") },
+                    label = { Text(strings.retained_amount) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
@@ -1233,7 +2011,7 @@ fun CancelProcedureDialog(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Reason") },
+                    label = { Text(strings.reason) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     maxLines = 3
@@ -1248,12 +2026,12 @@ fun CancelProcedureDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.danger)
             ) {
-                Text("Confirm", color = colors.onPrimary)
+                Text(strings.confirm, color = colors.onPrimary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Keep procedure", color = colors.textMuted)
+                Text(strings.keep_procedure, color = colors.textMuted)
             }
         },
         containerColor = colors.surface
