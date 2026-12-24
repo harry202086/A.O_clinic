@@ -28,6 +28,7 @@ import com.aoclinic.ui.components.ButtonVariant
 import com.aoclinic.ui.components.SmartTextField
 import com.aoclinic.ui.components.StatusBadge
 import com.aoclinic.ui.screens.getLocalizedProcedureName
+import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -223,7 +224,8 @@ fun ToothInspectorSheet(
                                 color = LocalAppColors.current.text
                             )
                             primaryRep.material?.let { mat ->
-                                Text("Material: $mat ${if (!primaryRep.shade.isNullOrBlank()) "• Shade: ${primaryRep.shade}" else ""}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                val resolvedMat = materialLabelFor(mat, null, LocalStrings.current.restorative)
+                                Text("Material: $resolvedMat ${if (!primaryRep.shade.isNullOrBlank()) "• Shade: ${primaryRep.shade}" else ""}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }
@@ -364,7 +366,10 @@ fun ToothInspectorSheet(
                                         val totalCanals = rep.rootCanals.sumOf { it.canals.size }
                                         Text("Root Canals: ${rep.rootCanals.size} Roots • $totalCanals Canals", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                     }
-                                    rep.material?.let { Text("Material: $it", fontSize = 11.sp, color = LocalAppColors.current.textMuted) }
+                                    rep.material?.let { mat ->
+                                        val resolvedMat = materialLabelFor(mat, null, LocalStrings.current.restorative)
+                                        Text("Material: $resolvedMat", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                    }
 
                                     Text(
                                         text = df.format(Date(rep.creationTimestamp)),

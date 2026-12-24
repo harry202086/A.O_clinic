@@ -838,6 +838,7 @@ val ArabicStrings = AppStrings(
         diagnosis_format = "التشخيص: %1\$s",
         general_badge = "عام",
         surfaces_selected_format = "%1\$d أسطح مختارة",
+        shade_value_format = "الدرجة %1\$s",
         steps_recorded_format = "%1\$d خطوات مسجلة",
         complications_format = "%1\$d مضاعفات",
         shared = "مشتركة",

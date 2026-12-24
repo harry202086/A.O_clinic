@@ -972,6 +972,7 @@ data class RestorativeStrings(
     val diagnosis_format: String,
     val general_badge: String,
     val surfaces_selected_format: String,
+    val shade_value_format: String,
     val steps_recorded_format: String,
     val complications_format: String,
     val shared: String,

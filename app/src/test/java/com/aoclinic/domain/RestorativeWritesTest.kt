@@ -21,6 +21,7 @@ import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -322,5 +323,28 @@ class RestorativeWritesTest {
         assertNotNull(savedEntity)
         assertEquals(250.0, savedEntity!!.cost, 0.001)
         assertEquals("COMPOSITE", savedEntity.snapshotVariant)
+    }
+
+    @Test
+    fun testMaterialLabelForExtendedResolution() {
+        val compositeVariants = listOf("COMPOSITE", "Composite", "composite")
+        for (v in compositeVariants) {
+            val ar = materialLabelFor(v, null, ArabicStrings.restorative)
+            val en = materialLabelFor(v, null, EnglishStrings.restorative)
+            assertEquals(ArabicStrings.restorative.mat_composite, ar)
+            assertEquals(EnglishStrings.restorative.mat_composite, en)
+        }
+
+        val customLabel = "Custom Variant Name"
+        assertEquals(customLabel, materialLabelFor("COMPOSITE", customLabel, ArabicStrings.restorative))
+        assertEquals("UnknownStoredValue", materialLabelFor("UnknownStoredValue", null, ArabicStrings.restorative))
+    }
+
+    @Test
+    fun testShadeValueFormat() {
+        val arShade = String.format(Locale.getDefault(), ArabicStrings.restorative.shade_value_format, "A2")
+        val enShade = String.format(Locale.getDefault(), EnglishStrings.restorative.shade_value_format, "A2")
+        assertEquals("الدرجة A2", arShade)
+        assertEquals("Shade A2", enShade)
     }
 }

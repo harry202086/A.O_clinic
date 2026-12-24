@@ -838,6 +838,7 @@ val EnglishStrings = AppStrings(
         diagnosis_format = "Diagnosis: %1\$s",
         general_badge = "General",
         surfaces_selected_format = "%1\$d surfaces selected",
+        shade_value_format = "Shade %1\$s",
         steps_recorded_format = "%1\$d steps recorded",
         complications_format = "%1\$d complications",
         shared = "Shared",

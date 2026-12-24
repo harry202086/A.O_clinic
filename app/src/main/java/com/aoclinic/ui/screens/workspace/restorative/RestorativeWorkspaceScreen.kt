@@ -80,7 +80,15 @@ fun materialLabelFor(stored: String, variantLabel: String?, strings: Restorative
         "RESIN_CEMENT" to strings.mat_resin_cement,
         "IRM" to strings.mat_irm
     )
-    return map[stored.uppercase()] ?: stored
+    map[stored.uppercase()]?.let { return it }
+    val matchedEnum = FillingMaterial.entries.find {
+        it.name.equals(stored, true) || it.variant.equals(stored, true) || it.label.equals(stored, true)
+    }
+    if (matchedEnum != null) {
+        map[matchedEnum.variant.uppercase()]?.let { return it }
+        map[matchedEnum.name.uppercase()]?.let { return it }
+    }
+    return stored
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
