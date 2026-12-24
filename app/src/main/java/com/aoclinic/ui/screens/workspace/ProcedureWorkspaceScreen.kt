@@ -12,6 +12,7 @@ import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
 import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.restorative.RestorativeWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 
 @Composable
@@ -92,6 +93,28 @@ fun ProcedureWorkspaceScreen(
         return
     }
 
+    if (procedureType == ProcedureType.EXTRACTION || uiState.procedureDetails is ProcedureDetails.ExtractionDetails) {
+        SurgicalWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
+        )
+        return
+    }
+
     ProcedureWorkspaceShell(
         uiState = uiState,
         onBack = onBack,
@@ -150,7 +173,6 @@ fun ProcedureWorkspaceScreen(
                 readOnly = readOnly,
                 onDetailsChange = { vm.updateProcedureDetails(it) }
             )
-            is ProcedureDetails.ExtractionDetails,
             is ProcedureDetails.ImpactedSurgeryDetails,
             is ProcedureDetails.AbscessDrainageDetails,
             is ProcedureDetails.BoneGraftDetails,

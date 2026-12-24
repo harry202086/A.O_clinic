@@ -350,6 +350,14 @@ class ProcedureWorkspaceVm @Inject constructor(
                                 true
                             )
                         }
+                    is ProcedureDetails.ExtractionDetails ->
+                        if (initialDetails.extractionType.equals("SURGICAL", true)) {
+                            variants.find { it.variant.equals("SURGICAL", true) }
+                        } else if (initialDetails.extractionType.equals("SIMPLE", true)) {
+                            variants.find { it.variant.equals("DEFAULT", true) }
+                        } else {
+                            null
+                        }
                     else ->
                         variants.find {
                             it.variant.equals(
@@ -499,6 +507,14 @@ class ProcedureWorkspaceVm @Inject constructor(
                         newDetails.frameworkMaterial.uppercase().filter { c -> c.isLetterOrDigit() },
                         true
                     )
+                }
+            is ProcedureDetails.ExtractionDetails ->
+                if (newDetails.extractionType.equals("SURGICAL", true)) {
+                    variants.find { it.variant.equals("SURGICAL", true) }
+                } else if (newDetails.extractionType.equals("SIMPLE", true)) {
+                    variants.find { it.variant.equals("DEFAULT", true) }
+                } else {
+                    null
                 }
             else -> _uiState.value.selectedVariant
         }

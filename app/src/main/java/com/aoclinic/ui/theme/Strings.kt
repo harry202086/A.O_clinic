@@ -1064,6 +1064,91 @@ data class RestorativeStrings(
     val depth_pulp_exposure: String
 )
 
+data class SurgicalStrings(
+    val tab_extraction: String,
+    val tab_socket: String,
+    val tab_after_care: String,
+    val tab_notes: String,
+    val procedure_value_label: String,
+    val list_price_format: String,
+    val edit_price: String,
+    val stage_format: String,
+    val open_today: String,
+    val open_for_days_format: String,
+    val diagnosis_format: String,
+    val no_diagnosis: String,
+    val general_badge: String,
+    val card_extraction_type: String,
+    val hint_sets_value: String,
+    val type_simple: String,
+    val type_surgical: String,
+    val card_anesthesia: String,
+    val agent: String,
+    val cartridges: String,
+    val cartridges_value_format: String,
+    val medical_alerts_checked: String,
+    val card_outcome: String,
+    val hint_tap_all: String,
+    val technique_elevation: String,
+    val technique_forceps: String,
+    val technique_root_division: String,
+    val card_fractured: String,
+    val fractured_note_hint: String,
+    val card_bleeding: String,
+    val bleeding_pressure: String,
+    val bleeding_suture: String,
+    val bleeding_haemostatic: String,
+    val card_socket: String,
+    val packed: String,
+    val packed_with: String,
+    val socket_at_end: String,
+    val state_dry: String,
+    val state_oozing: String,
+    val state_controlled: String,
+    val card_instructions: String,
+    val instructions_counter_format: String,
+    val send_to_patient: String,
+    val sent: String,
+    val sent_at_format: String,
+    val send_again: String,
+    val card_review: String,
+    val review_date: String,
+    val no_review_date: String,
+    val suture_removal: String,
+    val card_complications: String,
+    val comp_none: String,
+    val comp_dry_socket: String,
+    val comp_bleeding: String,
+    val comp_swelling: String,
+    val comp_trismus: String,
+    val comp_fracture: String,
+    val optional: String,
+    val shared: String,
+    val notes: String,
+    val no_notes: String,
+    val notes_footnote: String,
+    val edit_notes: String,
+    val save: String,
+    val keep_open: String,
+    val finish_treatment: String,
+    val cancel: String,
+    val validation_missing_type: String,
+    val agent_articaine_100: String,
+    val agent_articaine_200: String,
+    val agent_lido_80: String,
+    val agent_lido_100: String,
+    val agent_mepi_plain: String,
+    val agent_bupi: String,
+    val agent_prilo: String,
+    val agent_other: String,
+    val pack_gelatin: String,
+    val pack_collagen: String,
+    val pack_oxidised: String,
+    val pack_graft: String,
+    val pack_prf: String,
+    val pack_other: String
+)
+
 data class EndoStrings(
     val tab_access: String,
     val tab_biomech: String,
@@ -1204,7 +1289,8 @@ class AppStrings(
     val syncHealthGroup: SyncHealthStrings,
     val backupGroup: BackupStrings,
     val endoGroup: EndoStrings,
-    val restorativeGroup: RestorativeStrings
+    val restorativeGroup: RestorativeStrings,
+    val surgicalGroup: SurgicalStrings
 ) {
     // General
     val app_name: String get() = general.app_name
@@ -1641,4 +1727,5 @@ class AppStrings(
     val sync_health: String get() = moreV2.sync_health
     val endo: EndoStrings get() = endoGroup
     val restorative: RestorativeStrings get() = restorativeGroup
+    val surgical: SurgicalStrings get() = surgicalGroup
 }
