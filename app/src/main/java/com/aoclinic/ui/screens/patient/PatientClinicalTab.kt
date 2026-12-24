@@ -36,6 +36,9 @@ import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.*
 import com.aoclinic.domain.pricing.PriceVariantResolver
+import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.ui.screens.ActiveEncounterUiModel
 import com.aoclinic.ui.screens.patient.components.LegacyIntakeCard
@@ -614,7 +617,8 @@ fun formatRecordDetailsSummary(record: ToothRecordEntity, isArabic: Boolean): St
             }
             is ProcedureDetails.FillingDetails -> {
                 val surfStr = if (details.surfaces.isNotEmpty()) details.surfaces.joinToString("") else ""
-                val matStr = details.material.materialLabel
+                val strings = if (isArabic) ArabicStrings.restorative else EnglishStrings.restorative
+                val matStr = materialLabelFor(details.material, null, strings)
                 val shadeStr = details.shade.takeIf { it.isNotBlank() }?.let { "Shade $it" } ?: ""
                 listOf(matStr, surfStr, shadeStr, details.notes).filter { it.isNotBlank() }.joinToString(" · ")
             }

@@ -12,8 +12,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.*
-import com.aoclinic.domain.materialLabel
 import com.aoclinic.ui.screens.workspace.components.WorkflowAccordionCard
+import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
@@ -124,7 +124,7 @@ fun RestorativeWorkspaceModule(
                 WorkflowAccordionCard(
                     stageNumber = 1,
                     title = "Existing Restoration Mapping",
-                    badgeText = fillDetails.material.materialLabel,
+                    badgeText = materialLabelFor(fillDetails.material, null, LocalStrings.current.restorative),
                     defaultExpanded = true
                 ) {
                     Text(text = "Restoration Surfaces ($toothStr)", style = MaterialTheme.typography.labelMedium)
@@ -153,7 +153,7 @@ fun RestorativeWorkspaceModule(
                         onExpandedChange = { if (!readOnly) materialExpanded = !materialExpanded }
                     ) {
                         OutlinedTextField(
-                            value = fillDetails.material.materialLabel,
+                            value = materialLabelFor(fillDetails.material, null, LocalStrings.current.restorative),
                             onValueChange = {},
                             readOnly = true,
                             enabled = !readOnly,
@@ -515,7 +515,7 @@ fun RestorativeWorkspaceModule(
                 WorkflowAccordionCard(
                     stageNumber = 3,
                     title = "Restoration Material & Aesthetics",
-                    badgeText = fillDetails.material.materialLabel,
+                    badgeText = materialLabelFor(fillDetails.material, null, LocalStrings.current.restorative),
                     defaultExpanded = true
                 ) {
                     ExposedDropdownMenuBox(
@@ -523,7 +523,7 @@ fun RestorativeWorkspaceModule(
                         onExpandedChange = { if (!readOnly) materialExpanded = !materialExpanded }
                     ) {
                         OutlinedTextField(
-                            value = fillDetails.material.materialLabel,
+                            value = materialLabelFor(fillDetails.material, null, LocalStrings.current.restorative),
                             onValueChange = {},
                             readOnly = true,
                             enabled = !readOnly,

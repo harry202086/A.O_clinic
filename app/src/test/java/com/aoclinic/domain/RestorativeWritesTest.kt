@@ -202,6 +202,44 @@ class RestorativeWritesTest {
     }
 
     @Test
+    fun testOtherLabelResolvesToNull() {
+        val options = listOf("SECTIONAL" to "Sectional metal", "OTHER" to "Other")
+        val rejected = listOf("Not set")
+
+        assertNull(OptionPickerSelection.resolve("Other", options, rejected))
+        assertNull(OptionPickerSelection.resolve("OTHER", options, rejected))
+        assertEquals("SECTIONAL", OptionPickerSelection.resolve("Sectional metal", options, rejected))
+    }
+
+    @Test
+    fun testFillingPriceRowDoesNotPolluteExtractionPrices() = runBlocking {
+        val syncManager = mockk<SyncManager>(relaxed = true)
+        val lazySyncManager = object : dagger.Lazy<SyncManager> {
+            override fun get(): SyncManager = syncManager
+        }
+        val priceRepo = PriceListRepositoryImpl(
+            db.priceListDao(),
+            db.clinicDiagnosisCatalogDao(),
+            db.pendingPushDao(),
+            lazySyncManager
+        )
+
+        val clinicId = "clinic-A"
+        val details = ProcedureDetails.FillingDetails(material = "COMPOSITE")
+        val pType = MissingPricePrompt.procedureTypeFor(null, details)
+        assertEquals(ProcedureType.FILLING, pType)
+
+        val row = MissingPricePrompt.priceListRow(clinicId, pType!!, "COMPOSITE", "Composite", 250.0, null)
+        priceRepo.upsertPrice(row)
+
+        val fillingPrices = priceRepo.getPricesForProcedure(clinicId, ProcedureType.FILLING)
+        val extractionPrices = priceRepo.getPricesForProcedure(clinicId, ProcedureType.EXTRACTION)
+
+        assertNotNull(fillingPrices.find { it.variant.equals("COMPOSITE", true) })
+        assertNull(extractionPrices.find { it.variant.equals("COMPOSITE", true) })
+    }
+
+    @Test
     fun testRestorativeMissingPricePersistenceAndRepoWrite() = runBlocking {
         val syncManager = mockk<SyncManager>(relaxed = true)
         val lazySyncManager = object : dagger.Lazy<SyncManager> {

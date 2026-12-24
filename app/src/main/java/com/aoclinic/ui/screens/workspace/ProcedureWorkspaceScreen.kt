@@ -1,6 +1,7 @@
 package com.aoclinic.ui.screens.workspace
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -13,6 +14,7 @@ import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
 import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.restorative.RestorativeWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 import com.aoclinic.ui.theme.LocalStrings
@@ -74,11 +76,20 @@ fun ProcedureWorkspaceScreen(
     }
 
     if (procedureType == ProcedureType.FILLING || uiState.procedureDetails is ProcedureDetails.FillingDetails) {
+        val restorativeStrings = LocalStrings.current.restorative
         RestorativeWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,
             onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCompleteWithPrice = { price, saveAsDefault ->
+                val filling = uiState.procedureDetails as? ProcedureDetails.FillingDetails
+                val m = filling?.material.orEmpty()
+                val matchedVariant = uiState.availableVariants.find { it.variant.equals(m, true) }
+                val label = materialLabelFor(m, matchedVariant?.label, restorativeStrings)
+                vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
+            },
+            onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
             onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
             onOverrideCost = { vm.overrideCost(it) },
             onUpdateDetails = { vm.updateProcedureDetails(it) },

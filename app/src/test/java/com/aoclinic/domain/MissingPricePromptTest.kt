@@ -45,6 +45,14 @@ class MissingPricePromptTest {
     }
 
     @Test
+    fun testProcedureTypeFor() {
+        assertEquals(ProcedureType.FILLING, MissingPricePrompt.procedureTypeFor(null, ProcedureDetails.FillingDetails()))
+        assertEquals(ProcedureType.EXTRACTION, MissingPricePrompt.procedureTypeFor(null, ProcedureDetails.ExtractionDetails()))
+        assertEquals(ProcedureType.CROWN, MissingPricePrompt.procedureTypeFor(ProcedureType.CROWN, ProcedureDetails.FillingDetails()))
+        assertNull(MissingPricePrompt.procedureTypeFor(null, ProcedureDetails.ScalingDetails()))
+    }
+
+    @Test
     fun testPriceListRowNew() {
         val row = MissingPricePrompt.priceListRow(
             clinicId = "clinic-A",
