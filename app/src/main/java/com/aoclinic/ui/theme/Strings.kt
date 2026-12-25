@@ -504,7 +504,30 @@ data class AppointmentStrings(
     val appointments: String,
     val no_appointments: String,
     val next_step: String,
-    val conflict_msg: String
+    val conflict_msg: String,
+    val board_title: String,
+    val today: String,
+    val stat_booked: String,
+    val stat_arrived: String,
+    val stat_chair: String,
+    val stat_done: String,
+    val waiting_room: String,
+    val nobody_waiting: String,
+    val minutes_format: String,
+    val start_now: String,
+    val needs_booking: String,
+    val needs_booking_hint: String,
+    val book: String,
+    val action_seat: String,
+    val action_open_procedure: String,
+    val action_arrived: String,
+    val action_no_show: String,
+    val balance_due: String,
+    val balance_paid: String,
+    val session_format: String,
+    val pain_flag: String,
+    val tooth_general: String,
+    val no_appointments_day: String
 )
 
 data class LabStrings(

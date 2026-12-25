@@ -51,9 +51,12 @@ class AssistantAppointmentsVm @Inject constructor(
     private val ledgerEngine: LedgerEngine,
     private val communicationManager: CommunicationManager,
     private val recordPaymentUseCase: RecordPaymentUseCase,
-    private val encounterRepo: EncounterRepository
+    private val encounterRepo: EncounterRepository,
+    private val toothRecordRepo: ToothRecordRepository
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
+
+
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -85,6 +88,19 @@ class AssistantAppointmentsVm @Inject constructor(
             if (session.isAuthorized && session.activeClinicId.isNotBlank()) session.activeClinicId else ""
         }
         .distinctUntilChanged()
+
+    val planItemRecords: StateFlow<List<ToothRecordEntity>> = toothRecordRepo.allToothRecordsFlow()
+        .map { records: List<ToothRecordEntity> -> records.filter { it.status == RecordStatus.PROPOSED && !it.isDeleted } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val patients: StateFlow<List<PatientEntity>> = activeClinicIdFlow
+        .flatMapLatest { cid -> patientRepo.patientsFlow(cid) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val balances: StateFlow<Map<String, Double>> = ledgerEngine.getFinancialSummaryFlow(0L)
+        .map { summary -> summary.debtorsList.associate { d -> d.patientId to d.remainingAmount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val searchResults: StateFlow<List<PatientEntity>> = _searchQuery

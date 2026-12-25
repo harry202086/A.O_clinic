@@ -25,6 +25,7 @@ import com.aoclinic.domain.AppError
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.*
+import com.aoclinic.ui.screens.appointments.AppointmentsBoardScreen
 import com.aoclinic.ui.screens.patient.PatientProfileScreen
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceScreen
 import kotlinx.coroutines.launch
@@ -425,16 +426,12 @@ fun AppNavGraph(
         }
 
         composable(Routes.APPOINTMENT_HUB) {
-            AppointmentHubScreen(
+            AppointmentsBoardScreen(
                 onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { patientId, appointmentId ->
-                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
-                        launchSingleTop = true
-                    }
-                },
-                onOpenChart = { patientId, appointmentId ->
+                onOpenProcedure = { patientId, appointmentId ->
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
-                }
+                },
+                onBookSlot = { }
             )
         }
         
