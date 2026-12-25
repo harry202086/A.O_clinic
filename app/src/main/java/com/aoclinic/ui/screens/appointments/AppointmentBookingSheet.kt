@@ -169,6 +169,7 @@ fun AppointmentBookingSheet(
                             selectedPatientId = ""
                             selectedPatientName = ""
                             selectedProcedureId = null
+                            onClearError()
                         }
                     ) {
                         Text(generalStrings.edit, fontSize = 12.sp, color = colors.primary)

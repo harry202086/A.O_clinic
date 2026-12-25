@@ -18,6 +18,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.system.SyncStatus
 import com.aoclinic.system.UserRole
+import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.components.ErrorState
 import com.aoclinic.ui.components.LoadingScreen
 import com.aoclinic.ui.components.v2.*
@@ -37,7 +38,7 @@ fun DashboardV2Screen(
     onNavigate: (String) -> Unit,
     drawerState: DrawerState? = null,
     viewModel: DashboardVm = hiltViewModel(),
-    assistantVm: AssistantAppointmentsVm = hiltViewModel()
+    appointmentsVm: AppointmentsBoardVm = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val syncStatus by viewModel.syncStatus.collectAsState()

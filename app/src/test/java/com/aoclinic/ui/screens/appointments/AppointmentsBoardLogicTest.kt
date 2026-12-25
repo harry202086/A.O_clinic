@@ -355,4 +355,51 @@ class AppointmentsBoardLogicTest {
         val bookableOther = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, t1902, false)
         assertEquals(2, bookableOther.size)
     }
+
+    @Test
+    fun testWaitingOrderArrivalSorting() {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1200 = cal.timeInMillis
+        val t1400 = t1200 + 2 * 3600_000L
+        val t1840 = t1200 + 6 * 3600_000L + 40 * 60_000L
+        val t1850 = t1200 + 6 * 3600_000L + 50 * 60_000L
+        val now = t1850 + 10 * 60_000L
+
+        val appt1 = AppointmentEntity(id = "1", patientId = "p1", date = t1200, arrivedAt = t1850, contactStatus = "ARRIVED")
+        val appt2 = AppointmentEntity(id = "2", patientId = "p2", date = t1400, arrivedAt = t1840, contactStatus = "ARRIVED")
+        val walkin = AppointmentEntity(id = "3", patientId = "p3", date = now, arrivedAt = now, contactStatus = "ARRIVED")
+
+        val list = listOf(appt1, appt2, walkin)
+        val ordered = AppointmentsBoardLogic.waitingOrder(list)
+
+        assertEquals(3, ordered.size)
+        assertEquals("2", ordered[0].id)
+        assertEquals("1", ordered[1].id)
+        assertEquals("3", ordered[2].id)
+    }
+
+    @Test
+    fun testWaitingOrderFallbacksAndExclusions() {
+        val now = 1000000L
+        val apptArrived = AppointmentEntity(id = "1", patientId = "p1", date = now, arrivedAt = now, contactStatus = "ARRIVED")
+        val apptSeatedFallback = AppointmentEntity(id = "2", patientId = "p2", date = now, arrivedAt = null, seatedAt = now + 100L, contactStatus = "ARRIVED")
+        val apptUpdatedFallback = AppointmentEntity(id = "3", patientId = "p3", date = now, arrivedAt = null, seatedAt = null, updatedAt = now + 200L, contactStatus = "ARRIVED")
+        
+        val apptCompleted = AppointmentEntity(id = "4", patientId = "p4", date = now, arrivedAt = now, contactStatus = "COMPLETED")
+        val apptCancelled = AppointmentEntity(id = "5", patientId = "p5", date = now, arrivedAt = now, contactStatus = "CANCELLED")
+        val apptNoShow = AppointmentEntity(id = "6", patientId = "p6", date = now, arrivedAt = now, contactStatus = "NO_SHOW")
+
+        val list = listOf(apptCompleted, apptUpdatedFallback, apptCancelled, apptSeatedFallback, apptNoShow, apptArrived)
+        val ordered = AppointmentsBoardLogic.waitingOrder(list)
+
+        assertEquals(3, ordered.size)
+        assertEquals("1", ordered[0].id)
+        assertEquals("2", ordered[1].id)
+        assertEquals("3", ordered[2].id)
+    }
 }

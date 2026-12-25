@@ -75,6 +75,19 @@ object AppointmentsBoardLogic {
         }
     }
 
+    fun arrivalKey(appointment: AppointmentEntity): Long {
+        return appointment.arrivedAt ?: appointment.seatedAt ?: appointment.updatedAt
+    }
+
+    fun waitingOrder(day: List<AppointmentEntity>): List<AppointmentEntity> {
+        return day.filter { it.contactStatus == "ARRIVED" }
+            .sortedWith(
+                compareBy<AppointmentEntity> { arrivalKey(it) }
+                    .thenBy { it.date }
+                    .thenBy { it.id }
+            )
+    }
+
     fun counters(day: List<AppointmentEntity>): BoardCounters {
         var booked = 0
         var arrived = 0

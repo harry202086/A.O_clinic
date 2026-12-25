@@ -46,7 +46,7 @@ data class ProcedureFinanceSummary(
 
 @HiltViewModel
 @Suppress("DEPRECATION_ERROR")
-class AssistantAppointmentsVm @Inject constructor(
+class AppointmentsBoardVm @Inject constructor(
     private val authManager: AuthManager,
     private val sessionManager: SessionManager,
     private val syncManager: SyncManager,
@@ -335,7 +335,7 @@ class AssistantAppointmentsVm @Inject constructor(
                     )
                 )
             } catch (e: Exception) {
-                Log.e("AssistantAppointmentsVm", "Failed to mark arrived: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Failed to mark arrived: ${e.message}", e)
                 _errorMessage.value = e.message ?: "فشل في تسجيل الوصول"
             }
         }
@@ -369,7 +369,7 @@ class AssistantAppointmentsVm @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                Log.e("AssistantAppointmentsVm", "Failed to mark seated: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Failed to mark seated: ${e.message}", e)
                 _errorMessage.value = "فشل في تسجيل الجلوس"
             }
         }
@@ -467,7 +467,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 appointmentRepo.upsertAppointment(newAppt)
                 onResult(true)
             } catch (e: Exception) {
-                Log.e("AssistantAppointmentsVm", "Failed to book appointment: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Failed to book appointment: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_book_failed
                 onResult(false)
             }
@@ -496,7 +496,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 appointmentRepo.upsertAppointment(updated)
                 onResult(true)
             } catch (e: Exception) {
-                Log.e("AssistantAppointmentsVm", "Failed to reschedule appointment: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Failed to reschedule appointment: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_reschedule_failed
                 onResult(false)
             }
@@ -524,7 +524,7 @@ class AssistantAppointmentsVm @Inject constructor(
                     )
                 )
             } catch (e: IllegalStateException) {
-                Log.e("AssistantAppointmentsVm", "Appointment completion blocked: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Appointment completion blocked: ${e.message}", e)
                 val msg = if (e.message?.contains("CANONICAL_GUARD_VIOLATION") == true) {
                     currentAppointmentStrings.error_status_blocked
                 } else {
@@ -532,7 +532,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 }
                 _errorMessage.value = msg
             } catch (e: Exception) {
-                Log.e("AssistantAppointmentsVm", "Failed to update appointment status: ${e.message}", e)
+                Log.e("AppointmentsBoardVm", "Failed to update appointment status: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
             }
         }

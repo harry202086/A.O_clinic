@@ -24,7 +24,7 @@ import com.aoclinic.system.SessionState
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
-import com.aoclinic.ui.screens.AssistantAppointmentsVm
+import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.UiPrefs
@@ -33,6 +33,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -67,7 +68,7 @@ class AppointmentsBoardActionsTest {
     private val treatmentCaseRepo = mockk<TreatmentCaseRepository>(relaxed = true)
 
     private lateinit var appointmentRepo: AppointmentRepositoryImpl
-    private lateinit var vm: AssistantAppointmentsVm
+    private lateinit var vm: AppointmentsBoardVm
 
     @Before
     fun setUp() {
@@ -97,7 +98,7 @@ class AppointmentsBoardActionsTest {
             syncManagerLazy = dagger.Lazy { syncManager }
         )
 
-        vm = AssistantAppointmentsVm(
+        vm = AppointmentsBoardVm(
             authManager = authManager,
             sessionManager = sessionManager,
             syncManager = syncManager,
@@ -575,5 +576,29 @@ class AppointmentsBoardActionsTest {
         val allApps = appointmentRepo.getAllAppointmentsOnce()
         val dayAppsAfter = AppointmentsBoardLogic.dayAppointments(allApps, dayStart)
         assertTrue(dayAppsAfter.isEmpty())
+    }
+
+    @Test
+    fun testFailedBookingSetsAndClearsErrorMessage() = runBlocking {
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "assistant-1",
+                activeClinicId = "",
+                role = UserRole.ASSISTANT,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+        var success = true
+        vm.bookAppointment("P1", "Test", 0L, 30, null, "Reason") { res -> success = res }
+        for (i in 0 until 50) {
+            if (vm.errorMessage.value != null) break
+            kotlinx.coroutines.delay(20)
+        }
+        assertFalse(success)
+        assertNotNull(vm.errorMessage.value)
+
+        vm.clearErrorMessage()
+        assertNull(vm.errorMessage.value)
     }
 }

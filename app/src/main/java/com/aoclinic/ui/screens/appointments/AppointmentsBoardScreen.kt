@@ -36,7 +36,7 @@ import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.scheduledEnd
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.DetailTopBar
-import com.aoclinic.ui.screens.AssistantAppointmentsVm
+import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.AppColors
@@ -62,7 +62,7 @@ fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
     onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
-    vm: AssistantAppointmentsVm = hiltViewModel()
+    vm: AppointmentsBoardVm = hiltViewModel()
 ) {
     val colors = LocalAppColors.current
     val strings = LocalStrings.current
@@ -121,7 +121,7 @@ fun AppointmentsBoardScreen(
 
     val waitingApps = remember(selectedDayApps, selectedDayStart, todayStart) {
         if (selectedDayStart == todayStart) {
-            selectedDayApps.filter { it.contactStatus == "ARRIVED" }
+            AppointmentsBoardLogic.waitingOrder(selectedDayApps)
         } else {
             emptyList()
         }
@@ -695,7 +695,7 @@ fun AppointmentsBoardScreen(
         val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else appt.nextStep
 
         ModalBottomSheet(
-            onDismissRequest = { activeApptForSheet = null },
+            onDismissRequest = { activeApptForSheet = null; vm.clearErrorMessage() },
             shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             containerColor = colors.surface
         ) {
@@ -1065,7 +1065,7 @@ fun AppointmentsBoardScreen(
             allAppointments = allApps,
             errorMessage = errorMessage,
             onClearError = vm::clearErrorMessage,
-            onDismiss = { bookingDraft = null },
+            onDismiss = { bookingDraft = null; vm.clearErrorMessage() },
             onCheckClash = { startAt, endAt, onResult ->
                 vm.checkClash(startAt, endAt, "", onResult)
             },

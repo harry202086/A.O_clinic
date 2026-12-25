@@ -41,7 +41,7 @@ fun AssistantDashboardScreen(
     onViewDailySummary: () -> Unit,
     onViewAllAppointments: () -> Unit,
     onMenuClick: () -> Unit,
-    vm: AssistantAppointmentsVm = hiltViewModel(),
+    vm: AppointmentsBoardVm = hiltViewModel(),
 ) {
     val L = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -381,7 +381,7 @@ fun QuickActionsSection(
 
 @Composable
 fun WalkinArrivalDialog(
-    vm: AssistantAppointmentsVm,
+    vm: AppointmentsBoardVm,
     onAddNewPatient: () -> Unit,
     onDismiss: () -> Unit,
     onSuccess: () -> Unit
