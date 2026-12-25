@@ -68,6 +68,10 @@ object AppointmentsBoardLogic {
         return cal.timeInMillis
     }
 
+    fun dayStarts(todayStart: Long, count: Int = 10): List<Long> {
+        return (0 until count).map { todayStart + it * 24 * 60 * 60 * 1000L }
+    }
+
     fun dayAppointments(all: List<AppointmentEntity>, dayStart: Long): List<AppointmentEntity> {
         val dayEnd = dayStart + 86_400_000L
         return all.filter { appt ->

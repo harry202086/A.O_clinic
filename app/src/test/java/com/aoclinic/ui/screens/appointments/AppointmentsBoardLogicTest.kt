@@ -402,4 +402,22 @@ class AppointmentsBoardLogicTest {
         assertEquals("2", ordered[1].id)
         assertEquals("3", ordered[2].id)
     }
+
+    @Test
+    fun testDayStarts() {
+        val todayStart = 1_000_000_000L
+        val defaultList = AppointmentsBoardLogic.dayStarts(todayStart)
+        assertEquals(10, defaultList.size)
+        assertEquals(todayStart, defaultList[0])
+        for (i in 1 until defaultList.size) {
+            assertEquals(24 * 60 * 60 * 1000L, defaultList[i] - defaultList[i - 1])
+        }
+
+        val customList = AppointmentsBoardLogic.dayStarts(todayStart, 5)
+        assertEquals(5, customList.size)
+        assertEquals(todayStart, customList[0])
+        for (i in 1 until customList.size) {
+            assertEquals(24 * 60 * 60 * 1000L, customList[i] - customList[i - 1])
+        }
+    }
 }

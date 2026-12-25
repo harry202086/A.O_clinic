@@ -389,7 +389,13 @@ val ArabicStrings = AppStrings(
         undo_label = "رجّع",
         need_patient = "اختار المريض الأول",
         need_time = "اختار الوقت الأول",
-        error_session_not_ready = "الجلسة لسه بتحمّل. جرّب تاني."
+        error_session_not_ready = "الجلسة لسه بتحمّل. جرّب تاني.",
+        error_arrive_failed = "فشل في تسجيل الوصول",
+        error_multiple_open_visits = "المريض عنده أكتر من زيارة مفتوحة. اقفل واحدة الأول وجرب تاني.",
+        error_ambiguous_arrived = "فيه أكتر من موعد محضور للمريض النهاردة. حدد الموعد الأول.",
+        error_permission_denied_visit = "مش مسموح لك تفتح زيارة.",
+        error_visit_not_opened = "اتسجل إنه دخل الكرسي، بس الزيارة مافتتحتش. افتحها من ملف المريض.",
+        error_seat_failed = "فشل في تسجيل الجلوس"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

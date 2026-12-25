@@ -336,7 +336,7 @@ class AppointmentsBoardVm @Inject constructor(
                 )
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark arrived: ${e.message}", e)
-                _errorMessage.value = e.message ?: "فشل في تسجيل الوصول"
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_arrive_failed
             }
         }
     }
@@ -361,16 +361,16 @@ class AppointmentsBoardVm @Inject constructor(
                     is AppResult.Error -> {
                         val msg = res.error.message
                         _errorMessage.value = when {
-                            msg.contains("MULTIPLE_OPEN_VISITS") -> "المريض عنده أكتر من زيارة مفتوحة. اقفل واحدة الأول وجرب تاني."
-                            msg.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> "فيه أكتر من موعد محضور للمريض النهاردة. حدد الموعد الأول."
-                            msg.contains("PERMISSION_DENIED") -> "مش مسموح لك تفتح زيارة."
-                            else -> "اتسجل إنه دخل الكرسي، بس الزيارة مافتتحتش. افتحها من ملف المريض."
+                            msg.contains("MULTIPLE_OPEN_VISITS") -> currentAppointmentStrings.error_multiple_open_visits
+                            msg.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> currentAppointmentStrings.error_ambiguous_arrived
+                            msg.contains("PERMISSION_DENIED") -> currentAppointmentStrings.error_permission_denied_visit
+                            else -> currentAppointmentStrings.error_visit_not_opened
                         }
                     }
                 }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark seated: ${e.message}", e)
-                _errorMessage.value = "فشل في تسجيل الجلوس"
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_seat_failed
             }
         }
     }

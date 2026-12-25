@@ -389,7 +389,13 @@ val EnglishStrings = AppStrings(
         undo_label = "Undo",
         need_patient = "Choose a patient first",
         need_time = "Choose a time first",
-        error_session_not_ready = "The session is still loading. Try again."
+        error_session_not_ready = "The session is still loading. Try again.",
+        error_arrive_failed = "Could not mark the patient as arrived",
+        error_multiple_open_visits = "This patient has more than one open visit. Close one and try again.",
+        error_ambiguous_arrived = "More than one of this patient's appointments has arrived today. Choose the right one first.",
+        error_permission_denied_visit = "You are not allowed to open a visit.",
+        error_visit_not_opened = "Seated, but the visit did not open. Open it from the patient's file.",
+        error_seat_failed = "Could not seat the patient"
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

@@ -100,7 +100,7 @@ fun AppointmentsBoardScreen(
     var selectedDayStart by remember { mutableLongStateOf(todayStart) }
 
     val days = remember(todayStart) {
-        (0 until 7).map { todayStart + it * 24 * 60 * 60 * 1000L }
+        AppointmentsBoardLogic.dayStarts(todayStart)
     }
 
     val selectedDayApps = remember(allApps, selectedDayStart) {
