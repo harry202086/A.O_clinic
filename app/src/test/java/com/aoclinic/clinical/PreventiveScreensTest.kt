@@ -288,4 +288,67 @@ class PreventiveScreensTest {
         assertEquals("Updated pedo", parsed.notes)
         assertEquals(listOf(74, 84), parsed.linkedTeeth)
     }
+
+    @Test
+    fun testArabicNotesAndProcedureNamesLocalization() = runBlocking {
+        val visitRes = encounterRepo.resolveOrCreateActiveVisit("PAT_PREV", null)
+        val visit = (visitRes as AppResult.Success).data
+
+        var details = ProcedureDetails.FluorideDetails()
+        details = PreventiveWrites.setNotes(details, "ملاحظات الفلورايد بالعربي")
+
+        val save1 = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_PREV",
+            explicitVisitId = visit.id,
+            toothNumber = 55,
+            procedureType = ProcedureType.FLUORIDE,
+            details = details,
+            cost = 100.0,
+            status = RecordStatus.ACTIVE,
+            existingRecordId = null
+        )
+        assertTrue(save1 is AppResult.Success)
+        val (_, record1) = (save1 as AppResult.Success).data
+
+        details = PreventiveWrites.setAgent(details, "VARNISH")
+        details = PreventiveWrites.setNotes(details, "ملاحظات معدلة بالعربي")
+
+        val save2 = clinicalRepo.saveProcedureWithFinancialConsequence(
+            patientId = "PAT_PREV",
+            explicitVisitId = visit.id,
+            toothNumber = 55,
+            procedureType = ProcedureType.FLUORIDE,
+            details = details,
+            cost = 120.0,
+            status = RecordStatus.COMPLETED,
+            existingRecordId = record1.id
+        )
+        assertTrue(save2 is AppResult.Success)
+        val (_, record2) = (save2 as AppResult.Success).data
+
+        val toothEntity = db.toothRecordDao().getByIdOnce(record2.id)
+        assertNotNull(toothEntity)
+        val parsed = ProcedureSerializer.parse(toothEntity!!.detailsJson, ProcedureType.FLUORIDE) as ProcedureDetails.FluorideDetails
+        assertEquals("ملاحظات معدلة بالعربي", parsed.notes)
+        assertEquals("VARNISH", parsed.agent)
+
+        // Verify procedureName localization
+        val arNames = listOf(
+            com.aoclinic.ui.theme.ArabicStrings.preventiveGroup.procedureName(ProcedureType.FLUORIDE),
+            com.aoclinic.ui.theme.ArabicStrings.preventiveGroup.procedureName(ProcedureType.SEALANT),
+            com.aoclinic.ui.theme.ArabicStrings.preventiveGroup.procedureName(ProcedureType.PEDO_GEN)
+        )
+        arNames.forEach { name ->
+            assertTrue(name.isNotBlank())
+        }
+
+        val enNames = listOf(
+            com.aoclinic.ui.theme.EnglishStrings.preventiveGroup.procedureName(ProcedureType.FLUORIDE),
+            com.aoclinic.ui.theme.EnglishStrings.preventiveGroup.procedureName(ProcedureType.SEALANT),
+            com.aoclinic.ui.theme.EnglishStrings.preventiveGroup.procedureName(ProcedureType.PEDO_GEN)
+        )
+        enNames.forEach { name ->
+            assertTrue(name.isNotBlank())
+        }
+    }
 }

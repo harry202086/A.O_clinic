@@ -977,10 +977,10 @@ val EnglishStrings = AppStrings(
 
         sealant_material = "Material",
         sealant_resin_light = "Resin light-cured",
-        sealant_gic = "Glass ionomer",
+        sealant_gic = "Glass Ionomer",
         sealant_flowable = "Flowable composite",
         material_resin_light_state = "Filled",
-        material_gic_state = "GI",
+        material_gic_state = "GIC",
         material_flowable_state = "Unfilled",
         sealant_steps = "Steps",
         sealant_step_clean_pits = "Clean pits and fissures",
@@ -1021,7 +1021,10 @@ val EnglishStrings = AppStrings(
         risk_moderate = "Moderate",
         risk_high = "High",
         pedo_next_visit = "Next visit",
-        pedo_age_value_format = "%1\$d years and %2\$d months"
+        pedo_age_value_format = "%1\$d years and %2\$d months",
+        fluoride_name = "Fluoride",
+        sealant_name = "Sealant (Pit & Fissure)",
+        pedo_name = "Pediatric procedure"
     ),
     surgicalGroup = SurgicalStrings(
         tab_extraction = "Extraction",

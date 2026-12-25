@@ -1,5 +1,7 @@
 package com.aoclinic.ui.theme
 
+import com.aoclinic.domain.ProcedureType
+
 data class GeneralStrings(
     val app_name: String,
     val save: String,
@@ -1279,8 +1281,18 @@ data class PreventiveStrings(
     val risk_moderate: String,
     val risk_high: String,
     val pedo_next_visit: String,
-    val pedo_age_value_format: String
-)
+    val pedo_age_value_format: String,
+    val fluoride_name: String,
+    val sealant_name: String,
+    val pedo_name: String
+) {
+    fun procedureName(type: ProcedureType): String = when (type) {
+        ProcedureType.FLUORIDE -> fluoride_name
+        ProcedureType.SEALANT -> sealant_name
+        ProcedureType.PEDO_GEN -> pedo_name
+        else -> type.name
+    }
+}
 
 data class EndoStrings(
     val tab_access: String,

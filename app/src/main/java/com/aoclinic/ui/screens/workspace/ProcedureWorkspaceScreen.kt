@@ -142,13 +142,14 @@ fun ProcedureWorkspaceScreen(
     }
 
     if (procedureType == ProcedureType.FLUORIDE || uiState.procedureDetails is ProcedureDetails.FluorideDetails) {
+        val preventiveStrings = LocalStrings.current.preventive
         FluorideWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,
             onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
             onCompleteWithPrice = { price, saveAsDefault ->
-                val label = PriceVariantCatalog.displayName(ProcedureType.FLUORIDE)
+                val label = preventiveStrings.procedureName(ProcedureType.FLUORIDE)
                 vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
             },
             onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
@@ -169,13 +170,14 @@ fun ProcedureWorkspaceScreen(
     }
 
     if (procedureType == ProcedureType.SEALANT || uiState.procedureDetails is ProcedureDetails.SealantDetails) {
+        val preventiveStrings = LocalStrings.current.preventive
         SealantWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,
             onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
             onCompleteWithPrice = { price, saveAsDefault ->
-                val label = PriceVariantCatalog.displayName(ProcedureType.SEALANT)
+                val label = preventiveStrings.procedureName(ProcedureType.SEALANT)
                 vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
             },
             onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
@@ -196,13 +198,14 @@ fun ProcedureWorkspaceScreen(
     }
 
     if (procedureType == ProcedureType.PEDO_GEN || uiState.procedureDetails is ProcedureDetails.PedoVisitDetails) {
+        val preventiveStrings = LocalStrings.current.preventive
         PedoWorkspaceScreen(
             uiState = uiState,
             onBack = onBack,
             onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
             onComplete = { vm.completeProcedure(onSuccess = onBack) },
             onCompleteWithPrice = { price, saveAsDefault ->
-                val label = PriceVariantCatalog.displayName(ProcedureType.PEDO_GEN)
+                val label = preventiveStrings.procedureName(ProcedureType.PEDO_GEN)
                 vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
             },
             onClearPriceListFailure = { vm.clearPriceListWriteFailure() },

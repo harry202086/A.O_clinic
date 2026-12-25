@@ -976,11 +976,11 @@ val ArabicStrings = AppStrings(
         fluoride_recall = "التطبيق القادم",
 
         sealant_material = "المادة",
-        sealant_resin_light = "رزن ضوئي",
-        sealant_gic = "جلاس أينومر",
+        sealant_resin_light = "راتنج ضوئي",
+        sealant_gic = "زجاج أيونومر (GIC)",
         sealant_flowable = "كومبوزيت سائل",
         material_resin_light_state = "معبأ",
-        material_gic_state = "جي آي",
+        material_gic_state = "GIC",
         material_flowable_state = "غير معبأ",
         sealant_steps = "خطوات التطبيق",
         sealant_step_clean_pits = "تنظيف الشقوق والأخاديد",
@@ -1021,7 +1021,10 @@ val ArabicStrings = AppStrings(
         risk_moderate = "متوسط",
         risk_high = "مرتفع",
         pedo_next_visit = "الزيارة القادمة",
-        pedo_age_value_format = "%1\$d سنوات و%2\$d أشهر"
+        pedo_age_value_format = "%1\$d سنوات و%2\$d أشهر",
+        fluoride_name = "تطبيق فلورايد",
+        sealant_name = "سيلانت (سد الشقوق)",
+        pedo_name = "إجراء أطفال"
     ),
     surgicalGroup = SurgicalStrings(
         tab_extraction = "الخلع",

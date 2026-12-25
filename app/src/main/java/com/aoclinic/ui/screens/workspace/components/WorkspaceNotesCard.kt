@@ -7,12 +7,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoclinic.ui.screens.workspace.restorative.TextEditDialog
+import com.aoclinic.ui.theme.RestorativeStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
@@ -24,10 +26,13 @@ fun WorkspaceNotesCard(
     noNotesLabel: String,
     notes: String,
     readOnly: Boolean = false,
-    onEdit: () -> Unit,
+    strings: RestorativeStrings,
+    onNotesChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
+    var showEditor by remember { mutableStateOf(false) }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -37,7 +42,7 @@ fun WorkspaceNotesCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = !readOnly) { onEdit() }
+                .clickable(enabled = !readOnly) { showEditor = true }
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -48,7 +53,7 @@ fun WorkspaceNotesCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
-                        onClick = onEdit,
+                        onClick = { showEditor = true },
                         enabled = !readOnly,
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.height(24.dp)
@@ -88,5 +93,21 @@ fun WorkspaceNotesCard(
                 )
             }
         }
+    }
+
+    if (showEditor) {
+        TextEditDialog(
+            title = title,
+            initialValue = notes,
+            singleLine = false,
+            maxLines = 8,
+            strings = strings,
+            colors = colors,
+            onDismiss = { showEditor = false },
+            onSave = { newNotes ->
+                onNotesChange(newNotes)
+                showEditor = false
+            }
+        )
     }
 }

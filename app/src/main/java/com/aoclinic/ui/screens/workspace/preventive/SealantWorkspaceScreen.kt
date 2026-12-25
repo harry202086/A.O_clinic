@@ -71,7 +71,7 @@ fun SealantWorkspaceScreen(
 
     val toothNumber = details.linkedTeeth.firstOrNull() ?: 0
     val toothTypeLabel = surgicalStrings.general_badge
-    val procedureName = PriceVariantCatalog.displayName(ProcedureType.SEALANT)
+    val procedureName = preventiveStrings.procedureName(ProcedureType.SEALANT)
 
     val visitDateFormatted = uiState.visit?.visitDate?.let {
         SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
@@ -548,7 +548,7 @@ fun SealantWorkspaceScreen(
                 ) {
                     Text(preventiveStrings.fluoride_teeth, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val teethText = if (details.linkedTeeth.isNotEmpty()) details.linkedTeeth.joinToString(", ") else "All"
+                        val teethText = if (details.linkedTeeth.isNotEmpty()) details.linkedTeeth.joinToString(", ") else strings.all
                         Text(teethText, fontSize = 13.sp, color = colors.primary, fontWeight = FontWeight.Bold)
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
                     }
@@ -557,14 +557,15 @@ fun SealantWorkspaceScreen(
 
             // Shared Notes Card
             WorkspaceNotesCard(
-                notes = details.notes,
-                onEdit = { /* notes dialog */ },
                 title = surgicalStrings.notes,
+                sharedBadge = surgicalStrings.shared,
                 editLabel = surgicalStrings.edit_notes,
                 footnote = surgicalStrings.notes_footnote,
                 noNotesLabel = surgicalStrings.no_notes,
-                sharedBadge = surgicalStrings.shared,
-                readOnly = readOnly
+                notes = details.notes,
+                readOnly = readOnly,
+                strings = restorativeStrings,
+                onNotesChange = { newNotes -> onUpdateDetails(PreventiveWrites.setNotes(details, newNotes)) }
             )
         }
     }
