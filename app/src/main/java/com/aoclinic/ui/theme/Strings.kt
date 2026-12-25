@@ -555,7 +555,11 @@ data class AppointmentStrings(
     val confirm_cancel: String,
     val error_clash: String,
     val error_book_failed: String,
-    val error_reschedule_failed: String
+    val error_reschedule_failed: String,
+    val error_status_blocked: String,
+    val error_status_failed: String,
+    val cancelled_snackbar: String,
+    val undo_label: String
 )
 
 data class LabStrings(

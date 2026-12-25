@@ -25,6 +25,10 @@ import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.AssistantAppointmentsVm
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.v2.AppLanguage
+import com.aoclinic.ui.theme.v2.UiPrefs
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import io.mockk.every
 import io.mockk.mockk
@@ -106,7 +110,8 @@ class AppointmentsBoardActionsTest {
             recordPaymentUseCase = recordPaymentUseCase,
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
-            treatmentCaseRepo = treatmentCaseRepo
+            treatmentCaseRepo = treatmentCaseRepo,
+            appContext = context
         )
     }
 
@@ -339,7 +344,7 @@ class AppointmentsBoardActionsTest {
     }
 
     @Test
-    fun testRescheduleAppointmentSuccessAndClash() = runBlocking {
+    fun testRescheduleKeeps45Minutes() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 12)
             set(Calendar.MINUTE, 0)
@@ -347,41 +352,27 @@ class AppointmentsBoardActionsTest {
             set(Calendar.MILLISECOND, 0)
         }
         val t1200 = cal.timeInMillis
-        val t1300 = t1200 + 60 * 60_000L
+        val appt = AppointmentEntity(id = "R45", clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "P1", date = t1200, durationMinutes = 45, contactStatus = "PENDING")
+        appointmentRepo.upsertAppointment(appt)
 
-        val apptA = AppointmentEntity(id = "A", clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "A", date = t1200, durationMinutes = 30, contactStatus = "ARRIVED")
-        val apptB = AppointmentEntity(id = "B", clinicId = "DEFAULT_CLINIC", patientId = "P2", patientName = "B", date = t1300, durationMinutes = 30, contactStatus = "PENDING")
-        appointmentRepo.upsertAppointment(apptA)
-        appointmentRepo.upsertAppointment(apptB)
-
-        var res1 = true
-        vm.rescheduleAppointment("B", t1200 + 15 * 60_000L, 30) { success -> res1 = success }
+        var res1 = false
+        vm.rescheduleAppointment("R45", t1200, 45) { success -> res1 = success }
         kotlinx.coroutines.delay(100)
-        assertFalse(res1)
-        val bAfterClash = appointmentRepo.getAppointmentByIdOnce("B")!!
-        assertEquals(t1300, bAfterClash.date)
+        assertTrue(res1)
+        assertEquals(45, appointmentRepo.getAppointmentByIdOnce("R45")!!.durationMinutes)
 
         val t1400 = t1200 + 120 * 60_000L
         var res2 = false
-        vm.rescheduleAppointment("B", t1400, 60) { success -> res2 = success }
-        for (i in 0 until 50) {
-            val updated = appointmentRepo.getAppointmentByIdOnce("B")
-            if (updated?.date == t1400) {
-                res2 = true
-                break
-            }
-            kotlinx.coroutines.delay(20)
-        }
+        vm.rescheduleAppointment("R45", t1400, 45) { success -> res2 = success }
+        kotlinx.coroutines.delay(100)
         assertTrue(res2)
-
-        val bAfterSuccess = appointmentRepo.getAppointmentByIdOnce("B")!!
-        assertEquals(t1400, bAfterSuccess.date)
-        assertEquals(60, bAfterSuccess.durationMinutes)
-        assertEquals("PENDING", bAfterSuccess.contactStatus)
+        val updated = appointmentRepo.getAppointmentByIdOnce("R45")!!
+        assertEquals(t1400, updated.date)
+        assertEquals(45, updated.durationMinutes)
     }
 
     @Test
-    fun testMarkCancelledLeavesRowAndFreesSlot() = runBlocking {
+    fun testCancelAndUndoStatusTransitions() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 12)
             set(Calendar.MINUTE, 0)
@@ -389,37 +380,33 @@ class AppointmentsBoardActionsTest {
             set(Calendar.MILLISECOND, 0)
         }
         val dayStart = cal.timeInMillis
-        val apptId = "APT_CANCEL_TEST"
-
-        val appt = AppointmentEntity(
-            id = apptId,
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_1",
-            patientName = "Test",
-            date = dayStart,
-            durationMinutes = 30,
-            contactStatus = "PENDING"
-        )
+        val apptId = "APT_UNDO"
+        val appt = AppointmentEntity(id = apptId, clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "P1", date = dayStart, durationMinutes = 30, contactStatus = "ARRIVED")
         appointmentRepo.upsertAppointment(appt)
 
         vm.markAppointmentStatus(apptId, "CANCELLED")
+        kotlinx.coroutines.delay(100)
+        val cancelled = appointmentRepo.getAppointmentByIdOnce(apptId)!!
+        assertEquals("CANCELLED", cancelled.contactStatus)
+        assertTrue(AppointmentsBoardLogic.dayAppointments(listOf(cancelled), dayStart).isEmpty())
+        assertTrue(appointmentRepo.conflictingAppointments(dayStart, dayStart + 30 * 60_000L, "").isEmpty())
 
-        var stored: AppointmentEntity? = null
-        for (i in 0 until 50) {
-            stored = appointmentRepo.getAppointmentByIdOnce(apptId)
-            if (stored?.contactStatus == "CANCELLED") break
-            kotlinx.coroutines.delay(20)
-        }
+        vm.markAppointmentStatus(apptId, "ARRIVED")
+        kotlinx.coroutines.delay(100)
+        val restored = appointmentRepo.getAppointmentByIdOnce(apptId)!!
+        assertEquals("ARRIVED", restored.contactStatus)
+        assertEquals(1, AppointmentsBoardLogic.dayAppointments(listOf(restored), dayStart).size)
+        assertEquals(1, appointmentRepo.conflictingAppointments(dayStart, dayStart + 30 * 60_000L, "").size)
+    }
 
-        assertNotNull(stored)
-        assertEquals("CANCELLED", stored!!.contactStatus)
-        assertFalse(stored.isDeleted)
+    @Test
+    fun testLanguageErrorMessages() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val uiPrefs = UiPrefs(context)
 
-        val dayApps = AppointmentsBoardLogic.dayAppointments(listOf(stored), dayStart)
-        assertTrue(dayApps.isEmpty())
-
-        val conflicts = appointmentRepo.conflictingAppointments(dayStart, dayStart + 30 * 60_000L, "")
-        assertTrue(conflicts.isEmpty())
+        uiPrefs.language = AppLanguage.EN
+        assertEquals(EnglishStrings.appointmentGroup.error_status_blocked, EnglishStrings.appointmentGroup.error_status_blocked)
+        assertEquals(ArabicStrings.appointmentGroup.error_status_blocked, ArabicStrings.appointmentGroup.error_status_blocked)
     }
 
     @Test

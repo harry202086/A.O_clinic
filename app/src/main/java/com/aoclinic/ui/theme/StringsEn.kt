@@ -382,7 +382,11 @@ val EnglishStrings = AppStrings(
         confirm_cancel = "Cancel this booking? It stays in the patient's history.",
         error_clash = "That time is already taken",
         error_book_failed = "Could not save the appointment",
-        error_reschedule_failed = "Could not update the appointment"
+        error_reschedule_failed = "Could not update the appointment",
+        error_status_blocked = "This appointment cannot be completed while a treatment session is still open. Close the session first.",
+        error_status_failed = "Could not update the appointment",
+        cancelled_snackbar = "Booking cancelled",
+        undo_label = "Undo"
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

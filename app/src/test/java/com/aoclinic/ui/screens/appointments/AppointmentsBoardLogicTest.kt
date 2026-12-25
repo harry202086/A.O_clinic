@@ -7,6 +7,9 @@ import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.v2.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -210,11 +213,15 @@ class AppointmentsBoardLogicTest {
         assertEquals("P2", pidAppt)
         assertEquals("Omar", nameAppt)
 
-        // nothing resolves at all -> placeholder
+        // nothing resolves at all -> ("", placeholder), and re-derives once maps are populated
         val recordNone = ToothRecordEntity(id = "R4", clinicId = "c1")
-        val (pidNone, nameNone) = AppointmentsBoardLogic.planItemPatient(recordNone, emptyMap(), emptyMap(), emptyList(), emptyList(), placeholder)
-        assertEquals("", pidNone)
-        assertEquals(placeholder, nameNone)
+        val (pidEmpty, nameEmpty) = AppointmentsBoardLogic.planItemPatient(recordNone, emptyMap(), emptyMap(), emptyList(), emptyList(), placeholder)
+        assertEquals("", pidEmpty)
+        assertEquals(placeholder, nameEmpty)
+
+        val (pidPopulated, namePopulated) = AppointmentsBoardLogic.planItemPatient(recordNone, mapOf("V4" to VisitEntity(id = "V4", patientId = "P4", patientName = "Sami")), emptyMap(), emptyList(), listOf(AppointmentEntity(id = "a4", patientId = "P4", patientName = "Sami", procedureId = "R4")), placeholder)
+        assertEquals("P4", pidPopulated)
+        assertEquals("Sami", namePopulated)
     }
 
     @Test
@@ -227,10 +234,8 @@ class AppointmentsBoardLogicTest {
             detailsJson = """{"painLevel":0}"""
         )
 
-        // hasPain reads symptomsJson
         assertTrue(AppointmentsBoardLogic.hasPain(recordPain))
 
-        // record whose detailsJson carries painLevel while symptomsJson is "{}" is false
         val recordDetailsPain = ToothRecordEntity(
             id = "R_det",
             clinicId = "c1",
@@ -239,15 +244,32 @@ class AppointmentsBoardLogicTest {
         )
         assertFalse(AppointmentsBoardLogic.hasPain(recordDetailsPain))
 
-        // blockLine helper
         val bl1 = AppointmentsBoardLogic.blockLine(listOf("حشو", "", null, "#36"))
         assertEquals("حشو · #36", bl1)
         val bl2 = AppointmentsBoardLogic.blockLine(listOf(null, " "))
         assertEquals("", bl2)
+    }
 
-        // nearest duration option
-        assertEquals(30, AppointmentsBoardLogic.nearestDurationOption(45))
-        assertEquals(90, AppointmentsBoardLogic.nearestDurationOption(100))
-        assertEquals(120, AppointmentsBoardLogic.nearestDurationOption(200))
+    @Test
+    fun testDurationToSave() {
+        assertEquals(45, AppointmentsBoardLogic.durationToSave(45, null, false))
+        assertEquals(45, AppointmentsBoardLogic.durationToSave(45, null, true))
+        assertEquals(60, AppointmentsBoardLogic.durationToSave(45, 60, true))
+        assertEquals(45, AppointmentsBoardLogic.durationToSave(45, 60, false))
+    }
+
+    @Test
+    fun testAppointmentStringsFor() {
+        val enResult = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.EN, "ar")
+        assertEquals(EnglishStrings.appointmentGroup.error_status_failed, enResult.error_status_failed)
+
+        val arResult = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.AR, "en")
+        assertEquals(ArabicStrings.appointmentGroup.error_status_failed, arResult.error_status_failed)
+
+        val sysAr = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.SYSTEM, "ar-EG")
+        assertEquals(ArabicStrings.appointmentGroup.error_status_failed, sysAr.error_status_failed)
+
+        val sysEn = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.SYSTEM, "en-GB")
+        assertEquals(EnglishStrings.appointmentGroup.error_status_failed, sysEn.error_status_failed)
     }
 }

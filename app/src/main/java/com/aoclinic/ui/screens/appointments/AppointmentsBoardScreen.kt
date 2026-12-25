@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +43,7 @@ import com.aoclinic.ui.theme.v2.AppColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.theme.v2.resolveIsArabic
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -70,6 +70,8 @@ fun AppointmentsBoardScreen(
     val generalStrings = strings.general
 
     val isArabic = resolveIsArabic(LocalAppLanguage.current, LocalConfiguration.current.locales[0].language)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val userProfile by vm.userProfile.collectAsState()
     val isDoctor = userProfile?.role == UserRole.OWNER || userProfile?.role == UserRole.SPECIALIST
@@ -129,6 +131,7 @@ fun AppointmentsBoardScreen(
 
     Scaffold(
         containerColor = colors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             DetailTopBar(
                 title = appointmentStrings.board_title,
@@ -569,7 +572,7 @@ fun AppointmentsBoardScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(horizontal = 9.dp, vertical = 5.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
+                                    verticalArrangement = Arrangement.Center
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -600,6 +603,8 @@ fun AppointmentsBoardScreen(
                                             maxLines = 1
                                         )
                                     }
+
+                                    Spacer(modifier = Modifier.height(2.dp))
 
                                     // Line 2: Reason + Role Extra
                                     val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
@@ -647,15 +652,25 @@ fun AppointmentsBoardScreen(
         var isEditing by remember { mutableStateOf(false) }
 
         // Edit state fields
+        val durationOptions = listOf(
+            30 to appointmentStrings.duration_30,
+            60 to appointmentStrings.duration_60,
+            90 to appointmentStrings.duration_90,
+            120 to appointmentStrings.duration_120
+        )
+
         var editStartAt by remember { mutableStateOf(appt.date) }
-        var editDurationMinutes by remember { mutableIntStateOf(AppointmentsBoardLogic.nearestDurationOption(appt.durationMinutes)) }
+        var editDurationMinutes by remember { mutableStateOf<Int?>(durationOptions.map { it.first }.find { it == appt.durationMinutes }) }
+        var durationTouched by remember { mutableStateOf(false) }
         var editClashes by remember { mutableStateOf<List<AppointmentEntity>>(emptyList()) }
 
-        val editEndAt = remember(editStartAt, editDurationMinutes) {
-            AppointmentSchedule.endAt(editStartAt, editDurationMinutes)
+        val resolvedDuration = AppointmentsBoardLogic.durationToSave(appt.durationMinutes, editDurationMinutes, durationTouched)
+
+        val editEndAt = remember(editStartAt, resolvedDuration) {
+            AppointmentSchedule.endAt(editStartAt, resolvedDuration)
         }
 
-        LaunchedEffect(isEditing, editStartAt, editDurationMinutes) {
+        LaunchedEffect(isEditing, editStartAt, resolvedDuration) {
             if (isEditing) {
                 vm.checkClash(editStartAt, editEndAt, appt.id) { result ->
                     editClashes = result
@@ -880,13 +895,6 @@ fun AppointmentsBoardScreen(
                             color = colors.textMuted
                         )
 
-                        val durationOptions = listOf(
-                            30 to appointmentStrings.duration_30,
-                            60 to appointmentStrings.duration_60,
-                            90 to appointmentStrings.duration_90,
-                            120 to appointmentStrings.duration_120
-                        )
-
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -895,13 +903,16 @@ fun AppointmentsBoardScreen(
                                 val isSelected = editDurationMinutes == mins
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { editDurationMinutes = mins },
+                                    onClick = {
+                                        editDurationMinutes = mins
+                                        durationTouched = true
+                                    },
                                     label = { Text(label, fontSize = 12.sp) }
                                 )
                             }
                         }
 
-                        val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(editStartAt + editDurationMinutes * 60_000L))
+                        val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(editStartAt + resolvedDuration * 60_000L))
                         Text(
                             text = String.format(Locale.getDefault(), appointmentStrings.end_at_format, endStr),
                             fontSize = 12.sp,
@@ -925,7 +936,7 @@ fun AppointmentsBoardScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    vm.rescheduleAppointment(appt.id, editStartAt, editDurationMinutes) { success ->
+                                    vm.rescheduleAppointment(appt.id, editStartAt, resolvedDuration) { success ->
                                         if (success) {
                                             activeApptForSheet = null
                                         }
@@ -958,9 +969,20 @@ fun AppointmentsBoardScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val prevStatus = apptToCancel.contactStatus
                         vm.markAppointmentStatus(apptToCancel.id, "CANCELLED")
                         confirmCancelDialogAppt = null
                         activeApptForSheet = null
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = appointmentStrings.cancelled_snackbar,
+                                actionLabel = appointmentStrings.undo_label,
+                                duration = SnackbarDuration.Short
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                vm.markAppointmentStatus(apptToCancel.id, prevStatus)
+                            }
+                        }
                     }
                 ) {
                     Text(generalStrings.confirm, color = colors.warning, fontWeight = FontWeight.Bold)

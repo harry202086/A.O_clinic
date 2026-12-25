@@ -52,16 +52,20 @@ fun AppointmentBookingSheet(
     val locale = if (isArabic) Locale("ar", "EG") else Locale.ENGLISH
 
     // Patient state
-    val initialPatientInfo = remember(draft.planItem) {
-        if (draft.planItem != null) {
-            AppointmentsBoardLogic.planItemPatient(draft.planItem, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient)
-        } else {
-            Pair("", "")
+    var selectedPatientId by remember { mutableStateOf("") }
+    var selectedPatientName by remember { mutableStateOf("") }
+    var patientPickedManually by remember { mutableStateOf(false) }
+
+    LaunchedEffect(draft.planItem, visitById, caseById, patients, allAppointments) {
+        val item = draft.planItem ?: return@LaunchedEffect
+        if (patientPickedManually) return@LaunchedEffect
+        val (id, name) = AppointmentsBoardLogic.planItemPatient(item, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient)
+        if (name.isNotBlank() && name != appointmentStrings.unknown_patient) {
+            selectedPatientId = id
+            selectedPatientName = name
         }
     }
 
-    var selectedPatientId by remember { mutableStateOf(initialPatientInfo.first) }
-    var selectedPatientName by remember { mutableStateOf(initialPatientInfo.second) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
 
@@ -193,6 +197,7 @@ fun AppointmentBookingSheet(
                                             .clickable {
                                                 selectedPatientId = patient.id
                                                 selectedPatientName = patient.name
+                                                patientPickedManually = true
                                                 searchQuery = ""
                                                 isSearchFocused = false
                                             }

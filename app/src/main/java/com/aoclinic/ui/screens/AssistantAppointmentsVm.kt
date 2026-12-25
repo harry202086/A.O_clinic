@@ -1,5 +1,6 @@
 package com.aoclinic.ui.screens
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,6 +8,8 @@ import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.ui.theme.v2.UiPrefs
+import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.CommunicationManager
 import com.aoclinic.system.IdGenerator
@@ -19,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.serialization.json.Json
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,7 +58,8 @@ class AssistantAppointmentsVm @Inject constructor(
     private val recordPaymentUseCase: RecordPaymentUseCase,
     private val encounterRepo: EncounterRepository,
     private val toothRecordRepo: ToothRecordRepository,
-    private val treatmentCaseRepo: TreatmentCaseRepository
+    private val treatmentCaseRepo: TreatmentCaseRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
 
@@ -111,8 +116,10 @@ class AssistantAppointmentsVm @Inject constructor(
         .map { cases: List<TreatmentCaseEntity> -> cases.associateBy { c -> c.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
+    private val uiPrefs = UiPrefs(appContext)
+
     private val currentAppointmentStrings: AppointmentStrings
-        get() = if (Locale.getDefault().language == "ar") ArabicStrings.appointmentGroup else EnglishStrings.appointmentGroup
+        get() = AppointmentsBoardLogic.appointmentStringsFor(uiPrefs.language, Locale.getDefault().language)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val patients: StateFlow<List<PatientEntity>> = activeClinicIdFlow
@@ -528,14 +535,14 @@ class AssistantAppointmentsVm @Inject constructor(
             } catch (e: IllegalStateException) {
                 Log.e("AssistantAppointmentsVm", "Appointment completion blocked: ${e.message}", e)
                 val msg = if (e.message?.contains("CANONICAL_GUARD_VIOLATION") == true) {
-                    "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى."
+                    currentAppointmentStrings.error_status_blocked
                 } else {
-                    e.message ?: "فشل في تحديث حالة الموعد"
+                    e.message ?: currentAppointmentStrings.error_status_failed
                 }
                 _errorMessage.value = msg
             } catch (e: Exception) {
                 Log.e("AssistantAppointmentsVm", "Failed to update appointment status: ${e.message}", e)
-                _errorMessage.value = e.message ?: "فشل في تحديث حالة الموعد"
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
             }
         }
     }

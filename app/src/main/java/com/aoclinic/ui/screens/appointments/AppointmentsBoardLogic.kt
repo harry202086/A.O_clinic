@@ -10,6 +10,11 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.ToothSymptoms
 import com.aoclinic.domain.scheduledEnd
+import com.aoclinic.ui.theme.AppointmentStrings
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.v2.AppLanguage
+import com.aoclinic.ui.theme.v2.resolveIsArabic
 import kotlinx.serialization.json.Json
 import java.util.Calendar
 
@@ -38,6 +43,10 @@ object AppointmentsBoardLogic {
     const val SLOT_HEIGHT_DP = 52
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    fun appointmentStringsFor(appLanguage: AppLanguage, deviceLanguage: String): AppointmentStrings {
+        return if (resolveIsArabic(appLanguage, deviceLanguage)) ArabicStrings.appointmentGroup else EnglishStrings.appointmentGroup
+    }
 
     fun statusOf(contactStatus: String): BoardStatus? {
         return when (contactStatus) {
@@ -222,8 +231,7 @@ object AppointmentsBoardLogic {
         }.getOrDefault(1).coerceAtLeast(1)
     }
 
-    fun nearestDurationOption(current: Int): Int {
-        val options = listOf(30, 60, 90, 120)
-        return options.minByOrNull { kotlin.math.abs(it - current) } ?: 30
+    fun durationToSave(storedDurationMinutes: Int, selectedDurationMinutes: Int?, touched: Boolean): Int {
+        return if (touched && selectedDurationMinutes != null) selectedDurationMinutes else storedDurationMinutes
     }
 }

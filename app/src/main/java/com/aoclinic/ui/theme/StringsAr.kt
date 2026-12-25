@@ -382,7 +382,11 @@ val ArabicStrings = AppStrings(
         confirm_cancel = "إلغاء الحجز؟ الموعد هيفضل في سجل المريض",
         error_clash = "يوجد تعارض في المواعيد",
         error_book_failed = "تعذّر تسجيل الموعد",
-        error_reschedule_failed = "تعذّر تعديل الموعد"
+        error_reschedule_failed = "تعذّر تعديل الموعد",
+        error_status_blocked = "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى.",
+        error_status_failed = "فشل في تحديث حالة الموعد",
+        cancelled_snackbar = "تم إلغاء الحجز",
+        undo_label = "رجّع"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",
