@@ -154,6 +154,21 @@ object AppointmentsBoardLogic {
         return free
     }
 
+    fun bookableSlotStarts(
+        dayStart: Long,
+        window: DayWindow,
+        freeIndexes: List<Int>,
+        now: Long,
+        isToday: Boolean
+    ): List<Long> {
+        val allStarts = freeIndexes.map { slotStartMillis(dayStart, it, window) }
+        return if (isToday) {
+            allStarts.filter { it >= now }
+        } else {
+            allStarts
+        }
+    }
+
     fun minutesWaited(arrivedAt: Long?, now: Long): Int {
         if (arrivedAt == null || arrivedAt <= 0) return 0
         val waitedMs = now - arrivedAt

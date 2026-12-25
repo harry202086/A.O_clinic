@@ -91,8 +91,12 @@ fun AppointmentBookingSheet(
 
     LaunchedEffect(effectiveStartAt, selectedDurationMinutes) {
         if (effectiveStartAt != null && effectiveEndAt != null) {
-            onCheckClash(effectiveStartAt, effectiveEndAt) { result ->
-                clashes = result
+            val askedStart = effectiveStartAt
+            val askedDuration = selectedDurationMinutes
+            onCheckClash(askedStart, effectiveEndAt) { result ->
+                if (askedStart == effectiveStartAt && askedDuration == selectedDurationMinutes) {
+                    clashes = result
+                }
             }
         } else {
             clashes = emptyList()

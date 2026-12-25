@@ -100,13 +100,8 @@ fun AppointmentsBoardScreen(
         AppointmentsBoardLogic.windowFor(selectedDayApps)
     }
 
-    val freeIndexes = remember(selectedDayApps, window) {
-        AppointmentsBoardLogic.freeSlotIndexes(selectedDayApps, window)
-    }
-
-    val freeSlotStarts = remember(freeIndexes, selectedDayStart, window) {
-        freeIndexes.map { AppointmentsBoardLogic.slotStartMillis(selectedDayStart, it, window) }
-    }
+    val freeIndexes = AppointmentsBoardLogic.freeSlotIndexes(selectedDayApps, window)
+    val freeSlotStarts = AppointmentsBoardLogic.bookableSlotStarts(selectedDayStart, window, freeIndexes, System.currentTimeMillis(), selectedDayStart == todayStart)
 
     val counters = remember(selectedDayApps) {
         AppointmentsBoardLogic.counters(selectedDayApps)
@@ -671,8 +666,11 @@ fun AppointmentsBoardScreen(
         }
 
         LaunchedEffect(isEditing, editStartAt, resolvedDuration) {
-            if (isEditing) {
-                vm.checkClash(editStartAt, editEndAt, appt.id) { result ->
+            if (!isEditing) { editClashes = emptyList(); return@LaunchedEffect }
+            val askedStart = editStartAt
+            val askedDuration = resolvedDuration
+            vm.checkClash(askedStart, editEndAt, appt.id) { result ->
+                if (askedStart == editStartAt && askedDuration == resolvedDuration) {
                     editClashes = result
                 }
             }
@@ -861,9 +859,7 @@ fun AppointmentsBoardScreen(
                     }
                 } else {
                     // EDIT STATE
-                    val editSlotOptions = remember(freeSlotStarts, appt.date) {
-                        (freeSlotStarts + appt.date).distinct().sorted()
-                    }
+                    val editSlotOptions = (freeSlotStarts + appt.date).distinct().sorted()
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(

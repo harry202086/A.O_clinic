@@ -25,7 +25,6 @@ import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.AssistantAppointmentsVm
-import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.UiPrefs
@@ -400,13 +399,26 @@ class AppointmentsBoardActionsTest {
     }
 
     @Test
-    fun testLanguageErrorMessages() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val uiPrefs = UiPrefs(context)
+    fun testBackToBackConflictingAppointments() = runBlocking {
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+        val t1100 = dayStart + 11 * 60 * 60_000L
+        val t1130 = t1100 + 30 * 60_000L
+        val t1200 = dayStart + 12 * 60 * 60_000L
 
-        uiPrefs.language = AppLanguage.EN
-        assertEquals(EnglishStrings.appointmentGroup.error_status_blocked, EnglishStrings.appointmentGroup.error_status_blocked)
-        assertEquals(ArabicStrings.appointmentGroup.error_status_blocked, ArabicStrings.appointmentGroup.error_status_blocked)
+        val appt1 = AppointmentEntity(id = "1", clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "P1", date = t1100, durationMinutes = 30, contactStatus = "PENDING")
+        appointmentRepo.upsertAppointment(appt1)
+
+        val conflicts1 = appointmentRepo.conflictingAppointments(t1130, t1200, "")
+        assertTrue(conflicts1.isEmpty())
+
+        appointmentRepo.deleteAppointment("1")
+
+        val appt2 = AppointmentEntity(id = "2", clinicId = "DEFAULT_CLINIC", patientId = "P2", patientName = "P2", date = t1200, durationMinutes = 60, contactStatus = "PENDING")
+        appointmentRepo.upsertAppointment(appt2)
+
+        val conflicts2 = appointmentRepo.conflictingAppointments(t1100, t1200, "")
+        assertTrue(conflicts2.isEmpty())
     }
 
     @Test
