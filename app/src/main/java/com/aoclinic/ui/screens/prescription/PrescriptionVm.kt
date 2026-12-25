@@ -19,6 +19,14 @@ import kotlinx.coroutines.flow.*
 import java.util.*
 import javax.inject.Inject
 
+data class PastPrescriptionUiModel(
+    val recordId: String,
+    val visitId: String,
+    val dateMillis: Long,
+    val drugCount: Int,
+    val pdfFileName: String?
+)
+
 data class PrescriptionUiState(
     val patient: PatientEntity? = null,
     val visit: VisitEntity? = null,
@@ -32,7 +40,11 @@ data class PrescriptionUiState(
     val pdfErrorKey: String? = null,
     val whatsappErrorKey: String? = null,
     val isClosedVisit: Boolean = false,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    val recentVisits: List<VisitEntity> = emptyList(),
+    val pastPrescriptions: List<PastPrescriptionUiModel> = emptyList(),
+    val linkedRecord: ToothRecordEntity? = null,
+    val rememberedDrugs: List<ProcedureDetails.PrescriptionDetails.DrugEntry> = emptyList()
 )
 
 object PrescriptionCategories {
@@ -61,6 +73,44 @@ class PrescriptionVm @Inject constructor(
 
     private val _uiState = MutableStateFlow(PrescriptionUiState())
     val uiState: StateFlow<PrescriptionUiState> = _uiState.asStateFlow()
+
+    private suspend fun loadPastPrescriptionsAndDrugs(clinicId: String, patientId: String): Pair<List<PastPrescriptionUiModel>, List<ProcedureDetails.PrescriptionDetails.DrugEntry>> {
+        val pastRecords = db.toothRecordDao().getByPatientAndTypeOnce(clinicId, patientId, ProcedureType.DRUG_PRESCRIPTION)
+        val allMedia = db.mediaDao().getByPatientIdOnce(clinicId, patientId)
+
+        val pastModels = pastRecords.map { rec ->
+            val det = try {
+                ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+            } catch (_: Exception) { null }
+            val drugCount = det?.drugs?.size ?: 0
+            val prescriptionMedia = allMedia.filter { it.procedureId == rec.id && it.fileName.endsWith(".pdf") }
+            val pdfFileName = prescriptionMedia.find { PrescriptionCategories.isCurrent(it.category) }?.fileName
+                ?: prescriptionMedia.firstOrNull()?.fileName
+
+            PastPrescriptionUiModel(
+                recordId = rec.id,
+                visitId = rec.visitId,
+                dateMillis = rec.creationTimestamp,
+                drugCount = drugCount,
+                pdfFileName = pdfFileName
+            )
+        }
+
+        val remembered = mutableListOf<ProcedureDetails.PrescriptionDetails.DrugEntry>()
+        for (rec in pastRecords) {
+            val det = try {
+                ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+            } catch (_: Exception) { null }
+            det?.drugs?.forEach { d ->
+                if (d.name.isNotBlank() && remembered.none { it.name.trim().equals(d.name.trim(), true) }) {
+                    remembered.add(d)
+                }
+            }
+        }
+        val cappedRemembered = remembered.take(12)
+
+        return Pair(pastModels, cappedRemembered)
+    }
 
     fun init(patientId: String, visitId: String?, recordId: String?) {
         viewModelScope.launch {
@@ -131,6 +181,26 @@ class PrescriptionVm @Inject constructor(
                     ProcedureDetails.PrescriptionDetails()
                 }
 
+                val patientVisits = if (patientObj != null) {
+                    db.visitDao().getByPatientIdOnce(clinicId, patientObj.id).sortedByDescending { it.visitDate }
+                } else {
+                    emptyList()
+                }
+
+                var pastModels = emptyList<PastPrescriptionUiModel>()
+                var rememberedDrugs = emptyList<ProcedureDetails.PrescriptionDetails.DrugEntry>()
+                if (patientObj != null) {
+                    val pair = loadPastPrescriptionsAndDrugs(clinicId, patientObj.id)
+                    pastModels = pair.first
+                    rememberedDrugs = pair.second
+                }
+
+                val linkedRecord = if (detailsObj.linkedProcedureId.isNotBlank()) {
+                    db.toothRecordDao().getByIdOnce(detailsObj.linkedProcedureId)
+                } else {
+                    null
+                }
+
                 _uiState.update {
                     it.copy(
                         patient = patientObj,
@@ -140,6 +210,10 @@ class PrescriptionVm @Inject constructor(
                         visitRecords = records,
                         isClosedVisit = isClosed,
                         isSaved = recordObj != null,
+                        recentVisits = patientVisits,
+                        pastPrescriptions = pastModels,
+                        rememberedDrugs = rememberedDrugs,
+                        linkedRecord = linkedRecord,
                         isLoading = false
                     )
                 }
@@ -149,8 +223,43 @@ class PrescriptionVm @Inject constructor(
         }
     }
 
+    fun selectVisit(visitId: String) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            val patientObj = state.patient ?: return@launch
+            val clinicId = sessionManager.session.value.activeClinicId.ifBlank { patientObj.clinicId }
+
+            val visitObj = db.visitDao().getByIdOnce(visitId) ?: return@launch
+            val isClosed = visitObj.isClosed
+            val records = db.toothRecordDao().getByVisitIdOnce(visitObj.id)
+
+            _uiState.update {
+                it.copy(
+                    visit = visitObj,
+                    isClosedVisit = isClosed,
+                    visitRecords = records,
+                    currentRecord = null,
+                    linkedRecord = null,
+                    details = ProcedureDetails.PrescriptionDetails(),
+                    isSaved = false
+                )
+            }
+        }
+    }
+
+    fun fileForVisit(visitId: String, fileName: String): java.io.File = mediaStoreManager.fileForVisit(visitId, fileName)
+
     fun updateDetails(newDetails: ProcedureDetails.PrescriptionDetails) {
-        _uiState.update { it.copy(details = newDetails) }
+        val currentLinkedId = _uiState.value.details.linkedProcedureId
+        val newLinkedId = newDetails.linkedProcedureId
+        if (newLinkedId != currentLinkedId) {
+            viewModelScope.launch {
+                val linked = if (newLinkedId.isNotBlank()) db.toothRecordDao().getByIdOnce(newLinkedId) else null
+                _uiState.update { it.copy(details = newDetails, linkedRecord = linked) }
+            }
+        } else {
+            _uiState.update { it.copy(details = newDetails) }
+        }
     }
 
     fun setWhatsappErrorKey(key: String?) {
@@ -235,11 +344,14 @@ class PrescriptionVm @Inject constructor(
                     is AppResult.Success -> {
                         val savedRec = result.data.second
                         val updatedRecords = db.toothRecordDao().getByVisitIdOnce(vis.id)
+                        val (pastModels, rememberedDrugs) = loadPastPrescriptionsAndDrugs(pat.clinicId, pat.id)
                         _uiState.update {
                             it.copy(
                                 currentRecord = savedRec,
                                 visit = vis,
                                 visitRecords = updatedRecords,
+                                pastPrescriptions = pastModels,
+                                rememberedDrugs = rememberedDrugs,
                                 isSaved = true,
                                 isSaving = false,
                                 saveErrorKey = null
@@ -329,7 +441,14 @@ class PrescriptionVm @Inject constructor(
                     val updatedMatching = matchingMedia.copy(category = PrescriptionCategories.CURRENT)
                     mediaRepo.upsertMedia(updatedMatching)
                     demoteOlderPrescriptions(matchingMedia.id, prescriptionMedia)
-                    _uiState.update { it.copy(pdfErrorKey = null) }
+                    val (pastModels, rememberedDrugs) = loadPastPrescriptionsAndDrugs(cid, pid)
+                    _uiState.update {
+                        it.copy(
+                            pdfErrorKey = null,
+                            pastPrescriptions = pastModels,
+                            rememberedDrugs = rememberedDrugs
+                        )
+                    }
                     onSuccess(matchingMedia.fileName)
                     return@launch
                 }
@@ -387,7 +506,14 @@ class PrescriptionVm @Inject constructor(
                 val res = mediaRepo.upsertMedia(mediaEntity)
                 if (res is AppResult.Success) {
                     demoteOlderPrescriptions(mediaEntity.id, prescriptionMedia)
-                    _uiState.update { it.copy(pdfErrorKey = null) }
+                    val (pastModels, rememberedDrugs) = loadPastPrescriptionsAndDrugs(cid, pid)
+                    _uiState.update {
+                        it.copy(
+                            pdfErrorKey = null,
+                            pastPrescriptions = pastModels,
+                            rememberedDrugs = rememberedDrugs
+                        )
+                    }
                     onSuccess(fileName)
                 } else {
                     if (file.exists()) file.delete()

@@ -209,6 +209,9 @@ interface ToothRecordDao {
           AND v.isDeleted = 0
     """)
     fun getPatientToothActivityForPeriodFlow(clinicId: String, start: Long, end: Long): Flow<List<PatientToothActivityDto>>
+
+    @Query("SELECT tr.* FROM tooth_records tr INNER JOIN visits v ON tr.visitId = v.id WHERE v.clinicId = :clinicId AND v.patientId = :patientId AND tr.procedureType = :type AND tr.isDeleted = 0 AND v.isDeleted = 0 ORDER BY tr.creationTimestamp DESC LIMIT 50")
+    suspend fun getByPatientAndTypeOnce(clinicId: String, patientId: String, type: ProcedureType): List<ToothRecordEntity>
 }
 
 @Dao

@@ -354,6 +354,17 @@ data class ProcedureStrings(
     val rx_notes_patient: String,
     val rx_save_prescription: String,
     val rx_closed_visit_notice: String,
+    val rx_visit_picker_title: String,
+    val rx_visit_open: String,
+    val rx_visit_closed: String,
+    val rx_filed_on_format: String,
+    val rx_send_history: String,
+    val rx_err_send_not_launched: String,
+    val rx_past_prescriptions: String,
+    val rx_drug_count_format: String,
+    val rx_open_pdf: String,
+    val rx_linked_older_visit: String,
+    val rx_remembered_drugs: String,
     val settings_clinic_profile: String,
     val clinic_profile_saved: String,
     val clinic_name_label: String,
@@ -1548,6 +1559,17 @@ class AppStrings(
     val rx_notes_patient: String get() = procedureGroup.rx_notes_patient
     val rx_save_prescription: String get() = procedureGroup.rx_save_prescription
     val rx_closed_visit_notice: String get() = procedureGroup.rx_closed_visit_notice
+    val rx_visit_picker_title: String get() = procedureGroup.rx_visit_picker_title
+    val rx_visit_open: String get() = procedureGroup.rx_visit_open
+    val rx_visit_closed: String get() = procedureGroup.rx_visit_closed
+    val rx_filed_on_format: String get() = procedureGroup.rx_filed_on_format
+    val rx_send_history: String get() = procedureGroup.rx_send_history
+    val rx_err_send_not_launched: String get() = procedureGroup.rx_err_send_not_launched
+    val rx_past_prescriptions: String get() = procedureGroup.rx_past_prescriptions
+    val rx_drug_count_format: String get() = procedureGroup.rx_drug_count_format
+    val rx_open_pdf: String get() = procedureGroup.rx_open_pdf
+    val rx_linked_older_visit: String get() = procedureGroup.rx_linked_older_visit
+    val rx_remembered_drugs: String get() = procedureGroup.rx_remembered_drugs
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

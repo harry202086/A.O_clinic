@@ -225,7 +225,8 @@ fun ToothInspectorSheet(
                             )
                             primaryRep.material?.let { mat ->
                                 val resolvedMat = materialLabelFor(mat, null, LocalStrings.current.restorative)
-                                Text("Material: $resolvedMat ${if (!primaryRep.shade.isNullOrBlank()) "• Shade: ${primaryRep.shade}" else ""}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                val shadeStr = if (!primaryRep.shade.isNullOrBlank()) "• ${String.format(Locale.getDefault(), LocalStrings.current.restorative.shade_value_format, primaryRep.shade)}" else ""
+                                Text("Material: $resolvedMat $shadeStr", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }

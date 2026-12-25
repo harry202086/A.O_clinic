@@ -15,8 +15,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.ProcedureDetails
@@ -85,10 +92,26 @@ fun PrescriptionScreen(
     val visitRecords = uiState.visitRecords
 
     var showProcedurePicker by remember { mutableStateOf(false) }
+    var showVisitPicker by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
     var selectedTemplateForConfirm by remember { mutableStateOf<PrescriptionTemplate?>(null) }
     var actionHint by remember { mutableStateOf("") }
     var showSaveSuccessNotice by remember { mutableStateOf(false) }
+    var lastPdfFileName by remember { mutableStateOf<String?>(null) }
+
+    fun openPdfFile(vId: String, fName: String) {
+        val file = vm.fileForVisit(vId, fName)
+        if (file.exists()) {
+            try {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, strings.procedureGroup.rx_open_pdf))
+            } catch (_: Exception) {}
+        }
+    }
 
     val phoneRaw = patient?.phone ?: ""
     val normalizedPhone = remember(phoneRaw) { validateAndBuildWhatsAppNumber(phoneRaw) }
@@ -117,6 +140,12 @@ fun PrescriptionScreen(
             QuickDrugPreset("Gengigel", "Apply to gums 3 times daily", "7 days"),
             QuickDrugPreset("Paramol 500mg", "1-2 tabs as needed", "3 days")
         )
+    }
+
+    val filteredPresets = remember(commonEgyptianDrugs, uiState.rememberedDrugs) {
+        commonEgyptianDrugs.filter { preset ->
+            uiState.rememberedDrugs.none { it.name.trim().equals(preset.name.trim(), true) }
+        }
     }
 
     val templates = remember(strings) {
@@ -155,15 +184,11 @@ fun PrescriptionScreen(
         )
     }
 
-    val timeStr = remember(visit?.visitDate) {
-        visit?.visitDate?.let { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(it)) } ?: ""
-    }
-    val visitShortId = remember(visit?.id) {
-        visit?.id?.takeLast(4)?.uppercase() ?: ""
-    }
-    val visitChipLabel = remember(visit, visitShortId, timeStr, strings) {
+    val visitChipLabel = remember(visit, uiState.isClosedVisit, strings) {
         if (visit != null) {
-            "${strings.procedureGroup.visit_prefix}$visitShortId · $timeStr"
+            val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(visit.visitDate))
+            val statusStr = if (uiState.isClosedVisit) strings.procedureGroup.rx_visit_closed else strings.procedureGroup.rx_visit_open
+            "$dateStr ($statusStr)"
         } else {
             strings.procedureGroup.rx_new_visit_on_save
         }
@@ -172,8 +197,51 @@ fun PrescriptionScreen(
     val eligibleProcs: List<ToothRecordEntity> = remember(visitRecords) {
         visitRecords.filter { it.procedureType != ProcedureType.DRUG_PRESCRIPTION }
     }
-    val linkedProc: ToothRecordEntity? = remember(visitRecords, details.linkedProcedureId) {
-        visitRecords.find { it.id == details.linkedProcedureId }
+
+    // Visit Picker Dialog
+    if (showVisitPicker) {
+        AlertDialog(
+            onDismissRequest = { showVisitPicker = false },
+            title = { Text(strings.procedureGroup.rx_visit_picker_title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    uiState.recentVisits.forEach { vis ->
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(vis.visitDate))
+                        val statusStr = if (vis.isClosed) strings.procedureGroup.rx_visit_closed else strings.procedureGroup.rx_visit_open
+                        val isSelected = vis.id == uiState.visit?.id
+                        Surface(
+                            onClick = {
+                                showVisitPicker = false
+                                vm.selectVisit(vis.id)
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) LocalAppColors.current.primary.copy(alpha = 0.12f) else LocalAppColors.current.surfaceAlt,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("$dateStr ($statusStr)", style = MaterialTheme.typography.bodyMedium)
+                                if (isSelected) {
+                                    Icon(Icons.Rounded.Check, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showVisitPicker = false }) {
+                    Text(strings.general.cancel)
+                }
+            }
+        )
     }
 
     // Procedure Picker Dialog
@@ -236,8 +304,12 @@ fun PrescriptionScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(messageBody)
                     if (uiState.whatsappErrorKey != null) {
+                        val errText = when (uiState.whatsappErrorKey) {
+                            "rx_err_send_not_launched" -> strings.procedureGroup.rx_err_send_not_launched
+                            else -> strings.procedureGroup.whatsapp_launch_error
+                        }
                         Text(
-                            text = strings.procedureGroup.whatsapp_launch_error,
+                            text = errText,
                             color = LocalAppColors.current.danger,
                             fontSize = 12.sp
                         )
@@ -249,25 +321,26 @@ fun PrescriptionScreen(
                     onClick = {
                         actionHint = ""
                         vm.setWhatsappErrorKey(null)
-                        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
-                        val updatedDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
-                        vm.updateDetails(updatedDetails)
-                        vm.savePrescription(
-                            onSuccess = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$normalizedPhone&text=${Uri.encode(messageBody)}"))
-                                    context.startActivity(intent)
+                        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
+                        val launchResult = runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$normalizedPhone&text=${Uri.encode(messageBody)}"))
+                            context.startActivity(intent)
+                        }
+                        if (launchResult.isSuccess) {
+                            val updatedDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
+                            vm.updateDetails(updatedDetails)
+                            vm.savePrescription(
+                                onSuccess = {
                                     showWhatsAppDialog = false
-                                } catch (_: Exception) {
-                                    vm.setWhatsappErrorKey("rx_whatsapp_launch_failed")
-                                    showWhatsAppDialog = true
+                                },
+                                onError = { errKey ->
+                                    vm.setWhatsappErrorKey(errKey)
                                 }
-                            },
-                            onError = {
-                                val reverted = handlePrescriptionSend(updatedDetails, messageBody, success = false)
-                                vm.updateDetails(reverted)
-                            }
-                        )
+                            )
+                        } else {
+                            vm.setWhatsappErrorKey("rx_err_send_not_launched")
+                            showWhatsAppDialog = true
+                        }
                     },
                     enabled = !uiState.isSaving
                 ) {
@@ -440,7 +513,10 @@ fun PrescriptionScreen(
                                     )
                                     vm.savePdf(
                                         labels,
-                                        onSuccess = { showSaveSuccessNotice = true },
+                                        onSuccess = { fileName ->
+                                            lastPdfFileName = fileName
+                                            showSaveSuccessNotice = true
+                                        },
                                         onError = { }
                                     )
                                 }
@@ -497,32 +573,49 @@ fun PrescriptionScreen(
                         uiState.pdfErrorKey == "rx_err_pdf_media_failed" -> strings.procedureGroup.rx_err_pdf_media_failed
                         uiState.pdfErrorKey == "rx_err_pdf_gen_failed" -> strings.procedureGroup.rx_err_pdf_gen_failed
                         uiState.pdfErrorKey != null -> strings.procedureGroup.rx_err_pdf_gen_failed
+                        uiState.whatsappErrorKey == "rx_err_send_not_launched" -> strings.procedureGroup.rx_err_send_not_launched
                         uiState.whatsappErrorKey != null -> strings.procedureGroup.rx_whatsapp_launch_failed
                         showSaveSuccessNotice -> strings.procedureGroup.rx_saved_confirmation
                         details.sentAt.isNotBlank() -> "${strings.procedureGroup.sent_notice_opened} ${details.sentAt.take(10)}"
-                        uiState.isClosedVisit -> strings.procedureGroup.rx_closed_visit_notice
                         else -> ""
                     }
 
                     if (activeNotice.isNotBlank()) {
-                        Text(
-                            text = activeNotice,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = activeNotice,
+                                modifier = Modifier.clickable {
                                     actionHint = ""
                                     showSaveSuccessNotice = false
                                     vm.clearErrors()
                                 },
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = when {
-                                uiState.saveErrorKey != null || uiState.pdfErrorKey != null || uiState.whatsappErrorKey != null || actionHint.isNotBlank() -> LocalAppColors.current.danger
-                                showSaveSuccessNotice -> LocalAppColors.current.success
-                                else -> LocalAppColors.current.textMuted
-                            },
-                            fontSize = 12.sp
-                        )
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    uiState.saveErrorKey != null || uiState.pdfErrorKey != null || uiState.whatsappErrorKey != null || actionHint.isNotBlank() -> LocalAppColors.current.danger
+                                    showSaveSuccessNotice -> LocalAppColors.current.success
+                                    else -> LocalAppColors.current.textMuted
+                                },
+                                fontSize = 12.sp
+                            )
+                            if (showSaveSuccessNotice && !lastPdfFileName.isNullOrBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = strings.procedureGroup.rx_open_pdf,
+                                    modifier = Modifier.clickable {
+                                        openPdfFile(uiState.visit?.id.orEmpty(), lastPdfFileName!!)
+                                    },
+                                    color = LocalAppColors.current.primary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                     }
 
                     Text(
@@ -571,13 +664,54 @@ fun PrescriptionScreen(
                         }
                     }
 
+                    // Visit Info & Picker Block (Section 1)
+                    uiState.visit?.let { visitObj ->
+                        val visitDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(visitObj.visitDate))
+                        val statusStr = if (uiState.isClosedVisit) strings.procedureGroup.rx_visit_closed else strings.procedureGroup.rx_visit_open
+                        val filedOnText = String.format(Locale.getDefault(), strings.procedureGroup.rx_filed_on_format, visitDateStr, statusStr)
+
+                        Surface(
+                            color = if (uiState.isClosedVisit) LocalAppColors.current.warning.copy(alpha = 0.12f) else LocalAppColors.current.surfaceAlt,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(0.5.dp, if (uiState.isClosedVisit) LocalAppColors.current.warning else LocalAppColors.current.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = filedOnText,
+                                    color = if (uiState.isClosedVisit) LocalAppColors.current.warning else LocalAppColors.current.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 13.sp
+                                )
+                                if (uiState.recentVisits.size > 1) {
+                                    TextButton(
+                                        onClick = { showVisitPicker = true },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(strings.procedureGroup.rx_visit_picker_title, fontSize = 12.sp, color = LocalAppColors.current.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Visit Row with Procedure Link Chip
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AssistChip(
-                            onClick = {},
+                            onClick = {
+                                if (uiState.recentVisits.size > 1) {
+                                    showVisitPicker = true
+                                }
+                            },
                             label = {
                                 Text(
                                     text = visitChipLabel,
@@ -589,42 +723,85 @@ fun PrescriptionScreen(
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, LocalAppColors.current.outline)
                         )
-                        if (eligibleProcs.isNotEmpty()) {
+                        val linkedRecord = uiState.linkedRecord
+                        if (linkedRecord != null) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            if (linkedProc != null) {
-                                InputChip(
-                                    selected = true,
-                                    onClick = {},
-                                    label = { Text(getLocalizedProcedureName(linkedProc.procedureType, strings), fontSize = 13.sp) },
-                                    trailingIcon = {
-                                        IconButton(
-                                            onClick = {
-                                                actionHint = ""
-                                                vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
-                                            },
-                                            modifier = Modifier.size(16.dp)
-                                        ) {
-                                            Icon(Icons.Filled.Close, contentDescription = strings.general.close, modifier = Modifier.size(16.dp))
-                                        }
-                                    },
-                                    modifier = Modifier.height(32.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
-                                )
+                            val procName = getLocalizedProcedureName(linkedRecord.procedureType, strings)
+                            val isOlderVisit = linkedRecord.visitId != uiState.visit?.id
+                            val labelText = if (isOlderVisit) {
+                                val recVisitDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(linkedRecord.creationTimestamp))
+                                "$procName ${String.format(Locale.getDefault(), strings.procedureGroup.rx_linked_older_visit, recVisitDateStr)}"
                             } else {
-                                OutlinedButton(
-                                    onClick = {
-                                        actionHint = ""
-                                        showProcedurePicker = true
-                                    },
-                                    modifier = Modifier.height(32.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                    border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(strings.procedureGroup.rx_link_procedure, fontSize = 13.sp)
+                                procName
+                            }
+
+                            InputChip(
+                                selected = true,
+                                onClick = {},
+                                label = { Text(labelText, fontSize = 13.sp) },
+                                trailingIcon = {
+                                    IconButton(
+                                        onClick = {
+                                            actionHint = ""
+                                            vm.updateDetails(details.applyEdit(newLinkedProcedureId = ""))
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = strings.general.close, modifier = Modifier.size(16.dp))
+                                    }
+                                },
+                                modifier = Modifier.height(32.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = InputChipDefaults.inputChipColors(containerColor = LocalAppColors.current.primary.copy(alpha = 0.12f))
+                            )
+                        } else if (eligibleProcs.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    actionHint = ""
+                                    showProcedurePicker = true
+                                },
+                                modifier = Modifier.height(32.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.procedureGroup.rx_link_procedure, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // Send History Section (Section 2)
+                    if (details.previousSends.isNotEmpty()) {
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = strings.procedureGroup.rx_send_history,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = LocalAppColors.current.text
+                                )
+                                details.previousSends.forEach { entry ->
+                                    val rawTime = entry.substringBefore("|")
+                                    val formattedTime = try {
+                                        val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(rawTime)
+                                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(dt!!)
+                                    } catch (_: Exception) {
+                                        rawTime.take(16).replace("T", " ")
+                                    }
+                                    Text(
+                                        text = "• $formattedTime",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LocalAppColors.current.textMuted
+                                    )
                                 }
                             }
                         }
@@ -717,8 +894,33 @@ fun PrescriptionScreen(
                             }
                         }
 
+                        // Remembered Drugs Row (Section 6)
+                        if (uiState.rememberedDrugs.isNotEmpty()) {
+                            Text(
+                                text = strings.procedureGroup.rx_remembered_drugs,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalAppColors.current.textMuted
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(uiState.rememberedDrugs) { drug ->
+                                    AssistChip(
+                                        onClick = {
+                                            actionHint = ""
+                                            vm.updateDetails(details.applyEdit(newDrugs = details.drugs + drug))
+                                        },
+                                        label = { Text(drug.name, fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.History, null, modifier = Modifier.size(14.dp)) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = AssistChipDefaults.assistChipColors(containerColor = LocalAppColors.current.surfaceAlt),
+                                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                                    )
+                                }
+                            }
+                        }
+
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(commonEgyptianDrugs) { preset ->
+                            items(filteredPresets) { preset ->
                                 AssistChip(
                                     onClick = {
                                         actionHint = ""
@@ -874,6 +1076,53 @@ fun PrescriptionScreen(
                             shape = RoundedCornerShape(12.dp),
                             textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
                         )
+                    }
+
+                    // Past Prescriptions Card (Section 3)
+                    if (uiState.pastPrescriptions.isNotEmpty()) {
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surface),
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = strings.procedureGroup.rx_past_prescriptions,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                                    color = LocalAppColors.current.text
+                                )
+                                uiState.pastPrescriptions.forEach { past ->
+                                    val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(past.dateMillis))
+                                    val countStr = String.format(Locale.getDefault(), strings.procedureGroup.rx_drug_count_format, past.drugCount)
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$dateStr • $countStr",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = LocalAppColors.current.text
+                                        )
+                                        if (!past.pdfFileName.isNullOrBlank()) {
+                                            TextButton(
+                                                onClick = { openPdfFile(past.visitId, past.pdfFileName) },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp), tint = LocalAppColors.current.primary)
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(strings.procedureGroup.rx_open_pdf, fontSize = 12.sp, color = LocalAppColors.current.primary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
