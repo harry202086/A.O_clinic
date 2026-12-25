@@ -57,8 +57,8 @@ interface PatientDao {
 
 @Dao
 interface AppointmentDao {
-    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND isDeleted = 0 AND id != :excludeId AND contactStatus NOT IN ('CANCELLED','NO_SHOW') AND date < :endAt AND date + durationMinutes * 60000 > :startAt ORDER BY date ASC")
-    suspend fun overlapping(clinicId: String, startAt: Long, endAt: Long, excludeId: String): List<AppointmentEntity>
+    @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND isDeleted = 0 AND id != :excludeId AND contactStatus NOT IN ('CANCELLED','NO_SHOW') AND date < :endAt AND date + (CASE WHEN durationMinutes > 0 THEN durationMinutes ELSE :fallbackMinutes END) * 60000 > :startAt ORDER BY date ASC")
+    suspend fun overlapping(clinicId: String, startAt: Long, endAt: Long, excludeId: String, fallbackMinutes: Int): List<AppointmentEntity>
 
     @Query("SELECT * FROM appointments WHERE clinicId = :clinicId AND date >= :startOfDay AND date < :endOfDay AND contactStatus IN ('ARRIVED', 'SEATED') AND isDeleted = 0 ORDER BY COALESCE(arrivedAt, date) ASC")
     fun waitingRoomQueue(clinicId: String, startOfDay: Long, endOfDay: Long): Flow<List<AppointmentEntity>>

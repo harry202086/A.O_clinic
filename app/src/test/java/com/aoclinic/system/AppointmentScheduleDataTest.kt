@@ -5,12 +5,16 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.SyncConflictEntity
 import com.aoclinic.data.repo.AppointmentRepositoryImpl
+import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.scheduledEnd
+import com.google.firebase.firestore.DocumentSnapshot
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -189,5 +193,75 @@ class AppointmentScheduleDataTest {
         val conflictsIncludeA = repo.conflictingAppointments(tStart, tEnd)
         assertEquals(1, conflictsIncludeA.size)
         assertEquals("APT_A", conflictsIncludeA[0].id)
+    }
+
+    @Test
+    fun testLocallyOnlyNormalizesZeroDuration() = runBlocking {
+        val date = 1_000_000_000L
+        repo.upsertAppointmentLocallyOnly(AppointmentEntity(id = "APT_L", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = 0))
+
+        val saved = db.appointmentDao().getByIdOnce("clinic-A", "APT_L")
+        assertNotNull(saved)
+        assertEquals(30, saved!!.durationMinutes)
+        assertEquals(date + 1_800_000L, saved.scheduledEnd())
+    }
+
+    @Test
+    fun testRemoteZeroDurationIsNormalizedAndComparedNormalized() = runBlocking {
+        val apptR1Local = AppointmentEntity(id = "APT_R1", clinicId = "clinic-A", patientId = "PAT_1", date = 1000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
+        db.appointmentDao().upsert(apptR1Local)
+
+        val docR1 = mockk<DocumentSnapshot>(relaxed = true)
+        val apptR1Remote = apptR1Local.copy(durationMinutes = 45)
+        every { docR1.toObject(AppointmentEntity::class.java) } returns apptR1Remote
+        every { docR1.id } returns "APT_R1"
+
+        val manager = SyncManager(
+            ApplicationProvider.getApplicationContext(),
+            mockk(relaxed = true), sessionManager, mockk(relaxed = true),
+            db, mockk(relaxed = true), db.pendingPushDao(),
+            mockk(relaxed = true), mockk(relaxed = true), { mockk(relaxed = true) },
+            mockk(relaxed = true), repo, mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+        )
+
+        manager.applyRemoteAppointments(docR1, "APT_R1", "clinic-A")
+        val conflicts1 = db.syncConflictDao().unresolvedFlow("clinic-A").first()
+        assertEquals(1, conflicts1.size)
+        assertEquals("APT_R1", conflicts1[0].docId)
+
+        val apptR2Local = AppointmentEntity(id = "APT_R2", clinicId = "clinic-A", patientId = "PAT_1", date = 1000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
+        db.appointmentDao().upsert(apptR2Local)
+
+        val docR2 = mockk<DocumentSnapshot>(relaxed = true)
+        val apptR2Remote = apptR2Local.copy(durationMinutes = 0)
+        every { docR2.toObject(AppointmentEntity::class.java) } returns apptR2Remote
+        every { docR2.id } returns "APT_R2"
+
+        manager.applyRemoteAppointments(docR2, "APT_R2", "clinic-A")
+        val conflictR2 = db.syncConflictDao().getUnresolvedByDocAndVersions("clinic-A", "APT_R2", 2L, 2L)
+        assertNull(conflictR2)
+
+        val docR2v3 = mockk<DocumentSnapshot>(relaxed = true)
+        val apptR2RemoteV3 = apptR2Local.copy(durationMinutes = 0, version = 3L, updatedAt = 1100L)
+        every { docR2v3.toObject(AppointmentEntity::class.java) } returns apptR2RemoteV3
+        every { docR2v3.id } returns "APT_R2"
+
+        manager.applyRemoteAppointments(docR2v3, "APT_R2", "clinic-A")
+        val storedR2 = db.appointmentDao().getByIdOnce("clinic-A", "APT_R2")
+        assertNotNull(storedR2)
+        assertEquals(30, storedR2!!.durationMinutes)
+    }
+
+    @Test
+    fun testStoredZeroDurationStillConflicts() = runBlocking {
+        val t = 1_700_000_000_000L
+        assertEquals(t + 1_800_000L, AppointmentSchedule.endAt(t, 0))
+
+        db.appointmentDao().upsert(AppointmentEntity(id = "APT_ZERO", clinicId = "clinic-A", patientId = "PAT_Z", date = t, durationMinutes = 0))
+
+        val conflicts = repo.conflictingAppointments(t + 15 * 60_000L, t + 45 * 60_000L)
+        assertEquals(1, conflicts.size)
+        assertEquals("APT_ZERO", conflicts[0].id)
     }
 }

@@ -452,8 +452,8 @@ class SyncManager @Inject constructor(
     }
 
     internal suspend fun applyRemoteAppointments(doc: DocumentSnapshot, docId: String, clinicId: String) {
-        val remote = doc.toObject(AppointmentEntity::class.java)!!.copy(id = docId)
-        val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)
+        val remote = doc.toObject(AppointmentEntity::class.java)!!.copy(id = docId).withEffectiveDuration()
+        val local = dbInstance.appointmentDao().getByIdOnce(clinicId, docId)?.withEffectiveDuration()
         if (local != null) {
             val contentDiffers = local.date != remote.date ||
                                  local.notes != remote.notes ||

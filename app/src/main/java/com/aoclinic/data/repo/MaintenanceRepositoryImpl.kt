@@ -1,6 +1,7 @@
 package com.aoclinic.data.repo
 
 import com.aoclinic.data.db.*
+import com.aoclinic.domain.withEffectiveDuration
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.SyncManager
@@ -130,7 +131,7 @@ class MaintenanceRepositoryImpl @Inject constructor(
             visitDao.deleteAll(); visits.forEach { visitDao.upsert(it) }
             toothDao.deleteAll(); toothRecords.forEach { toothDao.upsert(it) }
             mediaDao.deleteAll(); media.forEach { mediaDao.upsert(it) }
-            appointmentDao.deleteAll(); appointments.forEach { appointmentDao.upsert(it) }
+            appointmentDao.deleteAll(); appointments.forEach { appointmentDao.upsert(it.withEffectiveDuration()) }
             labDao.deleteAll(); labOrders.forEach { labDao.upsert(it) }
             
             /* Legacy transactions restore removed */
