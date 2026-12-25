@@ -611,6 +611,8 @@ fun PrescriptionScreen(
                         actionHint.isNotBlank() -> actionHint
                         uiState.saveErrorKey == "rx_err_visit_create_permission" -> strings.procedureGroup.rx_err_visit_create_permission
                         uiState.saveErrorKey == "rx_err_missing_context" -> strings.procedureGroup.rx_err_missing_context
+                        uiState.saveErrorKey == "rx_err_empty_prescription" -> strings.procedureGroup.rx_err_empty_prescription
+                        uiState.saveErrorKey == "rx_err_parse_failed" -> strings.procedureGroup.rx_err_parse_failed
                         uiState.saveErrorKey == "rx_err_save_failed" -> strings.procedureGroup.rx_err_save_failed
                         uiState.saveErrorKey != null -> strings.procedureGroup.rx_err_save_failed
                         uiState.pdfErrorKey == "rx_err_missing_context" -> strings.procedureGroup.rx_err_missing_context
@@ -1266,7 +1268,7 @@ fun PrescriptionScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     val formattedTime = parseAndFormatSendTime(ver.sentAt)
                     if (formattedTime.isNotBlank()) {
-                        Text(text = "Sent: $formattedTime", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                        Text(text = "${strings.procedureGroup.rx_version_sent_label} $formattedTime", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                     }
                     Text(text = strings.procedureGroup.medicines, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     for (d in ver.drugs) {
@@ -1278,12 +1280,12 @@ fun PrescriptionScreen(
                         ) {
                             Column(modifier = Modifier.padding(8.dp)) {
                                 Text(text = d.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text(text = "Dose: ${d.dose} • Freq: ${d.frequency} • Dur: ${d.duration}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                Text(text = "${strings.procedureGroup.rx_version_dose_label} ${d.dose} • ${strings.procedureGroup.rx_version_freq_label} ${d.frequency} • ${strings.procedureGroup.rx_version_dur_label} ${d.duration}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }
                     if (ver.notes.isNotBlank()) {
-                        Text(text = "Notes: ${ver.notes}", fontSize = 12.sp, color = LocalAppColors.current.text)
+                        Text(text = "${strings.procedureGroup.rx_version_notes_label} ${ver.notes}", fontSize = 12.sp, color = LocalAppColors.current.text)
                     }
                 }
             },
@@ -1315,7 +1317,12 @@ fun PrescriptionScreen(
                             labels = pdfLabels,
                             onSuccess = { fileName ->
                                 selectedVersionForDialog = null
-                                openPdfFile(visit?.id.orEmpty(), fileName)
+                                val verVisitId = uiState.currentRecord?.visitId?.takeIf { it.isNotBlank() } ?: visit?.id.orEmpty()
+                                if (verVisitId.isNotBlank()) {
+                                    openPdfFile(verVisitId, fileName)
+                                } else {
+                                    vm.setPdfOpenErrorKey("rx_err_open_pdf")
+                                }
                             },
                             onError = {}
                         )

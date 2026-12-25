@@ -242,6 +242,7 @@ val EnglishStrings = AppStrings(
         rx_version_open = "View Version",
         rx_version_pdf = "Open PDF",
         rx_err_empty_prescription = "Cannot save an empty prescription over a saved one",
+        rx_err_parse_failed = "Failed to read stored prescription",
         rx_version_sent_label = "Sent:",
         rx_version_dose_label = "Dose:",
         rx_version_freq_label = "Freq:",

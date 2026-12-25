@@ -373,6 +373,7 @@ data class ProcedureStrings(
     val rx_version_open: String,
     val rx_version_pdf: String,
     val rx_err_empty_prescription: String,
+    val rx_err_parse_failed: String,
     val rx_version_sent_label: String,
     val rx_version_dose_label: String,
     val rx_version_freq_label: String,

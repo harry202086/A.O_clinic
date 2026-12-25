@@ -242,6 +242,7 @@ val ArabicStrings = AppStrings(
         rx_version_open = "عرض الإصدار",
         rx_version_pdf = "فتح PDF",
         rx_err_empty_prescription = "لا يمكن حفظ روشتة فارغة فوق روشتة محفوظة",
+        rx_err_parse_failed = "فشل في قراءة الروشتة المحفوظة",
         rx_version_sent_label = "مرسل:",
         rx_version_dose_label = "الجرعة:",
         rx_version_freq_label = "التكرار:",

@@ -13,6 +13,8 @@ import com.aoclinic.domain.*
 import com.aoclinic.domain.workspace.PrescriptionVersions
 import com.aoclinic.system.*
 import com.aoclinic.ui.screens.prescription.PrescriptionVm
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import com.google.firebase.FirebaseApp
 import io.mockk.*
@@ -114,6 +116,24 @@ class PrescriptionVersionHistoryTest {
         assertNull(store.load("PAT_99", null))
     }
 
+    @Test
+    fun testDialogLabelsNonBlankInArabicAndEnglish() {
+        val en = EnglishStrings.procedureGroup
+        val ar = ArabicStrings.procedureGroup
+
+        assertTrue(en.rx_version_sent_label.isNotBlank())
+        assertTrue(en.rx_version_dose_label.isNotBlank())
+        assertTrue(en.rx_version_freq_label.isNotBlank())
+        assertTrue(en.rx_version_dur_label.isNotBlank())
+        assertTrue(en.rx_version_notes_label.isNotBlank())
+
+        assertTrue(ar.rx_version_sent_label.isNotBlank())
+        assertTrue(ar.rx_version_dose_label.isNotBlank())
+        assertTrue(ar.rx_version_freq_label.isNotBlank())
+        assertTrue(ar.rx_version_dur_label.isNotBlank())
+        assertTrue(ar.rx_version_notes_label.isNotBlank())
+    }
+
     private lateinit var db: AppDatabase
     private lateinit var clinicalRepo: ClinicalRepository
     private lateinit var encounterRepo: EncounterRepository
@@ -210,79 +230,63 @@ class PrescriptionVersionHistoryTest {
     }
 
     @Test
-    fun testRepositoryVersionHistoryWorkflow() = runTest(testDispatcher) {
+    fun testFiveEditsOneSendAndVersionCount() = runTest(testDispatcher) {
         val clinicId = "clinic-A"
-        val patientId = "PAT_VER"
-        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Version Patient"))
-        val visit = VisitEntity(id = "VIS_V", clinicId = clinicId, patientId = patientId, visitDate = 1000L, isClosed = false)
+        val patientId = "PAT_5EDITS"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "5 Edits Patient"))
+        val visit = VisitEntity(id = "VIS_5E", clinicId = clinicId, patientId = patientId, visitDate = 1000L, isClosed = false)
         db.visitDao().upsert(visit)
 
         val vm = createVm()
-        vm.init(patientId, "VIS_V", null)
+        vm.init(patientId, "VIS_5E", null)
         advanceUntilIdle()
 
-        // 1. First save writes no version
-        val drug1 = ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "1g", "BID", "5 days")
-        vm.updateDetails(ProcedureDetails.PrescriptionDetails(drugs = listOf(drug1)))
+        // Initial save with original drug
+        val drug0 = ProcedureDetails.PrescriptionDetails.DrugEntry("Original Drug", "100mg", "Once", "1 day")
+        vm.updateDetails(ProcedureDetails.PrescriptionDetails(drugs = listOf(drug0)))
         vm.savePrescription()
         advanceUntilIdle()
 
-        var rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        var parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-        assertTrue(parsedDetails.versions.isEmpty())
+        var rec = db.toothRecordDao().getByVisitIdOnce("VIS_5E").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
+        var details = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
 
-        // 2. Send prescription (simulate successful WhatsApp send)
-        val sentDetails = handlePrescriptionSend(parsedDetails, "Msg 1", success = true, timestamp = "2025-01-01T12:00:00.000Z")
+        // Send once
+        val sentDetails = handlePrescriptionSend(details, "Sent text 1", success = true, timestamp = "2025-01-01T10:00:00Z")
         vm.updateDetails(sentDetails)
         vm.savePrescription(detailsOverride = sentDetails)
         advanceUntilIdle()
 
-        rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-        assertEquals("2025-01-01T12:00:00.000Z", parsedDetails.sentAt)
-        assertEquals("2025-01-01T12:00:00.000Z", parsedDetails.sentAtEver)
+        // Perform 5 consecutive edits WITHOUT sending in between
+        for (i in 1..5) {
+            rec = db.toothRecordDao().getByVisitIdOnce("VIS_5E").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
+            details = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
 
-        // 3. Change a dose and save -> exactly one version holding pre-edit dose, versionNumber 1, record holds new dose
-        val drug1Modified = ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "625mg", "BID", "5 days")
-        vm.updateDetails(parsedDetails.copy(drugs = listOf(drug1Modified)))
+            val newDrug = ProcedureDetails.PrescriptionDetails.DrugEntry("Drug Ver $i", "${i * 100}mg", "BID", "5 days")
+            vm.updateDetails(details.copy(drugs = listOf(newDrug)))
+            vm.savePrescription()
+            advanceUntilIdle()
+        }
+
+        rec = db.toothRecordDao().getByVisitIdOnce("VIS_5E").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
+        details = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
+
+        // Exactly 5 versions
+        assertEquals(5, details.versions.size)
+        // Numbered 1 to 5
+        assertEquals((1..5).toList(), details.versions.map { it.versionNumber })
+        // Version 1 holds the originally sent drug
+        assertEquals("Original Drug", details.versions.first().drugs.first().name)
+        // Version 5 holds Drug Ver 4
+        assertEquals("Drug Ver 4", details.versions.last().drugs.first().name)
+        // Active record holds Drug Ver 5
+        assertEquals("Drug Ver 5", details.drugs.first().name)
+
+        // 6th save with NO content change -> count stays at 5
         vm.savePrescription()
         advanceUntilIdle()
-
-        rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-        assertEquals(1, parsedDetails.versions.size)
-        assertEquals(1, parsedDetails.versions.first().versionNumber)
-        assertEquals("1g", parsedDetails.versions.first().drugs.first().dose) // pre-edit dose
-        assertEquals("625mg", parsedDetails.drugs.first().dose) // new record dose
-
-        // 4. Send again, then edit again and save -> two versions
-        val sentDetails2 = handlePrescriptionSend(parsedDetails, "Msg 2", success = true, timestamp = "2025-01-01T14:00:00.000Z")
-        vm.updateDetails(sentDetails2)
-        vm.savePrescription(detailsOverride = sentDetails2)
-        advanceUntilIdle()
-
-        rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-
-        val drug1Final = ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "375mg", "BID", "5 days")
-        vm.updateDetails(parsedDetails.copy(drugs = listOf(drug1Final)))
-        vm.savePrescription()
-        advanceUntilIdle()
-
-        rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-        assertEquals(2, parsedDetails.versions.size)
-        assertEquals(1, parsedDetails.versions[0].versionNumber)
-        assertEquals(2, parsedDetails.versions[1].versionNumber)
-        assertEquals("625mg", parsedDetails.versions[1].drugs.first().dose)
-
-        // 5. Save with no content change after send writes nothing
-        val countBefore = parsedDetails.versions.size
-        vm.savePrescription()
-        advanceUntilIdle()
-        rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
-        parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
-        assertEquals(countBefore, parsedDetails.versions.size)
+        rec = db.toothRecordDao().getByVisitIdOnce("VIS_5E").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
+        details = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
+        assertEquals(5, details.versions.size)
     }
 
     @Test
