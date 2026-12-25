@@ -1,32 +1,29 @@
 package com.aoclinic.ui.screens.appointments
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
-import com.aoclinic.ui.components.AOClinicButton
+import com.aoclinic.domain.ProcedureType
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.theme.v2.resolveIsArabic
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -40,9 +37,11 @@ fun AppointmentBookingSheet(
     patients: List<PatientEntity>,
     planItemRecords: List<ToothRecordEntity>,
     visitById: Map<String, VisitEntity>,
+    caseById: Map<String, TreatmentCaseEntity>,
+    allAppointments: List<AppointmentEntity>,
     onDismiss: () -> Unit,
     onCheckClash: (startAt: Long, endAt: Long, onResult: (List<AppointmentEntity>) -> Unit) -> Unit,
-    onConfirm: (patientId: String, patientName: String, startAt: Long, durationMinutes: Int, procedureId: String?) -> Unit
+    onConfirm: (patientId: String, patientName: String, startAt: Long, durationMinutes: Int, procedureId: String?, reason: String) -> Unit
 ) {
     val colors = LocalAppColors.current
     val strings = LocalStrings.current
@@ -55,7 +54,7 @@ fun AppointmentBookingSheet(
     // Patient state
     val initialPatientInfo = remember(draft.planItem) {
         if (draft.planItem != null) {
-            AppointmentsBoardLogic.planItemPatient(draft.planItem, visitById, patients)
+            AppointmentsBoardLogic.planItemPatient(draft.planItem, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient)
         } else {
             Pair("", "")
         }
@@ -69,22 +68,24 @@ fun AppointmentBookingSheet(
     // Plan item / Procedure state
     var selectedProcedureId by remember { mutableStateOf(draft.planItem?.id) }
 
+    // Reason state (when no plan item is chosen)
+    var reasonText by remember { mutableStateOf("") }
+
     // Time state
     var selectedStartAt by remember { mutableStateOf<Long?>(draft.startAt) }
 
-    // Duration state
-    var durationText by remember { mutableStateOf("30") }
-    val durationMinutes = durationText.toIntOrNull()?.let { if (it > 0) it else 30 } ?: 30
+    // Duration state (four choices: 30, 60, 90, 120 minutes)
+    var selectedDurationMinutes by remember { mutableIntStateOf(30) }
 
     // Clash state
     var clashes by remember { mutableStateOf<List<AppointmentEntity>>(emptyList()) }
 
     val effectiveStartAt = selectedStartAt
-    val effectiveEndAt = remember(effectiveStartAt, durationMinutes) {
-        effectiveStartAt?.let { AppointmentSchedule.endAt(it, durationMinutes) }
+    val effectiveEndAt = remember(effectiveStartAt, selectedDurationMinutes) {
+        effectiveStartAt?.let { AppointmentSchedule.endAt(it, selectedDurationMinutes) }
     }
 
-    LaunchedEffect(effectiveStartAt, durationMinutes) {
+    LaunchedEffect(effectiveStartAt, selectedDurationMinutes) {
         if (effectiveStartAt != null && effectiveEndAt != null) {
             onCheckClash(effectiveStartAt, effectiveEndAt) { result ->
                 clashes = result
@@ -106,7 +107,7 @@ fun AppointmentBookingSheet(
     val patientPlanItems = remember(selectedPatientId, planItemRecords) {
         if (selectedPatientId.isBlank()) emptyList()
         else planItemRecords.filter { record ->
-            AppointmentsBoardLogic.planItemPatient(record, visitById, patients).first == selectedPatientId
+            AppointmentsBoardLogic.planItemPatient(record, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient).first == selectedPatientId
         }
     }
 
@@ -244,6 +245,18 @@ fun AppointmentBookingSheet(
                 }
             }
 
+            // Reason Field (only when no plan item is chosen)
+            if (selectedProcedureId == null) {
+                OutlinedTextField(
+                    value = reasonText,
+                    onValueChange = { reasonText = it },
+                    label = { Text(appointmentStrings.reason_label) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp)
+                )
+            }
+
             // Time Selection (if draft carried no fixed startAt)
             if (draft.startAt == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -279,21 +292,39 @@ fun AppointmentBookingSheet(
                 }
             }
 
-            // Duration Input
-            OutlinedTextField(
-                value = durationText,
-                onValueChange = { durationText = it.filter { char -> char.isDigit() } },
-                label = { Text(appointmentStrings.duration_label) },
-                suffix = { Text(appointmentStrings.minutes_format) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp)
-            )
+            // Duration Choices (four options: 30m, 1h, 1h30, 2h)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = appointmentStrings.duration_label,
+                    fontSize = 11.sp,
+                    color = colors.textMuted
+                )
+
+                val durationOptions = listOf(
+                    30 to appointmentStrings.duration_30,
+                    60 to appointmentStrings.duration_60,
+                    90 to appointmentStrings.duration_90,
+                    120 to appointmentStrings.duration_120
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    durationOptions.forEach { (mins, label) ->
+                        val isSelected = selectedDurationMinutes == mins
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedDurationMinutes = mins },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
 
             // End Time Display
             if (effectiveStartAt != null) {
-                val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(effectiveStartAt + durationMinutes * 60_000L))
+                val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(effectiveStartAt + selectedDurationMinutes * 60_000L))
                 Text(
                     text = String.format(Locale.getDefault(), appointmentStrings.end_at_format, endStr),
                     fontSize = 12.sp,
@@ -320,15 +351,24 @@ fun AppointmentBookingSheet(
             ) {
                 val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
 
-                AOClinicButton(
-                    text = appointmentStrings.confirm_booking,
+                Button(
                     onClick = {
-                        val start = selectedStartAt ?: return@AOClinicButton
-                        onConfirm(selectedPatientId, selectedPatientName, start, durationMinutes, selectedProcedureId)
+                        val start = selectedStartAt ?: return@Button
+                        val finalReason = if (selectedProcedureId != null) {
+                            val rec = patientPlanItems.find { it.id == selectedProcedureId }
+                            if (rec != null) getLocalizedProcedureName(rec.procedureType, strings) else ""
+                        } else {
+                            reasonText.trim()
+                        }
+                        onConfirm(selectedPatientId, selectedPatientName, start, selectedDurationMinutes, selectedProcedureId, finalReason)
                     },
-                    enabled = canConfirm,
-                    modifier = Modifier.weight(1f)
-                )
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    enabled = canConfirm
+                ) {
+                    Text(appointmentStrings.confirm_booking, color = colors.onPrimary, fontWeight = FontWeight.Bold)
+                }
 
                 TextButton(onClick = onDismiss) {
                     Text(generalStrings.close, color = colors.textMuted)

@@ -371,7 +371,18 @@ val ArabicStrings = AppStrings(
         open_patient_profile = "فتح ملف المريض",
         free_slot = "فاضي",
         tap_to_book = "اضغط تحجز",
-        no_free_slots = "لا يوجد وقت فاضي"
+        no_free_slots = "لا يوجد وقت فاضي",
+        duration_30 = "٣٠ دقيقة",
+        duration_60 = "ساعة",
+        duration_90 = "ساعة ونص",
+        duration_120 = "ساعتين",
+        reason_label = "سبب الزيارة",
+        unknown_patient = "بدون اسم",
+        action_cancel_booking = "إلغاء الحجز",
+        confirm_cancel = "إلغاء الحجز؟ الموعد هيفضل في سجل المريض",
+        error_clash = "يوجد تعارض في المواعيد",
+        error_book_failed = "تعذّر تسجيل الموعد",
+        error_reschedule_failed = "تعذّر تعديل الموعد"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

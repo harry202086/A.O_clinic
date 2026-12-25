@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
+import com.aoclinic.ui.theme.*
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.CommunicationManager
 import com.aoclinic.system.IdGenerator
@@ -52,7 +53,8 @@ class AssistantAppointmentsVm @Inject constructor(
     private val communicationManager: CommunicationManager,
     private val recordPaymentUseCase: RecordPaymentUseCase,
     private val encounterRepo: EncounterRepository,
-    private val toothRecordRepo: ToothRecordRepository
+    private val toothRecordRepo: ToothRecordRepository,
+    private val treatmentCaseRepo: TreatmentCaseRepository
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
 
@@ -102,6 +104,15 @@ class AssistantAppointmentsVm @Inject constructor(
 
     val allAppointments: StateFlow<List<AppointmentEntity>> = appointmentRepo.allAppointmentsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val caseById: StateFlow<Map<String, TreatmentCaseEntity>> = activeClinicIdFlow
+        .flatMapLatest { cid -> treatmentCaseRepo.allCasesFlow(cid) }
+        .map { cases: List<TreatmentCaseEntity> -> cases.associateBy { c -> c.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    private val currentAppointmentStrings: AppointmentStrings
+        get() = if (Locale.getDefault().language == "ar") ArabicStrings.appointmentGroup else EnglishStrings.appointmentGroup
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val patients: StateFlow<List<PatientEntity>> = activeClinicIdFlow
@@ -418,6 +429,7 @@ class AssistantAppointmentsVm @Inject constructor(
         startAt: Long,
         durationMinutes: Int,
         procedureId: String?,
+        reason: String,
         onResult: (Boolean) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -431,7 +443,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 val endAt = AppointmentSchedule.endAt(startAt, duration)
                 val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, "")
                 if (conflicts.isNotEmpty()) {
-                    _errorMessage.value = "يوجد تعارض في المواعيد"
+                    _errorMessage.value = currentAppointmentStrings.error_clash
                     onResult(false)
                     return@launch
                 }
@@ -444,13 +456,14 @@ class AssistantAppointmentsVm @Inject constructor(
                     durationMinutes = duration,
                     procedureId = procedureId,
                     contactStatus = "PENDING",
+                    nextStep = reason,
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(newAppt)
                 onResult(true)
             } catch (e: Exception) {
                 Log.e("AssistantAppointmentsVm", "Failed to book appointment: ${e.message}", e)
-                _errorMessage.value = e.message ?: "فشل في تسجيل الموعد"
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_book_failed
                 onResult(false)
             }
         }
@@ -473,7 +486,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 val endAt = AppointmentSchedule.endAt(startAt, duration)
                 val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, id)
                 if (conflicts.isNotEmpty()) {
-                    _errorMessage.value = "يوجد تعارض في المواعيد"
+                    _errorMessage.value = currentAppointmentStrings.error_clash
                     onResult(false)
                     return@launch
                 }
@@ -486,7 +499,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 onResult(true)
             } catch (e: Exception) {
                 Log.e("AssistantAppointmentsVm", "Failed to reschedule appointment: ${e.message}", e)
-                _errorMessage.value = e.message ?: "فشل في تعديل الموعد"
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_reschedule_failed
                 onResult(false)
             }
         }

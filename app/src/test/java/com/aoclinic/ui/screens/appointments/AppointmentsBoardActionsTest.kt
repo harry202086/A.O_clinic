@@ -12,6 +12,7 @@ import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.data.repo.MemoRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.data.repo.ToothRecordRepository
+import com.aoclinic.data.repo.TreatmentCaseRepository
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.system.AuthManager
@@ -35,6 +36,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +61,7 @@ class AppointmentsBoardActionsTest {
     private val recordPaymentUseCase = mockk<RecordPaymentUseCase>(relaxed = true)
     private val encounterRepo = mockk<EncounterRepository>(relaxed = true)
     private val toothRecordRepo = mockk<ToothRecordRepository>(relaxed = true)
+    private val treatmentCaseRepo = mockk<TreatmentCaseRepository>(relaxed = true)
 
     private lateinit var appointmentRepo: AppointmentRepositoryImpl
     private lateinit var vm: AssistantAppointmentsVm
@@ -102,7 +105,8 @@ class AppointmentsBoardActionsTest {
             communicationManager = communicationManager,
             recordPaymentUseCase = recordPaymentUseCase,
             encounterRepo = encounterRepo,
-            toothRecordRepo = toothRecordRepo
+            toothRecordRepo = toothRecordRepo,
+            treatmentCaseRepo = treatmentCaseRepo
         )
     }
 
@@ -232,7 +236,8 @@ class AppointmentsBoardActionsTest {
             patientName = "Mona",
             startAt = dayStart,
             durationMinutes = 45,
-            procedureId = recordId
+            procedureId = recordId,
+            reason = "حشو"
         ) { res ->
             successResult = res
         }
@@ -251,9 +256,45 @@ class AppointmentsBoardActionsTest {
         assertEquals(45, stored.durationMinutes)
         assertEquals(recordId, stored.procedureId)
         assertEquals("PENDING", stored.contactStatus)
+        assertEquals("حشو", stored.nextStep)
 
         val planItems = AppointmentsBoardLogic.planItems(listOf(record), allApps, dayStart)
         assertTrue(planItems.isEmpty())
+    }
+
+    @Test
+    fun testBookAppointmentWithReasonOnly() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 10)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+
+        var successResult = false
+        vm.bookAppointment(
+            patientId = "PAT_2",
+            patientName = "Ali",
+            startAt = dayStart,
+            durationMinutes = 30,
+            procedureId = null,
+            reason = "كشف"
+        ) { res ->
+            successResult = res
+        }
+
+        var allApps = emptyList<AppointmentEntity>()
+        for (i in 0 until 50) {
+            allApps = appointmentRepo.getAllAppointmentsOnce()
+            if (allApps.isNotEmpty()) break
+            kotlinx.coroutines.delay(20)
+        }
+
+        assertTrue(successResult)
+        assertEquals(1, allApps.size)
+        assertEquals("كشف", allApps[0].nextStep)
+        assertNull(allApps[0].procedureId)
     }
 
     @Test
@@ -266,7 +307,6 @@ class AppointmentsBoardActionsTest {
         }
         val t1345 = cal.timeInMillis
 
-        // Existing appointment 13:45 - 14:30 (45 mins)
         val appt = AppointmentEntity(
             id = "EXISTING_1",
             clinicId = "DEFAULT_CLINIC",
@@ -278,7 +318,6 @@ class AppointmentsBoardActionsTest {
         )
         appointmentRepo.upsertAppointment(appt)
 
-        // Try booking at 14:00 (overlaps)
         val t1400 = t1345 + 15 * 60_000L
         var successResult = true
         vm.bookAppointment(
@@ -286,7 +325,8 @@ class AppointmentsBoardActionsTest {
             patientName = "Bob",
             startAt = t1400,
             durationMinutes = 30,
-            procedureId = null
+            procedureId = null,
+            reason = "ألم"
         ) { res ->
             successResult = res
         }
@@ -314,7 +354,6 @@ class AppointmentsBoardActionsTest {
         appointmentRepo.upsertAppointment(apptA)
         appointmentRepo.upsertAppointment(apptB)
 
-        // Reschedule B onto A (12:15) -> clash returns false, row unchanged
         var res1 = true
         vm.rescheduleAppointment("B", t1200 + 15 * 60_000L, 30) { success -> res1 = success }
         kotlinx.coroutines.delay(100)
@@ -322,7 +361,6 @@ class AppointmentsBoardActionsTest {
         val bAfterClash = appointmentRepo.getAppointmentByIdOnce("B")!!
         assertEquals(t1300, bAfterClash.date)
 
-        // Reschedule B to 14:00 -> success, moves date & duration, keeps contactStatus
         val t1400 = t1200 + 120 * 60_000L
         var res2 = false
         vm.rescheduleAppointment("B", t1400, 60) { success -> res2 = success }
@@ -340,6 +378,48 @@ class AppointmentsBoardActionsTest {
         assertEquals(t1400, bAfterSuccess.date)
         assertEquals(60, bAfterSuccess.durationMinutes)
         assertEquals("PENDING", bAfterSuccess.contactStatus)
+    }
+
+    @Test
+    fun testMarkCancelledLeavesRowAndFreesSlot() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        val apptId = "APT_CANCEL_TEST"
+
+        val appt = AppointmentEntity(
+            id = apptId,
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "PAT_1",
+            patientName = "Test",
+            date = dayStart,
+            durationMinutes = 30,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.markAppointmentStatus(apptId, "CANCELLED")
+
+        var stored: AppointmentEntity? = null
+        for (i in 0 until 50) {
+            stored = appointmentRepo.getAppointmentByIdOnce(apptId)
+            if (stored?.contactStatus == "CANCELLED") break
+            kotlinx.coroutines.delay(20)
+        }
+
+        assertNotNull(stored)
+        assertEquals("CANCELLED", stored!!.contactStatus)
+        assertFalse(stored.isDeleted)
+
+        val dayApps = AppointmentsBoardLogic.dayAppointments(listOf(stored), dayStart)
+        assertTrue(dayApps.isEmpty())
+
+        val conflicts = appointmentRepo.conflictingAppointments(dayStart, dayStart + 30 * 60_000L, "")
+        assertTrue(conflicts.isEmpty())
     }
 
     @Test

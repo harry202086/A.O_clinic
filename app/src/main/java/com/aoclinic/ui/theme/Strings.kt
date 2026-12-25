@@ -544,7 +544,18 @@ data class AppointmentStrings(
     val open_patient_profile: String,
     val free_slot: String,
     val tap_to_book: String,
-    val no_free_slots: String
+    val no_free_slots: String,
+    val duration_30: String,
+    val duration_60: String,
+    val duration_90: String,
+    val duration_120: String,
+    val reason_label: String,
+    val unknown_patient: String,
+    val action_cancel_booking: String,
+    val confirm_cancel: String,
+    val error_clash: String,
+    val error_book_failed: String,
+    val error_reschedule_failed: String
 )
 
 data class LabStrings(

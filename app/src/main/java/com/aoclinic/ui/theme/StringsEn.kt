@@ -371,7 +371,18 @@ val EnglishStrings = AppStrings(
         open_patient_profile = "Open patient file",
         free_slot = "Free",
         tap_to_book = "Tap to book",
-        no_free_slots = "No free time"
+        no_free_slots = "No free time",
+        duration_30 = "30 min",
+        duration_60 = "1 hour",
+        duration_90 = "1.5 hours",
+        duration_120 = "2 hours",
+        reason_label = "Reason",
+        unknown_patient = "No name",
+        action_cancel_booking = "Cancel booking",
+        confirm_cancel = "Cancel this booking? It stays in the patient's history.",
+        error_clash = "That time is already taken",
+        error_book_failed = "Could not save the appointment",
+        error_reschedule_failed = "Could not update the appointment"
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

@@ -3,6 +3,7 @@ package com.aoclinic.ui.screens.appointments
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.ProcedureDetails
@@ -21,14 +22,14 @@ data class BoardCounters(
     val done: Int = 0
 )
 
+data class DayWindow(val startMinute: Int, val endMinute: Int) {
+    val slotCount: Int get() = (endMinute - startMinute) / AppointmentsBoardLogic.SLOT_MINUTES
+}
+
 data class BookingDraft(
     val startAt: Long?,
     val planItem: ToothRecordEntity?
 )
-
-data class DayWindow(val startMinute: Int, val endMinute: Int) {
-    val slotCount: Int get() = (endMinute - startMinute) / AppointmentsBoardLogic.SLOT_MINUTES
-}
 
 object AppointmentsBoardLogic {
     const val BASE_START_MINUTE = 8 * 60
@@ -164,64 +165,65 @@ object AppointmentsBoardLogic {
     fun planItemPatient(
         record: ToothRecordEntity,
         visitById: Map<String, VisitEntity>,
-        patients: List<PatientEntity>
+        caseById: Map<String, TreatmentCaseEntity>,
+        patients: List<PatientEntity>,
+        appointments: List<AppointmentEntity>,
+        placeholder: String
     ): Pair<String, String> {
         val visit = visitById[record.visitId]
-        val patientId = visit?.patientId ?: ""
-        val nameFromVisit = visit?.patientName?.ifBlank { null }
-        val patientName = nameFromVisit
-            ?: patients.find { it.id == patientId }?.name
-            ?: patients.find { it.id == record.visitId }?.name
-            ?: ""
-        return Pair(patientId, patientName)
+        if (visit != null) {
+            val pid = visit.patientId
+            val name = visit.patientName.ifBlank { patients.find { it.id == pid }?.name ?: "" }
+            if (pid.isNotBlank() || name.isNotBlank()) {
+                return Pair(pid, name.ifBlank { placeholder })
+            }
+        }
+
+        val caseEntity = caseById[record.caseId]
+        if (caseEntity != null) {
+            val pid = caseEntity.patientId
+            val name = patients.find { it.id == pid }?.name ?: ""
+            if (pid.isNotBlank() || name.isNotBlank()) {
+                return Pair(pid, name.ifBlank { placeholder })
+            }
+        }
+
+        val matchingAppt = appointments.firstOrNull { !it.isDeleted && it.procedureId == record.id }
+        if (matchingAppt != null) {
+            val pid = matchingAppt.patientId
+            val name = matchingAppt.patientName.ifBlank { patients.find { it.id == pid }?.name ?: "" }
+            if (pid.isNotBlank() || name.isNotBlank()) {
+                return Pair(pid, name.ifBlank { placeholder })
+            }
+        }
+
+        return Pair("", placeholder)
     }
 
     fun hasPain(record: ToothRecordEntity): Boolean {
         return runCatching {
-            val symptoms = json.decodeFromString<ToothSymptoms>(record.detailsJson)
+            val symptoms = json.decodeFromString<ToothSymptoms>(record.symptomsJson)
             symptoms.painLevel > 0
         }.getOrElse {
             runCatching {
-                val match = Regex(""""painLevel"\s*:\s*([1-9]\d*)""").find(record.detailsJson)
+                val match = Regex(""""painLevel"\s*:\s*([1-9]\d*)""").find(record.symptomsJson)
                 match != null
             }.getOrDefault(false)
         }
     }
 
-    fun clinicalLine(
-        record: ToothRecordEntity?,
-        procedureLabel: String,
-        sessionText: String,
-        painLabel: String,
-        generalLabel: String
-    ): String? {
-        if (record == null && procedureLabel.isBlank()) return null
-        val parts = mutableListOf<String>()
-
-        if (record != null) {
-            val toothStr = if (record.toothNumber > 0) "#${record.toothNumber}" else generalLabel
-            parts.add(toothStr)
-        }
-
-        if (procedureLabel.isNotBlank()) {
-            parts.add(procedureLabel)
-        }
-
-        if (sessionText.isNotBlank()) {
-            parts.add(sessionText)
-        }
-
-        if (record != null && hasPain(record) && painLabel.isNotBlank()) {
-            parts.add(painLabel)
-        }
-
-        if (parts.isEmpty()) return null
-        return parts.joinToString(" · ")
+    fun blockLine(parts: List<String?>): String {
+        return parts.filter { !it.isNullOrBlank() }.map { it!!.trim() }.filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     fun sessionCount(record: ToothRecordEntity): Int {
         return runCatching {
             ProcedureDetails.parse(record.detailsJson, record.procedureType).sessions.size
         }.getOrDefault(1).coerceAtLeast(1)
+    }
+
+    fun nearestDurationOption(current: Int): Int {
+        val options = listOf(30, 60, 90, 120)
+        return options.minByOrNull { kotlin.math.abs(it - current) } ?: 30
     }
 }
