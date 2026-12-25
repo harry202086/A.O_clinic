@@ -671,6 +671,9 @@ class ProcedureWorkspaceVm @Inject constructor(
         val key = when (details) {
             is ProcedureDetails.ExtractionDetails -> com.aoclinic.domain.pricing.ExtractionPricing.priceKeyFor(details.extractionType)
             is ProcedureDetails.FillingDetails -> details.material.ifBlank { null }
+            is ProcedureDetails.FluorideDetails,
+            is ProcedureDetails.SealantDetails,
+            is ProcedureDetails.PedoVisitDetails -> com.aoclinic.domain.pricing.PriceVariantCatalog.DEFAULT_KEY
             else -> null
         }
 

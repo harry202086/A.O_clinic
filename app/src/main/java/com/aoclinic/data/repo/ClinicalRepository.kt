@@ -545,6 +545,9 @@ class ClinicalRepository @Inject constructor(
                         is ProcedureDetails.ReferralDetails -> details.reason
                         is ProcedureDetails.TmdDetails -> details.symptoms
                         is ProcedureDetails.ApplianceDetails -> details.notes
+                        is ProcedureDetails.FluorideDetails -> details.notes
+                        is ProcedureDetails.SealantDetails -> details.notes
+                        is ProcedureDetails.PedoVisitDetails -> details.notes
                     }
 
                     // Encounter-Scoped Session Create/Update Semantics

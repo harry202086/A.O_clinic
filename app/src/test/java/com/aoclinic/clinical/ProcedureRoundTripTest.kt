@@ -440,8 +440,8 @@ class ProcedureRoundTripTest {
         val retrievedRecord = db.toothRecordDao().getByIdOnce("rec_legacy_pedo")
         assertNotNull(retrievedRecord)
         val parsed = ProcedureSerializer.parse(retrievedRecord!!.detailsJson, retrievedRecord.procedureType)
-        assertTrue(parsed is ProcedureDetails.PedoDetails)
-        assertEquals("Legacy general notes survived migration", (parsed as ProcedureDetails.PedoDetails).notes)
+        assertTrue(parsed is ProcedureDetails.PedoVisitDetails)
+        assertEquals("Legacy general notes survived migration", (parsed as ProcedureDetails.PedoVisitDetails).notes)
     }
 
     @Test

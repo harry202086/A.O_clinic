@@ -179,6 +179,9 @@ class ClinicalProcedureMapper {
             is ProcedureDetails.ReferralDetails -> details.sessions
             is ProcedureDetails.TmdDetails -> details.sessions
             is ProcedureDetails.ApplianceDetails -> details.sessions
+            is ProcedureDetails.FluorideDetails -> details.sessions
+            is ProcedureDetails.SealantDetails -> details.sessions
+            is ProcedureDetails.PedoVisitDetails -> details.sessions
         }
     }
 

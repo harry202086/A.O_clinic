@@ -1207,6 +1207,81 @@ data class SurgicalStrings(
     val validation_send_failed: String
 )
 
+data class PreventiveStrings(
+    val fluoride_agent: String,
+    val agent_varnish: String,
+    val agent_varnish_conc: String,
+    val agent_gel: String,
+    val agent_gel_conc: String,
+    val agent_foam: String,
+    val agent_foam_conc: String,
+    val agent_sdf: String,
+    val agent_sdf_conc: String,
+    val fluoride_teeth: String,
+    val fluoride_method: String,
+    val method_tray: String,
+    val method_brush: String,
+    val method_swab: String,
+    val fluoride_isolation: String,
+    val isolation_cotton_rolls: String,
+    val isolation_rubber_dam: String,
+    val isolation_gauze: String,
+    val fluoride_indications: String,
+    val indication_high_caries_risk: String,
+    val indication_white_spot: String,
+    val indication_post_ortho: String,
+    val indication_hypersensitivity: String,
+    val fluoride_recall: String,
+
+    val sealant_material: String,
+    val sealant_resin_light: String,
+    val sealant_gic: String,
+    val sealant_flowable: String,
+    val material_resin_light_state: String,
+    val material_gic_state: String,
+    val material_flowable_state: String,
+    val sealant_steps: String,
+    val sealant_step_clean_pits: String,
+    val sealant_step_etch_15s: String,
+    val sealant_step_isolate_dry: String,
+    val sealant_step_apply_cure: String,
+    val sealant_step_check_occlusion: String,
+    val sealant_step_count_format: String,
+    val sealant_retention: String,
+    val retention_complete: String,
+    val retention_partial: String,
+    val retention_lost: String,
+    val sealant_follow_up: String,
+
+    val recall_none: String,
+    val recall_3_months: String,
+    val recall_6_months: String,
+    val recall_12_months: String,
+
+    val pedo_age: String,
+    val pedo_age_years: String,
+    val pedo_age_months: String,
+    val pedo_teeth: String,
+    val pedo_cooperation: String,
+    val coop_cooperative: String,
+    val coop_anxious: String,
+    val coop_uncooperative: String,
+    val pedo_parent_in_room: String,
+    val pedo_prevention: String,
+    val prevention_cleaning_polish: String,
+    val prevention_fluoride_varnish: String,
+    val prevention_sealant: String,
+    val prevention_brushing_instruction: String,
+    val prevention_dietary_advice: String,
+    val prevention_silver_nitrate: String,
+    val pedo_caries_risk: String,
+    val risk_low: String,
+    val risk_moderate: String,
+    val risk_high: String,
+    val pedo_next_visit: String,
+    val pedo_age_value_format: String
+)
+
 data class EndoStrings(
     val tab_access: String,
     val tab_biomech: String,
@@ -1348,8 +1423,10 @@ class AppStrings(
     val backupGroup: BackupStrings,
     val endoGroup: EndoStrings,
     val restorativeGroup: RestorativeStrings,
-    val surgicalGroup: SurgicalStrings
+    val surgicalGroup: SurgicalStrings,
+    val preventiveGroup: PreventiveStrings
 ) {
+    val preventive: PreventiveStrings get() = preventiveGroup
     // General
     val app_name: String get() = general.app_name
     val save: String get() = general.save

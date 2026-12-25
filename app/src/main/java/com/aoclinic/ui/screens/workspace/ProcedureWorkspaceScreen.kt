@@ -9,10 +9,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.LabOrderEntity
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.pricing.PriceVariantCatalog
 import com.aoclinic.domain.workspace.LabOrderGate
 import com.aoclinic.ui.screens.lab.ExistingLabOrderDialog
 import com.aoclinic.ui.screens.workspace.components.ProcedureWorkspaceShell
 import com.aoclinic.ui.screens.workspace.endo.EndodonticWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.preventive.FluorideWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.preventive.SealantWorkspaceScreen
+import com.aoclinic.ui.screens.workspace.preventive.PedoWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.restorative.RestorativeWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
@@ -119,6 +123,87 @@ fun ProcedureWorkspaceScreen(
                     else -> surgicalStrings.type_simple
                 }
                 vm.completeWithMissingPrice(price, saveAsDefault, resolvedTypeLabel, onSuccess = onBack)
+            },
+            onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
+        )
+        return
+    }
+
+    if (procedureType == ProcedureType.FLUORIDE || uiState.procedureDetails is ProcedureDetails.FluorideDetails) {
+        FluorideWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCompleteWithPrice = { price, saveAsDefault ->
+                val label = PriceVariantCatalog.displayName(ProcedureType.FLUORIDE)
+                vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
+            },
+            onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
+        )
+        return
+    }
+
+    if (procedureType == ProcedureType.SEALANT || uiState.procedureDetails is ProcedureDetails.SealantDetails) {
+        SealantWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCompleteWithPrice = { price, saveAsDefault ->
+                val label = PriceVariantCatalog.displayName(ProcedureType.SEALANT)
+                vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
+            },
+            onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
+            onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },
+            onOverrideCost = { vm.overrideCost(it) },
+            onUpdateDetails = { vm.updateProcedureDetails(it) },
+            onClearError = { vm.clearValidationError() },
+            onSelectAppointment = { apptId -> vm.selectArrivedAppointment(apptId) },
+            onDismissNextAppointment = { vm.dismissNextAppointmentPrompt() },
+            onReactivate = { vm.reactivateProcedure(onSuccess = onBack) },
+            onOpenPrescription = if (procedureType != ProcedureType.DRUG_PRESCRIPTION && uiState.canonicalContext?.visitId != null) {
+                { onOpenPrescription(uiState.canonicalContext!!.visitId) }
+            } else {
+                null
+            }
+        )
+        return
+    }
+
+    if (procedureType == ProcedureType.PEDO_GEN || uiState.procedureDetails is ProcedureDetails.PedoVisitDetails) {
+        PedoWorkspaceScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onSaveActive = { vm.saveActiveProcedure(onSuccess = onBack) },
+            onComplete = { vm.completeProcedure(onSuccess = onBack) },
+            onCompleteWithPrice = { price, saveAsDefault ->
+                val label = PriceVariantCatalog.displayName(ProcedureType.PEDO_GEN)
+                vm.completeWithMissingPrice(price, saveAsDefault, label, onSuccess = onBack)
             },
             onClearPriceListFailure = { vm.clearPriceListWriteFailure() },
             onCancel = { retained, note -> vm.cancelProcedure(retained, note, onSuccess = onBack) },

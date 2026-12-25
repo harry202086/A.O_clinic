@@ -15,6 +15,9 @@ object MissingPricePrompt {
         contextType ?: when (details) {
             is ProcedureDetails.ExtractionDetails -> ProcedureType.EXTRACTION
             is ProcedureDetails.FillingDetails -> ProcedureType.FILLING
+            is ProcedureDetails.FluorideDetails -> ProcedureType.FLUORIDE
+            is ProcedureDetails.SealantDetails -> ProcedureType.SEALANT
+            is ProcedureDetails.PedoVisitDetails -> ProcedureType.PEDO_GEN
             else -> null
         }
 

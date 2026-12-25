@@ -946,6 +946,50 @@ sealed class ProcedureDetails {
     ) : ProcedureDetails()
 
     @Serializable
+    @SerialName("fluoride")
+    data class FluorideDetails(
+        val agent: String = "VARNISH",
+        val method: String = "TRAY",
+        val isolation: String = "COTTON_ROLLS",
+        val indications: List<String> = emptyList(),
+        val recallMonths: Int = 0,
+        val notes: String = "",
+        val linkedTeeth: List<Int> = emptyList(),
+        override val xRayImages: List<String> = emptyList(),
+        override val sessions: List<TreatmentSession> = emptyList()
+    ) : ProcedureDetails()
+
+    @Serializable
+    @SerialName("sealant")
+    data class SealantDetails(
+        val material: String = "RESIN_LIGHT",
+        val filled: Boolean = true,
+        val steps: List<String> = emptyList(),
+        val retention: String = "COMPLETE",
+        val recallMonths: Int = 0,
+        val notes: String = "",
+        val linkedTeeth: List<Int> = emptyList(),
+        override val xRayImages: List<String> = emptyList(),
+        override val sessions: List<TreatmentSession> = emptyList()
+    ) : ProcedureDetails()
+
+    @Serializable
+    @SerialName("pedo_visit")
+    data class PedoVisitDetails(
+        val ageYears: Int = 0,
+        val ageMonths: Int = 0,
+        val cooperation: String = "COOPERATIVE",
+        val parentInRoom: Boolean = true,
+        val preventionDone: List<String> = emptyList(),
+        val cariesRisk: String = "LOW",
+        val recallMonths: Int = 0,
+        val notes: String = "",
+        val linkedTeeth: List<Int> = emptyList(),
+        override val xRayImages: List<String> = emptyList(),
+        override val sessions: List<TreatmentSession> = emptyList()
+    ) : ProcedureDetails()
+
+    @Serializable
     @SerialName("tmd")
     data class TmdDetails(
         val symptoms: String = "",

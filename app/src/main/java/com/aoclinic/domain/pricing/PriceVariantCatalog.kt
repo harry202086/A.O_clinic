@@ -50,6 +50,7 @@ object PriceVariantCatalog {
         ProcedureType.ABSESS_DRAINAGE to "Abscess Drainage",
         ProcedureType.FLUORIDE to "Fluoride",
         ProcedureType.SEALANT to "Sealant",
+        ProcedureType.PEDO_GEN to "Pediatric Prevention",
         ProcedureType.RECEMENTATION to "Recementation",
         ProcedureType.SPLINTING to "Splinting",
         ProcedureType.NIGHT_GUARD to "Night Guard",

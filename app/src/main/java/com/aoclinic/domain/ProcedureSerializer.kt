@@ -92,29 +92,9 @@ object ProcedureSerializer {
                 ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX -> json.decodeFromString<ProcedureDetails.BiopsyDetails>(detailsJson)
                 ProcedureType.DRUG_PRESCRIPTION -> json.decodeFromString<ProcedureDetails.PrescriptionDetails>(detailsJson)
                 ProcedureType.HOSPITAL_REFERRAL -> json.decodeFromString<ProcedureDetails.ReferralDetails>(detailsJson)
-                ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> {
-                    try {
-                        val parsed = json.decodeFromString<ProcedureDetails.PedoDetails>(detailsJson)
-                        val isDefault = parsed.notes.isBlank() && parsed.material.isBlank() && parsed.linkedTeeth.isEmpty() && parsed.xRayImages.isEmpty() && parsed.sessions.isEmpty()
-                        if (isDefault && !detailsJson.isBlank()) {
-                            try {
-                                val old = json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
-                                ProcedureDetails.PedoDetails(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions)
-                            } catch (_: Exception) {
-                                parsed
-                            }
-                        } else {
-                            parsed
-                        }
-                    } catch (e: Exception) {
-                        try {
-                            val old = json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
-                            ProcedureDetails.PedoDetails(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions)
-                        } catch (_: Exception) {
-                            throw e
-                        }
-                    }
-                }
+                ProcedureType.FLUORIDE -> parsePedoFallback(detailsJson) { ProcedureDetails.FluorideDetails() }
+                ProcedureType.SEALANT -> parsePedoFallback(detailsJson) { ProcedureDetails.SealantDetails() }
+                ProcedureType.PEDO_GEN -> parsePedoFallback(detailsJson) { ProcedureDetails.PedoVisitDetails() }
                 ProcedureType.MISSING, ProcedureType.EXISTING_PROSTHO -> json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
                 ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.NIGHT_GUARD -> json.decodeFromString<ProcedureDetails.TmdDetails>(detailsJson)
                 ProcedureType.SPACE_MAINTAINER -> json.decodeFromString<ProcedureDetails.ApplianceDetails>(detailsJson)
@@ -156,6 +136,9 @@ object ProcedureSerializer {
                 is ProcedureDetails.ReferralDetails -> json.encodeToString(ProcedureDetails.ReferralDetails.serializer(), details)
                 is ProcedureDetails.TmdDetails -> json.encodeToString(ProcedureDetails.TmdDetails.serializer(), details)
                 is ProcedureDetails.ApplianceDetails -> json.encodeToString(ProcedureDetails.ApplianceDetails.serializer(), details)
+                is ProcedureDetails.FluorideDetails -> json.encodeToString(ProcedureDetails.FluorideDetails.serializer(), details)
+                is ProcedureDetails.SealantDetails -> json.encodeToString(ProcedureDetails.SealantDetails.serializer(), details)
+                is ProcedureDetails.PedoVisitDetails -> json.encodeToString(ProcedureDetails.PedoVisitDetails.serializer(), details)
             }
         } catch (e: Exception) {
             "{}"
@@ -193,11 +176,43 @@ object ProcedureSerializer {
             ProcedureType.BIOPSY, ProcedureType.ORAL_LESION_DX -> ProcedureDetails.BiopsyDetails()
             ProcedureType.DRUG_PRESCRIPTION -> ProcedureDetails.PrescriptionDetails()
             ProcedureType.HOSPITAL_REFERRAL -> ProcedureDetails.ReferralDetails()
-            ProcedureType.PEDO_GEN, ProcedureType.FLUORIDE, ProcedureType.SEALANT -> ProcedureDetails.PedoDetails()
+            ProcedureType.FLUORIDE -> ProcedureDetails.FluorideDetails()
+            ProcedureType.SEALANT -> ProcedureDetails.SealantDetails()
+            ProcedureType.PEDO_GEN -> ProcedureDetails.PedoVisitDetails()
             ProcedureType.MISSING, ProcedureType.EXISTING_PROSTHO -> ProcedureDetails.GeneralProcedureDetails()
             ProcedureType.TMJ_THERAPY, ProcedureType.OCCLUSAL_SPLINT, ProcedureType.NIGHT_GUARD -> ProcedureDetails.TmdDetails()
             ProcedureType.SPACE_MAINTAINER -> ProcedureDetails.ApplianceDetails()
             else -> ProcedureDetails.GeneralProcedureDetails()
+        }
+    }
+
+    private inline fun <reified T : ProcedureDetails> parsePedoFallback(detailsJson: String, defaultFactory: () -> T): T {
+        return try {
+            json.decodeFromString<T>(detailsJson)
+        } catch (_: Exception) {
+            try {
+                val old = json.decodeFromString<ProcedureDetails.PedoDetails>(detailsJson)
+                val defaultInst = defaultFactory()
+                when (defaultInst) {
+                    is ProcedureDetails.FluorideDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                    is ProcedureDetails.SealantDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                    is ProcedureDetails.PedoVisitDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                    else -> defaultInst
+                }
+            } catch (_: Exception) {
+                try {
+                    val old = json.decodeFromString<ProcedureDetails.GeneralProcedureDetails>(detailsJson)
+                    val defaultInst = defaultFactory()
+                    when (defaultInst) {
+                        is ProcedureDetails.FluorideDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                        is ProcedureDetails.SealantDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                        is ProcedureDetails.PedoVisitDetails -> defaultInst.copy(notes = old.notes, linkedTeeth = old.linkedTeeth, xRayImages = old.xRayImages, sessions = old.sessions) as T
+                        else -> defaultInst
+                    }
+                } catch (_: Exception) {
+                    defaultFactory()
+                }
+            }
         }
     }
 
@@ -249,6 +264,9 @@ object ProcedureSerializer {
             is ProcedureDetails.PulpectomyDetails -> details.copy(sessions = newSessions)
             is ProcedureDetails.VitalPulpDetails -> details.copy(sessions = newSessions)
             is ProcedureDetails.PedoDetails -> details.copy(sessions = newSessions)
+            is ProcedureDetails.FluorideDetails -> details.copy(sessions = newSessions)
+            is ProcedureDetails.SealantDetails -> details.copy(sessions = newSessions)
+            is ProcedureDetails.PedoVisitDetails -> details.copy(sessions = newSessions)
             is ProcedureDetails.BiopsyDetails -> details.copy(sessions = newSessions)
             is ProcedureDetails.PrescriptionDetails -> details.copy(sessions = newSessions)
             is ProcedureDetails.ReferralDetails -> details.copy(sessions = newSessions)
@@ -282,6 +300,9 @@ object ProcedureSerializer {
             is ProcedureDetails.PulpectomyDetails -> details.copy(xRayImages = newImages)
             is ProcedureDetails.VitalPulpDetails -> details.copy(xRayImages = newImages)
             is ProcedureDetails.PedoDetails -> details.copy(xRayImages = newImages)
+            is ProcedureDetails.FluorideDetails -> details.copy(xRayImages = newImages)
+            is ProcedureDetails.SealantDetails -> details.copy(xRayImages = newImages)
+            is ProcedureDetails.PedoVisitDetails -> details.copy(xRayImages = newImages)
             is ProcedureDetails.BiopsyDetails -> details.copy(xRayImages = newImages)
             is ProcedureDetails.PrescriptionDetails -> details.copy(xRayImages = newImages)
             is ProcedureDetails.ReferralDetails -> details.copy(xRayImages = newImages)
