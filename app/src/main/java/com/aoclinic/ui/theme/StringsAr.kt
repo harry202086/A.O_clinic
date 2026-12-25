@@ -380,7 +380,6 @@ val ArabicStrings = AppStrings(
         unknown_patient = "بدون اسم",
         action_cancel_booking = "إلغاء الحجز",
         confirm_cancel = "إلغاء الحجز؟ الموعد هيفضل في سجل المريض",
-        error_clash = "يوجد تعارض في المواعيد",
         error_book_failed = "تعذّر تسجيل الموعد",
         error_reschedule_failed = "تعذّر تعديل الموعد",
         error_status_blocked = "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى.",
@@ -390,12 +389,12 @@ val ArabicStrings = AppStrings(
         need_patient = "اختار المريض الأول",
         need_time = "اختار الوقت الأول",
         error_session_not_ready = "الجلسة لسه بتحمّل. جرّب تاني.",
-        error_arrive_failed = "فشل في تسجيل الوصول",
+        error_arrive_failed = "الوصول ماتسجلش. جرّب تاني.",
         error_multiple_open_visits = "المريض عنده أكتر من زيارة مفتوحة. اقفل واحدة الأول وجرب تاني.",
         error_ambiguous_arrived = "فيه أكتر من موعد محضور للمريض النهاردة. حدد الموعد الأول.",
         error_permission_denied_visit = "مش مسموح لك تفتح زيارة.",
         error_visit_not_opened = "اتسجل إنه دخل الكرسي، بس الزيارة مافتتحتش. افتحها من ملف المريض.",
-        error_seat_failed = "فشل في تسجيل الجلوس"
+        error_seat_failed = "الجلوس ماتسجلش. جرّب تاني."
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

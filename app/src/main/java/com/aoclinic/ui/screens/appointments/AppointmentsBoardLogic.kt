@@ -69,7 +69,24 @@ object AppointmentsBoardLogic {
     }
 
     fun dayStarts(todayStart: Long, count: Int = 10): List<Long> {
-        return (0 until count).map { todayStart + it * 24 * 60 * 60 * 1000L }
+        val result = mutableListOf<Long>()
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = todayStart
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        for (i in 0 until count) {
+            val stepCal = cal.clone() as Calendar
+            stepCal.add(Calendar.DAY_OF_MONTH, i)
+            stepCal.set(Calendar.HOUR_OF_DAY, 0)
+            stepCal.set(Calendar.MINUTE, 0)
+            stepCal.set(Calendar.SECOND, 0)
+            stepCal.set(Calendar.MILLISECOND, 0)
+            result.add(stepCal.timeInMillis)
+        }
+        return result
     }
 
     fun dayAppointments(all: List<AppointmentEntity>, dayStart: Long): List<AppointmentEntity> {

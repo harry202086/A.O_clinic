@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
+import java.util.TimeZone
 
 class AppointmentsBoardLogicTest {
 
@@ -405,19 +406,61 @@ class AppointmentsBoardLogicTest {
 
     @Test
     fun testDayStarts() {
-        val todayStart = 1_000_000_000L
+        val cal = Calendar.getInstance().apply {
+            set(2026, Calendar.JANUARY, 1, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val todayStart = cal.timeInMillis
         val defaultList = AppointmentsBoardLogic.dayStarts(todayStart)
         assertEquals(10, defaultList.size)
         assertEquals(todayStart, defaultList[0])
         for (i in 1 until defaultList.size) {
-            assertEquals(24 * 60 * 60 * 1000L, defaultList[i] - defaultList[i - 1])
+            val stepCal = Calendar.getInstance().apply { timeInMillis = defaultList[i] }
+            assertEquals(0, stepCal.get(Calendar.HOUR_OF_DAY))
+            assertEquals(0, stepCal.get(Calendar.MINUTE))
         }
 
         val customList = AppointmentsBoardLogic.dayStarts(todayStart, 5)
         assertEquals(5, customList.size)
         assertEquals(todayStart, customList[0])
-        for (i in 1 until customList.size) {
-            assertEquals(24 * 60 * 60 * 1000L, customList[i] - customList[i - 1])
+    }
+
+    @Test
+    fun testDayStartsDstCairo() {
+        val originalTz = TimeZone.getDefault()
+        try {
+            val tz = TimeZone.getTimeZone("Africa/Cairo")
+            TimeZone.setDefault(tz)
+            val cal = Calendar.getInstance(tz).apply {
+                set(2026, Calendar.APRIL, 20, 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val todayStart = cal.timeInMillis
+            val starts = AppointmentsBoardLogic.dayStarts(todayStart, 10)
+            assertEquals(10, starts.size)
+            assertEquals(todayStart, starts[0])
+
+            var hasNon24HourGap = false
+            for (i in 0 until starts.size) {
+                val stepCal = Calendar.getInstance(tz).apply {
+                    timeInMillis = starts[i]
+                }
+                val h = stepCal.get(Calendar.HOUR_OF_DAY)
+                assertTrue(h == 0 || h == 1)
+                assertEquals(0, stepCal.get(Calendar.MINUTE))
+                assertEquals(0, stepCal.get(Calendar.SECOND))
+                assertEquals(0, stepCal.get(Calendar.MILLISECOND))
+
+                if (i > 0) {
+                    val diffHours = (starts[i] - starts[i - 1]) / (3600 * 1000L)
+                    if (diffHours != 24L) {
+                        hasNon24HourGap = true
+                    }
+                }
+            }
+            assertTrue(hasNon24HourGap)
+        } finally {
+            TimeZone.setDefault(originalTz)
         }
     }
 }

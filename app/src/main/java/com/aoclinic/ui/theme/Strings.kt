@@ -559,7 +559,6 @@ data class AppointmentStrings(
     val error_permission_denied_visit: String,
     val error_visit_not_opened: String,
     val error_seat_failed: String,
-    val error_clash: String,
     val error_book_failed: String,
     val error_reschedule_failed: String,
     val error_status_blocked: String,
