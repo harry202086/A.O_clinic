@@ -855,6 +855,16 @@ data class ProsthoUnit(
 )
 
 @Serializable
+data class PrescriptionVersion(
+    val versionNumber: Int = 0,
+    val sentAt: String = "",
+    val sentText: String = "",
+    val drugs: List<ProcedureDetails.PrescriptionDetails.DrugEntry> = emptyList(),
+    val linkedProcedureId: String = "",
+    val notes: String = ""
+)
+
+@Serializable
 sealed class ProcedureDetails {
     abstract val xRayImages: List<String>
     abstract val sessions: List<TreatmentSession>
@@ -888,6 +898,7 @@ sealed class ProcedureDetails {
         val sentAt: String = "",
         val sentText: String = "",
         val previousSends: List<String> = emptyList(),
+        val versions: List<PrescriptionVersion> = emptyList(),
         override val xRayImages: List<String> = emptyList(),
         override val sessions: List<TreatmentSession> = emptyList()
     ) : ProcedureDetails() {

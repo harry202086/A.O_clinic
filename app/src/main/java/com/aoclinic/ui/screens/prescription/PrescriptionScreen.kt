@@ -41,11 +41,47 @@ import com.aoclinic.domain.handlePrescriptionSend
 import com.aoclinic.domain.validateAndBuildWhatsAppNumber
 import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.ProcedureStrings
+import com.aoclinic.domain.PrescriptionVersion
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
 fun pdfFileProviderAuthority(context: android.content.Context): String = "${context.packageName}.provider"
+
+@Composable
+fun PdfOpenErrorLine(errorKey: String?, strings: ProcedureStrings) {
+    if (errorKey != null) {
+        Text(
+            text = strings.rx_err_open_pdf,
+            color = LocalAppColors.current.danger,
+            fontSize = 11.sp
+        )
+    }
+}
+
+fun parseAndFormatSendTime(rawTime: String): String {
+    if (rawTime.isBlank()) return ""
+    return try {
+        val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.parse(rawTime) ?: SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.parse(rawTime) ?: SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.parse(rawTime)
+        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).apply {
+            timeZone = TimeZone.getDefault()
+        }.format(dt!!)
+    } catch (_: Exception) {
+        try {
+            val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault()).parse(rawTime)
+            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(dt!!)
+        } catch (_: Exception) {
+            rawTime.take(16).replace("T", " ")
+        }
+    }
+}
 
 private data class QuickDrugPreset(
     val name: String,
@@ -100,6 +136,7 @@ fun PrescriptionScreen(
     var actionHint by remember { mutableStateOf("") }
     var showSaveSuccessNotice by remember { mutableStateOf(false) }
     var lastPdfFileName by remember { mutableStateOf<String?>(null) }
+    var selectedVersionForDialog by remember { mutableStateOf<PrescriptionVersion?>(null) }
 
     fun openPdfFile(vId: String, fName: String) {
         vm.setPdfOpenErrorKey(null)
@@ -622,14 +659,8 @@ fun PrescriptionScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
                                 )
-                                if (uiState.pdfOpenErrorKey != null) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = strings.procedureGroup.rx_err_open_pdf,
-                                        color = LocalAppColors.current.danger,
-                                        fontSize = 11.sp
-                                    )
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                PdfOpenErrorLine(uiState.pdfOpenErrorKey, strings.procedureGroup)
                             }
                         }
                     }
@@ -789,8 +820,57 @@ fun PrescriptionScreen(
                         }
                     }
 
-                    // Send History Section (Section 2)
-                    if (details.previousSends.isNotEmpty()) {
+                    // Versions / Send History Section
+                    if (details.versions.isNotEmpty()) {
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = strings.procedureGroup.rx_versions_title,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = LocalAppColors.current.text
+                                )
+                                details.versions.sortedByDescending { it.versionNumber }.forEach { ver ->
+                                    val formattedTime = parseAndFormatSendTime(ver.sentAt)
+                                    val drugCountText = String.format(Locale.getDefault(), strings.procedureGroup.rx_drug_count_format, ver.drugs.size)
+                                    val verTitle = String.format(Locale.getDefault(), strings.procedureGroup.rx_version_format, ver.versionNumber)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            selectedVersionForDialog = ver
+                                        },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = "$verTitle • $formattedTime",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalAppColors.current.text
+                                            )
+                                            Text(
+                                                text = drugCountText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = LocalAppColors.current.textMuted
+                                            )
+                                        }
+                                        Text(
+                                            text = strings.procedureGroup.rx_version_open,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = LocalAppColors.current.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else if (details.previousSends.isNotEmpty()) {
                         Card(
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
@@ -1147,13 +1227,16 @@ fun PrescriptionScreen(
                                             color = LocalAppColors.current.text
                                         )
                                         if (!past.pdfFileName.isNullOrBlank()) {
-                                            TextButton(
-                                                onClick = { openPdfFile(past.visitId, past.pdfFileName) },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                            ) {
-                                                Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp), tint = LocalAppColors.current.primary)
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(strings.procedureGroup.rx_open_pdf, fontSize = 12.sp, color = LocalAppColors.current.primary)
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                TextButton(
+                                                    onClick = { openPdfFile(past.visitId, past.pdfFileName) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp), tint = LocalAppColors.current.primary)
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(strings.procedureGroup.rx_open_pdf, fontSize = 12.sp, color = LocalAppColors.current.primary)
+                                                }
+                                                PdfOpenErrorLine(uiState.pdfOpenErrorKey, strings.procedureGroup)
                                             }
                                         }
                                     }
@@ -1165,4 +1248,80 @@ fun PrescriptionScreen(
             }
         }
     )
+
+    if (selectedVersionForDialog != null) {
+        val ver = selectedVersionForDialog!!
+        val verTitle = String.format(Locale.getDefault(), strings.procedureGroup.rx_version_format, ver.versionNumber)
+        AlertDialog(
+            onDismissRequest = { selectedVersionForDialog = null },
+            title = { Text(verTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    val formattedTime = parseAndFormatSendTime(ver.sentAt)
+                    if (formattedTime.isNotBlank()) {
+                        Text(text = "Sent: $formattedTime", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                    }
+                    Text(text = strings.procedureGroup.medicines, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    for (d in ver.drugs) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = LocalAppColors.current.surface,
+                            border = BorderStroke(0.5.dp, LocalAppColors.current.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text(text = d.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(text = "Dose: ${d.dose} • Freq: ${d.frequency} • Dur: ${d.duration}", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                            }
+                        }
+                    }
+                    if (ver.notes.isNotBlank()) {
+                        Text(text = "Notes: ${ver.notes}", fontSize = 12.sp, color = LocalAppColors.current.text)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val isRtl = strings.procedureGroup.rx_pdf_title.any { it in '\u0600'..'\u06FF' }
+                        val pdfLabels = PrescriptionPdfLabels(
+                            title = strings.procedureGroup.rx_pdf_title,
+                            defaultClinic = strings.procedureGroup.rx_pdf_default_clinic,
+                            patientLabel = strings.procedureGroup.rx_pdf_patient_label,
+                            visitDateLabel = strings.procedureGroup.rx_pdf_visit_date_label,
+                            doctorLabel = strings.procedureGroup.rx_pdf_doctor_label,
+                            colNo = strings.procedureGroup.rx_pdf_col_no,
+                            colDrug = strings.procedureGroup.rx_pdf_col_drug,
+                            colDose = strings.procedureGroup.rx_pdf_col_dose,
+                            colFreq = strings.procedureGroup.rx_pdf_col_freq,
+                            colDur = strings.procedureGroup.rx_pdf_col_dur,
+                            notesLabel = strings.procedureGroup.rx_pdf_notes_label,
+                            isRtl = isRtl,
+                            dispenseNote = strings.procedureGroup.rx_pdf_dispense_note,
+                            signatureLabel = strings.procedureGroup.rx_pdf_signature,
+                            stampLabel = strings.procedureGroup.rx_pdf_stamp,
+                            yearsSuffix = strings.procedureGroup.years_suffix,
+                            ageLabel = strings.procedureGroup.rx_pdf_age_label
+                        )
+                        vm.generateVersionPdf(
+                            version = ver,
+                            labels = pdfLabels,
+                            onSuccess = { fileName ->
+                                selectedVersionForDialog = null
+                                openPdfFile(visit?.id.orEmpty(), fileName)
+                            },
+                            onError = {}
+                        )
+                    }
+                ) {
+                    Text(strings.procedureGroup.rx_version_pdf)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { selectedVersionForDialog = null }) {
+                    Text(strings.general.close)
+                }
+            }
+        )
+    }
 }

@@ -6,12 +6,15 @@ import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.ClinicalMediaRepository
 import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.domain.*
+import com.aoclinic.data.local.PrescriptionDraftStore
+import com.aoclinic.domain.workspace.PrescriptionVersions
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.PrescriptionPdfLabels
 import com.aoclinic.system.PrescriptionPdfWriter
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.buildPrescriptionPdfFileName
+import com.aoclinic.system.buildPrescriptionVersionPdfFileName
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.*
@@ -69,8 +72,26 @@ class PrescriptionVm @Inject constructor(
     private val encounterRepo: EncounterRepository,
     private val mediaRepo: ClinicalMediaRepository,
     private val mediaStoreManager: MediaStoreManager,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val draftStore: PrescriptionDraftStore
 ) : ViewModel() {
+
+    constructor(
+        db: AppDatabase,
+        saveProcedureUseCase: SaveProcedureUseCase,
+        encounterRepo: EncounterRepository,
+        mediaRepo: ClinicalMediaRepository,
+        mediaStoreManager: MediaStoreManager,
+        sessionManager: SessionManager
+    ) : this(
+        db = db,
+        saveProcedureUseCase = saveProcedureUseCase,
+        encounterRepo = encounterRepo,
+        mediaRepo = mediaRepo,
+        mediaStoreManager = mediaStoreManager,
+        sessionManager = sessionManager,
+        draftStore = PrescriptionDraftStore(mediaStoreManager.context)
+    )
 
     private val _uiState = MutableStateFlow(PrescriptionUiState())
     val uiState: StateFlow<PrescriptionUiState> = _uiState.asStateFlow()
@@ -182,11 +203,21 @@ class PrescriptionVm @Inject constructor(
                     emptyList()
                 }
 
-                val detailsObj = if (recordObj != null) {
+                if (recordObj == null && records.isNotEmpty()) {
+                    recordObj = records.find { it.procedureType == ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
+                }
+
+                val draftDetails = if (recordId.isNullOrBlank()) {
+                    draftStore.load(patientId, visitObj?.id) ?: draftStore.load(patientId, null)
+                } else {
+                    null
+                }
+
+                val detailsObj = if (recordId != null && recordObj != null) {
                     ProcedureSerializer.parse(recordObj.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
                         ?: ProcedureDetails.PrescriptionDetails()
                 } else {
-                    ProcedureDetails.PrescriptionDetails()
+                    draftDetails ?: ProcedureDetails.PrescriptionDetails()
                 }
 
                 val patientVisits = if (patientObj != null) {
@@ -251,8 +282,9 @@ class PrescriptionVm @Inject constructor(
             val records = db.toothRecordDao().getByVisitIdOnce(visitObj.id)
             val existingRxRecord = records.find { it.procedureType == ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
 
-            val detailsToUse = if (visitDrafts.containsKey(visitObj.id)) {
-                visitDrafts[visitObj.id]!!
+            val draftDetails = visitDrafts[visitObj.id] ?: draftStore.load(patientObj.id, visitObj.id)
+            val detailsToUse = if (draftDetails != null) {
+                draftDetails
             } else if (existingRxRecord != null) {
                 try {
                     ProcedureSerializer.parse(existingRxRecord.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
@@ -288,7 +320,16 @@ class PrescriptionVm @Inject constructor(
     fun fileForVisit(visitId: String, fileName: String): java.io.File = mediaStoreManager.fileForVisit(visitId, fileName)
 
     fun updateDetails(newDetails: ProcedureDetails.PrescriptionDetails) {
-        val currentLinkedId = _uiState.value.details.linkedProcedureId
+        val state = _uiState.value
+        val pat = state.patient
+        val vis = state.visit
+        if (pat != null) {
+            draftStore.save(pat.id, vis?.id, newDetails)
+            if (vis == null) {
+                draftStore.save(pat.id, null, newDetails)
+            }
+        }
+        val currentLinkedId = state.details.linkedProcedureId
         val newLinkedId = newDetails.linkedProcedureId
         if (newLinkedId != currentLinkedId) {
             viewModelScope.launch {
@@ -328,7 +369,13 @@ class PrescriptionVm @Inject constructor(
             return
         }
 
-        val detailsToSave = detailsOverride ?: state.details
+        val storedDetails = state.currentRecord?.detailsJson?.let { json ->
+            try {
+                ProcedureSerializer.parse(json, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+            } catch (_: Exception) { null }
+        }
+        val rawDetailsToSave = detailsOverride ?: state.details
+        val detailsToSave = PrescriptionVersions.withVersionIfNeeded(storedDetails, rawDetailsToSave)
 
         viewModelScope.launch {
             try {
@@ -389,6 +436,8 @@ class PrescriptionVm @Inject constructor(
                         val savedRec = result.data.second
                         val updatedRecords = db.toothRecordDao().getByVisitIdOnce(vis.id)
                         val (pastModels, rememberedDrugs) = loadPastPrescriptionsAndDrugs(pat.clinicId, pat.id)
+                        draftStore.clear(pat.id, vis.id)
+                        draftStore.clear(pat.id, null)
                         _uiState.update {
                             it.copy(
                                 currentRecord = savedRec,
@@ -412,6 +461,68 @@ class PrescriptionVm @Inject constructor(
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_save_failed") }
                 onError("rx_err_save_failed")
+            }
+        }
+    }
+
+    fun generateVersionPdf(version: PrescriptionVersion, labels: PrescriptionPdfLabels, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
+        val state = _uiState.value
+        val pat = state.patient
+        val vis = state.visit
+        val rec = state.currentRecord
+        if (pat == null || vis == null || rec == null) {
+            _uiState.update { it.copy(pdfErrorKey = "rx_err_missing_context") }
+            onError("rx_err_missing_context")
+            return
+        }
+
+        viewModelScope.launch {
+            var file: java.io.File? = null
+            try {
+                val cid = rec.clinicId.ifBlank { vis.clinicId }
+                val vid = rec.visitId.ifBlank { vis.id }
+                val fileName = buildPrescriptionVersionPdfFileName(rec.id, version.versionNumber)
+                file = mediaStoreManager.fileForVisit(vid, fileName)
+
+                val session = sessionManager.session.value
+                val actorName = session.actorName.takeIf { it.isNotBlank() }
+                val settings = db.clinicSettingsDao().getSettingsOnce(cid)
+                val doctorName = if (settings != null && settings.doctorName.isNotBlank()) settings.doctorName else actorName
+                val patientName = pat.name
+                val patientAge = pat.age
+
+                val versionDetails = ProcedureDetails.PrescriptionDetails(
+                    drugs = version.drugs,
+                    notes = version.notes,
+                    linkedProcedureId = version.linkedProcedureId,
+                    sentAt = version.sentAt,
+                    sentText = version.sentText
+                )
+
+                val writer = PrescriptionPdfWriter()
+                val pdfDoc = writer.generatePdf(
+                    details = versionDetails,
+                    patientName = patientName,
+                    visitDateMillis = vis.visitDate,
+                    clinicName = settings?.clinicName,
+                    doctorName = doctorName,
+                    labels = labels,
+                    specialtyTitle = settings?.specialtyTitle,
+                    phone = settings?.phone,
+                    address = settings?.address,
+                    patientAge = patientAge,
+                    context = mediaStoreManager.context
+                )
+
+                java.io.FileOutputStream(file).use { out ->
+                    pdfDoc.writeTo(out)
+                }
+                pdfDoc.close()
+                onSuccess(fileName)
+            } catch (e: Exception) {
+                if (file?.exists() == true) file.delete()
+                _uiState.update { it.copy(pdfErrorKey = "rx_err_pdf_gen_failed") }
+                onError("rx_err_pdf_gen_failed")
             }
         }
     }

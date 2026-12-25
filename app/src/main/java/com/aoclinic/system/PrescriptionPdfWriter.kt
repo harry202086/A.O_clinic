@@ -17,6 +17,10 @@ fun buildPrescriptionPdfFileName(recordId: String, version: Int): String {
     return "prescription_${recordId}_v${version}.pdf"
 }
 
+fun buildPrescriptionVersionPdfFileName(recordId: String, versionNumber: Int): String {
+    return "prescription_${recordId}_ver${versionNumber}.pdf"
+}
+
 data class PrescriptionPdfLabels(
     val title: String,
     val defaultClinic: String,
