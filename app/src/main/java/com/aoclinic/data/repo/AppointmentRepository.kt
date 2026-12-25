@@ -14,4 +14,5 @@ interface AppointmentRepository {
     suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity)
     suspend fun deleteAppointment(id: String)
     suspend fun deleteAppointmentLocallyOnly(id: String)
+    suspend fun conflictingAppointments(startAt: Long, endAt: Long, excludeId: String = ""): List<AppointmentEntity>
 }

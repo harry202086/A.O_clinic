@@ -93,7 +93,7 @@ data class PatientNameProjection(
 @Serializable
 @Entity(
     tableName = "appointments",
-    indices = [Index("clinicId"), Index("patientId"), Index("date")]
+    indices = [Index("clinicId"), Index("patientId"), Index("date"), Index("procedureId")]
 )
 data class AppointmentEntity(
     @PrimaryKey var id: String = IdGenerator.appointment(),
@@ -105,6 +105,11 @@ data class AppointmentEntity(
     var seatedAt: Long? = null,
     var nextStep: String = "",
     var notes: String = "",
+
+    @ColumnInfo(defaultValue = "30")
+    var durationMinutes: Int = 30,
+    var procedureId: String? = null,
+
     var contactStatus: String = "PENDING",
 
     @get:PropertyName("isCompleted")

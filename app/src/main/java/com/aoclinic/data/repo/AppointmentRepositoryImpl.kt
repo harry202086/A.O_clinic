@@ -5,6 +5,7 @@ import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.db.AppointmentDao
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PendingPushEntity
+import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SyncManager
 import dagger.Lazy
@@ -75,6 +76,16 @@ class AppointmentRepositoryImpl @Inject constructor(
         return appointmentDao.getByIdOnce(clinicId, id)
     }
 
+    override suspend fun conflictingAppointments(startAt: Long, endAt: Long, excludeId: String): List<AppointmentEntity> {
+        val clinicId = resolveActiveClinicId()
+        return appointmentDao.overlapping(clinicId, startAt, endAt, excludeId)
+    }
+
+    private fun AppointmentEntity.withNormalizedDuration(): AppointmentEntity {
+        if (durationMinutes > 0) return this
+        return copy(durationMinutes = AppointmentSchedule.DEFAULT_DURATION_MINUTES)
+    }
+
     override suspend fun upsertAppointment(a: AppointmentEntity) {
         val clinicId = resolveActiveClinicId()
         val existing = appointmentDao.getByIdOnce(clinicId, a.id)
@@ -103,23 +114,25 @@ class AppointmentRepositoryImpl @Inject constructor(
             a.copy(arrivedAt = resolvedArrivedAt, version = newVersion, updatedAt = now)
         }
 
+        val normalized = entityToSave.withNormalizedDuration()
+
         db.withTransaction {
-            val rowId = appointmentDao.upsert(entityToSave)
+            val rowId = appointmentDao.upsert(normalized)
             if (rowId != -1L) {
                 db.pendingPushDao().insert(
                     PendingPushEntity(
-                        id = entityToSave.id,
+                        id = normalized.id,
                         collection = "appointments",
-                        documentId = entityToSave.id,
+                        documentId = normalized.id,
                         clinicId = clinicId,
                         dataJson = "",
-                        createdAt = if (entityToSave.date > 0) entityToSave.date else System.currentTimeMillis(),
+                        createdAt = if (normalized.date > 0) normalized.date else System.currentTimeMillis(),
                         isDelete = false
                     )
                 )
             }
         }
-        syncManager.pushAppointment(entityToSave)
+        syncManager.pushAppointment(normalized)
     }
 
     override suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity) {
@@ -134,7 +147,8 @@ class AppointmentRepositoryImpl @Inject constructor(
         } else {
             a.copy(arrivedAt = resolvedArrivedAt)
         }
-        appointmentDao.upsert(entityToSave)
+        val normalized = entityToSave.withNormalizedDuration()
+        appointmentDao.upsert(normalized)
     }
 
     override suspend fun deleteAppointment(id: String) {
