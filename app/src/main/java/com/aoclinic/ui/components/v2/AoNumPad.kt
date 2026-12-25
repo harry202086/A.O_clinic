@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -33,6 +34,7 @@ fun AoNumPad(
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onBiometric: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
@@ -41,7 +43,7 @@ fun AoNumPad(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val rows = listOf(
@@ -52,11 +54,12 @@ fun AoNumPad(
 
             for (row in rows) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     for (digit in row) {
                         NumPadKey(
+                            enabled = enabled,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onDigit(digit)
@@ -76,12 +79,13 @@ fun AoNumPad(
 
             // Bottom row: Biometric, "0", Backspace
             Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Left key (Biometric or Empty)
                 if (onBiometric != null) {
                     NumPadKey(
+                        enabled = enabled,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onBiometric()
@@ -95,11 +99,12 @@ fun AoNumPad(
                         )
                     }
                 } else {
-                    Box(modifier = Modifier.size(76.dp))
+                    Box(modifier = Modifier.size(88.dp))
                 }
 
                 // Middle key: "0"
                 NumPadKey(
+                    enabled = enabled,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDigit("0")
@@ -116,6 +121,7 @@ fun AoNumPad(
 
                 // Right key: Backspace
                 NumPadKey(
+                    enabled = enabled,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onBackspace()
@@ -136,15 +142,17 @@ fun AoNumPad(
 @Composable
 private fun NumPadKey(
     onClick: () -> Unit,
+    enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colors = LocalAppColors.current
     Box(
         modifier = Modifier
-            .size(76.dp)
+            .size(88.dp)
             .clip(CircleShape)
+            .alpha(if (enabled) 1f else 0.4f)
             .background(colors.surfaceAlt)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         content()

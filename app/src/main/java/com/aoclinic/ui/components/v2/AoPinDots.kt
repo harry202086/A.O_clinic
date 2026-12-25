@@ -19,7 +19,8 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 fun AoPinDots(
     length: Int = 4,
     filledCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     val colors = LocalAppColors.current
     Row(
@@ -29,14 +30,24 @@ fun AoPinDots(
     ) {
         for (i in 0 until length) {
             val isFilled = i < filledCount
+            val dotColor = when {
+                isError -> colors.danger
+                isFilled -> colors.primary
+                else -> Color.Transparent
+            }
+            val borderColor = when {
+                isError -> colors.danger
+                isFilled -> colors.primary
+                else -> colors.outline
+            }
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(if (isFilled) colors.primary else Color.Transparent)
+                    .background(dotColor)
                     .border(
                         width = 1.5.dp,
-                        color = if (isFilled) colors.primary else colors.outline,
+                        color = borderColor,
                         shape = CircleShape
                     )
             )

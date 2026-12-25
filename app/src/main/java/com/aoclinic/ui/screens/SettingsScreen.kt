@@ -180,7 +180,7 @@ fun SettingsScreen(
                 item {
                     SettingsGroup(title = L.security_title) {
                         SettingsRow(icon = Icons.Rounded.LockReset, label = L.change_password, onClick = { showChangePasswordSheet = true })
-                        SettingsRow(icon = Icons.Rounded.Lock, label = L.change_pin, onClick = { onNavigate(Routes.SETTINGS_SECURITY) })
+                        SettingsRow(icon = Icons.Rounded.Lock, label = L.change_pin, onClick = { onNavigate(Routes.CHANGE_PIN) })
 
                         SettingsRow(
                             icon = Icons.Rounded.LockOpen,

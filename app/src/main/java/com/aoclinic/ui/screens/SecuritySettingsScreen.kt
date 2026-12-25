@@ -1,9 +1,7 @@
 package com.aoclinic.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,26 +13,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.ui.components.TopBar
-import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.theme.v2.LocalAppColors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel()) {
-    val scope = rememberCoroutineScope()
-    
-    // استخدام قيم ابتدائية آمنة لمنع الـ Crash
+fun SecuritySettingsScreen(
+    onBack: () -> Unit,
+    onNavigateToChangePin: () -> Unit = {},
+    vm: SecurityVm = hiltViewModel()
+) {
     val hasPasscode by vm.hasPasscodeFlow.collectAsState(initial = false)
     val lockEnabledSetting by vm.lockEnabledFlow.collectAsState()
     val biometricEnabled by vm.biometricEnabledFlow.collectAsState()
-
-    var showPasscodeDialog by remember { mutableStateOf(false) }
-    var currentPasscodeInput by remember { mutableStateOf("") }
-    var newPasscodeInput by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -62,7 +53,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                 )
 
                 AOClinicRow(
-                    onClick = { showPasscodeDialog = true },
+                    onClick = onNavigateToChangePin,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
@@ -72,7 +63,7 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         AOClinicText(
                             if (hasPasscode) "Passcode Active" else "Set Passcode",
                             fontWeight = FontWeight.ExtraBold
@@ -115,72 +106,6 @@ fun SecuritySettingsScreen(onBack: () -> Unit, vm: SecurityVm = hiltViewModel())
             }
         }
     }
-
-    if (showPasscodeDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showPasscodeDialog = false; currentPasscodeInput = ""; newPasscodeInput =
-                ""; errorMessage = null
-            },
-            containerColor = LocalAppColors.current.surface,
-            title = {
-                AOClinicText(
-                    if (hasPasscode) "Update Security Code" else "Create New Passcode",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (hasPasscode) {
-                        AOClinicTextField(
-                            value = currentPasscodeInput,
-                            onValueChange = {
-                                if (it.length <= 4 && it.all { c -> c.isDigit() }) currentPasscodeInput =
-                                    it; errorMessage = null
-                            },
-                            label = "Current 4-Digit Code"
-                        )
-                    }
-                    AOClinicTextField(
-                        value = newPasscodeInput,
-                        onValueChange = {
-                            if (it.length <= 4 && it.all { c -> c.isDigit() }) newPasscodeInput = it
-                        },
-                        label = "New 4-Digit Code"
-                    )
-                    if (errorMessage != null) AOClinicText(
-                        errorMessage!!,
-                        color = LocalAppColors.current.danger,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            },
-            confirmButton = {
-                AOClinicButton(
-                    onClick = {
-                        scope.launch {
-                            if (hasPasscode && !vm.verifyPasscode(currentPasscodeInput)) {
-                                errorMessage = "Current code is incorrect!"
-                            } else {
-                                vm.setPasscode(newPasscodeInput)
-                                showPasscodeDialog = false
-                            }
-                        }
-                    },
-                    enabled = newPasscodeInput.length == 4,
-                    text = "Save"
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { showPasscodeDialog = false }) {
-                    Text(
-                        "Cancel",
-                        color = LocalAppColors.current.textMuted
-                    )
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -203,7 +128,7 @@ fun SecurityToggleItem(
             modifier = Modifier.size(24.dp)
         )
         Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f)) {
             AOClinicText(
                 title,
                 fontWeight = FontWeight.Bold,

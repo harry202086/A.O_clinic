@@ -1,22 +1,32 @@
 package com.aoclinic.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.LocalAppLanguage
 import com.aoclinic.ui.components.v2.*
+import com.aoclinic.ui.screens.pin.*
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun CreatePinScreen(
@@ -28,69 +38,68 @@ fun CreatePinScreen(
     val strings = LocalStrings.current
     val authL = strings.authGroup
     val colors = LocalAppColors.current
+    val scope = rememberCoroutineScope()
 
-    var isConfirmStep by remember { mutableStateOf(false) }
-    var firstPin by remember { mutableStateOf("") }
-    var confirmPin by remember { mutableStateOf("") }
+    val isArabic = resolveIsArabic(LocalAppLanguage.current, LocalConfiguration.current.locales[0].language)
+
+    var flowState by remember { mutableStateOf(startPinFlow(hasPasscode = false)) }
     var enableBiometric by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    val currentPin = if (!isConfirmStep) firstPin else confirmPin
 
     val canUseBiometrics = remember(context) {
         val manager = BiometricManager.from(context)
         manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    fun isTrivialPin(p: String): Boolean {
-        if (p == "0000" || p == "1111" || p == "2222" || p == "3333" || p == "4444" ||
-            p == "5555" || p == "6666" || p == "7777" || p == "8888" || p == "9999" ||
-            p == "1234" || p == "4321" || p == "0123" || p == "3210") return true
-        return false
+    BackHandler {
+        if (flowState.step == PinStep.CONFIRM) {
+            flowState = flowState.copy(step = PinStep.NEW, entered = "", newPin = "", error = null)
+        }
     }
 
-    fun onDigit(digit: String) {
-        errorMessage = null
-        if (!isConfirmStep) {
-            if (firstPin.length < 4) {
-                firstPin += digit
-                if (firstPin.length == 4) {
-                    if (isTrivialPin(firstPin)) {
-                        errorMessage = authL.pin_too_simple
-                        firstPin = ""
+    fun onDigitEntered(digit: String) {
+        if (flowState.isVerifying || flowState.entered.length >= 4) return
+        val nextState = flowState.onDigit(digit)
+        flowState = nextState
+
+        if (nextState.entered.length == 4) {
+            when (nextState.step) {
+                PinStep.NEW -> {
+                    if (isTrivialPin(nextState.entered)) {
+                        flowState = nextState.refusedAsTooSimple()
                     } else {
-                        isConfirmStep = true
+                        flowState = nextState.copy(
+                            step = PinStep.CONFIRM,
+                            newPin = nextState.entered,
+                            entered = "",
+                            error = null
+                        )
                     }
                 }
-            }
-        } else {
-            if (confirmPin.length < 4) {
-                confirmPin += digit
-                if (confirmPin.length == 4) {
-                    if (confirmPin != firstPin) {
-                        errorMessage = authL.pin_mismatch
-                        confirmPin = ""
+                PinStep.CONFIRM -> {
+                    if (nextState.entered != nextState.newPin) {
+                        flowState = nextState.confirmMismatch()
+                    } else {
+                        flowState = nextState.withVerify()
+                        scope.launch {
+                            vm.setPasscode(nextState.newPin)
+                            vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
+                            vm.setLockEnabled(true)
+                            onPinCreated()
+                        }
                     }
                 }
+                else -> {}
             }
         }
     }
 
-    fun onBackspace() {
-        errorMessage = null
-        if (!isConfirmStep) {
-            if (firstPin.isNotEmpty()) {
-                firstPin = firstPin.dropLast(1)
-            }
-        } else {
-            if (confirmPin.isNotEmpty()) {
-                confirmPin = confirmPin.dropLast(1)
-            } else {
-                isConfirmStep = false
-                firstPin = ""
-            }
-        }
+    fun onBackspacePressed() {
+        if (flowState.isVerifying) return
+        flowState = flowState.onBackspace()
     }
+
+    val subtitle = if (flowState.step == PinStep.NEW) authL.pin_setup_subtitle else authL.pin_confirm_subtitle
+    val stepIndex = if (flowState.step == PinStep.NEW) 1 else 2
 
     Column(
         modifier = modifier
@@ -99,47 +108,129 @@ fun CreatePinScreen(
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Badge
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(colors.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Title
         Text(
-            text = authL.create_pin_title,
-            style = AoTitleStyle,
+            text = authL.pin_setup_title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
             color = colors.text
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Subtitle
+        Text(
+            text = subtitle,
+            style = AoLabelStyle,
+            color = colors.textMuted
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Step Label & Segments
+        val stepFormatted = formatCount(stepIndex, isArabic)
+        val totalFormatted = formatCount(2, isArabic)
+        val stepText = String.format(authL.pin_step_format, stepFormatted, totalFormatted)
+
+        Text(
+            text = stepText,
+            style = AoCaptionStyle,
+            color = colors.textMuted
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = if (!isConfirmStep) authL.create_pin_body else authL.confirm_pin,
-            style = AoBodyStyle,
-            color = colors.textMuted
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        AoPinDots(
-            filledCount = currentPin.length,
-            length = 4
-        )
-
-        if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            AoMessage(text = errorMessage!!, tone = AoMessageTone.Error)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (s in 1..2) {
+                val isDoneOrActive = s <= stepIndex
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(if (isDoneOrActive) colors.primary else colors.outline)
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(45.dp))
 
-        AoNumPad(
-            onDigit = { onDigit(it) },
-            onBackspace = { onBackspace() }
+        // Dots
+        AoPinDots(
+            filledCount = flowState.entered.length,
+            length = 4,
+            isError = flowState.error != null
         )
 
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Reserved Error / Verification Slot (Fixed 18dp Box)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (flowState.isVerifying) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = colors.primary
+                )
+            } else if (flowState.error != null) {
+                val errText = when (flowState.error) {
+                    PinError.MISMATCH -> authL.pin_error_mismatch
+                    PinError.TOO_SIMPLE -> authL.pin_too_simple
+                    else -> ""
+                }
+                Text(
+                    text = errText,
+                    style = AoCaptionStyle,
+                    color = colors.danger
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Keypad
+        AoNumPad(
+            onDigit = { onDigitEntered(it) },
+            onBackspace = { onBackspacePressed() },
+            enabled = !flowState.isVerifying,
+            onBiometric = null
+        )
+
+        // Biometric Switch
         if (canUseBiometrics) {
             Spacer(modifier = Modifier.height(16.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(0.85f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -157,20 +248,6 @@ fun CreatePinScreen(
                     )
                 )
             }
-        }
-
-        if (isConfirmStep && confirmPin.length == 4 && errorMessage == null) {
-            Spacer(modifier = Modifier.height(24.dp))
-            AoButton(
-                text = authL.save_pin,
-                onClick = {
-                    vm.setPasscode(firstPin)
-                    vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
-                    vm.setLockEnabled(true)
-                    onPinCreated()
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

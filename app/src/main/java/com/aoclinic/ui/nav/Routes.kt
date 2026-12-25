@@ -27,6 +27,7 @@ object Routes {
     const val PROCEDURE_WORKSPACE = "procedure_workspace"
     const val SETTINGS = "settings"
     const val SETTINGS_SECURITY = "settings_security"
+    const val CHANGE_PIN = "change_pin"
     const val SETTINGS_CLINIC = "settings_clinic"
     const val SETTINGS_BACKUP = "settings_backup"
     const val FINANCIAL_CENTER = "financial_center"

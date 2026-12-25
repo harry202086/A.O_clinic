@@ -14,9 +14,11 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 private val Context.dataStore by preferencesDataStore(name = "security_prefs")
 
@@ -105,8 +107,8 @@ class SecurityManager(private val context: Context) {
     val passcodeFlow: Flow<String?> = context.dataStore.data.map { it[PASSCODE_KEY] }
     val hasPasscodeFlow: Flow<Boolean> = context.dataStore.data.map { !it[PASSCODE_KEY].isNullOrBlank() }
 
-    suspend fun verifyPasscode(input: String): Boolean {
-        val stored = context.dataStore.data.map { it[PASSCODE_KEY] }.first() ?: return false
+    suspend fun verifyPasscode(input: String): Boolean = withContext(Dispatchers.Default) {
+        val stored = context.dataStore.data.map { it[PASSCODE_KEY] }.first() ?: return@withContext false
         if (stored.startsWith("pbkdf2:v1:")) {
             val parts = stored.split(":")
             if (parts.size == 4) {
@@ -114,7 +116,7 @@ class SecurityManager(private val context: Context) {
                 val expectedHash = parts[3]
                 val computedFormatted = hashPasscodePbkdf2(input, salt)
                 val computedHash = computedFormatted.split(":")[3]
-                return expectedHash == computedHash
+                return@withContext expectedHash == computedHash
             }
         }
         
@@ -123,7 +125,7 @@ class SecurityManager(private val context: Context) {
         if (isLegacyValid) {
             setPasscode(input)
         }
-        return isLegacyValid
+        return@withContext isLegacyValid
     }
     val biometricEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[BIOMETRIC_ENABLED_KEY] ?: false }
     val lockEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -178,9 +180,12 @@ class SecurityManager(private val context: Context) {
     }
 
     suspend fun setPasscode(passcode: String?) {
+        val hashed = if (passcode == null || passcode.length != 4) null else withContext(Dispatchers.Default) {
+            hashPasscodePbkdf2(passcode)
+        }
         context.dataStore.edit { prefs ->
-            if (passcode == null || passcode.length != 4) prefs.remove(PASSCODE_KEY)
-            else prefs[PASSCODE_KEY] = hashPasscodePbkdf2(passcode)
+            if (hashed == null) prefs.remove(PASSCODE_KEY)
+            else prefs[PASSCODE_KEY] = hashed
         }
     }
 

@@ -755,7 +755,21 @@ data class AuthStrings(
     val pin_too_simple: String,
     val locked_wait: String,
     val verification_check_failed: String,
-    val failed_to_send_email: String
+    val failed_to_send_email: String,
+    val pin_setup_title: String,
+    val pin_setup_subtitle: String,
+    val pin_confirm_subtitle: String,
+    val pin_current_title: String,
+    val pin_current_subtitle: String,
+    val pin_new_title: String,
+    val pin_new_subtitle: String,
+    val pin_confirm_title: String,
+    val pin_error_mismatch: String,
+    val pin_error_same: String,
+    val pin_success_title: String,
+    val pin_success_body: String,
+    val pin_done: String,
+    val pin_step_format: String
 )
 
 data class FormStrings(
