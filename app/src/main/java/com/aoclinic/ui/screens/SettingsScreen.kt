@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,22 +37,28 @@ import com.aoclinic.ui.theme.v2.LocalThemeModeSetter
 import com.aoclinic.ui.theme.v2.ThemeMode
 import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.components.*
+import com.aoclinic.ui.screens.profile.PasswordChangeForm
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Unit,
     drawerState: DrawerState? = null
 ) {
-    val L = LocalStrings.current
+    val L = LocalStrings.current.settingsScreenGroup
+    val generalL = LocalStrings.current.general
+    val settingL = LocalStrings.current.settingGroup
+    val procedureL = LocalStrings.current.procedureGroup
     val context = LocalContext.current
     val vm: SettingsVm = hiltViewModel()
     val auth = vm.authManager
     val userProfile by auth.userProfile.collectAsState()
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val logoutHandler = rememberLogoutHandler {
         scope.launch {
             auth.logout()
@@ -63,10 +70,17 @@ fun SettingsScreen(
 
     val lockDuration by vm.lockDuration.collectAsState()
     val biometricEnabled by vm.biometricEnabled.collectAsState()
+    val lockEnabled by vm.lockEnabled.collectAsState()
+    val hasPasscode by vm.hasPasscode.collectAsState()
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     var pendingExportUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    var showChangePasswordSheet by remember { mutableStateOf(false) }
+    var changePasswordNew by remember { mutableStateOf("") }
+    var changePasswordConfirm by remember { mutableStateOf("") }
+    var changePasswordSaving by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -77,11 +91,14 @@ fun SettingsScreen(
         }
     }
 
+    val visibleSections = remember(userProfile?.role) { visibleSettingsSections(userProfile?.role) }
+
     Scaffold(
         containerColor = LocalAppColors.current.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             DetailTopBar(
-                title = L.settings,
+                title = settingL.settings,
                 onBack = onBack,
                 onMenu = { scope.launch { drawerState?.open() } }
             )
@@ -95,191 +112,236 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // 2. USER PROFILE SECTION
-            item {
-                UserProfileCard(
-                    name = userProfile?.name ?: "Doctor",
-                    role = userProfile?.role?.name ?: "Owner",
-                    clinicName = userProfile?.clinicName ?: "AO Clinic",
-                    onEdit = { onNavigate(Routes.EDIT_PROFILE) }
-                )
+            if (SettingsSection.PROFILE in visibleSections) {
+                item {
+                    UserProfileCard(
+                        name = userProfile?.name ?: "Doctor",
+                        role = userProfile?.role?.name ?: "Owner",
+                        clinicName = userProfile?.clinicName ?: "AO Clinic",
+                        onEdit = { onNavigate(Routes.EDIT_PROFILE) }
+                    )
+                }
             }
 
             // 3. SETTINGS GROUPS
-            item {
-                SettingsGroup(title = "CLINIC") {
-                    SettingsRow(icon = Icons.Rounded.People, label = "Manage Doctors", onClick = { onNavigate(Routes.MANAGE_DOCTORS) })
-                    SettingsRow(icon = Icons.Rounded.Storefront, label = "Manage Clinics", onClick = { onNavigate(Routes.MANAGE_CLINICS) })
-                    SettingsRow(icon = Icons.Rounded.ListAlt, label = "Price List", onClick = { onNavigate(Routes.PRICE_LIST) })
+            if (SettingsSection.CLINIC in visibleSections) {
+                item {
+                    SettingsGroup(title = L.clinic_title) {
+                        SettingsRow(icon = Icons.Rounded.People, label = L.manage_doctors, onClick = { onNavigate(Routes.MANAGE_DOCTORS) })
+                        SettingsRow(icon = Icons.Rounded.Storefront, label = L.manage_clinics, onClick = { onNavigate(Routes.MANAGE_CLINICS) })
+                        SettingsRow(icon = Icons.Rounded.ListAlt, label = L.price_list, onClick = { onNavigate(Routes.PRICE_LIST) })
+                    }
                 }
             }
 
-            item {
-                SettingsGroup(title = "DATA") {
-                    SettingsRow(icon = Icons.Rounded.CloudUpload, label = "Backup & Restore", onClick = { onNavigate(Routes.SETTINGS_BACKUP) })
-                    SettingsRow(icon = Icons.Rounded.FileDownload, label = "Export Data", onClick = { 
-                        exportLauncher.launch("AO_Clinic_Backup_${SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())}.aobk")
-                    })
-                    if (com.aoclinic.BuildConfig.DEBUG && (userProfile?.role == com.aoclinic.system.UserRole.OWNER)) {
-                        SettingsRow(icon = Icons.Rounded.AccountBalance, label = "Money check (read-only)", onClick = {
-                            scope.launch {
-                                moneyCheckResults = vm.runMoneyCheck()
-                                showMoneyCheckDialog = true
-                            }
+            if (SettingsSection.DATA in visibleSections) {
+                item {
+                    SettingsGroup(title = L.data_title) {
+                        SettingsRow(icon = Icons.Rounded.CloudUpload, label = L.backup_restore, onClick = { onNavigate(Routes.SETTINGS_BACKUP) })
+                        SettingsRow(icon = Icons.Rounded.FileDownload, label = L.export_data, onClick = {
+                            exportLauncher.launch("AO_Clinic_Backup_${SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())}.aobk")
                         })
-                    }
-                }
-            }
-
-            item {
-                SettingsGroup(title = L.settingGroup.clinic_profile_group) {
-                    SettingsRow(
-                        icon = Icons.Rounded.Business,
-                        label = L.procedureGroup.settings_clinic_profile,
-                        onClick = { onNavigate(Routes.SETTINGS_CLINIC) }
-                    )
-                }
-            }
-
-            item {
-                SettingsGroup(title = "SECURITY") {
-                    SettingsRow(icon = Icons.Rounded.Lock, label = "Change PIN", onClick = { onNavigate(Routes.SETTINGS_SECURITY) })
-                    
-                    // Auto-lock slider
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Auto-lock timer", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
-                        val durations = listOf(60000L, 300000L, 900000L) // 1m, 5m, 15m
-                        val sliderValue = when {
-                            lockDuration <= durations[0] -> 0f
-                            lockDuration <= durations[1] -> 1f
-                            else -> 2f
-                        }
-                        Slider(
-                            value = sliderValue,
-                            onValueChange = { vm.setLockDuration(durations[it.toInt()]) },
-                            valueRange = 0f..2f,
-                            steps = 1,
-                            colors = SliderDefaults.colors(
-                                thumbColor = LocalAppColors.current.primary,
-                                activeTrackColor = LocalAppColors.current.primary,
-                                inactiveTrackColor = LocalAppColors.current.outline
+                        val status by vm.status.collectAsState()
+                        if (status != null) {
+                            val isSuccess = status!!.contains("Successful") || status!!.contains("complete")
+                            Text(
+                                text = status!!,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 12.sp,
+                                color = if (isSuccess) LocalAppColors.current.textMuted else LocalAppColors.current.danger,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf("1m", "5m", "15m").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted) }
+                        }
+                        if (com.aoclinic.BuildConfig.DEBUG && (userProfile?.role == com.aoclinic.system.UserRole.OWNER)) {
+                            SettingsRow(icon = Icons.Rounded.AccountBalance, label = L.money_check, onClick = {
+                                scope.launch {
+                                    moneyCheckResults = vm.runMoneyCheck()
+                                    showMoneyCheckDialog = true
+                                }
+                            })
                         }
                     }
+                }
+            }
 
-                    SettingsRow(
-                        icon = Icons.Rounded.Fingerprint,
-                        label = "Biometric Lock",
-                        trailing = {
-                            Switch(
-                                checked = biometricEnabled, 
-                                onCheckedChange = { vm.setBiometricEnabled(it) }, 
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = LocalAppColors.current.primary,
-                                    checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+            if (SettingsSection.CLINIC_PROFILE in visibleSections) {
+                item {
+                    SettingsGroup(title = settingL.clinic_profile_group) {
+                        SettingsRow(
+                            icon = Icons.Rounded.Business,
+                            label = procedureL.settings_clinic_profile,
+                            onClick = { onNavigate(Routes.SETTINGS_CLINIC) }
+                        )
+                    }
+                }
+            }
+
+            if (SettingsSection.SECURITY in visibleSections) {
+                item {
+                    SettingsGroup(title = L.security_title) {
+                        SettingsRow(icon = Icons.Rounded.LockReset, label = L.change_password, onClick = { showChangePasswordSheet = true })
+                        SettingsRow(icon = Icons.Rounded.Lock, label = L.change_pin, onClick = { onNavigate(Routes.SETTINGS_SECURITY) })
+
+                        SettingsRow(
+                            icon = Icons.Rounded.LockOpen,
+                            label = L.app_lock,
+                            trailing = {
+                                Switch(
+                                    checked = lockEnabled,
+                                    onCheckedChange = { vm.setLockEnabled(it) },
+                                    enabled = hasPasscode,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = LocalAppColors.current.primary,
+                                        checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                                    )
+                                )
+                            }
+                        )
+
+                        if (!lockEnabled) {
+                            Text(
+                                text = L.app_lock_required,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 12.sp,
+                                color = LocalAppColors.current.textMuted,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        // Auto-lock slider
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .alpha(if (lockEnabled) 1f else 0.4f)
+                        ) {
+                            Text(L.auto_lock_timer, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
+                            val durations = listOf(60000L, 300000L, 900000L) // 1m, 5m, 15m
+                            val sliderValue = when {
+                                lockDuration <= durations[0] -> 0f
+                                lockDuration <= durations[1] -> 1f
+                                else -> 2f
+                            }
+                            Slider(
+                                value = sliderValue,
+                                onValueChange = { if (lockEnabled) vm.setLockDuration(durations[it.toInt()]) },
+                                valueRange = 0f..2f,
+                                steps = 1,
+                                enabled = lockEnabled,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = LocalAppColors.current.primary,
+                                    activeTrackColor = LocalAppColors.current.primary,
+                                    inactiveTrackColor = LocalAppColors.current.outline
                                 )
                             )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf("1m", "5m", "15m").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = LocalAppColors.current.textMuted) }
+                            }
                         }
-                    )
+
+                        Box(modifier = Modifier.alpha(if (lockEnabled) 1f else 0.4f)) {
+                            SettingsRow(
+                                icon = Icons.Rounded.Fingerprint,
+                                label = L.biometric_lock,
+                                trailing = {
+                                    Switch(
+                                        checked = biometricEnabled,
+                                        onCheckedChange = { if (lockEnabled) vm.setBiometricEnabled(it) },
+                                        enabled = lockEnabled,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = LocalAppColors.current.primary,
+                                            checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
-            item {
-                val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(LocalAppLanguage.current, context.resources.configuration.locales[0].language)
-                val setLanguage = LocalLanguageSetter.current
-                SettingsGroup(title = "PREFERENCES") {
-                    SettingsRow(
-                        icon = Icons.Rounded.BrightnessMedium,
-                        label = if (isArabic) "مظهر التطبيق" else "Theme Mode",
-                        trailing = {
-                            val themeMode = LocalThemeMode.current
-                            val setThemeMode = LocalThemeModeSetter.current
-                            var showMenu by remember { mutableStateOf(false) }
-                            Box {
+            if (SettingsSection.PREFERENCES in visibleSections) {
+                item {
+                    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(LocalAppLanguage.current, context.resources.configuration.locales[0].language)
+                    val setLanguage = LocalLanguageSetter.current
+                    SettingsGroup(title = L.preferences_title) {
+                        SettingsRow(
+                            icon = Icons.Rounded.BrightnessMedium,
+                            label = L.theme_mode,
+                            trailing = {
+                                val themeMode = LocalThemeMode.current
+                                val setThemeMode = LocalThemeModeSetter.current
+                                var showMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    Surface(
+                                        onClick = { showMenu = true },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = LocalAppColors.current.surfaceAlt,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
+                                    ) {
+                                        Text(
+                                            text = when (themeMode) {
+                                                ThemeMode.DARK -> L.theme_dark
+                                                ThemeMode.LIGHT -> L.theme_light
+                                                ThemeMode.SYSTEM -> L.theme_system
+                                            },
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = LocalAppColors.current.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(L.theme_dark) },
+                                            onClick = { setThemeMode(ThemeMode.DARK); showMenu = false }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(L.theme_light) },
+                                            onClick = { setThemeMode(ThemeMode.LIGHT); showMenu = false }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(L.theme_system) },
+                                            onClick = { setThemeMode(ThemeMode.SYSTEM); showMenu = false }
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                        SettingsRow(
+                            icon = Icons.Rounded.Language,
+                            label = L.language,
+                            trailing = {
                                 Surface(
-                                    onClick = { showMenu = true },
+                                    onClick = { setLanguage(if (isArabic) AppLanguage.EN else AppLanguage.AR) },
                                     shape = RoundedCornerShape(8.dp),
                                     color = LocalAppColors.current.surfaceAlt,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                                 ) {
                                     Text(
-                                        text = when (themeMode) {
-                                            ThemeMode.DARK -> if (isArabic) "غامق" else "Dark"
-                                            ThemeMode.LIGHT -> if (isArabic) "فاتح" else "Light"
-                                            ThemeMode.SYSTEM -> if (isArabic) "حسب النظام" else "System"
-                                        },
+                                        text = if (isArabic) "AR" else "EN",
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = LocalAppColors.current.primary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (isArabic) "غامق" else "Dark") },
-                                        onClick = { setThemeMode(ThemeMode.DARK); showMenu = false }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (isArabic) "فاتح" else "Light") },
-                                        onClick = { setThemeMode(ThemeMode.LIGHT); showMenu = false }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (isArabic) "حسب النظام" else "System") },
-                                        onClick = { setThemeMode(ThemeMode.SYSTEM); showMenu = false }
-                                    )
-                                }
                             }
-                        }
-                    )
-                    SettingsRow(
-                        icon = Icons.Rounded.Language,
-                        label = "Language",
-                        trailing = {
-                            Surface(
-                                onClick = { setLanguage(if (isArabic) AppLanguage.EN else AppLanguage.AR) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = LocalAppColors.current.surfaceAlt,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
-                            ) {
-                                Text(
-                                    text = if (isArabic) "AR" else "EN",
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = LocalAppColors.current.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    )
-                    SettingsRow(
-                        icon = Icons.Rounded.Notifications,
-                        label = "Notifications",
-                        trailing = {
-                            var checked by remember { mutableStateOf(true) }
-                            Switch(
-                                checked = checked,
-                                onCheckedChange = { checked = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = LocalAppColors.current.primary,
-                                    checkedTrackColor = LocalAppColors.current.primary.copy(alpha = 0.15f)
-                                )
-                            )
-                        }
-                    )
+                        )
+                    }
                 }
             }
 
             // 4. LOGOUT BUTTON
-            item {
-                AOClinicButton(
-                    text = L.logout,
-                    variant = ButtonVariant.DANGER,
-                    icon = Icons.AutoMirrored.Rounded.Logout,
-                    onClick = { logoutHandler() },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (SettingsSection.LOGOUT in visibleSections) {
+                item {
+                    AOClinicButton(
+                        text = settingL.logout,
+                        variant = ButtonVariant.DANGER,
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        onClick = { logoutHandler() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }
@@ -292,16 +354,16 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showMoneyCheckDialog = false },
             containerColor = LocalAppColors.current.surface,
-            title = { Text("Money check (read-only)", fontWeight = FontWeight.Bold) },
+            title = { Text(L.money_check_title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Count of rows: ${results.size}", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                    Text("Total over-reversed: $totalReversalAmount", fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                    Text(String.format(Locale.getDefault(), L.count_of_rows, results.size), fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                    Text(String.format(Locale.getDefault(), L.total_over_reversed, totalReversalAmount), fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
                     Spacer(Modifier.height(8.dp))
                     if (first10.isEmpty()) {
-                        Text("No over-reversed rows found.", style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
+                        Text(L.no_over_reversed_rows, style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)
                     } else {
-                        Text("First 10 rows:", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary)
+                        Text(L.first_10_rows, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.primary)
                         first10.forEach { row ->
                             val pEnd = if (row.patientId.length >= 4) row.patientId.takeLast(4) else row.patientId
                             val rEnd = if (row.recordId.length >= 4) row.recordId.takeLast(4) else row.recordId
@@ -316,7 +378,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showMoneyCheckDialog = false }) {
-                    Text("Close", color = LocalAppColors.current.primary)
+                    Text(L.close, color = LocalAppColors.current.primary)
                 }
             }
         )
@@ -330,11 +392,11 @@ fun SettingsScreen(
                 pendingExportUri = null
             },
             containerColor = LocalAppColors.current.surface,
-            title = { Text("Set Backup Password") },
+            title = { Text(L.set_backup_password) },
             text = {
                 Column {
                     Text(
-                        "Choose a strong password. You will need it to restore this backup later. Do not lose it.",
+                        L.backup_password_desc,
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalAppColors.current.textMuted
                     )
@@ -342,7 +404,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("Password") },
+                        label = { Text(L.password_label) },
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -358,16 +420,54 @@ fun SettingsScreen(
                         pendingExportUri = null
                     },
                     enabled = passwordInput.length >= 4
-                ) { Text("Confirm") }
+                ) { Text(L.confirm) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showPasswordDialog = false
                     passwordInput = ""
                     pendingExportUri = null
-                }) { Text("Cancel") }
+                }) { Text(L.cancel) }
             }
         )
+    }
+
+    if (showChangePasswordSheet) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                showChangePasswordSheet = false
+                changePasswordNew = ""
+                changePasswordConfirm = ""
+            },
+            containerColor = LocalAppColors.current.surface
+        ) {
+            PasswordChangeForm(
+                newPassword = changePasswordNew,
+                onNewPasswordChange = { changePasswordNew = it },
+                confirmPassword = changePasswordConfirm,
+                onConfirmPasswordChange = { changePasswordConfirm = it },
+                isSaving = changePasswordSaving,
+                onSubmit = {
+                    if (changePasswordNew != changePasswordConfirm) {
+                        scope.launch { snackbarHostState.showSnackbar(L.passwords_do_not_match) }
+                        return@PasswordChangeForm
+                    }
+                    changePasswordSaving = true
+                    scope.launch {
+                        val success = vm.changePassword(changePasswordNew)
+                        if (success) {
+                            snackbarHostState.showSnackbar(L.password_changed_successfully)
+                            changePasswordNew = ""
+                            changePasswordConfirm = ""
+                            showChangePasswordSheet = false
+                        } else {
+                            snackbarHostState.showSnackbar(L.password_change_failed)
+                        }
+                        changePasswordSaving = false
+                    }
+                }
+            )
+        }
     }
 }
 

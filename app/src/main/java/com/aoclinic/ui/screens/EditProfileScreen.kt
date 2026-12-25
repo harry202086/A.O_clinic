@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.ui.screens.profile.PasswordChangeForm
 import coil.compose.AsyncImage
 import com.aoclinic.system.UserRole
 import com.aoclinic.system.UserProfile
@@ -214,74 +215,31 @@ fun EditProfileScreen(onBack: () -> Unit, vm: SettingsVm = hiltViewModel()) {
                     color = LocalAppColors.current.surfaceAlt.copy(0.4f),
                     border = BorderStroke(1.dp, LocalAppColors.current.outline)
                 ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Lock, null, tint = LocalAppColors.current.primary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
-                        }
-
-                        OutlinedTextField(
-                            value = newPassword,
-                            onValueChange = { newPassword = it },
-                            label = { Text("New Password") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            visualTransformation = PasswordVisualTransformation(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = LocalAppColors.current.text,
-                                unfocusedTextColor = LocalAppColors.current.text,
-                                focusedBorderColor = LocalAppColors.current.primary,
-                                unfocusedBorderColor = LocalAppColors.current.outline,
-                                focusedLabelColor = LocalAppColors.current.primary,
-                                unfocusedLabelColor = LocalAppColors.current.textMuted
-                            )
-                        )
-
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            label = { Text("Confirm New Password") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            visualTransformation = PasswordVisualTransformation(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = LocalAppColors.current.text,
-                                unfocusedTextColor = LocalAppColors.current.text,
-                                focusedBorderColor = LocalAppColors.current.primary,
-                                unfocusedBorderColor = LocalAppColors.current.outline,
-                                focusedLabelColor = LocalAppColors.current.primary,
-                                unfocusedLabelColor = LocalAppColors.current.textMuted
-                            )
-                        )
-
-                        Button(
-                            onClick = {
-                                if (newPassword != confirmPassword) {
-                                    scope.launch { snackbarHostState.showSnackbar("Passwords do not match") }
-                                    return@Button
+                    PasswordChangeForm(
+                        newPassword = newPassword,
+                        onNewPasswordChange = { newPassword = it },
+                        confirmPassword = confirmPassword,
+                        onConfirmPasswordChange = { confirmPassword = it },
+                        isSaving = isSaving,
+                        onSubmit = {
+                            if (newPassword != confirmPassword) {
+                                scope.launch { snackbarHostState.showSnackbar("Passwords do not match") }
+                                return@PasswordChangeForm
+                            }
+                            isSaving = true
+                            scope.launch {
+                                val success = vm.changePassword(newPassword)
+                                if (success) {
+                                    snackbarHostState.showSnackbar("Password changed successfully")
+                                    newPassword = ""
+                                    confirmPassword = ""
+                                } else {
+                                    snackbarHostState.showSnackbar("Failed to change password. Re-login might be required.")
                                 }
-                                isSaving = true
-                                scope.launch {
-                                    val success = vm.changePassword(newPassword)
-                                    if (success) {
-                                        snackbarHostState.showSnackbar("Password changed successfully")
-                                        newPassword = ""
-                                        confirmPassword = ""
-                                    } else {
-                                        snackbarHostState.showSnackbar("Failed to change password. Re-login might be required.")
-                                    }
-                                    isSaving = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            enabled = !isSaving && newPassword.length >= 6,
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary, contentColor = LocalAppColors.current.onPrimary)
-                        ) {
-                            Text("Change Password", fontWeight = FontWeight.Bold)
+                                isSaving = false
+                            }
                         }
-                    }
+                    )
                 }
                 
                 Spacer(Modifier.height(40.dp))

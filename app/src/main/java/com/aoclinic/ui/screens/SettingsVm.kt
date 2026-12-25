@@ -37,6 +37,16 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
+enum class SettingsSection { PROFILE, CLINIC, DATA, CLINIC_PROFILE, SECURITY, PREFERENCES, LOGOUT }
+
+fun visibleSettingsSections(role: UserRole?): Set<SettingsSection> {
+    return if (role == UserRole.OWNER) {
+        SettingsSection.entries.toSet()
+    } else {
+        setOf(SettingsSection.PROFILE, SettingsSection.SECURITY, SettingsSection.PREFERENCES, SettingsSection.LOGOUT)
+    }
+}
+
 data class BackupV2FileInfo(
     val fileUri: Uri,
     val fileName: String,
@@ -128,12 +138,22 @@ class SettingsVm @Inject constructor(
     val biometricEnabled = security.biometricEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val lockEnabled = security.lockEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val hasPasscode = security.hasPasscodeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     fun setLockDuration(durationMs: Long) {
         viewModelScope.launch { security.setLockDuration(durationMs) }
     }
 
     fun setBiometricEnabled(enabled: Boolean) {
         viewModelScope.launch { security.setBiometricEnabled(enabled) }
+    }
+
+    fun setLockEnabled(enabled: Boolean) {
+        viewModelScope.launch { security.setLockEnabled(enabled) }
     }
 
     private val _autoBackupV2Enabled = MutableStateFlow(backupSecretStore.isAutoBackupV2Enabled())

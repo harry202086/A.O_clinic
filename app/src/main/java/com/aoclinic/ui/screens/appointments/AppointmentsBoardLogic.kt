@@ -90,9 +90,9 @@ object AppointmentsBoardLogic {
     }
 
     fun dayAppointments(all: List<AppointmentEntity>, dayStart: Long): List<AppointmentEntity> {
-        val dayEnd = dayStart + 86_400_000L
+        val nextDayStart = dayStarts(dayStart, 2).getOrElse(1) { dayStart + 86_400_000L }
         return all.filter { appt ->
-            !appt.isDeleted && appt.date >= dayStart && appt.date < dayEnd && statusOf(appt.contactStatus) != null
+            !appt.isDeleted && appt.date >= dayStart && appt.date < nextDayStart && statusOf(appt.contactStatus) != null
         }
     }
 

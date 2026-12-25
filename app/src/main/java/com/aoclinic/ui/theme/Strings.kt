@@ -647,6 +647,46 @@ data class SettingStrings(
     val clinic_profile_group: String
 )
 
+data class SettingsScreenStrings(
+    val clinic_title: String,
+    val manage_doctors: String,
+    val manage_clinics: String,
+    val price_list: String,
+    val data_title: String,
+    val backup_restore: String,
+    val export_data: String,
+    val money_check: String,
+    val security_title: String,
+    val change_password: String,
+    val change_pin: String,
+    val app_lock: String,
+    val auto_lock_timer: String,
+    val biometric_lock: String,
+    val app_lock_required: String,
+    val preferences_title: String,
+    val theme_mode: String,
+    val theme_dark: String,
+    val theme_light: String,
+    val theme_system: String,
+    val language: String,
+    val set_backup_password: String,
+    val backup_password_desc: String,
+    val password_label: String,
+    val cancel: String,
+    val confirm: String,
+    val close: String,
+    val money_check_title: String,
+    val count_of_rows: String,
+    val total_over_reversed: String,
+    val no_over_reversed_rows: String,
+    val first_10_rows: String,
+    val new_password_label: String,
+    val confirm_new_password_label: String,
+    val passwords_do_not_match: String,
+    val password_changed_successfully: String,
+    val password_change_failed: String
+)
+
 data class MedicalStrings(
     val heart: String,
     val diabetes: String,
@@ -1499,7 +1539,8 @@ class AppStrings(
     val endoGroup: EndoStrings,
     val restorativeGroup: RestorativeStrings,
     val surgicalGroup: SurgicalStrings,
-    val preventiveGroup: PreventiveStrings
+    val preventiveGroup: PreventiveStrings,
+    val settingsScreenGroup: SettingsScreenStrings
 ) {
     val preventive: PreventiveStrings get() = preventiveGroup
     // General
