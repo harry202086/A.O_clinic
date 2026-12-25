@@ -443,6 +443,7 @@ class AssistantAppointmentsVm @Inject constructor(
             try {
                 val clinicId = sessionManager.session.value.activeClinicId
                 if (clinicId.isBlank()) {
+                    _errorMessage.value = currentAppointmentStrings.error_session_not_ready
                     onResult(false)
                     return@launch
                 }

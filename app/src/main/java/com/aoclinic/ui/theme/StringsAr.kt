@@ -388,7 +388,8 @@ val ArabicStrings = AppStrings(
         cancelled_snackbar = "تم إلغاء الحجز",
         undo_label = "رجّع",
         need_patient = "اختار المريض الأول",
-        need_time = "اختار الوقت الأول"
+        need_time = "اختار الوقت الأول",
+        error_session_not_ready = "الجلسة لسه بتحمّل. جرّب تاني."
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

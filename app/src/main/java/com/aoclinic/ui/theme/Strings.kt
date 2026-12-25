@@ -561,7 +561,8 @@ data class AppointmentStrings(
     val cancelled_snackbar: String,
     val undo_label: String,
     val need_patient: String,
-    val need_time: String
+    val need_time: String,
+    val error_session_not_ready: String
 )
 
 data class LabStrings(

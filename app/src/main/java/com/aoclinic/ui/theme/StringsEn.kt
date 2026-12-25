@@ -388,7 +388,8 @@ val EnglishStrings = AppStrings(
         cancelled_snackbar = "Booking cancelled",
         undo_label = "Undo",
         need_patient = "Choose a patient first",
-        need_time = "Choose a time first"
+        need_time = "Choose a time first",
+        error_session_not_ready = "The session is still loading. Try again."
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

@@ -658,6 +658,7 @@ fun AppointmentsBoardScreen(
         var editDurationMinutes by remember { mutableStateOf<Int?>(durationOptions.map { it.first }.find { it == appt.durationMinutes }) }
         var durationTouched by remember { mutableStateOf(false) }
         var editClashes by remember { mutableStateOf<List<AppointmentEntity>>(emptyList()) }
+        var editClashRequest by remember { mutableIntStateOf(0) }
 
         val resolvedDuration = AppointmentsBoardLogic.durationToSave(appt.durationMinutes, editDurationMinutes, durationTouched)
 
@@ -666,11 +667,13 @@ fun AppointmentsBoardScreen(
         }
 
         LaunchedEffect(isEditing, editStartAt, resolvedDuration) {
-            if (!isEditing) { editClashes = emptyList(); return@LaunchedEffect }
-            val askedStart = editStartAt
-            val askedDuration = resolvedDuration
-            vm.checkClash(askedStart, editEndAt, appt.id) { result ->
-                if (askedStart == editStartAt && askedDuration == resolvedDuration) {
+            val token = ++editClashRequest
+            if (!isEditing) {
+                editClashes = emptyList()
+                return@LaunchedEffect
+            }
+            vm.checkClash(editStartAt, editEndAt, appt.id) { result ->
+                if (token == editClashRequest) {
                     editClashes = result
                 }
             }
