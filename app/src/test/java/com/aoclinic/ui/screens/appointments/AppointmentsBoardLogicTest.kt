@@ -1,7 +1,9 @@
 package com.aoclinic.ui.screens.appointments
 
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
 import org.junit.Assert.assertEquals
@@ -51,7 +53,13 @@ class AppointmentsBoardLogicTest {
     }
 
     @Test
-    fun testGeometry() {
+    fun testWindowForAndTopDp() {
+        // 1. windowFor(emptyList()) is DayWindow(480, 1200) with slotCount 24
+        val emptyWindow = AppointmentsBoardLogic.windowFor(emptyList())
+        assertEquals(480, emptyWindow.startMinute)
+        assertEquals(1200, emptyWindow.endMinute)
+        assertEquals(24, emptyWindow.slotCount)
+
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -60,28 +68,37 @@ class AppointmentsBoardLogicTest {
         }
         val dayStart = cal.timeInMillis
 
-        // 13:45
-        val cal1345 = (cal.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 13)
-            set(Calendar.MINUTE, 45)
-        }
-        val top1345 = AppointmentsBoardLogic.topDp(cal1345.timeInMillis, dayStart)
-        assertEquals(182f, top1345, 0.001f)
-
-        // 45 minutes duration height
-        val height45 = AppointmentsBoardLogic.heightDp(45)
-        assertEquals(74f, height45, 0.001f)
-
-        // 12:00
-        val cal1200 = (cal.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 12)
+        // 2. Day holding only a 10:00 appointment of 30 minutes: window 480..1200, topDp 208f
+        val cal1000 = (cal.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 10)
             set(Calendar.MINUTE, 0)
         }
-        val top1200 = AppointmentsBoardLogic.topDp(cal1200.timeInMillis, dayStart)
-        assertEquals(0f, top1200, 0.001f)
+        val appt1000 = AppointmentEntity(id = "1", patientId = "p1", date = cal1000.timeInMillis, durationMinutes = 30, contactStatus = "PENDING")
+        val window1000 = AppointmentsBoardLogic.windowFor(listOf(appt1000))
+        assertEquals(480, window1000.startMinute)
+        assertEquals(1200, window1000.endMinute)
+        val top1000 = AppointmentsBoardLogic.topDp(cal1000.timeInMillis, dayStart, window1000)
+        assertEquals(208f, top1000, 0.001f)
 
-        val height30 = AppointmentsBoardLogic.heightDp(30)
-        assertEquals(48f, height30, 0.001f)
+        // 3. Day whose last appointment starts 19:30 for 45 minutes: window endMinute 1230, slotCount 25, topDp 1196f
+        val cal1930 = (cal.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 19)
+            set(Calendar.MINUTE, 30)
+        }
+        val appt1930 = AppointmentEntity(id = "2", patientId = "p2", date = cal1930.timeInMillis, durationMinutes = 45, contactStatus = "PENDING")
+        val window1930 = AppointmentsBoardLogic.windowFor(listOf(appt1930))
+        assertEquals(1230, window1930.endMinute)
+        assertEquals(25, window1930.slotCount)
+        val top1930 = AppointmentsBoardLogic.topDp(cal1930.timeInMillis, dayStart, window1930)
+        assertEquals(1196f, top1930, 0.001f)
+
+        // 4. topDp never returns a negative value: an appointment at 09:15 gives 130f
+        val cal0915 = (cal.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 15)
+        }
+        val top0915 = AppointmentsBoardLogic.topDp(cal0915.timeInMillis, dayStart, window1000)
+        assertEquals(130f, top0915, 0.001f)
     }
 
     @Test
@@ -108,18 +125,24 @@ class AppointmentsBoardLogicTest {
         val apptNoShow = AppointmentEntity(id = "2", patientId = "p2", date = cal1500.timeInMillis, durationMinutes = 30, contactStatus = "NO_SHOW")
 
         val dayApps = listOf(apptTaken, apptNoShow)
-        val free = AppointmentsBoardLogic.freeSlotIndexes(dayApps)
+        val window = AppointmentsBoardLogic.windowFor(dayApps)
+        val free = AppointmentsBoardLogic.freeSlotIndexes(dayApps, window)
 
-        // 12:30 is index 1 -> free
-        assertTrue(free.contains(1))
-        // 13:00 is index 2 -> taken
-        assertFalse(free.contains(2))
-        // 13:30 is index 3 -> taken
-        assertFalse(free.contains(3))
-        // 14:00 is index 4 -> free
-        assertTrue(free.contains(4))
-        // 15:00 is index 6 -> free because NO_SHOW
-        assertTrue(free.contains(6))
+        // 12:30 is index 9 (startMinute 480 -> 12:30 is 750 -> (750-480)/30 = 9) -> free
+        val idx1230 = (12 * 60 + 30 - window.startMinute) / 30
+        assertTrue(free.contains(idx1230))
+        // 13:00 is index 10 -> taken
+        val idx1300 = (13 * 60 - window.startMinute) / 30
+        assertFalse(free.contains(idx1300))
+        // 13:30 is index 11 -> taken
+        val idx1330 = (13 * 60 + 30 - window.startMinute) / 30
+        assertFalse(free.contains(idx1330))
+        // 14:00 is index 12 -> free
+        val idx1400 = (14 * 60 - window.startMinute) / 30
+        assertTrue(free.contains(idx1400))
+        // 15:00 is index 14 -> free because NO_SHOW
+        val idx1500 = (15 * 60 - window.startMinute) / 30
+        assertTrue(free.contains(idx1500))
     }
 
     @Test
@@ -174,5 +197,62 @@ class AppointmentsBoardLogicTest {
         // 4. Completed record is never listed
         val plan4 = AppointmentsBoardLogic.planItems(listOf(completedRecord), emptyList(), now)
         assertTrue(plan4.isEmpty())
+    }
+
+    @Test
+    fun testPlanItemPatient() {
+        val visitMap = mapOf("V1" to VisitEntity(id = "V1", patientId = "P1", patientName = "Mona"))
+        val patients = listOf(PatientEntity(id = "P1", name = "Mona Live"))
+        val record1 = ToothRecordEntity(id = "R1", clinicId = "c1", visitId = "V1")
+
+        // 1. visit "V1" mapped to VisitEntity(patientId = "P1", patientName = "Mona") gives ("P1", "Mona")
+        val (pid1, name1) = AppointmentsBoardLogic.planItemPatient(record1, visitMap, patients)
+        assertEquals("P1", pid1)
+        assertEquals("Mona", name1)
+
+        // 2. a blank visit name falls back to the live patient name
+        val visitBlank = mapOf("V2" to VisitEntity(id = "V2", patientId = "P1", patientName = ""))
+        val record2 = ToothRecordEntity(id = "R2", clinicId = "c1", visitId = "V2")
+        val (pid2, name2) = AppointmentsBoardLogic.planItemPatient(record2, visitBlank, patients)
+        assertEquals("P1", pid2)
+        assertEquals("Mona Live", name2)
+
+        // 3. an unknown visit gives ("", "")
+        val recordUnknown = ToothRecordEntity(id = "R3", clinicId = "c1", visitId = "UNKNOWN")
+        val (pid3, name3) = AppointmentsBoardLogic.planItemPatient(recordUnknown, emptyMap(), emptyList())
+        assertEquals("", pid3)
+        assertEquals("", name3)
+    }
+
+    @Test
+    fun testHasPainAndClinicalLine() {
+        val recordPain = ToothRecordEntity(
+            id = "R1",
+            clinicId = "c1",
+            toothNumber = 36,
+            detailsJson = """{"painLevel":3}"""
+        )
+
+        // hasPain is true
+        assertTrue(AppointmentsBoardLogic.hasPain(recordPain))
+
+        // clinicalLine with pain
+        val line1 = AppointmentsBoardLogic.clinicalLine(recordPain, "حشو", "جلسة 1", "ألم", "عام")
+        assertEquals("#36 · حشو · جلسة 1 · ألم", line1)
+
+        // toothNumber 0 uses general label
+        val recordGeneral = ToothRecordEntity(
+            id = "R2",
+            clinicId = "c1",
+            toothNumber = 0,
+            detailsJson = "{}"
+        )
+        assertFalse(AppointmentsBoardLogic.hasPain(recordGeneral))
+        val line2 = AppointmentsBoardLogic.clinicalLine(recordGeneral, "تنظيف", "جلسة 1", "ألم", "عام")
+        assertEquals("عام · تنظيف · جلسة 1", line2)
+
+        // null record with blank label gives null
+        val lineNull = AppointmentsBoardLogic.clinicalLine(null, "", "", "ألم", "عام")
+        assertNull(lineNull)
     }
 }

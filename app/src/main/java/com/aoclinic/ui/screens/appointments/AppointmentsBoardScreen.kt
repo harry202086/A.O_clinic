@@ -2,12 +2,14 @@ package com.aoclinic.ui.screens.appointments
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,34 +17,52 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.data.db.AppointmentEntity
-import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.scheduledEnd
 import com.aoclinic.system.UserRole
+import com.aoclinic.ui.components.AOClinicButton
 import com.aoclinic.ui.components.DetailTopBar
 import com.aoclinic.ui.screens.AssistantAppointmentsVm
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.AppColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.theme.v2.resolveIsArabic
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
+
+fun statusColor(status: BoardStatus, colors: AppColors): Color {
+    return when (status) {
+        BoardStatus.BOOKED -> colors.surfaceAlt
+        BoardStatus.ARRIVED -> colors.warning
+        BoardStatus.CHAIR -> colors.primary
+        BoardStatus.DONE -> colors.textMuted
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppointmentsBoardScreen(
     onBack: () -> Unit,
+    onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
     onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
-    onBookSlot: () -> Unit,
     vm: AssistantAppointmentsVm = hiltViewModel()
 ) {
     val colors = LocalAppColors.current
@@ -55,7 +75,9 @@ fun AppointmentsBoardScreen(
     val userProfile by vm.userProfile.collectAsState()
     val isDoctor = userProfile?.role == UserRole.OWNER || userProfile?.role == UserRole.SPECIALIST
 
-    val allApps by vm.allAppointmentsFlow().collectAsState(initial = emptyList())
+    val allApps by vm.allAppointments.collectAsState()
+    val visitById by vm.visitById.collectAsState()
+    val toothRecords by vm.toothRecords.collectAsState()
     val planItemRecords by vm.planItemRecords.collectAsState()
     val patients by vm.patients.collectAsState()
     val balances by vm.balances.collectAsState()
@@ -70,6 +92,18 @@ fun AppointmentsBoardScreen(
 
     val selectedDayApps = remember(allApps, selectedDayStart) {
         AppointmentsBoardLogic.dayAppointments(allApps, selectedDayStart)
+    }
+
+    val window = remember(selectedDayApps) {
+        AppointmentsBoardLogic.windowFor(selectedDayApps)
+    }
+
+    val freeIndexes = remember(selectedDayApps, window) {
+        AppointmentsBoardLogic.freeSlotIndexes(selectedDayApps, window)
+    }
+
+    val freeSlotStarts = remember(freeIndexes, selectedDayStart, window) {
+        freeIndexes.map { AppointmentsBoardLogic.slotStartMillis(selectedDayStart, it, window) }
     }
 
     val counters = remember(selectedDayApps) {
@@ -89,6 +123,8 @@ fun AppointmentsBoardScreen(
     }
 
     var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
+    var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
+    var confirmDeleteDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
 
     Scaffold(
         containerColor = colors.background,
@@ -128,7 +164,7 @@ fun AppointmentsBoardScreen(
                         border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline)
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -309,13 +345,11 @@ fun AppointmentsBoardScreen(
 
                     if (planItems.isNotEmpty()) {
                         planItems.forEachIndexed { index, record ->
-                            val patientName = patients.find { it.id == record.visitId }?.name
-                                ?: allApps.find { it.patientId == record.visitId || it.id == record.visitId }?.patientName
-                                ?: ""
+                            val (patientId, patientName) = AppointmentsBoardLogic.planItemPatient(record, visitById, patients)
                             val procName = getLocalizedProcedureName(record.procedureType, strings)
                             val toothInfo = if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
                             val sessCount = AppointmentsBoardLogic.sessionCount(record)
-                            val sessionText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
+                            val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -331,15 +365,20 @@ fun AppointmentsBoardScreen(
                                             color = colors.text
                                         )
                                     }
+                                    val detailText = if (isDoctor) {
+                                        "$procName · $toothInfo · $sessText"
+                                    } else {
+                                        "$procName · $sessText"
+                                    }
                                     Text(
-                                        text = "$procName · $toothInfo · $sessionText",
+                                        text = detailText,
                                         fontSize = 12.sp,
                                         color = colors.textMuted
                                     )
                                 }
 
                                 Button(
-                                    onClick = onBookSlot,
+                                    onClick = { bookingDraft = BookingDraft(null, record) },
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -364,22 +403,33 @@ fun AppointmentsBoardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val legendItems = listOf(
-                    colors.primary to appointmentStrings.stat_booked,
-                    colors.warning to appointmentStrings.stat_arrived,
-                    colors.primary to appointmentStrings.stat_chair,
-                    colors.textMuted to appointmentStrings.stat_done
+                    BoardStatus.BOOKED to appointmentStrings.stat_booked,
+                    BoardStatus.ARRIVED to appointmentStrings.stat_arrived,
+                    BoardStatus.CHAIR to appointmentStrings.stat_chair,
+                    BoardStatus.DONE to appointmentStrings.stat_done
                 )
-                legendItems.forEach { (dotColor, label) ->
+                legendItems.forEach { (status, label) ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                        )
+                        val dotColor = statusColor(status, colors)
+                        if (status == BoardStatus.BOOKED) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, colors.outline, CircleShape)
+                                    .background(dotColor)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        }
                         Text(
                             text = label,
                             fontSize = 11.sp,
@@ -399,12 +449,12 @@ fun AppointmentsBoardScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(832.dp)
+                        .height((window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp)
                 ) {
-                    // Grid lines & times
-                    (0 until AppointmentsBoardLogic.SLOT_COUNT).forEach { idx ->
+                    // Grid lines, times & free slot outlines
+                    (0 until window.slotCount).forEach { idx ->
                         val topOffset = (idx * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp
-                        val slotStart = AppointmentsBoardLogic.slotStartMillis(selectedDayStart, idx)
+                        val slotStart = AppointmentsBoardLogic.slotStartMillis(selectedDayStart, idx, window)
                         val timeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotStart))
 
                         // Gutter time
@@ -421,6 +471,39 @@ fun AppointmentsBoardScreen(
                             color = colors.outline.copy(alpha = 0.6f),
                             thickness = 1.dp
                         )
+
+                        // Free slot outline & label
+                        if (freeIndexes.contains(idx)) {
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = 46.dp, y = topOffset + 2.dp)
+                                    .fillMaxWidth()
+                                    .padding(end = 12.dp)
+                                    .height((AppointmentsBoardLogic.SLOT_HEIGHT_DP - 4).dp)
+                                    .drawBehind {
+                                        val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                                        drawRoundRect(
+                                            color = colors.outline,
+                                            cornerRadius = cornerRadius,
+                                            style = Stroke(
+                                                width = 1.dp.toPx(),
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                                            )
+                                        )
+                                    }
+                                    .clickable {
+                                        bookingDraft = BookingDraft(slotStart, null)
+                                    },
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = "${appointmentStrings.free_slot} · ${appointmentStrings.tap_to_book}",
+                                    fontSize = 11.sp,
+                                    color = colors.textMuted,
+                                    modifier = Modifier.padding(start = 12.dp)
+                                )
+                            }
+                        }
                     }
 
                     // Empty day indicator
@@ -440,7 +523,7 @@ fun AppointmentsBoardScreen(
                     // Appointment Blocks
                     selectedDayApps.forEach { appt ->
                         val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return@forEach
-                        val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart)
+                        val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
                         val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
 
                         val bgColor = when (status) {
@@ -454,11 +537,7 @@ fun AppointmentsBoardScreen(
                             BoardStatus.CHAIR -> colors.primary
                             else -> colors.outline
                         }
-                        val startBorderColor = when (status) {
-                            BoardStatus.ARRIVED -> colors.warning
-                            BoardStatus.DONE -> colors.textMuted
-                            else -> colors.primary
-                        }
+                        val startBorderColor = statusColor(status, colors)
                         val textColor = when (status) {
                             BoardStatus.CHAIR -> colors.onPrimary
                             BoardStatus.DONE -> colors.textMuted
@@ -503,8 +582,12 @@ fun AppointmentsBoardScreen(
                                             text = pName,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = textColor
+                                            color = textColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         val tagLabel = when (status) {
                                             BoardStatus.BOOKED -> appointmentStrings.stat_booked
                                             BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
@@ -514,7 +597,8 @@ fun AppointmentsBoardScreen(
                                         Text(
                                             text = tagLabel,
                                             fontSize = 11.sp,
-                                            color = textColor
+                                            color = textColor,
+                                            maxLines = 1
                                         )
                                     }
 
@@ -529,12 +613,20 @@ fun AppointmentsBoardScreen(
 
                                     // Line 3: Role Split
                                     if (isDoctor) {
-                                        val procType = runCatching { ProcedureType.valueOf(appt.procedureId ?: "") }.getOrNull()
-                                        val procLabel = if (procType != null) getLocalizedProcedureName(procType, strings) else appt.nextStep
+                                        val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
+                                        val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else appt.nextStep
+                                        val sessCount = if (record != null) AppointmentsBoardLogic.sessionCount(record) else 1
+                                        val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
+                                        val doctorLine = AppointmentsBoardLogic.clinicalLine(
+                                            record, procLabel, sessText, appointmentStrings.pain_flag, appointmentStrings.tooth_general
+                                        ) ?: appt.nextStep
+
                                         Text(
-                                            text = procLabel,
+                                            text = doctorLine,
                                             fontSize = 12.sp,
-                                            color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted
+                                            color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     } else {
                                         val due = balances[appt.patientId] ?: 0.0
@@ -546,7 +638,9 @@ fun AppointmentsBoardScreen(
                                         Text(
                                             text = balText,
                                             fontSize = 12.sp,
-                                            color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted
+                                            color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -558,14 +652,35 @@ fun AppointmentsBoardScreen(
         }
     }
 
-    // Modal Bottom Sheet
+    // Modal Bottom Sheet for Active Appointment
     activeApptForSheet?.let { appt ->
+        var isEditing by remember { mutableStateOf(false) }
+
+        // Edit state fields
+        var editStartAt by remember { mutableStateOf(appt.date) }
+        var editDurationText by remember { mutableStateOf(appt.durationMinutes.toString()) }
+        val editDurationMinutes = editDurationText.toIntOrNull()?.let { if (it > 0) it else 30 } ?: 30
+        var editClashes by remember { mutableStateOf<List<AppointmentEntity>>(emptyList()) }
+
+        val editEndAt = remember(editStartAt, editDurationMinutes) {
+            AppointmentSchedule.endAt(editStartAt, editDurationMinutes)
+        }
+
+        LaunchedEffect(isEditing, editStartAt, editDurationMinutes) {
+            if (isEditing) {
+                vm.checkClash(editStartAt, editEndAt, appt.id) { result ->
+                    editClashes = result
+                }
+            }
+        }
+
         val status = AppointmentsBoardLogic.statusOf(appt.contactStatus)
         val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
         val startStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.date))
         val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.scheduledEnd()))
-        val procType = runCatching { ProcedureType.valueOf(appt.procedureId ?: "") }.getOrNull()
-        val procLabel = if (procType != null) getLocalizedProcedureName(procType, strings) else appt.nextStep
+
+        val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
+        val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else appt.nextStep
 
         ModalBottomSheet(
             onDismissRequest = { activeApptForSheet = null },
@@ -575,7 +690,7 @@ fun AppointmentsBoardScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -585,123 +700,284 @@ fun AppointmentsBoardScreen(
                     color = colors.text
                 )
 
-                Text(
-                    text = "$startStr–$endStr · ${procLabel.ifBlank { appointmentStrings.appointments }}",
-                    fontSize = 12.sp,
-                    color = colors.textMuted
-                )
-
-                val tagLabel = when (status) {
-                    BoardStatus.BOOKED -> appointmentStrings.stat_booked
-                    BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
-                    BoardStatus.CHAIR -> appointmentStrings.stat_chair
-                    BoardStatus.DONE -> appointmentStrings.stat_done
-                    null -> ""
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.primary.copy(alpha = 0.12f)
-                ) {
+                if (!isEditing) {
                     Text(
-                        text = tagLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        text = "$startStr–$endStr · ${procLabel.ifBlank { appointmentStrings.appointments }}",
+                        fontSize = 12.sp,
+                        color = colors.textMuted
                     )
-                }
 
-                // Role line
-                if (isDoctor) {
-                    if (procLabel.isNotBlank()) {
+                    val tagLabel = when (status) {
+                        BoardStatus.BOOKED -> appointmentStrings.stat_booked
+                        BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
+                        BoardStatus.CHAIR -> appointmentStrings.stat_chair
+                        BoardStatus.DONE -> appointmentStrings.stat_done
+                        null -> ""
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = colors.primary.copy(alpha = 0.12f)
+                    ) {
                         Text(
-                            text = procLabel,
+                            text = tagLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    // Role line
+                    if (isDoctor) {
+                        val sessCount = if (record != null) AppointmentsBoardLogic.sessionCount(record) else 1
+                        val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
+                        val doctorLine = AppointmentsBoardLogic.clinicalLine(
+                            record, procLabel, sessText, appointmentStrings.pain_flag, appointmentStrings.tooth_general
+                        ) ?: appt.nextStep
+
+                        if (doctorLine.isNotBlank()) {
+                            Text(
+                                text = doctorLine,
+                                fontSize = 13.sp,
+                                color = colors.text
+                            )
+                        }
+                    } else {
+                        val due = balances[appt.patientId] ?: 0.0
+                        val balText = if (due > 0.0) {
+                            String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
+                        } else {
+                            appointmentStrings.balance_paid
+                        }
+                        Text(
+                            text = balText,
                             fontSize = 13.sp,
                             color = colors.text
                         )
                     }
-                } else {
-                    val due = balances[appt.patientId] ?: 0.0
-                    val balText = if (due > 0.0) {
-                        String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
-                    } else {
-                        appointmentStrings.balance_paid
-                    }
-                    Text(
-                        text = balText,
-                        fontSize = 13.sp,
-                        color = colors.text
-                    )
-                }
 
-                HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
+                    HorizontalDivider(color = colors.outline, thickness = 0.5.dp)
 
-                // Buttons in wrapping row
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (isDoctor) {
-                        if (status == BoardStatus.ARRIVED) {
-                            Button(
-                                onClick = {
-                                    vm.markSeated(appt.id)
-                                    activeApptForSheet = null
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                            ) {
-                                Text(appointmentStrings.action_seat, color = colors.onPrimary)
-                            }
-                        }
-                        Button(
+                    // Buttons in wrapping row
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
                             onClick = {
                                 activeApptForSheet = null
-                                onOpenProcedure(appt.patientId, appt.id)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                        ) {
-                            Text(appointmentStrings.action_open_procedure, color = colors.onPrimary)
-                        }
-                        if (status == BoardStatus.BOOKED || status == BoardStatus.ARRIVED) {
-                            OutlinedButton(
-                                onClick = {
-                                    vm.markAppointmentStatus(appt.id, "NO_SHOW")
-                                    activeApptForSheet = null
-                                }
-                            ) {
-                                Text(appointmentStrings.action_no_show, color = colors.danger)
+                                onOpenPatientProfile(appt.patientId, appt.id)
                             }
+                        ) {
+                            Text(appointmentStrings.open_patient_profile, color = colors.primary)
                         }
-                    } else {
-                        if (status == BoardStatus.BOOKED) {
+
+                        if (isDoctor) {
+                            if (status == BoardStatus.ARRIVED) {
+                                Button(
+                                    onClick = {
+                                        vm.markSeated(appt.id)
+                                        activeApptForSheet = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                                ) {
+                                    Text(appointmentStrings.action_seat, color = colors.onPrimary)
+                                }
+                            }
                             Button(
                                 onClick = {
-                                    vm.markArrived(appt.id)
                                     activeApptForSheet = null
+                                    onOpenProcedure(appt.patientId, appt.id)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                             ) {
-                                Text(appointmentStrings.action_arrived, color = colors.onPrimary)
+                                Text(appointmentStrings.action_open_procedure, color = colors.onPrimary)
+                            }
+                            if (status == BoardStatus.BOOKED || status == BoardStatus.ARRIVED) {
+                                OutlinedButton(
+                                    onClick = {
+                                        vm.markAppointmentStatus(appt.id, "NO_SHOW")
+                                        activeApptForSheet = null
+                                    }
+                                ) {
+                                    Text(appointmentStrings.action_no_show, color = colors.danger)
+                                }
+                            }
+                        } else {
+                            if (status == BoardStatus.BOOKED) {
+                                Button(
+                                    onClick = {
+                                        vm.markArrived(appt.id)
+                                        activeApptForSheet = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                                ) {
+                                    Text(appointmentStrings.action_arrived, color = colors.onPrimary)
+                                }
+                            }
+                            if (status == BoardStatus.BOOKED || status == BoardStatus.ARRIVED) {
+                                OutlinedButton(
+                                    onClick = {
+                                        vm.markAppointmentStatus(appt.id, "NO_SHOW")
+                                        activeApptForSheet = null
+                                    }
+                                ) {
+                                    Text(appointmentStrings.action_no_show, color = colors.danger)
+                                }
                             }
                         }
-                        if (status == BoardStatus.BOOKED || status == BoardStatus.ARRIVED) {
-                            OutlinedButton(
-                                onClick = {
-                                    vm.markAppointmentStatus(appt.id, "NO_SHOW")
-                                    activeApptForSheet = null
-                                }
-                            ) {
-                                Text(appointmentStrings.action_no_show, color = colors.danger)
+
+                        // Edit appointment
+                        OutlinedButton(onClick = { isEditing = true }) {
+                            Text(appointmentStrings.edit_appointment, color = colors.text)
+                        }
+
+                        // Delete appointment
+                        OutlinedButton(
+                            onClick = {
+                                confirmDeleteDialogAppt = appt
                             }
+                        ) {
+                            Text(appointmentStrings.delete_appointment, color = colors.danger)
+                        }
+
+                        TextButton(onClick = { activeApptForSheet = null }) {
+                            Text(generalStrings.close, color = colors.textMuted)
                         }
                     }
+                } else {
+                    // EDIT STATE
+                    val editSlotOptions = remember(freeSlotStarts, appt.date) {
+                        (freeSlotStarts + appt.date).distinct().sorted()
+                    }
 
-                    TextButton(onClick = { activeApptForSheet = null }) {
-                        Text(generalStrings.close, color = colors.textMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = appointmentStrings.time_label,
+                            fontSize = 11.sp,
+                            color = colors.textMuted
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            editSlotOptions.forEach { slotTime ->
+                                val isSelected = editStartAt == slotTime
+                                val timeLabel = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotTime))
+
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { editStartAt = slotTime },
+                                    label = { Text(timeLabel, fontSize = 12.sp) }
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = editDurationText,
+                            onValueChange = { editDurationText = it.filter { char -> char.isDigit() } },
+                            label = { Text(appointmentStrings.duration_label) },
+                            suffix = { Text(appointmentStrings.minutes_format) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+
+                        val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(editStartAt + editDurationMinutes * 60_000L))
+                        Text(
+                            text = String.format(Locale.getDefault(), appointmentStrings.end_at_format, endStr),
+                            fontSize = 12.sp,
+                            color = colors.textMuted
+                        )
+
+                        if (editClashes.isNotEmpty()) {
+                            val firstClash = editClashes.first()
+                            val clashTime = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(firstClash.date))
+                            Text(
+                                text = String.format(Locale.getDefault(), appointmentStrings.clash_format, firstClash.patientName, clashTime),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.danger
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AOClinicButton(
+                                text = appointmentStrings.save_changes,
+                                onClick = {
+                                    vm.rescheduleAppointment(appt.id, editStartAt, editDurationMinutes) { success ->
+                                        if (success) {
+                                            activeApptForSheet = null
+                                        }
+                                    }
+                                },
+                                enabled = editClashes.isEmpty(),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            TextButton(onClick = { isEditing = false }) {
+                                Text(generalStrings.cancel, color = colors.textMuted)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    // Delete Confirmation Dialog
+    confirmDeleteDialogAppt?.let { apptToDelete ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteDialogAppt = null },
+            title = { Text(appointmentStrings.delete_appointment, fontWeight = FontWeight.Bold, color = colors.text) },
+            text = { Text(appointmentStrings.confirm_delete, color = colors.text) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteAppointment(apptToDelete.id)
+                        confirmDeleteDialogAppt = null
+                        activeApptForSheet = null
+                    }
+                ) {
+                    Text(generalStrings.delete, color = colors.danger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteDialogAppt = null }) {
+                    Text(generalStrings.cancel, color = colors.textMuted)
+                }
+            },
+            containerColor = colors.surface
+        )
+    }
+
+    // Booking Sheet
+    bookingDraft?.let { draft ->
+        AppointmentBookingSheet(
+            draft = draft,
+            dayStart = selectedDayStart,
+            window = window,
+            freeSlotStarts = freeSlotStarts,
+            patients = patients,
+            planItemRecords = planItemRecords,
+            visitById = visitById,
+            onDismiss = { bookingDraft = null },
+            onCheckClash = { startAt, endAt, onResult ->
+                vm.checkClash(startAt, endAt, "", onResult)
+            },
+            onConfirm = { patientId, patientName, startAt, duration, procedureId ->
+                vm.bookAppointment(patientId, patientName, startAt, duration, procedureId) { success ->
+                    if (success) {
+                        bookingDraft = null
+                    }
+                }
+            }
+        )
     }
 }

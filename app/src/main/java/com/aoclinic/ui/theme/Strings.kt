@@ -527,7 +527,24 @@ data class AppointmentStrings(
     val session_format: String,
     val pain_flag: String,
     val tooth_general: String,
-    val no_appointments_day: String
+    val no_appointments_day: String,
+    val booking_title: String,
+    val search_patient: String,
+    val plan_item: String,
+    val no_plan_item: String,
+    val time_label: String,
+    val duration_label: String,
+    val end_at_format: String,
+    val confirm_booking: String,
+    val clash_format: String,
+    val edit_appointment: String,
+    val save_changes: String,
+    val delete_appointment: String,
+    val confirm_delete: String,
+    val open_patient_profile: String,
+    val free_slot: String,
+    val tap_to_book: String,
+    val no_free_slots: String
 )
 
 data class LabStrings(

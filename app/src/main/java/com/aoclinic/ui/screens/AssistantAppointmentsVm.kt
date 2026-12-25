@@ -93,6 +93,16 @@ class AssistantAppointmentsVm @Inject constructor(
         .map { records: List<ToothRecordEntity> -> records.filter { it.status == RecordStatus.PROPOSED && !it.isDeleted } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val visitById: StateFlow<Map<String, VisitEntity>> = encounterRepo.allVisitsFlow()
+        .map { visits: List<VisitEntity> -> visits.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val toothRecords: StateFlow<List<ToothRecordEntity>> = toothRecordRepo.allToothRecordsFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allAppointments: StateFlow<List<AppointmentEntity>> = appointmentRepo.allAppointmentsFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val patients: StateFlow<List<PatientEntity>> = activeClinicIdFlow
         .flatMapLatest { cid -> patientRepo.patientsFlow(cid) }
@@ -392,6 +402,93 @@ class AssistantAppointmentsVm @Inject constructor(
     fun deleteAppointment(id: String) {
         viewModelScope.launch {
             appointmentRepo.deleteAppointment(id)
+        }
+    }
+
+    fun checkClash(startAt: Long, endAt: Long, excludeId: String = "", onResult: (List<AppointmentEntity>) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val list = appointmentRepo.conflictingAppointments(startAt, endAt, excludeId)
+            onResult(list)
+        }
+    }
+
+    fun bookAppointment(
+        patientId: String,
+        patientName: String,
+        startAt: Long,
+        durationMinutes: Int,
+        procedureId: String?,
+        onResult: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val clinicId = sessionManager.session.value.activeClinicId
+                if (clinicId.isBlank()) {
+                    onResult(false)
+                    return@launch
+                }
+                val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val endAt = AppointmentSchedule.endAt(startAt, duration)
+                val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, "")
+                if (conflicts.isNotEmpty()) {
+                    _errorMessage.value = "يوجد تعارض في المواعيد"
+                    onResult(false)
+                    return@launch
+                }
+                val newAppt = AppointmentEntity(
+                    id = IdGenerator.appointment(),
+                    clinicId = clinicId,
+                    patientId = patientId,
+                    patientName = patientName,
+                    date = startAt,
+                    durationMinutes = duration,
+                    procedureId = procedureId,
+                    contactStatus = "PENDING",
+                    updatedAt = System.currentTimeMillis()
+                )
+                appointmentRepo.upsertAppointment(newAppt)
+                onResult(true)
+            } catch (e: Exception) {
+                Log.e("AssistantAppointmentsVm", "Failed to book appointment: ${e.message}", e)
+                _errorMessage.value = e.message ?: "فشل في تسجيل الموعد"
+                onResult(false)
+            }
+        }
+    }
+
+    fun rescheduleAppointment(
+        id: String,
+        startAt: Long,
+        durationMinutes: Int,
+        onResult: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(id)
+                if (appt == null) {
+                    onResult(false)
+                    return@launch
+                }
+                val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val endAt = AppointmentSchedule.endAt(startAt, duration)
+                val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, id)
+                if (conflicts.isNotEmpty()) {
+                    _errorMessage.value = "يوجد تعارض في المواعيد"
+                    onResult(false)
+                    return@launch
+                }
+                val updated = appt.copy(
+                    date = startAt,
+                    durationMinutes = duration,
+                    updatedAt = System.currentTimeMillis()
+                )
+                appointmentRepo.upsertAppointment(updated)
+                onResult(true)
+            } catch (e: Exception) {
+                Log.e("AssistantAppointmentsVm", "Failed to reschedule appointment: ${e.message}", e)
+                _errorMessage.value = e.message ?: "فشل في تعديل الموعد"
+                onResult(false)
+            }
         }
     }
 

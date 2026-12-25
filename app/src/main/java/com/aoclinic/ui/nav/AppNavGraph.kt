@@ -428,10 +428,14 @@ fun AppNavGraph(
         composable(Routes.APPOINTMENT_HUB) {
             AppointmentsBoardScreen(
                 onBack = { navController.popBackStack() },
+                onOpenPatientProfile = { patientId, appointmentId ->
+                    navController.navigate(Routes.patientProfile(patientId, appointmentId)) {
+                        launchSingleTop = true
+                    }
+                },
                 onOpenProcedure = { patientId, appointmentId ->
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
-                },
-                onBookSlot = { }
+                }
             )
         }
         

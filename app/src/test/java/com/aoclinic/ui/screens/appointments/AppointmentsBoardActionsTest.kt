@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -203,5 +204,172 @@ class AppointmentsBoardActionsTest {
         val planItems = AppointmentsBoardLogic.planItems(listOf(record), listOf(stored), now)
         assertEquals(1, planItems.size)
         assertEquals(recordId, planItems[0].id)
+    }
+
+    @Test
+    fun testBookAppointmentSuccessAndExcludesPlanItem() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        val recordId = "REC_BOOK_1"
+
+        val record = ToothRecordEntity(
+            id = recordId,
+            clinicId = "DEFAULT_CLINIC",
+            visitId = "VIS_1",
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.PROPOSED
+        )
+
+        var successResult = false
+        vm.bookAppointment(
+            patientId = "PAT_1",
+            patientName = "Mona",
+            startAt = dayStart,
+            durationMinutes = 45,
+            procedureId = recordId
+        ) { res ->
+            successResult = res
+        }
+
+        var allApps = emptyList<AppointmentEntity>()
+        for (i in 0 until 50) {
+            allApps = appointmentRepo.getAllAppointmentsOnce()
+            if (allApps.isNotEmpty()) break
+            kotlinx.coroutines.delay(20)
+        }
+
+        assertTrue(successResult)
+        assertEquals(1, allApps.size)
+        val stored = allApps[0]
+        assertEquals(dayStart, stored.date)
+        assertEquals(45, stored.durationMinutes)
+        assertEquals(recordId, stored.procedureId)
+        assertEquals("PENDING", stored.contactStatus)
+
+        val planItems = AppointmentsBoardLogic.planItems(listOf(record), allApps, dayStart)
+        assertTrue(planItems.isEmpty())
+    }
+
+    @Test
+    fun testBookAppointmentClashFails() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 13)
+            set(Calendar.MINUTE, 45)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1345 = cal.timeInMillis
+
+        // Existing appointment 13:45 - 14:30 (45 mins)
+        val appt = AppointmentEntity(
+            id = "EXISTING_1",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "PAT_A",
+            patientName = "Alice",
+            date = t1345,
+            durationMinutes = 45,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        // Try booking at 14:00 (overlaps)
+        val t1400 = t1345 + 15 * 60_000L
+        var successResult = true
+        vm.bookAppointment(
+            patientId = "PAT_B",
+            patientName = "Bob",
+            startAt = t1400,
+            durationMinutes = 30,
+            procedureId = null
+        ) { res ->
+            successResult = res
+        }
+
+        kotlinx.coroutines.delay(100)
+        assertFalse(successResult)
+
+        val allApps = appointmentRepo.getAllAppointmentsOnce()
+        assertEquals(1, allApps.size)
+    }
+
+    @Test
+    fun testRescheduleAppointmentSuccessAndClash() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1200 = cal.timeInMillis
+        val t1300 = t1200 + 60 * 60_000L
+
+        val apptA = AppointmentEntity(id = "A", clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "A", date = t1200, durationMinutes = 30, contactStatus = "ARRIVED")
+        val apptB = AppointmentEntity(id = "B", clinicId = "DEFAULT_CLINIC", patientId = "P2", patientName = "B", date = t1300, durationMinutes = 30, contactStatus = "PENDING")
+        appointmentRepo.upsertAppointment(apptA)
+        appointmentRepo.upsertAppointment(apptB)
+
+        // Reschedule B onto A (12:15) -> clash returns false, row unchanged
+        var res1 = true
+        vm.rescheduleAppointment("B", t1200 + 15 * 60_000L, 30) { success -> res1 = success }
+        kotlinx.coroutines.delay(100)
+        assertFalse(res1)
+        val bAfterClash = appointmentRepo.getAppointmentByIdOnce("B")!!
+        assertEquals(t1300, bAfterClash.date)
+
+        // Reschedule B to 14:00 -> success, moves date & duration, keeps contactStatus
+        val t1400 = t1200 + 120 * 60_000L
+        var res2 = false
+        vm.rescheduleAppointment("B", t1400, 60) { success -> res2 = success }
+        for (i in 0 until 50) {
+            val updated = appointmentRepo.getAppointmentByIdOnce("B")
+            if (updated?.date == t1400) {
+                res2 = true
+                break
+            }
+            kotlinx.coroutines.delay(20)
+        }
+        assertTrue(res2)
+
+        val bAfterSuccess = appointmentRepo.getAppointmentByIdOnce("B")!!
+        assertEquals(t1400, bAfterSuccess.date)
+        assertEquals(60, bAfterSuccess.durationMinutes)
+        assertEquals("PENDING", bAfterSuccess.contactStatus)
+    }
+
+    @Test
+    fun testDeleteAppointmentSoftDeletesAndLeavesDayAppointments() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        val appt = AppointmentEntity(id = "DEL_1", clinicId = "DEFAULT_CLINIC", patientId = "P1", patientName = "P1", date = dayStart, contactStatus = "PENDING")
+        appointmentRepo.upsertAppointment(appt)
+
+        val dayAppsBefore = AppointmentsBoardLogic.dayAppointments(listOf(appt), dayStart)
+        assertEquals(1, dayAppsBefore.size)
+
+        vm.deleteAppointment("DEL_1")
+        for (i in 0 until 50) {
+            val stored = db.appointmentDao().getAnyByIdOnce("DEFAULT_CLINIC", "DEL_1")
+            if (stored?.isDeleted == true) break
+            kotlinx.coroutines.delay(20)
+        }
+
+        val stored = db.appointmentDao().getAnyByIdOnce("DEFAULT_CLINIC", "DEL_1")
+        assertNotNull(stored)
+        assertTrue(stored!!.isDeleted)
+
+        val allApps = appointmentRepo.getAllAppointmentsOnce()
+        val dayAppsAfter = AppointmentsBoardLogic.dayAppointments(allApps, dayStart)
+        assertTrue(dayAppsAfter.isEmpty())
     }
 }

@@ -1,11 +1,15 @@
 package com.aoclinic.ui.screens.appointments
 
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
+import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.domain.ToothSymptoms
 import com.aoclinic.domain.scheduledEnd
+import kotlinx.serialization.json.Json
 import java.util.Calendar
 
 enum class BoardStatus { BOOKED, ARRIVED, CHAIR, DONE }
@@ -17,12 +21,22 @@ data class BoardCounters(
     val done: Int = 0
 )
 
+data class BookingDraft(
+    val startAt: Long?,
+    val planItem: ToothRecordEntity?
+)
+
+data class DayWindow(val startMinute: Int, val endMinute: Int) {
+    val slotCount: Int get() = (endMinute - startMinute) / AppointmentsBoardLogic.SLOT_MINUTES
+}
+
 object AppointmentsBoardLogic {
-    const val DAY_START_MINUTE = 12 * 60
-    const val DAY_END_MINUTE = 20 * 60
+    const val BASE_START_MINUTE = 8 * 60
+    const val BASE_END_MINUTE = 20 * 60
     const val SLOT_MINUTES = 30
     const val SLOT_HEIGHT_DP = 52
-    const val SLOT_COUNT = (DAY_END_MINUTE - DAY_START_MINUTE) / SLOT_MINUTES
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     fun statusOf(contactStatus: String): BoardStatus? {
         return when (contactStatus) {
@@ -68,29 +82,57 @@ object AppointmentsBoardLogic {
         return BoardCounters(booked = booked, arrived = arrived, chair = chair, done = done)
     }
 
-    fun topDp(date: Long, dayStart: Long): Float {
+    fun windowFor(day: List<AppointmentEntity>): DayWindow {
+        val active = day.filter { !it.isDeleted && statusOf(it.contactStatus) != null }
+        if (active.isEmpty()) {
+            return DayWindow(BASE_START_MINUTE, BASE_END_MINUTE)
+        }
+        var earliestStart = BASE_START_MINUTE
+        var latestEnd = BASE_END_MINUTE
+
+        for (appt in active) {
+            val calStart = Calendar.getInstance().apply { timeInMillis = appt.date }
+            val startMin = calStart.get(Calendar.HOUR_OF_DAY) * 60 + calStart.get(Calendar.MINUTE)
+            if (startMin < earliestStart) earliestStart = startMin
+
+            val calEnd = Calendar.getInstance().apply { timeInMillis = appt.scheduledEnd() }
+            var endMin = calEnd.get(Calendar.HOUR_OF_DAY) * 60 + calEnd.get(Calendar.MINUTE)
+            if (endMin == 0 && appt.scheduledEnd() > appt.date) endMin = 24 * 60
+            if (endMin > latestEnd) latestEnd = endMin
+        }
+
+        fun floor30(m: Int) = m / 30 * 30
+        fun ceil30(m: Int) = (m + 29) / 30 * 30
+
+        val start = minOf(BASE_START_MINUTE, floor30(earliestStart))
+        val end = maxOf(BASE_END_MINUTE, ceil30(latestEnd))
+        return DayWindow(start, end)
+    }
+
+    fun topDp(date: Long, dayStart: Long, window: DayWindow): Float {
         val cal = Calendar.getInstance().apply { timeInMillis = date }
-        val startMinute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        return (startMinute - DAY_START_MINUTE) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
+        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val raw = (minute - window.startMinute) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
+        return raw.coerceIn(0f, (window.slotCount * SLOT_HEIGHT_DP - 4).toFloat())
     }
 
     fun heightDp(durationMinutes: Int): Float {
         return (AppointmentSchedule.effectiveDuration(durationMinutes) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()) - 4f
     }
 
-    fun slotStartMillis(dayStart: Long, index: Int): Long {
-        return dayStart + (DAY_START_MINUTE + index * SLOT_MINUTES) * 60_000L
+    fun slotStartMillis(dayStart: Long, index: Int, window: DayWindow): Long {
+        return dayStart + (window.startMinute + index * SLOT_MINUTES) * 60_000L
     }
 
-    fun freeSlotIndexes(day: List<AppointmentEntity>): List<Int> {
+    fun freeSlotIndexes(day: List<AppointmentEntity>, window: DayWindow): List<Int> {
         val activeAppts = day.filter { !it.isDeleted && statusOf(it.contactStatus) != null }
         if (activeAppts.isEmpty()) {
-            return (0 until SLOT_COUNT).toList()
+            return (0 until window.slotCount).toList()
         }
         val dayStart = dayStartOf(day.first().date)
         val free = mutableListOf<Int>()
-        for (i in 0 until SLOT_COUNT) {
-            val slotStart = slotStartMillis(dayStart, i)
+        for (i in 0 until window.slotCount) {
+            val slotStart = slotStartMillis(dayStart, i, window)
             val slotEnd = slotStart + SLOT_MINUTES * 60_000L
             val overlaps = activeAppts.any { appt ->
                 AppointmentSchedule.overlaps(slotStart, slotEnd, appt.date, appt.scheduledEnd())
@@ -117,6 +159,64 @@ object AppointmentsBoardLogic {
                         appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW"
             }
         }
+    }
+
+    fun planItemPatient(
+        record: ToothRecordEntity,
+        visitById: Map<String, VisitEntity>,
+        patients: List<PatientEntity>
+    ): Pair<String, String> {
+        val visit = visitById[record.visitId]
+        val patientId = visit?.patientId ?: ""
+        val nameFromVisit = visit?.patientName?.ifBlank { null }
+        val patientName = nameFromVisit
+            ?: patients.find { it.id == patientId }?.name
+            ?: patients.find { it.id == record.visitId }?.name
+            ?: ""
+        return Pair(patientId, patientName)
+    }
+
+    fun hasPain(record: ToothRecordEntity): Boolean {
+        return runCatching {
+            val symptoms = json.decodeFromString<ToothSymptoms>(record.detailsJson)
+            symptoms.painLevel > 0
+        }.getOrElse {
+            runCatching {
+                val match = Regex(""""painLevel"\s*:\s*([1-9]\d*)""").find(record.detailsJson)
+                match != null
+            }.getOrDefault(false)
+        }
+    }
+
+    fun clinicalLine(
+        record: ToothRecordEntity?,
+        procedureLabel: String,
+        sessionText: String,
+        painLabel: String,
+        generalLabel: String
+    ): String? {
+        if (record == null && procedureLabel.isBlank()) return null
+        val parts = mutableListOf<String>()
+
+        if (record != null) {
+            val toothStr = if (record.toothNumber > 0) "#${record.toothNumber}" else generalLabel
+            parts.add(toothStr)
+        }
+
+        if (procedureLabel.isNotBlank()) {
+            parts.add(procedureLabel)
+        }
+
+        if (sessionText.isNotBlank()) {
+            parts.add(sessionText)
+        }
+
+        if (record != null && hasPain(record) && painLabel.isNotBlank()) {
+            parts.add(painLabel)
+        }
+
+        if (parts.isEmpty()) return null
+        return parts.joinToString(" · ")
     }
 
     fun sessionCount(record: ToothRecordEntity): Int {
