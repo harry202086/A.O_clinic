@@ -36,40 +36,50 @@ import java.util.*
 @Config
 class PrescriptionVersionHistoryTest {
 
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setupMain() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDownMain() {
+        Dispatchers.resetMain()
+        unmockkAll()
+    }
+
     @Test
-    fun testPrescriptionVersionsPureFunctions() {
+    fun testPrescriptionVersionsAndMarkerPureFunctions() {
         val drug1 = ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "1g", "BID", "5 days")
         val drug2 = ProcedureDetails.PrescriptionDetails.DrugEntry("Cataflam", "50mg", "TID", "3 days")
+        val drug3 = ProcedureDetails.PrescriptionDetails.DrugEntry("Brufen", "600mg", "BID", "3 days")
 
-        val details1 = ProcedureDetails.PrescriptionDetails(drugs = listOf(drug1), notes = "Notes 1", sentAt = "2025-01-01T12:00:00Z", sentText = "Sent msg")
-        val detailsSame = ProcedureDetails.PrescriptionDetails(drugs = listOf(drug1), notes = "Notes 1", sentAt = "2025-01-01T13:00:00Z", sentText = "Sent msg 2")
-        val detailsChanged = ProcedureDetails.PrescriptionDetails(drugs = listOf(drug2), notes = "Notes 1")
+        val details0 = ProcedureDetails.PrescriptionDetails(drugs = listOf(drug1))
+        // Never sent -> withVersionIfNeeded writes nothing
+        val res0 = PrescriptionVersions.withVersionIfNeeded(details0, details0.applyEdit(newDrugs = listOf(drug2)))
+        assertTrue(res0.versions.isEmpty())
 
-        // contentChanged ignores sentAt-only change
-        assertFalse(PrescriptionVersions.contentChanged(details1, detailsSame))
-        // contentChanged is true when drugs differ
-        assertTrue(PrescriptionVersions.contentChanged(details1, detailsChanged))
+        // Sent once -> sets sentAt and sentAtEver
+        val detailsSent = details0.copy(sentAt = "2025-01-01T10:00:00Z", sentAtEver = "2025-01-01T10:00:00Z")
 
-        // nextNumber and versionOf
-        assertEquals(1, PrescriptionVersions.nextNumber(details1))
-        val v1 = PrescriptionVersions.versionOf(details1)
-        assertEquals(1, v1.versionNumber)
-        assertEquals("2025-01-01T12:00:00Z", v1.sentAt)
-        assertEquals(listOf(drug1), v1.drugs)
+        // applyEdit clears sentAt but preserves sentAtEver
+        val edit1 = detailsSent.applyEdit(newDrugs = listOf(drug2))
+        assertEquals("", edit1.sentAt)
+        assertEquals("2025-01-01T10:00:00Z", edit1.sentAtEver)
 
-        val detailsWithV1 = details1.copy(versions = listOf(v1))
-        assertEquals(2, PrescriptionVersions.nextNumber(detailsWithV1))
+        // withVersionIfNeeded writes v1
+        val v1Res = PrescriptionVersions.withVersionIfNeeded(detailsSent, edit1)
+        assertEquals(1, v1Res.versions.size)
+        assertEquals(1, v1Res.versions.first().versionNumber)
+        assertEquals("2025-01-01T10:00:00Z", v1Res.versions.first().sentAt)
 
-        // withVersionIfNeeded
-        val noVersionResult = PrescriptionVersions.withVersionIfNeeded(null, details1)
-        assertTrue(noVersionResult.versions.isEmpty())
-
-        val unchangedResult = PrescriptionVersions.withVersionIfNeeded(details1, detailsSame)
-        assertTrue(unchangedResult.versions.isEmpty())
-
-        val changedResult = PrescriptionVersions.withVersionIfNeeded(details1, detailsChanged)
-        assertEquals(1, changedResult.versions.size)
-        assertEquals(1, changedResult.versions.first().versionNumber)
+        // Second edit without re-send (using sentAtEver) writes v2
+        val detailsV1Stored = detailsSent.copy(versions = v1Res.versions, sentAt = "", sentAtEver = "2025-01-01T10:00:00Z")
+        val edit2 = detailsV1Stored.applyEdit(newDrugs = listOf(drug3))
+        val v2Res = PrescriptionVersions.withVersionIfNeeded(detailsV1Stored, edit2)
+        assertEquals(2, v2Res.versions.size)
+        assertEquals(2, v2Res.versions[1].versionNumber)
     }
 
     @Test
@@ -104,7 +114,6 @@ class PrescriptionVersionHistoryTest {
         assertNull(store.load("PAT_99", null))
     }
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var db: AppDatabase
     private lateinit var clinicalRepo: ClinicalRepository
     private lateinit var encounterRepo: EncounterRepository
@@ -231,6 +240,7 @@ class PrescriptionVersionHistoryTest {
         rec = db.toothRecordDao().getByVisitIdOnce("VIS_V").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
         parsedDetails = ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
         assertEquals("2025-01-01T12:00:00.000Z", parsedDetails.sentAt)
+        assertEquals("2025-01-01T12:00:00.000Z", parsedDetails.sentAtEver)
 
         // 3. Change a dose and save -> exactly one version holding pre-edit dose, versionNumber 1, record holds new dose
         val drug1Modified = ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "625mg", "BID", "5 days")
@@ -276,6 +286,108 @@ class PrescriptionVersionHistoryTest {
     }
 
     @Test
+    fun testBlankOpenLoadsStoredPrescription() = runTest(testDispatcher) {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_BLANK"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Blank Patient"))
+        val visit = VisitEntity(id = "VIS_BLANK", clinicId = clinicId, patientId = patientId, visitDate = 1000L, isClosed = false)
+        db.visitDao().upsert(visit)
+
+        val drugsStored = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "1g", "BID", "5 days"),
+                                  ProcedureDetails.PrescriptionDetails.DrugEntry("Flagyl", "500mg", "TID", "5 days"),
+                                  ProcedureDetails.PrescriptionDetails.DrugEntry("Cataflam", "50mg", "PRN", "3 days"))
+        val rec = ToothRecordEntity(
+            id = "REC_STORED",
+            clinicId = clinicId,
+            visitId = "VIS_BLANK",
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            status = RecordStatus.ACTIVE,
+            detailsJson = ProcedureSerializer.encode(ProcedureDetails.PrescriptionDetails(drugs = drugsStored)),
+            creationTimestamp = 1000L
+        )
+        db.toothRecordDao().upsert(rec)
+
+        val vm = createVm()
+        vm.init(patientId, "VIS_BLANK", null)
+        advanceUntilIdle()
+
+        assertEquals(3, vm.uiState.value.details.drugs.size)
+        assertTrue(vm.uiState.value.isSaved)
+
+        // Edit notes, save, read back
+        vm.updateDetails(vm.uiState.value.details.copy(notes = "Updated notes"))
+        vm.savePrescription()
+        advanceUntilIdle()
+
+        val updatedRec = db.toothRecordDao().getByVisitIdOnce("VIS_BLANK").first { it.procedureType == ProcedureType.DRUG_PRESCRIPTION }
+        val parsed = ProcedureSerializer.parse(updatedRec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as ProcedureDetails.PrescriptionDetails
+        assertEquals(3, parsed.drugs.size)
+        assertEquals("Augmentin", parsed.drugs[0].name)
+        assertEquals("Updated notes", parsed.notes)
+    }
+
+    @Test
+    fun testParseFailureRefusesSaveAndClearsRecord() = runTest(testDispatcher) {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_PARSE"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Parse Patient"))
+        val visit = VisitEntity(id = "VIS_PARSE", clinicId = clinicId, patientId = patientId, visitDate = 1000L, isClosed = false)
+        db.visitDao().upsert(visit)
+
+        val rec = ToothRecordEntity(
+            id = "REC_BAD",
+            clinicId = clinicId,
+            visitId = "VIS_PARSE",
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            status = RecordStatus.ACTIVE,
+            detailsJson = "{ invalid_json }",
+            creationTimestamp = 1000L
+        )
+        db.toothRecordDao().upsert(rec)
+
+        val vm = createVm()
+        vm.init(patientId, "VIS_PARSE", null)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.currentRecord)
+        assertFalse(vm.uiState.value.isSaved)
+        assertEquals("rx_err_parse_failed", vm.uiState.value.saveErrorKey)
+    }
+
+    @Test
+    fun testEmptySaveGuardRefusesSave() = runTest(testDispatcher) {
+        val clinicId = "clinic-A"
+        val patientId = "PAT_GUARD"
+        db.patientDao().upsert(PatientEntity(id = patientId, clinicId = clinicId, name = "Guard Patient"))
+        db.visitDao().upsert(VisitEntity(id = "VIS_GUARD", clinicId = clinicId, patientId = patientId, visitDate = 1000L, isClosed = false))
+
+        val storedDrugs = listOf(ProcedureDetails.PrescriptionDetails.DrugEntry("Augmentin", "1g", "BID", "5 days"))
+        val rec = ToothRecordEntity(
+            id = "REC_GUARD",
+            clinicId = clinicId,
+            visitId = "VIS_GUARD",
+            procedureType = ProcedureType.DRUG_PRESCRIPTION,
+            status = RecordStatus.ACTIVE,
+            detailsJson = ProcedureSerializer.encode(ProcedureDetails.PrescriptionDetails(drugs = storedDrugs)),
+            creationTimestamp = 1000L
+        )
+        db.toothRecordDao().upsert(rec)
+
+        val vm = createVm()
+        vm.init(patientId, "VIS_GUARD", "REC_GUARD")
+        advanceUntilIdle()
+
+        // Clear drugs and try saving
+        vm.updateDetails(ProcedureDetails.PrescriptionDetails(drugs = emptyList()))
+        var errKey: String? = null
+        vm.savePrescription(onSuccess = {}, onError = { errKey = it })
+        advanceUntilIdle()
+
+        assertEquals("rx_err_empty_prescription", errKey)
+        assertEquals("rx_err_empty_prescription", vm.uiState.value.saveErrorKey)
+    }
+
+    @Test
     fun testDraftsOutliveVm() = runTest(testDispatcher) {
         val clinicId = "clinic-A"
         val patientId = "PAT_DRAFT_OUTLIVE"
@@ -293,8 +405,9 @@ class PrescriptionVersionHistoryTest {
         val vm2 = createVm()
         vm2.init(patientId, "VIS_D", null)
         advanceUntilIdle()
-        assertEquals(1, vm2.uiState.value.details.drugs.size)
-        assertEquals("Flagyl", vm2.uiState.value.details.drugs.first().name)
+        val loadedDetails = vm2.uiState.value.details
+        assertEquals(1, loadedDetails.drugs.size)
+        assertEquals("Flagyl", loadedDetails.drugs.first().name)
 
         // Save successfully clears draft
         vm2.savePrescription()
@@ -303,6 +416,6 @@ class PrescriptionVersionHistoryTest {
         vm3.init(patientId, "VIS_D", null)
         advanceUntilIdle()
         assertTrue(vm3.uiState.value.isSaved)
-        assertTrue(vm3.uiState.value.details.drugs.isEmpty())
+        assertTrue(vm3.uiState.value.details.drugs.isNotEmpty())
     }
 }

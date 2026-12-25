@@ -820,7 +820,7 @@ fun PrescriptionScreen(
                         }
                     }
 
-                    // Versions / Send History Section
+                    // Versions Section
                     if (details.versions.isNotEmpty()) {
                         Card(
                             shape = RoundedCornerShape(12.dp),
@@ -870,7 +870,14 @@ fun PrescriptionScreen(
                                 }
                             }
                         }
-                    } else if (details.previousSends.isNotEmpty()) {
+                    }
+
+                    // Send History Section
+                    val filteredSends = details.previousSends.filter { entry ->
+                        val rawTime = entry.substringBefore("|")
+                        details.versions.none { it.sentAt == rawTime }
+                    }
+                    if (filteredSends.isNotEmpty()) {
                         Card(
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = LocalAppColors.current.surfaceAlt),
@@ -885,7 +892,7 @@ fun PrescriptionScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = LocalAppColors.current.text
                                 )
-                                details.previousSends.take(5).forEach { entry ->
+                                filteredSends.take(5).forEach { entry ->
                                     val rawTime = entry.substringBefore("|")
                                     val formattedTime = try {
                                         val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
@@ -912,7 +919,7 @@ fun PrescriptionScreen(
                                         color = LocalAppColors.current.textMuted
                                     )
                                 }
-                                val extraSends = details.previousSends.size - 5
+                                val extraSends = filteredSends.size - 5
                                 if (extraSends > 0) {
                                     Text(
                                         text = String.format(Locale.getDefault(), strings.procedureGroup.rx_send_history_more_format, extraSends),

@@ -207,17 +207,26 @@ class PrescriptionVm @Inject constructor(
                     recordObj = records.find { it.procedureType == ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
                 }
 
-                val draftDetails = if (recordId.isNullOrBlank()) {
-                    draftStore.load(patientId, visitObj?.id) ?: draftStore.load(patientId, null)
+                var parseError = false
+                val detailsObj = if (recordObj != null) {
+                    try {
+                        ProcedureSerializer.parse(recordObj.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+                            ?: run { parseError = true; ProcedureDetails.PrescriptionDetails() }
+                    } catch (_: Exception) {
+                        parseError = true
+                        ProcedureDetails.PrescriptionDetails()
+                    }
                 } else {
-                    null
+                    val draftDetails = if (recordId.isNullOrBlank()) {
+                        draftStore.load(patientId, visitObj?.id) ?: draftStore.load(patientId, null)
+                    } else {
+                        null
+                    }
+                    draftDetails ?: ProcedureDetails.PrescriptionDetails()
                 }
 
-                val detailsObj = if (recordId != null && recordObj != null) {
-                    ProcedureSerializer.parse(recordObj.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
-                        ?: ProcedureDetails.PrescriptionDetails()
-                } else {
-                    draftDetails ?: ProcedureDetails.PrescriptionDetails()
+                if (parseError) {
+                    recordObj = null
                 }
 
                 val patientVisits = if (patientObj != null) {
@@ -249,6 +258,7 @@ class PrescriptionVm @Inject constructor(
                         visitRecords = records,
                         isClosedVisit = isClosed,
                         isSaved = recordObj != null,
+                        saveErrorKey = if (parseError) "rx_err_parse_failed" else null,
                         recentVisits = patientVisits,
                         pastPrescriptions = pastModels,
                         rememberedDrugs = rememberedDrugs,
@@ -282,18 +292,27 @@ class PrescriptionVm @Inject constructor(
             val records = db.toothRecordDao().getByVisitIdOnce(visitObj.id)
             val existingRxRecord = records.find { it.procedureType == ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
 
-            val draftDetails = visitDrafts[visitObj.id] ?: draftStore.load(patientObj.id, visitObj.id)
-            val detailsToUse = if (draftDetails != null) {
-                draftDetails
-            } else if (existingRxRecord != null) {
+            var parseError = false
+            val (detailsToUse, recordToUse) = if (existingRxRecord != null) {
                 try {
-                    ProcedureSerializer.parse(existingRxRecord.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
-                        ?: ProcedureDetails.PrescriptionDetails()
+                    val parsed = ProcedureSerializer.parse(existingRxRecord.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+                    if (parsed != null) {
+                        Pair(parsed, existingRxRecord)
+                    } else {
+                        parseError = true
+                        Pair(ProcedureDetails.PrescriptionDetails(), null)
+                    }
                 } catch (_: Exception) {
-                    ProcedureDetails.PrescriptionDetails()
+                    parseError = true
+                    Pair(ProcedureDetails.PrescriptionDetails(), null)
                 }
             } else {
-                ProcedureDetails.PrescriptionDetails()
+                val draft = visitDrafts[visitObj.id] ?: draftStore.load(patientObj.id, visitObj.id) ?: ProcedureDetails.PrescriptionDetails()
+                Pair(draft, null)
+            }
+
+            if (parseError) {
+                _uiState.update { it.copy(saveErrorKey = "rx_err_parse_failed") }
             }
 
             val linkedRecord = if (detailsToUse.linkedProcedureId.isNotBlank()) {
@@ -307,10 +326,10 @@ class PrescriptionVm @Inject constructor(
                     visit = visitObj,
                     isClosedVisit = isClosed,
                     visitRecords = records,
-                    currentRecord = existingRxRecord,
+                    currentRecord = recordToUse,
                     linkedRecord = linkedRecord,
                     details = detailsToUse,
-                    isSaved = existingRxRecord != null,
+                    isSaved = recordToUse != null,
                     validationErrorKey = null
                 )
             }
@@ -369,12 +388,17 @@ class PrescriptionVm @Inject constructor(
             return
         }
 
-        val storedDetails = state.currentRecord?.detailsJson?.let { json ->
+        val storedDetails: ProcedureDetails.PrescriptionDetails? = state.currentRecord?.detailsJson?.let { json ->
             try {
                 ProcedureSerializer.parse(json, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
             } catch (_: Exception) { null }
         }
         val rawDetailsToSave = detailsOverride ?: state.details
+        if (storedDetails != null && storedDetails.drugs.isNotEmpty() && rawDetailsToSave.drugs.isEmpty()) {
+            _uiState.update { it.copy(isSaving = false, saveErrorKey = "rx_err_empty_prescription") }
+            onError("rx_err_empty_prescription")
+            return
+        }
         val detailsToSave = PrescriptionVersions.withVersionIfNeeded(storedDetails, rawDetailsToSave)
 
         viewModelScope.launch {

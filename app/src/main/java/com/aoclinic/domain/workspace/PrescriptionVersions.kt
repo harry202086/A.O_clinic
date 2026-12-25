@@ -16,7 +16,7 @@ object PrescriptionVersions {
     fun versionOf(stored: ProcedureDetails.PrescriptionDetails): PrescriptionVersion {
         return PrescriptionVersion(
             versionNumber = nextNumber(stored),
-            sentAt = stored.sentAt,
+            sentAt = stored.sentAt.ifBlank { stored.sentAtEver },
             sentText = stored.sentText,
             drugs = stored.drugs,
             linkedProcedureId = stored.linkedProcedureId,
@@ -25,9 +25,11 @@ object PrescriptionVersions {
     }
 
     fun withVersionIfNeeded(stored: ProcedureDetails.PrescriptionDetails?, incoming: ProcedureDetails.PrescriptionDetails): ProcedureDetails.PrescriptionDetails {
-        if (stored == null || stored.sentAt.isBlank()) return incoming
+        if (stored == null) return incoming
+        val shouldWrite = stored.sentAt.isNotBlank() || stored.sentAtEver.isNotBlank() || stored.versions.isNotEmpty()
+        if (!shouldWrite) return incoming
         if (!contentChanged(stored, incoming)) return incoming
         val newVersion = versionOf(stored)
-        return incoming.copy(versions = stored.versions + newVersion)
+        return incoming.copy(versions = stored.versions + newVersion, sentAtEver = stored.sentAtEver.ifBlank { stored.sentAt })
     }
 }

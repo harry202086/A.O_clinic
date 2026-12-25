@@ -896,6 +896,7 @@ sealed class ProcedureDetails {
         val notes: String = "",
         val linkedProcedureId: String = "",
         val sentAt: String = "",
+        val sentAtEver: String = "",
         val sentText: String = "",
         val previousSends: List<String> = emptyList(),
         val versions: List<PrescriptionVersion> = emptyList(),
@@ -910,7 +911,8 @@ sealed class ProcedureDetails {
             newNotes: String = this.notes,
             newLinkedProcedureId: String = this.linkedProcedureId
         ): PrescriptionDetails {
-            val contentChanged = (newDrugs != this.drugs || newNotes != this.notes)
+            val contentChanged = (newDrugs != this.drugs || newNotes != this.notes || newLinkedProcedureId != this.linkedProcedureId)
+            val updatedEver = this.sentAtEver.ifBlank { this.sentAt }
             if (this.sentAt.isNotBlank() && contentChanged) {
                 val snapshot = "${this.sentAt}|${this.sentText}"
                 return this.copy(
@@ -918,6 +920,7 @@ sealed class ProcedureDetails {
                     notes = newNotes,
                     linkedProcedureId = newLinkedProcedureId,
                     sentAt = "",
+                    sentAtEver = updatedEver,
                     sentText = "",
                     previousSends = this.previousSends + snapshot
                 )
@@ -925,7 +928,8 @@ sealed class ProcedureDetails {
             return this.copy(
                 drugs = newDrugs,
                 notes = newNotes,
-                linkedProcedureId = newLinkedProcedureId
+                linkedProcedureId = newLinkedProcedureId,
+                sentAtEver = updatedEver
             )
         }
     }
@@ -1557,7 +1561,7 @@ fun handlePrescriptionSend(
     timestamp: String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
 ): ProcedureDetails.PrescriptionDetails {
     return if (success) {
-        details.copy(sentAt = timestamp, sentText = messageBody)
+        details.copy(sentAt = timestamp, sentAtEver = timestamp.ifBlank { details.sentAtEver }, sentText = messageBody)
     } else {
         details
     }
