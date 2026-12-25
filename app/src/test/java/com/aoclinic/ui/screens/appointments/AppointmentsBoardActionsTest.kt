@@ -302,7 +302,7 @@ class AppointmentsBoardActionsTest {
     }
 
     @Test
-    fun testBookAppointmentClashFails() = runBlocking {
+    fun testBookAppointmentClashSucceeds() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 13)
             set(Calendar.MINUTE, 45)
@@ -323,7 +323,7 @@ class AppointmentsBoardActionsTest {
         appointmentRepo.upsertAppointment(appt)
 
         val t1400 = t1345 + 15 * 60_000L
-        var successResult = true
+        var successResult = false
         vm.bookAppointment(
             patientId = "PAT_B",
             patientName = "Bob",
@@ -336,14 +336,17 @@ class AppointmentsBoardActionsTest {
         }
 
         kotlinx.coroutines.delay(100)
-        assertFalse(successResult)
+        assertTrue(successResult)
 
         val allApps = appointmentRepo.getAllAppointmentsOnce()
-        assertEquals(1, allApps.size)
+        assertEquals(2, allApps.size)
+        val existingStored = appointmentRepo.getAppointmentByIdOnce("EXISTING_1")!!
+        assertEquals(t1345, existingStored.date)
+        assertEquals(45, existingStored.durationMinutes)
     }
 
     @Test
-    fun testRescheduleAppointmentClashFails() = runBlocking {
+    fun testRescheduleAppointmentClashSucceeds() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 13)
             set(Calendar.MINUTE, 45)
@@ -381,20 +384,87 @@ class AppointmentsBoardActionsTest {
         appointmentRepo.upsertAppointment(moveAppt)
 
         val targetStart = t1345 + 15 * 60_000L
-        var successResult = true
+        var successResult = false
         vm.rescheduleAppointment("MOVE_1", targetStart, 30) { res ->
             successResult = res
         }
 
         kotlinx.coroutines.delay(100)
-        assertFalse(successResult)
+        assertTrue(successResult)
 
         val moveStored = appointmentRepo.getAppointmentByIdOnce("MOVE_1")!!
-        assertEquals(t0900, moveStored.date)
+        assertEquals(targetStart, moveStored.date)
         assertEquals(30, moveStored.durationMinutes)
 
         val allApps = appointmentRepo.getAllAppointmentsOnce()
         assertEquals(2, allApps.size)
+    }
+
+    @Test
+    fun testConflictingAppointmentsFlooring() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 11)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1100 = cal.timeInMillis
+        val t1100s37 = t1100 + 37_000L
+
+        val appt1 = AppointmentEntity(
+            id = "A1",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "P1",
+            patientName = "P1",
+            date = t1100s37,
+            durationMinutes = 60,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+
+        val conflicts1 = appointmentRepo.conflictingAppointments(t1100 + 60 * 60_000L, t1100 + 120 * 60_000L, "")
+        assertTrue(conflicts1.isEmpty())
+
+        val t1159 = t1100 + 59 * 60_000L
+        val appt2 = AppointmentEntity(
+            id = "A2",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "P2",
+            patientName = "P2",
+            date = t1159,
+            durationMinutes = 60,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt2)
+
+        val conflicts2 = appointmentRepo.conflictingAppointments(t1100 + 60 * 60_000L, t1100 + 120 * 60_000L, "")
+        assertEquals(1, conflicts2.size)
+        assertEquals("A2", conflicts2[0].id)
+    }
+
+    @Test
+    fun testRepositoryMinuteAlignmentAndWalkin() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 11)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1100 = cal.timeInMillis
+        val t1100s37 = t1100 + 37_000L
+
+        val appt = AppointmentEntity(
+            id = "WALK_TEST",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "P1",
+            patientName = "P1",
+            date = t1100s37,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        val stored = appointmentRepo.getAppointmentByIdOnce("WALK_TEST")!!
+        assertEquals(t1100, stored.date)
     }
 
     @Test

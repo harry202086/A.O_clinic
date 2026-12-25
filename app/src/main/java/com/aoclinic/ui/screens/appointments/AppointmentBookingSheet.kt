@@ -39,6 +39,8 @@ fun AppointmentBookingSheet(
     visitById: Map<String, VisitEntity>,
     caseById: Map<String, TreatmentCaseEntity>,
     allAppointments: List<AppointmentEntity>,
+    errorMessage: String?,
+    onClearError: () -> Unit,
     onDismiss: () -> Unit,
     onCheckClash: (startAt: Long, endAt: Long, onResult: (List<AppointmentEntity>) -> Unit) -> Unit,
     onConfirm: (patientId: String, patientName: String, startAt: Long, durationMinutes: Int, procedureId: String?, reason: String) -> Unit
@@ -179,6 +181,7 @@ fun AppointmentBookingSheet(
                         onValueChange = {
                             searchQuery = it
                             isSearchFocused = true
+                            onClearError()
                         },
                         label = { Text(appointmentStrings.search_patient) },
                         modifier = Modifier.fillMaxWidth(),
@@ -204,6 +207,7 @@ fun AppointmentBookingSheet(
                                                 patientPickedManually = true
                                                 searchQuery = ""
                                                 isSearchFocused = false
+                                                onClearError()
                                             }
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
@@ -234,7 +238,10 @@ fun AppointmentBookingSheet(
                         val isNoPlanSelected = selectedProcedureId == null
                         FilterChip(
                             selected = isNoPlanSelected,
-                            onClick = { selectedProcedureId = null },
+                            onClick = {
+                                selectedProcedureId = null
+                                onClearError()
+                            },
                             label = { Text(appointmentStrings.no_plan_item, fontSize = 12.sp) }
                         )
 
@@ -246,7 +253,10 @@ fun AppointmentBookingSheet(
 
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { selectedProcedureId = item.id },
+                                onClick = {
+                                    selectedProcedureId = item.id
+                                    onClearError()
+                                },
                                 label = { Text("$procLabel · $toothInfo · $sessText", fontSize = 12.sp) }
                             )
                         }
@@ -258,7 +268,10 @@ fun AppointmentBookingSheet(
             if (selectedProcedureId == null) {
                 OutlinedTextField(
                     value = reasonText,
-                    onValueChange = { reasonText = it },
+                    onValueChange = {
+                        reasonText = it
+                        onClearError()
+                    },
                     label = { Text(appointmentStrings.reason_label) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -292,7 +305,10 @@ fun AppointmentBookingSheet(
 
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { selectedStartAt = slotTime },
+                                    onClick = {
+                                        selectedStartAt = slotTime
+                                        onClearError()
+                                    },
                                     label = { Text(timeLabel, fontSize = 12.sp) }
                                 )
                             }
@@ -324,7 +340,10 @@ fun AppointmentBookingSheet(
                         val isSelected = selectedDurationMinutes == mins
                         FilterChip(
                             selected = isSelected,
-                            onClick = { selectedDurationMinutes = mins },
+                            onClick = {
+                                selectedDurationMinutes = mins
+                                onClearError()
+                            },
                             label = { Text(label, fontSize = 12.sp) }
                         )
                     }
@@ -353,7 +372,7 @@ fun AppointmentBookingSheet(
                 )
             }
 
-            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
+            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null
 
             // Silent Disabled Confirm Hint
             if (!canConfirm && clashes.isEmpty()) {
@@ -367,6 +386,21 @@ fun AppointmentBookingSheet(
                         text = missingMsg,
                         fontSize = 12.sp,
                         color = colors.textMuted
+                    )
+                }
+            }
+
+            if (errorMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.danger.copy(alpha = 0.08f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMessage,
+                        fontSize = 12.sp,
+                        color = colors.danger,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                     )
                 }
             }

@@ -7,6 +7,7 @@ import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PendingPushEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.withEffectiveDuration
+import com.aoclinic.domain.withMinuteAlignedDate
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SyncManager
 import dagger.Lazy
@@ -79,7 +80,13 @@ class AppointmentRepositoryImpl @Inject constructor(
 
     override suspend fun conflictingAppointments(startAt: Long, endAt: Long, excludeId: String): List<AppointmentEntity> {
         val clinicId = resolveActiveClinicId()
-        return appointmentDao.overlapping(clinicId, startAt, endAt, excludeId, AppointmentSchedule.DEFAULT_DURATION_MINUTES)
+        return appointmentDao.overlapping(
+            clinicId,
+            AppointmentSchedule.floorToMinute(startAt),
+            AppointmentSchedule.floorToMinute(endAt),
+            excludeId,
+            AppointmentSchedule.DEFAULT_DURATION_MINUTES
+        )
     }
 
     override suspend fun upsertAppointment(a: AppointmentEntity) {
@@ -110,7 +117,7 @@ class AppointmentRepositoryImpl @Inject constructor(
             a.copy(arrivedAt = resolvedArrivedAt, version = newVersion, updatedAt = now)
         }
 
-        val normalized = entityToSave.withEffectiveDuration()
+        val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
 
         db.withTransaction {
             val rowId = appointmentDao.upsert(normalized)
@@ -143,7 +150,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         } else {
             a.copy(arrivedAt = resolvedArrivedAt)
         }
-        val normalized = entityToSave.withEffectiveDuration()
+        val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
         appointmentDao.upsert(normalized)
     }
 

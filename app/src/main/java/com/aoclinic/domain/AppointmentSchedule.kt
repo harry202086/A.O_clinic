@@ -13,9 +13,14 @@ object AppointmentSchedule {
 
     fun overlaps(aStart: Long, aEnd: Long, bStart: Long, bEnd: Long): Boolean =
         aStart < bEnd && bStart < aEnd
+
+    fun floorToMinute(millis: Long): Long = millis / 60_000L * 60_000L
 }
 
 fun AppointmentEntity.withEffectiveDuration(): AppointmentEntity =
     copy(durationMinutes = AppointmentSchedule.effectiveDuration(durationMinutes))
+
+fun AppointmentEntity.withMinuteAlignedDate(): AppointmentEntity =
+    copy(date = AppointmentSchedule.floorToMinute(date))
 
 fun AppointmentEntity.scheduledEnd(): Long = AppointmentSchedule.endAt(date, durationMinutes)

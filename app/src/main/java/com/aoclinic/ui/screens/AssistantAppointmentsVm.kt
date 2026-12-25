@@ -408,7 +408,7 @@ class AssistantAppointmentsVm @Inject constructor(
                 clinicId = clinicId,
                 patientId = patientId,
                 patientName = patientName,
-                date = now,
+                date = AppointmentSchedule.floorToMinute(now),
                 arrivedAt = now,
                 contactStatus = "ARRIVED",
                 nextStep = "Walk-in"
@@ -425,7 +425,11 @@ class AssistantAppointmentsVm @Inject constructor(
 
     fun checkClash(startAt: Long, endAt: Long, excludeId: String = "", onResult: (List<AppointmentEntity>) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val list = appointmentRepo.conflictingAppointments(startAt, endAt, excludeId)
+            val list = appointmentRepo.conflictingAppointments(
+                AppointmentSchedule.floorToMinute(startAt),
+                AppointmentSchedule.floorToMinute(endAt),
+                excludeId
+            )
             onResult(list)
         }
     }
@@ -448,13 +452,6 @@ class AssistantAppointmentsVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
-                val endAt = AppointmentSchedule.endAt(startAt, duration)
-                val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, "")
-                if (conflicts.isNotEmpty()) {
-                    _errorMessage.value = currentAppointmentStrings.error_clash
-                    onResult(false)
-                    return@launch
-                }
                 val newAppt = AppointmentEntity(
                     id = IdGenerator.appointment(),
                     clinicId = clinicId,
@@ -491,13 +488,6 @@ class AssistantAppointmentsVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
-                val endAt = AppointmentSchedule.endAt(startAt, duration)
-                val conflicts = appointmentRepo.conflictingAppointments(startAt, endAt, id)
-                if (conflicts.isNotEmpty()) {
-                    _errorMessage.value = currentAppointmentStrings.error_clash
-                    onResult(false)
-                    return@launch
-                }
                 val updated = appt.copy(
                     date = startAt,
                     durationMinutes = duration,

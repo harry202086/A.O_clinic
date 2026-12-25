@@ -73,7 +73,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testSaveDurationMinutes45() = runBlocking {
-        val date = 1_000_000_000L
+        val date = AppointmentSchedule.floorToMinute(1_000_000_000L)
         val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = 45)
         repo.upsertAppointment(appt)
 
@@ -85,7 +85,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testSaveAgainWithDurationMinutes60() = runBlocking {
-        val date = 1_000_000_000L
+        val date = AppointmentSchedule.floorToMinute(1_000_000_000L)
         val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = 45)
         repo.upsertAppointment(appt)
 
@@ -99,7 +99,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testScheduledEndFollowsNewDate() = runBlocking {
-        val date1 = 1_000_000_000L
+        val date1 = AppointmentSchedule.floorToMinute(1_000_000_000L)
         val date2 = date1 + 86_400_000L
         val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = "PAT_1", date = date1, durationMinutes = 45)
         repo.upsertAppointment(appt)
@@ -113,7 +113,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testZeroAndNegativeDurationNormalizedTo30() = runBlocking {
-        val date = 1_000_000_000L
+        val date = AppointmentSchedule.floorToMinute(1_000_000_000L)
         val appt0 = AppointmentEntity(id = "APT_0", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = 0)
         repo.upsertAppointment(appt0)
 
@@ -131,7 +131,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testProcedureIdPersistence() = runBlocking {
-        val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = "PAT_1", date = 1000L, procedureId = "TR_1")
+        val appt = AppointmentEntity(id = "APT_1", clinicId = "clinic-A", patientId = "PAT_1", date = 60_000L, procedureId = "TR_1")
         repo.upsertAppointment(appt)
 
         val saved1 = repo.getAppointmentByIdOnce("APT_1")!!
@@ -144,7 +144,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testConflictingAppointmentsOverlapLogic() = runBlocking {
-        val t1345 = 1_700_000_000_000L
+        val t1345 = AppointmentSchedule.floorToMinute(1_700_000_000_000L)
         val apptA = AppointmentEntity(id = "APT_A", clinicId = "clinic-A", patientId = "PAT_A", date = t1345, durationMinutes = 45)
         repo.upsertAppointment(apptA)
 
@@ -166,7 +166,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testExcludedStatusAndClinicIdNoConflictAndExcludeId() = runBlocking {
-        val tStart = 1_700_000_000_000L
+        val tStart = AppointmentSchedule.floorToMinute(1_700_000_000_000L)
         val tEnd = tStart + 30 * 60_000L
 
         val apptCancelled = AppointmentEntity(id = "APT_CANCEL", clinicId = "clinic-A", patientId = "P1", date = tStart, durationMinutes = 30, contactStatus = "CANCELLED")
@@ -197,7 +197,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testLocallyOnlyNormalizesZeroDuration() = runBlocking {
-        val date = 1_000_000_000L
+        val date = AppointmentSchedule.floorToMinute(1_000_000_000L)
         repo.upsertAppointmentLocallyOnly(AppointmentEntity(id = "APT_L", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = 0))
 
         val saved = db.appointmentDao().getByIdOnce("clinic-A", "APT_L")
@@ -208,7 +208,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testRemoteZeroDurationIsNormalizedAndComparedNormalized() = runBlocking {
-        val apptR1Local = AppointmentEntity(id = "APT_R1", clinicId = "clinic-A", patientId = "PAT_1", date = 1000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
+        val apptR1Local = AppointmentEntity(id = "APT_R1", clinicId = "clinic-A", patientId = "PAT_1", date = 60_000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
         db.appointmentDao().upsert(apptR1Local)
 
         val docR1 = mockk<DocumentSnapshot>(relaxed = true)
@@ -230,7 +230,7 @@ class AppointmentScheduleDataTest {
         assertEquals(1, conflicts1.size)
         assertEquals("APT_R1", conflicts1[0].docId)
 
-        val apptR2Local = AppointmentEntity(id = "APT_R2", clinicId = "clinic-A", patientId = "PAT_1", date = 1000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
+        val apptR2Local = AppointmentEntity(id = "APT_R2", clinicId = "clinic-A", patientId = "PAT_1", date = 60_000L, durationMinutes = 30, version = 2L, updatedAt = 1000L)
         db.appointmentDao().upsert(apptR2Local)
 
         val docR2 = mockk<DocumentSnapshot>(relaxed = true)
@@ -255,7 +255,7 @@ class AppointmentScheduleDataTest {
 
     @Test
     fun testStoredZeroDurationStillConflicts() = runBlocking {
-        val t = 1_700_000_000_000L
+        val t = AppointmentSchedule.floorToMinute(1_700_000_000_000L)
         assertEquals(t + 1_800_000L, AppointmentSchedule.endAt(t, 0))
 
         db.appointmentDao().upsert(AppointmentEntity(id = "APT_ZERO", clinicId = "clinic-A", patientId = "PAT_Z", date = t, durationMinutes = 0))

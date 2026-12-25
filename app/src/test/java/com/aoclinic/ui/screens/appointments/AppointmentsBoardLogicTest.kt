@@ -180,7 +180,7 @@ class AppointmentsBoardLogicTest {
     }
 
     @Test
-    fun testBookableSlotStartsTodayVsNotToday() {
+    fun testBookableIndexesTodayVsNotToday() {
         val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
         val dayStart = cal.timeInMillis
         val window = DayWindow(480, 1200)
@@ -188,11 +188,11 @@ class AppointmentsBoardLogicTest {
 
         val t1120 = dayStart + (11 * 60 + 20) * 60_000L
 
-        val bookableToday = AppointmentsBoardLogic.bookableSlotStarts(dayStart, window, freeIndexes, t1120, true)
+        val bookableToday = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, t1120, true)
         assertEquals(1, bookableToday.size)
-        assertEquals(dayStart + (11 * 60 + 30) * 60_000L, bookableToday[0])
+        assertEquals(7, bookableToday[0])
 
-        val bookableOther = AppointmentsBoardLogic.bookableSlotStarts(dayStart, window, freeIndexes, t1120, false)
+        val bookableOther = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, t1120, false)
         assertEquals(2, bookableOther.size)
     }
 
@@ -326,5 +326,33 @@ class AppointmentsBoardLogicTest {
 
         val sysEn = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.SYSTEM, "en-GB")
         assertEquals(EnglishStrings.appointmentGroup.error_status_failed, sysEn.error_status_failed)
+    }
+
+    @Test
+    fun testFloorToMinute() {
+        val cal = Calendar.getInstance().apply {
+            set(2023, Calendar.JANUARY, 1, 11, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val base = cal.timeInMillis
+        val withSecs = base + 37_000L
+        assertEquals(base, AppointmentSchedule.floorToMinute(withSecs))
+        assertEquals(base, AppointmentSchedule.floorToMinute(base))
+    }
+
+    @Test
+    fun testBookableIndexes() {
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+        val window = DayWindow(480, 1200)
+        val freeIndexes = listOf(10, 23)
+
+        val t1902 = dayStart + (19 * 60 + 2) * 60_000L
+        val bookableToday = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, t1902, true)
+        assertEquals(1, bookableToday.size)
+        assertEquals(23, bookableToday[0])
+
+        val bookableOther = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, t1902, false)
+        assertEquals(2, bookableOther.size)
     }
 }

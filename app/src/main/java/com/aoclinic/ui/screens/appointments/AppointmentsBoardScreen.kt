@@ -73,7 +73,14 @@ fun AppointmentsBoardScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by vm.errorMessage.collectAsState()
-    LaunchedEffect(errorMessage) {
+
+    var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
+    var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
+    var confirmDeleteDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
+    var confirmCancelDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
+
+    LaunchedEffect(errorMessage, activeApptForSheet, bookingDraft) {
+        if (activeApptForSheet != null || bookingDraft != null) return@LaunchedEffect
         errorMessage?.let { snackbarHostState.showSnackbar(it); vm.clearErrorMessage() }
     }
 
@@ -88,8 +95,8 @@ fun AppointmentsBoardScreen(
     val patients by vm.patients.collectAsState()
     val balances by vm.balances.collectAsState()
 
-    val now = remember { System.currentTimeMillis() }
-    val todayStart = remember(now) { AppointmentsBoardLogic.dayStartOf(now) }
+    val now = System.currentTimeMillis()
+    val todayStart = AppointmentsBoardLogic.dayStartOf(now)
     var selectedDayStart by remember { mutableLongStateOf(todayStart) }
 
     val days = remember(todayStart) {
@@ -105,7 +112,8 @@ fun AppointmentsBoardScreen(
     }
 
     val freeIndexes = AppointmentsBoardLogic.freeSlotIndexes(selectedDayApps, window)
-    val freeSlotStarts = AppointmentsBoardLogic.bookableSlotStarts(selectedDayStart, window, freeIndexes, System.currentTimeMillis(), selectedDayStart == todayStart)
+    val bookableIndexes = AppointmentsBoardLogic.bookableIndexes(freeIndexes, selectedDayStart, window, now, selectedDayStart == todayStart)
+    val freeSlotStarts = bookableIndexes.map { AppointmentsBoardLogic.slotStartMillis(selectedDayStart, it, window) }
 
     val counters = remember(selectedDayApps) {
         AppointmentsBoardLogic.counters(selectedDayApps)
@@ -122,11 +130,6 @@ fun AppointmentsBoardScreen(
     val planItems = remember(planItemRecords, allApps, now) {
         AppointmentsBoardLogic.planItems(planItemRecords, allApps, now)
     }
-
-    var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
-    var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
-    var confirmDeleteDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
-    var confirmCancelDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
 
     Scaffold(
         containerColor = colors.background,
@@ -474,7 +477,7 @@ fun AppointmentsBoardScreen(
                         )
 
                         // Free slot outline & label
-                        if (freeIndexes.contains(idx)) {
+                        if (bookableIndexes.contains(idx)) {
                             Box(
                                 modifier = Modifier
                                     .offset(x = 46.dp, y = topOffset + 2.dp)
@@ -885,7 +888,10 @@ fun AppointmentsBoardScreen(
 
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { editStartAt = slotTime },
+                                    onClick = {
+                                        editStartAt = slotTime
+                                        vm.clearErrorMessage()
+                                    },
                                     label = { Text(timeLabel, fontSize = 12.sp) }
                                 )
                             }
@@ -909,6 +915,7 @@ fun AppointmentsBoardScreen(
                                     onClick = {
                                         editDurationMinutes = mins
                                         durationTouched = true
+                                        vm.clearErrorMessage()
                                     },
                                     label = { Text(label, fontSize = 12.sp) }
                                 )
@@ -933,6 +940,21 @@ fun AppointmentsBoardScreen(
                             )
                         }
 
+                        if (errorMessage != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.danger.copy(alpha = 0.08f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = errorMessage!!,
+                                    fontSize = 12.sp,
+                                    color = colors.danger,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -948,12 +970,15 @@ fun AppointmentsBoardScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f).height(48.dp),
-                                enabled = editClashes.isEmpty()
+                                enabled = true
                             ) {
                                 Text(appointmentStrings.save_changes, color = colors.onPrimary, fontWeight = FontWeight.Bold)
                             }
 
-                            TextButton(onClick = { isEditing = false }) {
+                            TextButton(onClick = {
+                                isEditing = false
+                                vm.clearErrorMessage()
+                            }) {
                                 Text(generalStrings.cancel, color = colors.textMuted)
                             }
                         }
@@ -1038,6 +1063,8 @@ fun AppointmentsBoardScreen(
             visitById = visitById,
             caseById = caseById,
             allAppointments = allApps,
+            errorMessage = errorMessage,
+            onClearError = vm::clearErrorMessage,
             onDismiss = { bookingDraft = null },
             onCheckClash = { startAt, endAt, onResult ->
                 vm.checkClash(startAt, endAt, "", onResult)
