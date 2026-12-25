@@ -72,6 +72,10 @@ fun AppointmentsBoardScreen(
     val isArabic = resolveIsArabic(LocalAppLanguage.current, LocalConfiguration.current.locales[0].language)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val errorMessage by vm.errorMessage.collectAsState()
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { snackbarHostState.showSnackbar(it); vm.clearErrorMessage() }
+    }
 
     val userProfile by vm.userProfile.collectAsState()
     val isDoctor = userProfile?.role == UserRole.OWNER || userProfile?.role == UserRole.SPECIALIST
