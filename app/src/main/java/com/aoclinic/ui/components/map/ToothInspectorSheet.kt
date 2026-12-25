@@ -225,8 +225,9 @@ fun ToothInspectorSheet(
                             )
                             primaryRep.material?.let { mat ->
                                 val resolvedMat = materialLabelFor(mat, null, LocalStrings.current.restorative)
+                                val matText = String.format(Locale.getDefault(), LocalStrings.current.restorative.material_label_format, resolvedMat)
                                 val shadeStr = if (!primaryRep.shade.isNullOrBlank()) "• ${String.format(Locale.getDefault(), LocalStrings.current.restorative.shade_value_format, primaryRep.shade)}" else ""
-                                Text("Material: $resolvedMat $shadeStr", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                Text("$matText $shadeStr", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                             }
                         }
                     }
@@ -369,7 +370,8 @@ fun ToothInspectorSheet(
                                     }
                                     rep.material?.let { mat ->
                                         val resolvedMat = materialLabelFor(mat, null, LocalStrings.current.restorative)
-                                        Text("Material: $resolvedMat", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
+                                        val matText = String.format(Locale.getDefault(), LocalStrings.current.restorative.material_label_format, resolvedMat)
+                                        Text(matText, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                     }
 
                                     Text(

@@ -276,6 +276,9 @@ interface MediaDao {
     @Query("SELECT * FROM media WHERE clinicId = :clinicId AND (patientId = :patientId OR (visitId IN (SELECT id FROM visits WHERE patientId = :patientId AND isDeleted = 0))) AND isDeleted = 0 ORDER BY createdAt DESC")
     suspend fun getByPatientIdOnce(clinicId: String, patientId: String): List<MediaEntity>
 
+    @Query("SELECT * FROM media WHERE clinicId = :clinicId AND patientId = :patientId AND procedureId IN (:procedureIds)")
+    suspend fun getByProcedureIdsOnce(clinicId: String, patientId: String, procedureIds: List<String>): List<MediaEntity>
+
     @Query("SELECT * FROM media WHERE clinicId = :clinicId AND (patientId = :patientId OR (visitId IN (SELECT id FROM visits WHERE patientId = :patientId))) ORDER BY createdAt DESC")
     suspend fun getByPatientIdAnyOnce(clinicId: String, patientId: String): List<MediaEntity>
 

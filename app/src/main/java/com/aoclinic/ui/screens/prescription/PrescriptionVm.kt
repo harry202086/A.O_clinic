@@ -38,6 +38,7 @@ data class PrescriptionUiState(
     val validationErrorKey: String? = null,
     val saveErrorKey: String? = null,
     val pdfErrorKey: String? = null,
+    val pdfOpenErrorKey: String? = null,
     val whatsappErrorKey: String? = null,
     val isClosedVisit: Boolean = false,
     val isSaved: Boolean = false,
@@ -74,41 +75,48 @@ class PrescriptionVm @Inject constructor(
     private val _uiState = MutableStateFlow(PrescriptionUiState())
     val uiState: StateFlow<PrescriptionUiState> = _uiState.asStateFlow()
 
+    private val visitDrafts = mutableMapOf<String, ProcedureDetails.PrescriptionDetails>()
+
     private suspend fun loadPastPrescriptionsAndDrugs(clinicId: String, patientId: String): Pair<List<PastPrescriptionUiModel>, List<ProcedureDetails.PrescriptionDetails.DrugEntry>> {
         val pastRecords = db.toothRecordDao().getByPatientAndTypeOnce(clinicId, patientId, ProcedureType.DRUG_PRESCRIPTION)
-        val allMedia = db.mediaDao().getByPatientIdOnce(clinicId, patientId)
+        if (pastRecords.isEmpty()) {
+            return Pair(emptyList(), emptyList())
+        }
 
-        val pastModels = pastRecords.map { rec ->
+        val procedureIds = pastRecords.map { it.id }
+        val allMedia = db.mediaDao().getByProcedureIdsOnce(clinicId, patientId, procedureIds)
+
+        val remembered = mutableListOf<ProcedureDetails.PrescriptionDetails.DrugEntry>()
+        val pastModels = ArrayList<PastPrescriptionUiModel>(pastRecords.size)
+
+        for (rec in pastRecords) {
             val det = try {
                 ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
             } catch (_: Exception) { null }
+
             val drugCount = det?.drugs?.size ?: 0
             val prescriptionMedia = allMedia.filter { it.procedureId == rec.id && it.fileName.endsWith(".pdf") }
             val pdfFileName = prescriptionMedia.find { PrescriptionCategories.isCurrent(it.category) }?.fileName
                 ?: prescriptionMedia.firstOrNull()?.fileName
 
-            PastPrescriptionUiModel(
-                recordId = rec.id,
-                visitId = rec.visitId,
-                dateMillis = rec.creationTimestamp,
-                drugCount = drugCount,
-                pdfFileName = pdfFileName
+            pastModels.add(
+                PastPrescriptionUiModel(
+                    recordId = rec.id,
+                    visitId = rec.visitId,
+                    dateMillis = rec.creationTimestamp,
+                    drugCount = drugCount,
+                    pdfFileName = pdfFileName
+                )
             )
-        }
 
-        val remembered = mutableListOf<ProcedureDetails.PrescriptionDetails.DrugEntry>()
-        for (rec in pastRecords) {
-            val det = try {
-                ProcedureSerializer.parse(rec.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
-            } catch (_: Exception) { null }
             det?.drugs?.forEach { d ->
                 if (d.name.isNotBlank() && remembered.none { it.name.trim().equals(d.name.trim(), true) }) {
                     remembered.add(d)
                 }
             }
         }
-        val cappedRemembered = remembered.take(12)
 
+        val cappedRemembered = remembered.take(12)
         return Pair(pastModels, cappedRemembered)
     }
 
@@ -227,21 +235,51 @@ class PrescriptionVm @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             val patientObj = state.patient ?: return@launch
-            val clinicId = sessionManager.session.value.activeClinicId.ifBlank { patientObj.clinicId }
+
+            val currentVisitId = state.visit?.id
+            if (!currentVisitId.isNullOrBlank()) {
+                visitDrafts[currentVisitId] = state.details
+            }
 
             val visitObj = db.visitDao().getByIdOnce(visitId) ?: return@launch
+            if (visitObj.patientId != patientObj.id) {
+                _uiState.update { it.copy(validationErrorKey = "rx_err_visit_mismatch") }
+                return@launch
+            }
+
             val isClosed = visitObj.isClosed
             val records = db.toothRecordDao().getByVisitIdOnce(visitObj.id)
+            val existingRxRecord = records.find { it.procedureType == ProcedureType.DRUG_PRESCRIPTION && !it.isDeleted }
+
+            val detailsToUse = if (visitDrafts.containsKey(visitObj.id)) {
+                visitDrafts[visitObj.id]!!
+            } else if (existingRxRecord != null) {
+                try {
+                    ProcedureSerializer.parse(existingRxRecord.detailsJson, ProcedureType.DRUG_PRESCRIPTION) as? ProcedureDetails.PrescriptionDetails
+                        ?: ProcedureDetails.PrescriptionDetails()
+                } catch (_: Exception) {
+                    ProcedureDetails.PrescriptionDetails()
+                }
+            } else {
+                ProcedureDetails.PrescriptionDetails()
+            }
+
+            val linkedRecord = if (detailsToUse.linkedProcedureId.isNotBlank()) {
+                db.toothRecordDao().getByIdOnce(detailsToUse.linkedProcedureId)
+            } else {
+                null
+            }
 
             _uiState.update {
                 it.copy(
                     visit = visitObj,
                     isClosedVisit = isClosed,
                     visitRecords = records,
-                    currentRecord = null,
-                    linkedRecord = null,
-                    details = ProcedureDetails.PrescriptionDetails(),
-                    isSaved = false
+                    currentRecord = existingRxRecord,
+                    linkedRecord = linkedRecord,
+                    details = detailsToUse,
+                    isSaved = existingRxRecord != null,
+                    validationErrorKey = null
                 )
             }
         }
@@ -270,11 +308,15 @@ class PrescriptionVm @Inject constructor(
         _uiState.update { it.copy(pdfErrorKey = key) }
     }
 
-    fun clearErrors() {
-        _uiState.update { it.copy(saveErrorKey = null, pdfErrorKey = null, whatsappErrorKey = null) }
+    fun setPdfOpenErrorKey(key: String?) {
+        _uiState.update { it.copy(pdfOpenErrorKey = key) }
     }
 
-    fun savePrescription(onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun clearErrors() {
+        _uiState.update { it.copy(saveErrorKey = null, pdfErrorKey = null, whatsappErrorKey = null, pdfOpenErrorKey = null) }
+    }
+
+    fun savePrescription(detailsOverride: ProcedureDetails.PrescriptionDetails? = null, onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val state = _uiState.value
         if (state.isSaving) return
         _uiState.update { it.copy(isSaving = true, saveErrorKey = null) }
@@ -285,6 +327,8 @@ class PrescriptionVm @Inject constructor(
             onError("rx_err_missing_context")
             return
         }
+
+        val detailsToSave = detailsOverride ?: state.details
 
         viewModelScope.launch {
             try {
@@ -327,7 +371,7 @@ class PrescriptionVm @Inject constructor(
                     toothNumber = toothNumberToSave,
                     procedureType = ProcedureType.DRUG_PRESCRIPTION,
                     status = statusToSave,
-                    details = state.details,
+                    details = detailsToSave,
                     cost = costToSave,
                     discount = discountToSave,
                     snapshotVariant = snapshotVariantToSave,
@@ -348,6 +392,7 @@ class PrescriptionVm @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 currentRecord = savedRec,
+                                details = detailsToSave,
                                 visit = vis,
                                 visitRecords = updatedRecords,
                                 pastPrescriptions = pastModels,
@@ -431,7 +476,7 @@ class PrescriptionVm @Inject constructor(
                 val pid = pat.id
                 val rid = rec.id
 
-                val allMedia = db.mediaDao().getByPatientIdOnce(cid, pid)
+                val allMedia = db.mediaDao().getByProcedureIdsOnce(cid, pid, listOf(rid))
                 val prescriptionMedia = allMedia.filter { it.procedureId == rid && it.fileName.endsWith(".pdf") }
 
                 val encodedCurrentDet = ProcedureSerializer.encode(det)

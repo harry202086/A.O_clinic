@@ -365,6 +365,8 @@ data class ProcedureStrings(
     val rx_open_pdf: String,
     val rx_linked_older_visit: String,
     val rx_remembered_drugs: String,
+    val rx_err_open_pdf: String,
+    val rx_send_history_more_format: String,
     val settings_clinic_profile: String,
     val clinic_profile_saved: String,
     val clinic_name_label: String,
@@ -984,6 +986,7 @@ data class RestorativeStrings(
     val general_badge: String,
     val surfaces_selected_format: String,
     val shade_value_format: String,
+    val material_label_format: String,
     val steps_recorded_format: String,
     val complications_format: String,
     val shared: String,
@@ -1570,6 +1573,8 @@ class AppStrings(
     val rx_open_pdf: String get() = procedureGroup.rx_open_pdf
     val rx_linked_older_visit: String get() = procedureGroup.rx_linked_older_visit
     val rx_remembered_drugs: String get() = procedureGroup.rx_remembered_drugs
+    val rx_err_open_pdf: String get() = procedureGroup.rx_err_open_pdf
+    val rx_send_history_more_format: String get() = procedureGroup.rx_send_history_more_format
 
     // Chart
     val dental_chart: String get() = chartGroup.dental_chart

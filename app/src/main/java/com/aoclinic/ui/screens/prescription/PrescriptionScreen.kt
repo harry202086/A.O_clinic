@@ -45,6 +45,8 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 import java.text.SimpleDateFormat
 import java.util.*
 
+fun pdfFileProviderAuthority(context: android.content.Context): String = "${context.packageName}.provider"
+
 private data class QuickDrugPreset(
     val name: String,
     val frequency: String,
@@ -100,16 +102,21 @@ fun PrescriptionScreen(
     var lastPdfFileName by remember { mutableStateOf<String?>(null) }
 
     fun openPdfFile(vId: String, fName: String) {
+        vm.setPdfOpenErrorKey(null)
         val file = vm.fileForVisit(vId, fName)
-        if (file.exists()) {
-            try {
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/pdf")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(intent, strings.procedureGroup.rx_open_pdf))
-            } catch (_: Exception) {}
+        if (!file.exists()) {
+            vm.setPdfOpenErrorKey("rx_err_open_pdf")
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(context, pdfFileProviderAuthority(context), file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, strings.procedureGroup.rx_open_pdf))
+        } catch (_: Exception) {
+            vm.setPdfOpenErrorKey("rx_err_open_pdf")
         }
     }
 
@@ -328,8 +335,8 @@ fun PrescriptionScreen(
                         }
                         if (launchResult.isSuccess) {
                             val updatedDetails = handlePrescriptionSend(details, messageBody, success = true, timestamp = nowIso)
-                            vm.updateDetails(updatedDetails)
                             vm.savePrescription(
+                                detailsOverride = updatedDetails,
                                 onSuccess = {
                                     showWhatsAppDialog = false
                                 },
@@ -602,18 +609,27 @@ fun PrescriptionScreen(
                                 },
                                 fontSize = 12.sp
                             )
-                            if (showSaveSuccessNotice && !lastPdfFileName.isNullOrBlank()) {
+                            val successVisitId = uiState.currentRecord?.visitId?.takeIf { it.isNotBlank() } ?: uiState.visit?.id.orEmpty()
+                            if (showSaveSuccessNotice && !lastPdfFileName.isNullOrBlank() && successVisitId.isNotBlank()) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = strings.procedureGroup.rx_open_pdf,
                                     modifier = Modifier.clickable {
-                                        openPdfFile(uiState.visit?.id.orEmpty(), lastPdfFileName!!)
+                                        openPdfFile(successVisitId, lastPdfFileName!!)
                                     },
                                     color = LocalAppColors.current.primary,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
                                 )
+                                if (uiState.pdfOpenErrorKey != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = strings.procedureGroup.rx_err_open_pdf,
+                                        color = LocalAppColors.current.danger,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -789,16 +805,37 @@ fun PrescriptionScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = LocalAppColors.current.text
                                 )
-                                details.previousSends.forEach { entry ->
+                                details.previousSends.take(5).forEach { entry ->
                                     val rawTime = entry.substringBefore("|")
                                     val formattedTime = try {
-                                        val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(rawTime)
-                                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(dt!!)
+                                        val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                                            timeZone = TimeZone.getTimeZone("UTC")
+                                        }.parse(rawTime) ?: SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                                            timeZone = TimeZone.getTimeZone("UTC")
+                                        }.parse(rawTime) ?: SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                                            timeZone = TimeZone.getTimeZone("UTC")
+                                        }.parse(rawTime)
+                                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).apply {
+                                            timeZone = TimeZone.getDefault()
+                                        }.format(dt!!)
                                     } catch (_: Exception) {
-                                        rawTime.take(16).replace("T", " ")
+                                        try {
+                                            val dt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault()).parse(rawTime)
+                                            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(dt!!)
+                                        } catch (_: Exception) {
+                                            rawTime.take(16).replace("T", " ")
+                                        }
                                     }
                                     Text(
                                         text = "• $formattedTime",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LocalAppColors.current.textMuted
+                                    )
+                                }
+                                val extraSends = details.previousSends.size - 5
+                                if (extraSends > 0) {
+                                    Text(
+                                        text = String.format(Locale.getDefault(), strings.procedureGroup.rx_send_history_more_format, extraSends),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LocalAppColors.current.textMuted
                                     )
