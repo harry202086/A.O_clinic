@@ -83,6 +83,7 @@ fun AppointmentBookingSheet(
 
     // Clash state
     var clashes by remember { mutableStateOf<List<AppointmentEntity>>(emptyList()) }
+    var clashRequest by remember { mutableIntStateOf(0) }
 
     val effectiveStartAt = selectedStartAt
     val effectiveEndAt = remember(effectiveStartAt, selectedDurationMinutes) {
@@ -90,16 +91,15 @@ fun AppointmentBookingSheet(
     }
 
     LaunchedEffect(effectiveStartAt, selectedDurationMinutes) {
-        if (effectiveStartAt != null && effectiveEndAt != null) {
-            val askedStart = effectiveStartAt
-            val askedDuration = selectedDurationMinutes
-            onCheckClash(askedStart, effectiveEndAt) { result ->
-                if (askedStart == effectiveStartAt && askedDuration == selectedDurationMinutes) {
-                    clashes = result
-                }
-            }
-        } else {
+        val token = ++clashRequest
+        if (effectiveStartAt == null || effectiveEndAt == null) {
             clashes = emptyList()
+            return@LaunchedEffect
+        }
+        onCheckClash(effectiveStartAt, effectiveEndAt) { result ->
+            if (token == clashRequest) {
+                clashes = result
+            }
         }
     }
 
@@ -353,13 +353,29 @@ fun AppointmentBookingSheet(
                 )
             }
 
+            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
+
+            // Silent Disabled Confirm Hint
+            if (!canConfirm && clashes.isEmpty()) {
+                val missingMsg = if (selectedPatientId.isBlank()) {
+                    appointmentStrings.need_patient
+                } else if (selectedStartAt == null) {
+                    appointmentStrings.need_time
+                } else ""
+                if (missingMsg.isNotBlank()) {
+                    Text(
+                        text = missingMsg,
+                        fontSize = 12.sp,
+                        color = colors.textMuted
+                    )
+                }
+            }
+
             // Actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
-
                 Button(
                     onClick = {
                         val start = selectedStartAt ?: return@Button

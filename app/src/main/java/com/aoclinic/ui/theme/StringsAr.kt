@@ -386,7 +386,9 @@ val ArabicStrings = AppStrings(
         error_status_blocked = "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى.",
         error_status_failed = "فشل في تحديث حالة الموعد",
         cancelled_snackbar = "تم إلغاء الحجز",
-        undo_label = "رجّع"
+        undo_label = "رجّع",
+        need_patient = "اختار المريض الأول",
+        need_time = "اختار الوقت الأول"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

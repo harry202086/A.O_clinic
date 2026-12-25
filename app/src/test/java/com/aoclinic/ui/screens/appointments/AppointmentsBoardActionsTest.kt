@@ -343,6 +343,61 @@ class AppointmentsBoardActionsTest {
     }
 
     @Test
+    fun testRescheduleAppointmentClashFails() = runBlocking {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 13)
+            set(Calendar.MINUTE, 45)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val t1345 = cal.timeInMillis
+
+        val existing = AppointmentEntity(
+            id = "EXISTING_1",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "PAT_A",
+            patientName = "Alice",
+            date = t1345,
+            durationMinutes = 45,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(existing)
+
+        val t0900 = cal.clone().let {
+            (it as Calendar).set(Calendar.HOUR_OF_DAY, 9)
+            it.set(Calendar.MINUTE, 0)
+            it.timeInMillis
+        }
+
+        val moveAppt = AppointmentEntity(
+            id = "MOVE_1",
+            clinicId = "DEFAULT_CLINIC",
+            patientId = "PAT_B",
+            patientName = "Bob",
+            date = t0900,
+            durationMinutes = 30,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(moveAppt)
+
+        val targetStart = t1345 + 15 * 60_000L
+        var successResult = true
+        vm.rescheduleAppointment("MOVE_1", targetStart, 30) { res ->
+            successResult = res
+        }
+
+        kotlinx.coroutines.delay(100)
+        assertFalse(successResult)
+
+        val moveStored = appointmentRepo.getAppointmentByIdOnce("MOVE_1")!!
+        assertEquals(t0900, moveStored.date)
+        assertEquals(30, moveStored.durationMinutes)
+
+        val allApps = appointmentRepo.getAllAppointmentsOnce()
+        assertEquals(2, allApps.size)
+    }
+
+    @Test
     fun testRescheduleKeeps45Minutes() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 12)
