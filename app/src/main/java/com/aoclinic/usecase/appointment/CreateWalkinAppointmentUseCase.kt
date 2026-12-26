@@ -1,7 +1,10 @@
 package com.aoclinic.usecase.appointment
 
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.data.repo.AppointmentRepository
+import com.aoclinic.data.repo.EncounterRepository
+import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.system.SessionManager
@@ -12,9 +15,15 @@ import javax.inject.Singleton
 @Singleton
 class CreateWalkinAppointmentUseCase @Inject constructor(
     private val appointmentRepo: AppointmentRepository,
+    private val encounterRepo: EncounterRepository,
     private val sessionManager: SessionManager
 ) {
-    suspend operator fun invoke(patientId: String, patientName: String) {
+    suspend operator fun invoke(patientId: String, patientName: String): AppResult<VisitEntity> {
+        val staleCheck = encounterRepo.checkNoStaleOpenVisit(patientId)
+        if (staleCheck is AppResult.Error) {
+            return staleCheck
+        }
+
         val clinicId = sessionManager.session.value.activeClinicId
         val allAppts = appointmentRepo.getAllAppointmentsOnce()
         val start = Calendar.getInstance().apply {
@@ -28,7 +37,7 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
         val existing = candidates.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
         if (existing != null) {
             if (existing.contactStatus == "SEATED") {
-                return
+                return encounterRepo.resolveOrCreateActiveVisit(patientId, existing.id)
             }
             appointmentRepo.upsertAppointment(
                 existing.copy(
@@ -37,7 +46,7 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
             )
-            return
+            return encounterRepo.resolveOrCreateActiveVisit(patientId, existing.id)
         }
 
         val now = System.currentTimeMillis()
@@ -52,5 +61,6 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
             nextStep = "Walk-in"
         )
         appointmentRepo.upsertAppointment(walkin)
+        return encounterRepo.resolveOrCreateActiveVisit(patientId, walkin.id)
     }
 }

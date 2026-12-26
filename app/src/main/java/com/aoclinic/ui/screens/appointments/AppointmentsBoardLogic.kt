@@ -36,6 +36,24 @@ data class BookingDraft(
     val planItem: ToothRecordEntity?
 )
 
+data class RescheduleDraft(
+    val appointmentId: String,
+    val patientId: String,
+    val patientName: String,
+    val procedureId: String?,
+    val originalDate: Long,
+    val durationMinutes: Int
+)
+
+data class CancelOutcome(val draft: RescheduleDraft)
+
+data class NeedsBookingEntry(
+    val patientId: String,
+    val patientName: String,
+    val procedureId: String?,
+    val lastDate: Long
+)
+
 object AppointmentsBoardLogic {
     const val BASE_START_MINUTE = 8 * 60
     const val BASE_END_MINUTE = 20 * 60
@@ -273,6 +291,56 @@ object AppointmentsBoardLogic {
 
     fun blockLine(parts: List<String?>): String {
         return parts.filter { !it.isNullOrBlank() }.map { it!!.trim() }.filter { it.isNotBlank() }.joinToString(" · ")
+    }
+
+    fun needsBooking(
+        appointments: List<AppointmentEntity>,
+        planItems: List<ToothRecordEntity>,
+        now: Long
+    ): List<NeedsBookingEntry> {
+        val activeAppts = appointments.filter { !it.isDeleted }
+        val map = mutableMapOf<Pair<String, String?>, NeedsBookingEntry>()
+
+        val apptGroups = activeAppts.groupBy { Pair(it.patientId, it.procedureId) }
+
+        for ((pair, group) in apptGroups) {
+            val (pid, procId) = pair
+            val cancelledAppts = group.filter { it.contactStatus == "CANCELLED" }
+            if (cancelledAppts.isNotEmpty()) {
+                val hasFutureBooking = group.any {
+                    it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" && it.date >= now
+                }
+                if (!hasFutureBooking) {
+                    val maxCancelledDate = cancelledAppts.maxOf { it.date }
+                    val pName = group.firstOrNull { it.patientName.isNotBlank() }?.patientName ?: ""
+                    map[pair] = NeedsBookingEntry(
+                        patientId = pid,
+                        patientName = pName,
+                        procedureId = procId,
+                        lastDate = maxCancelledDate
+                    )
+                }
+            }
+        }
+
+        for (record in planItems) {
+            val linkedAppt = activeAppts.find { it.procedureId == record.id }
+            val pid = linkedAppt?.patientId ?: ""
+            val pName = linkedAppt?.patientName ?: ""
+            val pair = Pair(pid, record.id)
+
+            if (!map.containsKey(pair)) {
+                val lastDate = linkedAppt?.date ?: 0L
+                map[pair] = NeedsBookingEntry(
+                    patientId = pid,
+                    patientName = pName,
+                    procedureId = record.id,
+                    lastDate = lastDate
+                )
+            }
+        }
+
+        return map.values.sortedBy { it.lastDate }
     }
 
     fun sessionCount(record: ToothRecordEntity): Int {

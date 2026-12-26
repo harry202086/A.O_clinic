@@ -19,6 +19,7 @@ import com.aoclinic.system.UserProfile
 import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
+import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -336,17 +337,42 @@ class AppointmentsBoardVm @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private fun mapErrorMessage(msg: String): String {
+        return when {
+            msg.startsWith("STALE_OPEN_VISIT|") -> {
+                val parts = msg.split("|")
+                val dateMillis = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+                val formattedDate = AOFormatter.formatDate(dateMillis)
+                String.format(currentAppointmentStrings.error_stale_open_visit, formattedDate)
+            }
+            msg.contains("MULTIPLE_OPEN_VISITS") -> currentAppointmentStrings.error_multiple_open_visits
+            msg.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> currentAppointmentStrings.error_ambiguous_arrived
+            msg.contains("PERMISSION_DENIED") -> currentAppointmentStrings.error_permission_denied_visit
+            else -> currentAppointmentStrings.error_visit_not_opened
+        }
+    }
+
     fun markArrived(appointmentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                val staleCheck = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
+                if (staleCheck is AppResult.Error) {
+                    _errorMessage.value = mapErrorMessage(staleCheck.error.message)
+                    return@launch
+                }
+                val now = System.currentTimeMillis()
                 appointmentRepo.upsertAppointment(
                     appt.copy(
                         contactStatus = "ARRIVED",
-                        arrivedAt = appt.arrivedAt ?: System.currentTimeMillis(),
-                        updatedAt = System.currentTimeMillis()
+                        arrivedAt = appt.arrivedAt ?: now,
+                        updatedAt = now
                     )
                 )
+                val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
+                if (res is AppResult.Error) {
+                    _errorMessage.value = mapErrorMessage(res.error.message)
+                }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark arrived: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_arrive_failed
@@ -367,19 +393,9 @@ class AppointmentsBoardVm @Inject constructor(
                         updatedAt = now
                     )
                 )
-                when (val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)) {
-                    is AppResult.Success -> {
-                        // Success: nothing further.
-                    }
-                    is AppResult.Error -> {
-                        val msg = res.error.message
-                        _errorMessage.value = when {
-                            msg.contains("MULTIPLE_OPEN_VISITS") -> currentAppointmentStrings.error_multiple_open_visits
-                            msg.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> currentAppointmentStrings.error_ambiguous_arrived
-                            msg.contains("PERMISSION_DENIED") -> currentAppointmentStrings.error_permission_denied_visit
-                            else -> currentAppointmentStrings.error_visit_not_opened
-                        }
-                    }
+                val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
+                if (res is AppResult.Error) {
+                    _errorMessage.value = mapErrorMessage(res.error.message)
                 }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark seated: ${e.message}", e)
@@ -390,7 +406,15 @@ class AppointmentsBoardVm @Inject constructor(
 
     fun createWalkinAppointment(patientId: String, patientName: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            createWalkinAppointmentUseCase(patientId, patientName)
+            try {
+                val res = createWalkinAppointmentUseCase(patientId, patientName)
+                if (res is AppResult.Error) {
+                    _errorMessage.value = mapErrorMessage(res.error.message)
+                }
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to create walkin: ${e.message}", e)
+                _errorMessage.value = e.message
+            }
         }
     }
 
@@ -451,6 +475,59 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
+    fun cancelAppointment(
+        appointmentId: String,
+        reason: CancelReason,
+        onResult: (com.aoclinic.ui.screens.appointments.CancelOutcome?) -> Unit
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
+                if (appt == null) {
+                    onResult(null)
+                    return@launch
+                }
+                val now = System.currentTimeMillis()
+                val cancelledAppt = appt.copy(
+                    contactStatus = "CANCELLED",
+                    cancelReason = reason.code,
+                    updatedAt = now
+                )
+                appointmentRepo.upsertAppointment(cancelledAppt)
+                val draft = com.aoclinic.ui.screens.appointments.RescheduleDraft(
+                    appointmentId = appt.id,
+                    patientId = appt.patientId,
+                    patientName = appt.patientName,
+                    procedureId = appt.procedureId,
+                    originalDate = appt.date,
+                    durationMinutes = appt.durationMinutes
+                )
+                onResult(com.aoclinic.ui.screens.appointments.CancelOutcome(draft))
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to cancel appointment: ${e.message}", e)
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+                onResult(null)
+            }
+        }
+    }
+
+    fun undoCancel(appointmentId: String, previousStatus: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                val restored = appt.copy(
+                    contactStatus = previousStatus,
+                    cancelReason = null,
+                    updatedAt = System.currentTimeMillis()
+                )
+                appointmentRepo.upsertAppointment(restored)
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to undo cancel: ${e.message}", e)
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+            }
+        }
+    }
+
     fun rescheduleAppointment(
         id: String,
         startAt: Long,
@@ -465,9 +542,12 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val isCancelled = appt.contactStatus == "CANCELLED"
                 val updated = appt.copy(
                     date = startAt,
                     durationMinutes = duration,
+                    contactStatus = if (isCancelled) "PENDING" else appt.contactStatus,
+                    cancelReason = if (isCancelled) null else appt.cancelReason,
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(updated)

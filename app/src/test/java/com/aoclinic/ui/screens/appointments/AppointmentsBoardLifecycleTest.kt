@@ -1,0 +1,559 @@
+package com.aoclinic.ui.screens.appointments
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.aoclinic.data.db.*
+import com.aoclinic.data.repo.*
+import com.aoclinic.domain.*
+import com.aoclinic.system.*
+import com.aoclinic.ui.screens.AppointmentsBoardVm
+import com.aoclinic.ui.screens.PatientProfileUiEvent
+import com.aoclinic.ui.screens.PatientProfileVm
+import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
+import io.mockk.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.Calendar
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE)
+class AppointmentsBoardLifecycleTest {
+
+    private lateinit var db: AppDatabase
+    private val authManager = mockk<AuthManager>(relaxed = true)
+    private val sessionManager = mockk<SessionManager>(relaxed = true)
+    private val syncManager = mockk<SyncManager>(relaxed = true)
+    private val accessPolicy = mockk<AccessPolicy>(relaxed = true)
+
+    private lateinit var appointmentRepo: AppointmentRepositoryImpl
+    private lateinit var encounterRepo: EncounterRepository
+    private lateinit var clinicalRepo: ClinicalRepository
+    private lateinit var createWalkinUseCase: CreateWalkinAppointmentUseCase
+    private lateinit var vm: AppointmentsBoardVm
+    private lateinit var patientProfileVm: PatientProfileVm
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
+            .allowMainThreadQueries()
+            .build()
+
+        val session = ClinicSession(
+            uid = "DOC_1",
+            activeClinicId = "clinic-A",
+            role = UserRole.OWNER,
+            membershipStatus = MembershipStatus.ACTIVE,
+            sessionState = SessionState.SESSION_READY
+        )
+        every { sessionManager.session } returns (MutableStateFlow(session) as StateFlow<ClinicSession>)
+        every { authManager.userProfile } returns MutableStateFlow(UserProfile(uid = "DOC_1", clinicId = "clinic-A"))
+        every { accessPolicy.can(any(), any()) } returns true
+        every { syncManager.deviceId } returns "dev-1"
+        coEvery { syncManager.pushVisit(any(), any()) } just Runs
+        coEvery { syncManager.pushAppointment(any(), any()) } just Runs
+
+        appointmentRepo = AppointmentRepositoryImpl(
+            db = db,
+            appointmentDao = db.appointmentDao(),
+            sessionManager = sessionManager,
+            syncManagerLazy = dagger.Lazy { syncManager }
+        )
+
+        encounterRepo = EncounterRepository(
+            db = db,
+            visitDao = db.visitDao(),
+            appointmentDao = db.appointmentDao(),
+            sessionManager = sessionManager,
+            clock = mockk(relaxed = true) { every { now() } returns System.currentTimeMillis() },
+            logicalClockProvider = mockk(relaxed = true),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            accessPolicy = accessPolicy
+        )
+
+        clinicalRepo = ClinicalRepository(
+            db = db,
+            visitDao = db.visitDao(),
+            encounterRepo = encounterRepo,
+            toothDao = db.toothRecordDao(),
+            mediaDao = db.mediaDao(),
+            mediaManager = mockk(relaxed = true),
+            syncManagerLazy = dagger.Lazy { syncManager },
+            clock = mockk(relaxed = true) { every { now() } returns System.currentTimeMillis() },
+            logicalClockProvider = mockk(relaxed = true),
+            ledgerEngine = mockk(relaxed = true),
+            appointmentDao = db.appointmentDao(),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy
+        )
+
+        createWalkinUseCase = CreateWalkinAppointmentUseCase(
+            appointmentRepo = appointmentRepo,
+            encounterRepo = encounterRepo,
+            sessionManager = sessionManager
+        )
+
+        vm = AppointmentsBoardVm(
+            authManager = authManager,
+            sessionManager = sessionManager,
+            syncManager = syncManager,
+            appointmentRepo = appointmentRepo,
+            patientRepo = mockk(relaxed = true),
+            memoRepo = mockk(relaxed = true),
+            ledgerEngine = mockk(relaxed = true),
+            communicationManager = mockk(relaxed = true),
+            recordPaymentUseCase = mockk(relaxed = true),
+            encounterRepo = encounterRepo,
+            toothRecordRepo = mockk(relaxed = true),
+            treatmentCaseRepo = mockk(relaxed = true),
+            createWalkinAppointmentUseCase = createWalkinUseCase,
+            appContext = context
+        )
+
+        patientProfileVm = PatientProfileVm(
+            authManager = authManager,
+            sessionManager = sessionManager,
+            syncManager = syncManager,
+            patientRepo = mockk(relaxed = true),
+            clinicalRepo = clinicalRepo,
+            toothRecordRepo = mockk(relaxed = true),
+            labOrderRepo = mockk(relaxed = true),
+            appointmentRepo = appointmentRepo,
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = mockk(relaxed = true),
+            transactionCoordinator = mockk(relaxed = true),
+            mediaManager = mockk(relaxed = true),
+            mediaRepo = mockk(relaxed = true),
+            auditRepo = mockk(relaxed = true),
+            accessPolicy = accessPolicy,
+            allergyRepo = mockk(relaxed = true),
+            clinicalActionHandler = mockk(relaxed = true),
+            conditionRepo = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            deletePatientUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            diagRepo = mockk(relaxed = true),
+            medicationRepo = mockk(relaxed = true),
+            recordPaymentUseCase = mockk(relaxed = true),
+            reevaluatePatientRisks = mockk(relaxed = true),
+            riskRepo = mockk(relaxed = true),
+            surgicalHistoryRepo = mockk(relaxed = true),
+            treatmentCaseRepo = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            upsertPatientUseCase = mockk(relaxed = true),
+            upsertToothRecordUseCase = mockk(relaxed = true)
+        )
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        unmockkAll()
+    }
+
+    private fun pumpEvents() {
+        for (i in 0 until 10) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun test1_StaleBlock() = runBlocking {
+        val yesterdayCal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -1)
+            set(Calendar.HOUR_OF_DAY, 10)
+        }
+        val yesterdayMillis = yesterdayCal.timeInMillis
+
+        val staleVisit = VisitEntity(
+            id = "VISIT_STALE",
+            clinicId = "clinic-A",
+            patientId = "PAT_STALE",
+            visitDate = yesterdayMillis,
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        db.visitDao().upsert(staleVisit)
+
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_STALE",
+            clinicId = "clinic-A",
+            patientId = "PAT_STALE",
+            patientName = "John Stale",
+            date = dateMillis,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.markArrived(appt.id)
+        pumpEvents()
+
+        val apptAfter = appointmentRepo.getAppointmentByIdOnce(appt.id)
+        assertNotNull(apptAfter)
+        assertEquals("PENDING", apptAfter!!.contactStatus)
+        assertNull(apptAfter.arrivedAt)
+
+        val visits = db.visitDao().getByPatientIdOnce("PAT_STALE")
+        assertEquals(1, visits.size)
+        assertFalse(visits[0].isClosed)
+
+        val expectedFormattedDate = AOFormatter.formatDate(yesterdayMillis)
+        val errorMsg = vm.errorMessage.value
+        assertNotNull(errorMsg)
+        assertTrue(errorMsg!!.contains(expectedFormattedDate))
+    }
+
+    @Test
+    fun test2_SamePatientOpenVisitDatedToday() = runBlocking {
+        val todayVisit = VisitEntity(
+            id = "VISIT_TODAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_TODAY",
+            visitDate = System.currentTimeMillis(),
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        db.visitDao().upsert(todayVisit)
+
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_TODAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_TODAY",
+            patientName = "Jane Today",
+            date = dateMillis,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.markArrived(appt.id)
+        pumpEvents()
+
+        val apptAfter = appointmentRepo.getAppointmentByIdOnce(appt.id)
+        assertNotNull(apptAfter)
+        assertEquals("ARRIVED", apptAfter!!.contactStatus)
+
+        val visits = db.visitDao().getByPatientIdOnce("PAT_TODAY")
+        assertEquals(1, visits.size)
+    }
+
+    @Test
+    fun test3_WalkinBlock() = runBlocking {
+        val yesterdayCal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -1)
+            set(Calendar.HOUR_OF_DAY, 10)
+        }
+        val staleVisit = VisitEntity(
+            id = "VISIT_WALKIN_STALE",
+            clinicId = "clinic-A",
+            patientId = "PAT_W_STALE",
+            visitDate = yesterdayCal.timeInMillis,
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        db.visitDao().upsert(staleVisit)
+
+        val res = createWalkinUseCase("PAT_W_STALE", "Walkin Stale")
+        assertTrue(res is AppResult.Error)
+
+        val appts = db.appointmentDao().forPatientOnce("clinic-A", "PAT_W_STALE")
+        assertTrue(appts.isEmpty())
+    }
+
+    @Test
+    fun test4_ArrivalOpensTheVisit() = runBlocking {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_ARRIVE",
+            clinicId = "clinic-A",
+            patientId = "PAT_ARRIVE",
+            patientName = "Arrive Patient",
+            date = dateMillis,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.markArrived(appt.id)
+        pumpEvents()
+
+        val visits1 = db.visitDao().getByPatientIdOnce("PAT_ARRIVE")
+        assertEquals(1, visits1.size)
+        assertFalse(visits1[0].isClosed)
+        assertEquals(appt.id, visits1[0].objectiveId)
+
+        vm.markSeated(appt.id)
+        pumpEvents()
+
+        val visits2 = db.visitDao().getByPatientIdOnce("PAT_ARRIVE")
+        assertEquals(1, visits2.size)
+        assertFalse(visits2[0].isClosed)
+    }
+
+    @Test
+    fun test5_WalkinSuccess() = runBlocking {
+        val res1 = createWalkinUseCase("PAT_WALKIN", "John Walkin")
+        assertTrue(res1 is AppResult.Success)
+        val visit1 = (res1 as AppResult.Success).data
+        assertNotNull(visit1.objectiveId)
+
+        val appts = db.appointmentDao().forPatientOnce("clinic-A", "PAT_WALKIN")
+        assertEquals(1, appts.size)
+        assertEquals("ARRIVED", appts[0].contactStatus)
+        assertEquals(visit1.objectiveId, appts[0].id)
+
+        val res2 = createWalkinUseCase("PAT_WALKIN", "John Walkin")
+        assertTrue(res2 is AppResult.Success)
+
+        val visits = db.visitDao().getByPatientIdOnce("PAT_WALKIN")
+        assertEquals(1, visits.size)
+    }
+
+    @Test
+    fun test6_CancelAppointmentAndReason() = runBlocking {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt1 = AppointmentEntity(
+            id = "APT_CANCEL_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_C1",
+            patientName = "Patient C1",
+            procedureId = "PROC_1",
+            date = dateMillis,
+            durationMinutes = 45,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+
+        var outcome1: CancelOutcome? = null
+        vm.cancelAppointment(appt1.id, CancelReason.PATIENT) { outcome1 = it }
+        pumpEvents()
+
+        assertNotNull(outcome1)
+        assertEquals("APT_CANCEL_1", outcome1!!.draft.appointmentId)
+        assertEquals("PAT_C1", outcome1!!.draft.patientId)
+        assertEquals("Patient C1", outcome1!!.draft.patientName)
+        assertEquals("PROC_1", outcome1!!.draft.procedureId)
+        assertEquals(dateMillis, outcome1!!.draft.originalDate)
+        assertEquals(45, outcome1!!.draft.durationMinutes)
+
+        val appt1After = appointmentRepo.getAppointmentByIdOnce("APT_CANCEL_1")
+        assertNotNull(appt1After)
+        assertEquals("CANCELLED", appt1After!!.contactStatus)
+        assertEquals("PATIENT", appt1After.cancelReason)
+
+        val appt2 = AppointmentEntity(
+            id = "APT_CANCEL_2",
+            clinicId = "clinic-A",
+            patientId = "PAT_C2",
+            patientName = "Patient C2",
+            procedureId = null,
+            date = dateMillis,
+            durationMinutes = 30,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(appt2)
+
+        var outcome2: CancelOutcome? = null
+        vm.cancelAppointment(appt2.id, CancelReason.DOCTOR) { outcome2 = it }
+        pumpEvents()
+
+        assertNotNull(outcome2)
+        val appt2After = appointmentRepo.getAppointmentByIdOnce("APT_CANCEL_2")
+        assertNotNull(appt2After)
+        assertEquals("CANCELLED", appt2After!!.contactStatus)
+        assertEquals("DOCTOR", appt2After.cancelReason)
+    }
+
+    @Test
+    fun test7_UndoCancel() = runBlocking {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_UNDO",
+            clinicId = "clinic-A",
+            patientId = "PAT_UNDO",
+            date = dateMillis,
+            contactStatus = "CANCELLED",
+            cancelReason = "PATIENT"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.undoCancel("APT_UNDO", "PENDING")
+        pumpEvents()
+
+        val apptAfter = appointmentRepo.getAppointmentByIdOnce("APT_UNDO")
+        assertNotNull(apptAfter)
+        assertEquals("PENDING", apptAfter!!.contactStatus)
+        assertNull(apptAfter.cancelReason)
+    }
+
+    @Test
+    fun test8_CancelReasonValuesSize() {
+        assertEquals(2, CancelReason.values().size)
+    }
+
+    @Test
+    fun test9_RescheduleCancelledVsPending() = runBlocking {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val cancelledAppt = AppointmentEntity(
+            id = "APT_RESCHED_C",
+            clinicId = "clinic-A",
+            patientId = "PAT_R1",
+            contactStatus = "CANCELLED",
+            cancelReason = "PATIENT",
+            date = dateMillis,
+            durationMinutes = 30
+        )
+        appointmentRepo.upsertAppointment(cancelledAppt)
+
+        var success1 = false
+        val newDate = dateMillis + 3600000L
+        vm.rescheduleAppointment("APT_RESCHED_C", newDate, 30) { success1 = it }
+        pumpEvents()
+        assertTrue(success1)
+
+        val resched1 = appointmentRepo.getAppointmentByIdOnce("APT_RESCHED_C")
+        assertNotNull(resched1)
+        assertEquals("PENDING", resched1!!.contactStatus)
+        assertNull(resched1.cancelReason)
+
+        val pendingAppt = AppointmentEntity(
+            id = "APT_RESCHED_P",
+            clinicId = "clinic-A",
+            patientId = "PAT_R2",
+            contactStatus = "PENDING",
+            date = dateMillis,
+            durationMinutes = 30
+        )
+        appointmentRepo.upsertAppointment(pendingAppt)
+
+        var success2 = false
+        vm.rescheduleAppointment("APT_RESCHED_P", newDate, 30) { success2 = it }
+        pumpEvents()
+        assertTrue(success2)
+
+        val resched2 = appointmentRepo.getAppointmentByIdOnce("APT_RESCHED_P")
+        assertNotNull(resched2)
+        assertEquals("PENDING", resched2!!.contactStatus)
+    }
+
+    @Test
+    fun test10_CloseVisitCompletesAppointment() = runBlocking {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_CLOSE",
+            clinicId = "clinic-A",
+            patientId = "PAT_CLOSE",
+            date = dateMillis,
+            contactStatus = "ARRIVED",
+            isCompleted = false
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        val visit = VisitEntity(
+            id = "VISIT_CLOSE",
+            clinicId = "clinic-A",
+            patientId = "PAT_CLOSE",
+            objectiveId = "APT_CLOSE",
+            visitDate = System.currentTimeMillis(),
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        db.visitDao().upsert(visit)
+
+        patientProfileVm.init("PAT_CLOSE")
+        patientProfileVm.onEvent(PatientProfileUiEvent.FinalizeVisit("VISIT_CLOSE"))
+        pumpEvents()
+
+        val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_CLOSE")
+        assertNotNull(visitAfter)
+        assertTrue(visitAfter!!.isClosed)
+        assertEquals(EncounterStatus.COMPLETED, visitAfter.status)
+
+        val apptAfter = appointmentRepo.getAppointmentByIdOnce("APT_CLOSE")
+        assertNotNull(apptAfter)
+        assertEquals("COMPLETED", apptAfter!!.contactStatus)
+        assertTrue(apptAfter.isCompleted)
+
+        val nullVisit = VisitEntity(
+            id = "VISIT_NULL_OBJ",
+            clinicId = "clinic-A",
+            patientId = "PAT_CLOSE_2",
+            objectiveId = null,
+            visitDate = System.currentTimeMillis(),
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        db.visitDao().upsert(nullVisit)
+
+        patientProfileVm.onEvent(PatientProfileUiEvent.FinalizeVisit("VISIT_NULL_OBJ"))
+        pumpEvents()
+
+        val nullVisitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_NULL_OBJ")
+        assertNotNull(nullVisitAfter)
+        assertTrue(nullVisitAfter!!.isClosed)
+    }
+
+    @Test
+    fun test11_NeedsBookingLogic() {
+        val now = 5000L
+
+        val cancelledAppt = AppointmentEntity(
+            id = "a1",
+            clinicId = "clinic-A",
+            patientId = "p1",
+            patientName = "Patient One",
+            procedureId = "proc1",
+            contactStatus = "CANCELLED",
+            date = 1000L
+        )
+
+        var entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt), emptyList(), now)
+        assertEquals(1, entries.size)
+        assertEquals("p1", entries[0].patientId)
+        assertEquals("Patient One", entries[0].patientName)
+        assertEquals("proc1", entries[0].procedureId)
+        assertEquals(1000L, entries[0].lastDate)
+
+        val futureAppt = AppointmentEntity(
+            id = "a2",
+            clinicId = "clinic-A",
+            patientId = "p1",
+            patientName = "Patient One",
+            procedureId = "proc1",
+            contactStatus = "PENDING",
+            date = 6000L
+        )
+
+        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, futureAppt), emptyList(), now)
+        assertEquals(0, entries.size)
+
+        val cancelledAppt2 = AppointmentEntity(
+            id = "a3",
+            clinicId = "clinic-A",
+            patientId = "p1",
+            patientName = "Patient One",
+            procedureId = "proc1",
+            contactStatus = "CANCELLED",
+            date = 2000L
+        )
+
+        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, cancelledAppt2), emptyList(), now)
+        assertEquals(1, entries.size)
+        assertEquals(2000L, entries[0].lastDate)
+    }
+}

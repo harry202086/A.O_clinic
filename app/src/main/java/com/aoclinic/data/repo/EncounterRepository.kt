@@ -94,6 +94,33 @@ class EncounterRepository @Inject constructor(
         else flowOf(null)
     }
 
+    suspend fun checkNoStaleOpenVisit(patientId: String): AppResult<Unit> {
+        val session = sessionManager.session.value
+        if (!session.isAuthorized || session.activeClinicId.isNullOrBlank()) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: No active authorized ClinicSession found."))
+        }
+        val clinicId = session.activeClinicId
+
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startOfToday = cal.timeInMillis
+
+        val activeVisits = visitDao.getByPatientIdOnce(patientId).filter {
+            it.clinicId == clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted
+        }
+
+        val staleVisit = activeVisits.find { it.visitDate < startOfToday }
+        if (staleVisit != null) {
+            return AppResult.Error(AppError.ConflictError("STALE_OPEN_VISIT|${staleVisit.id}|${staleVisit.visitDate}"))
+        }
+
+        return AppResult.Success(Unit)
+    }
+
     suspend fun resolveOrCreateActiveVisit(patientId: String, explicitAppointmentId: String? = null): AppResult<VisitEntity> {
         val session = sessionManager.session.value
         if (!session.isAuthorized || session.activeClinicId.isNullOrBlank()) {

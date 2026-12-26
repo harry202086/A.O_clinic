@@ -1137,7 +1137,25 @@ class PatientProfileVm @Inject constructor(
                 }
                 is PatientProfileUiEvent.FinalizeVisit -> {
                     val visit = clinicalRepo.getVisitById(event.id) ?: return@launch
-                    clinicalRepo.upsertVisit(visit.copy(status = EncounterStatus.COMPLETED, isClosed = true, updatedAt = System.currentTimeMillis()))
+                    val now = System.currentTimeMillis()
+                    clinicalRepo.upsertVisit(visit.copy(status = EncounterStatus.COMPLETED, isClosed = true, updatedAt = now))
+                    val objId = visit.objectiveId
+                    if (objId != null) {
+                        try {
+                            val appt = appointmentRepo.getAppointmentByIdOnce(objId)
+                            if (appt != null && appt.patientId == visit.patientId) {
+                                appointmentRepo.upsertAppointment(
+                                    appt.copy(
+                                        contactStatus = "COMPLETED",
+                                        isCompleted = true,
+                                        updatedAt = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        } catch (e: Exception) {
+                            Log.e("PatientProfileVm", "Failed to complete appointment for visit ${visit.id}: ${e.message}", e)
+                        }
+                    }
                 }
                 is PatientProfileUiEvent.SaveMediaAnnotations -> {
                     val m = mediaRepo.getAllMediaOnce().find { it.id == event.id } ?: return@launch

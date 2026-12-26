@@ -29,6 +29,7 @@ import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.UiPrefs
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -91,6 +92,9 @@ class AppointmentsBoardActionsTest {
             )
         )
 
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns com.aoclinic.domain.AppResult.Success(Unit)
+        coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns com.aoclinic.domain.AppResult.Success(mockk(relaxed = true))
+
         appointmentRepo = AppointmentRepositoryImpl(
             db = db,
             appointmentDao = db.appointmentDao(),
@@ -111,7 +115,7 @@ class AppointmentsBoardActionsTest {
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager),
+            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             appContext = context
         )
     }
