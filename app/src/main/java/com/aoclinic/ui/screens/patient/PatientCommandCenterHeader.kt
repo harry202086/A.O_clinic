@@ -27,9 +27,11 @@ internal fun genderDisplayLabel(value: String?, strings: AppStrings): String? = 
 @Composable
 fun PatientCommandCenterHeader(
     patient: PatientEntity,
+    isOwner: Boolean,
     onOpenChart: () -> Unit,
     onScheduleVisit: () -> Unit,
     onAddPayment: () -> Unit,
+    onOpenFinance: () -> Unit,
     onOpenMedicalHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -107,12 +109,14 @@ fun PatientCommandCenterHeader(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AoButton(
-                    text = L.new_visit,
-                    onClick = onOpenChart,
-                    style = AoButtonStyle.Primary,
-                    modifier = Modifier.height(36.dp)
-                )
+                if (isOwner) {
+                    AoButton(
+                        text = L.new_visit,
+                        onClick = onOpenChart,
+                        style = AoButtonStyle.Primary,
+                        modifier = Modifier.height(36.dp)
+                    )
+                }
                 AoButton(
                     text = L.schedule_appointment,
                     onClick = onScheduleVisit,
@@ -126,11 +130,19 @@ fun PatientCommandCenterHeader(
                     modifier = Modifier.height(36.dp)
                 )
                 AoButton(
-                    text = L.chart,
-                    onClick = onOpenChart,
+                    text = L.patientGroup.account,
+                    onClick = onOpenFinance,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)
                 )
+                if (isOwner) {
+                    AoButton(
+                        text = L.chart,
+                        onClick = onOpenChart,
+                        style = AoButtonStyle.Secondary,
+                        modifier = Modifier.height(36.dp)
+                    )
+                }
                 AoButton(
                     text = LocalStrings.current.patientGroup.medical_history_row,
                     onClick = onOpenMedicalHistory,

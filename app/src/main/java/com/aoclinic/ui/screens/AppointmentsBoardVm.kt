@@ -18,6 +18,7 @@ import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
+import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +62,7 @@ class AppointmentsBoardVm @Inject constructor(
     private val encounterRepo: EncounterRepository,
     private val toothRecordRepo: ToothRecordRepository,
     private val treatmentCaseRepo: TreatmentCaseRepository,
+    private val createWalkinAppointmentUseCase: CreateWalkinAppointmentUseCase,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
@@ -388,43 +390,7 @@ class AppointmentsBoardVm @Inject constructor(
 
     fun createWalkinAppointment(patientId: String, patientName: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val clinicId = sessionManager.session.value.activeClinicId
-            val allAppts = appointmentRepo.getAllAppointmentsOnce()
-            val start = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            val end = start + 86400000L
-
-            val candidates = allAppts.filter { 
-                it.patientId == patientId && it.date in start until end && !it.isDeleted && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW"
-            }
-            val existing = candidates.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
-            if (existing != null) {
-                if (existing.contactStatus == "SEATED") {
-                    return@launch
-                }
-                appointmentRepo.upsertAppointment(
-                    existing.copy(
-                        contactStatus = "ARRIVED",
-                        arrivedAt = existing.arrivedAt ?: System.currentTimeMillis(),
-                        updatedAt = System.currentTimeMillis()
-                    )
-                )
-                return@launch
-            }
-
-            val now = System.currentTimeMillis()
-            val walkin = AppointmentEntity(
-                id = IdGenerator.appointment(),
-                clinicId = clinicId,
-                patientId = patientId,
-                patientName = patientName,
-                date = AppointmentSchedule.floorToMinute(now),
-                arrivedAt = now,
-                contactStatus = "ARRIVED",
-                nextStep = "Walk-in"
-            )
-            appointmentRepo.upsertAppointment(walkin)
+            createWalkinAppointmentUseCase(patientId, patientName)
         }
     }
 

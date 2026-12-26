@@ -33,6 +33,8 @@ import com.aoclinic.domain.*
 import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
+import com.aoclinic.system.UserRole
+import com.aoclinic.ui.components.RefusalScreen
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -56,9 +58,18 @@ fun ChartScreen(
     onAddProcedure: (Int, String, String?) -> Unit,
     onMultiAddProcedure: (List<Int>, ProcedureType, String?) -> Unit = { _, _, _ -> }
 ) {
+    val vm: ChartVm = hiltViewModel()
+    val userProfile by vm.userProfile.collectAsState()
+    val isOwner = userProfile?.role == UserRole.OWNER
+    if (!isOwner) {
+        RefusalScreen(
+            message = LocalStrings.current.general.access_refused,
+            onBack = onBack
+        )
+        return
+    }
     val L = LocalStrings.current
     val (background, surface, surfaceAlt, primary, onPrimary, text, textMuted, success, warning, danger, outline) = LocalAppColors.current
-    val vm: ChartVm = hiltViewModel()
     LaunchedEffect(patientId, visitId, appointmentId) { vm.init(patientId, visitId, appointmentId) }
 
     val patient by vm.patient.collectAsState()

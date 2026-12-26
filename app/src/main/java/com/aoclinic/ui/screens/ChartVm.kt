@@ -15,6 +15,7 @@ import com.aoclinic.system.AuthManager
 import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserRole
+import com.aoclinic.system.UserProfile
 import com.aoclinic.usecase.clinical.UpsertMediaUseCase
 import com.aoclinic.usecase.clinical.UpsertToothRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,6 +73,8 @@ class ChartVm @Inject constructor(
     fun hasClinicalAccess(): Boolean {
         return authManager.hasAccess(UserRole.SPECIALIST)
     }
+
+    val userProfile: StateFlow<UserProfile?> = authManager.userProfile
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val patient: StateFlow<PatientEntity?> = _patientId

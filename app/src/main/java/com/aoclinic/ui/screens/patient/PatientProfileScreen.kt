@@ -312,9 +312,11 @@ fun PatientProfileScreen(
                         patient?.let { p ->
                             PatientCommandCenterHeader(
                                 patient = p,
+                                isOwner = session.role == UserRole.OWNER,
                                 onOpenChart = onOpenChart,
                                 onScheduleVisit = { showAppointmentDialog = true },
                                 onAddPayment = { showQuickPayment = true },
+                                onOpenFinance = { onOpenFinance(p.id) },
                                 onOpenMedicalHistory = { onOpenMedicalHistory?.invoke(p.id) }
                             )
                         }

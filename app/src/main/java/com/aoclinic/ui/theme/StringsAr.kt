@@ -5,7 +5,8 @@ val ArabicStrings = AppStrings(
         app_name = "عيادة AO", save = "حفظ", cancel = "إلغاء", delete = "حذف", edit = "تعديل",
         confirm = "تأكيد", back = "رجوع", search = "بحث", search_placeholder = "بحث...",
         loading = "جاري التحميل...", retry = "إعادة المحاولة", view_all = "عرض الكل", add = "إضافة",
-        close = "إغلاق", synced = "متزامن", syncing = "جارٍ المزامنة", currency = "ج.م"
+        close = "إغلاق", synced = "متزامن", syncing = "جارٍ المزامنة", currency = "ج.م",
+        access_refused = "الوصول مقتصر على المالك"
     ),
     dashboard = DashboardStrings(
         today = "اليوم", yesterday = "أمس", today_patients = "مرضى اليوم", remaining = "متبقي",
@@ -72,6 +73,7 @@ val ArabicStrings = AppStrings(
         schedule_appointment = "حجز موعد",
         payment = "دفعة",
         chart = "الشارت",
+        account = "الحساب",
         patient_data = "بيانات المريض",
         family = "العائلة",
         add_family_member = "إضافة فرد عائلة",

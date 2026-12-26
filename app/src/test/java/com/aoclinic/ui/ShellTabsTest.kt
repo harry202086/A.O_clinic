@@ -19,10 +19,10 @@ class ShellTabsTest {
     }
 
     @Test
-    fun testReceptionTabsIncludeDailySettlement() {
+    fun testReceptionTabsDoNotIncludeDailySettlement() {
         val tabs = shellTabs(UserRole.RECEPTION)
         val routes = tabs.map { it.route }
-        assertTrue(routes.contains(Routes.DAILY_SETTLEMENT))
+        assertFalse(routes.contains(Routes.DAILY_SETTLEMENT))
     }
 
     @Test

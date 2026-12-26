@@ -5,7 +5,8 @@ val EnglishStrings = AppStrings(
         app_name = "AO Clinic", save = "Save", cancel = "Cancel", delete = "Delete", edit = "Edit",
         confirm = "Confirm", back = "Back", search = "Search", search_placeholder = "Search...",
         loading = "Loading...", retry = "Retry", view_all = "View All", add = "Add", close = "Close",
-        synced = "Synced", syncing = "Syncing", currency = "EGP"
+        synced = "Synced", syncing = "Syncing", currency = "EGP",
+        access_refused = "Access restricted to owner"
     ),
     dashboard = DashboardStrings(
         today = "Today", yesterday = "Yesterday", today_patients = "Today", remaining = "Remaining",
@@ -106,6 +107,7 @@ val EnglishStrings = AppStrings(
         schedule_appointment = "Schedule Appointment",
         payment = "Payment",
         chart = "Chart",
+        account = "Account",
         status_charged = "CHARGED",
         status_paid = "PAID",
         status_due = "DUE",

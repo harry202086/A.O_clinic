@@ -93,3 +93,52 @@ fun ErrorState(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefusalScreen(
+    message: String,
+    onBack: () -> Unit
+) {
+    val L = LocalStrings.current
+    Scaffold(
+        containerColor = LocalAppColors.current.background,
+        topBar = {
+            DetailTopBar(
+                title = L.general.access_refused,
+                onBack = onBack
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(24.dp)
+            ) {
+                Text(
+                    text = "🔒",
+                    fontSize = 48.sp
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalAppColors.current.text,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                AOClinicButton(
+                    text = L.general.back,
+                    onClick = onBack,
+                    variant = ButtonVariant.PRIMARY
+                )
+            }
+        }
+    }
+}
+

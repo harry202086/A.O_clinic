@@ -30,7 +30,6 @@ fun shellTabs(role: UserRole): List<ShellTab> {
             ShellTab(Routes.ASSISTANT_DASHBOARD, "home", Icons.Rounded.Home),
             ShellTab(Routes.APPOINTMENT_HUB, "appointments", Icons.Rounded.CalendarMonth),
             ShellTab(Routes.PATIENTS, "patients", Icons.Rounded.Group),
-            ShellTab(Routes.DAILY_SETTLEMENT, "collect", Icons.Rounded.AccountBalanceWallet),
             ShellTab(Routes.MORE, "more", Icons.Rounded.MoreHoriz)
         )
         UserRole.NONE -> emptyList()

@@ -111,6 +111,7 @@ class AppointmentsBoardActionsTest {
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
+            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager),
             appContext = context
         )
     }

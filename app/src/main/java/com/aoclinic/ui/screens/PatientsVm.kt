@@ -11,6 +11,7 @@ import com.aoclinic.data.repo.ToothRecordRepository
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
 import com.aoclinic.usecase.patient.UpsertPatientUseCase
+import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,8 @@ class PatientsVm @Inject constructor(
     val authManager: AuthManager,
     private val upsertPatientUseCase: UpsertPatientUseCase,
     private val sessionManager: SessionManager,
-    private val accessPolicy: AccessPolicy
+    private val accessPolicy: AccessPolicy,
+    private val createWalkinAppointmentUseCase: CreateWalkinAppointmentUseCase
 ) : ViewModel() {
     val query = MutableStateFlow("")
     val currentTabChip = MutableStateFlow(PatientTabChip.ALL)
@@ -353,6 +355,13 @@ class PatientsVm @Inject constructor(
                     )
                 }
                 upsertPatientUseCase(patient)
+                if (mode == PatientFormMode.ADD) {
+                    try {
+                        createWalkinAppointmentUseCase(patient.id, patient.name)
+                    } catch (e: Exception) {
+                        android.util.Log.e("PatientsVm", "Failed to create walk-in appointment: ${e.message}", e)
+                    }
+                }
                 _formState.value = _formState.value.copy(isSaving = false, saveSuccessPatientId = patient.id, selectedRelative = null)
             } catch (e: Exception) {
                 _formState.value = _formState.value.copy(isSaving = false, error = e.localizedMessage)

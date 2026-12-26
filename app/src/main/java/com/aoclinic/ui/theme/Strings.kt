@@ -19,7 +19,8 @@ data class GeneralStrings(
     val close: String,
     val synced: String,
     val syncing: String,
-    val currency: String
+    val currency: String,
+    val access_refused: String
 )
 
 data class DashboardStrings(
@@ -162,6 +163,7 @@ data class PatientStrings(
     val schedule_appointment: String,
     val payment: String,
     val chart: String,
+    val account: String,
     val status_charged: String,
     val status_paid: String,
     val status_due: String,

@@ -24,6 +24,8 @@ import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.AppError
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.system.UserRole
+import com.aoclinic.ui.components.RefusalScreen
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.screens.*
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardScreen
 import com.aoclinic.ui.screens.patient.PatientProfileScreen
@@ -152,15 +154,23 @@ fun AppNavGraph(
         }
 
         composable(Routes.DAILY_SETTLEMENT) {
-            DailySettlementScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPatientProfile = { id ->
-                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                        launchSingleTop = true
-                    }
-                },
-                drawerState = drawerState
-            )
+            val session by sessionManager.session.collectAsState()
+            if (session.role != UserRole.OWNER) {
+                RefusalScreen(
+                    message = LocalStrings.current.general.access_refused,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                DailySettlementScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenPatientProfile = { id ->
+                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                            launchSingleTop = true
+                        }
+                    },
+                    drawerState = drawerState
+                )
+            }
         }
 
         composable(Routes.MORE) {
@@ -441,18 +451,26 @@ fun AppNavGraph(
         }
         
         composable(Routes.FINANCIAL_CENTER) {
-            FinancialCenterScreen(
-                onBack = { navController.popBackStack() },
-                onOpenDoctorRevenue = { uid -> navController.navigate("${Routes.DOCTOR_REVENUE_DETAILS}/$uid") },
-                onOpenPatientProfile = { id -> 
-                    navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
-                        launchSingleTop = true
-                    }
-                },
-                onOpenExpenses = { navController.navigate(Routes.EXPENSES) },
-                onOpenDebtors = { navController.navigate(Routes.DEBT_DETAILS) },
-                drawerState = drawerState
-            )
+            val session by sessionManager.session.collectAsState()
+            if (session.role != UserRole.OWNER) {
+                RefusalScreen(
+                    message = LocalStrings.current.general.access_refused,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                FinancialCenterScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDoctorRevenue = { uid -> navController.navigate("${Routes.DOCTOR_REVENUE_DETAILS}/$uid") },
+                    onOpenPatientProfile = { id -> 
+                        navController.navigate("${Routes.PATIENT_PROFILE}/$id") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenExpenses = { navController.navigate(Routes.EXPENSES) },
+                    onOpenDebtors = { navController.navigate(Routes.DEBT_DETAILS) },
+                    drawerState = drawerState
+                )
+            }
         }
 
         composable(Routes.DEBT_DETAILS) {
@@ -467,7 +485,15 @@ fun AppNavGraph(
         }
 
         composable(Routes.EXPENSES) {
-            ExpensesScreen(onBack = { navController.popBackStack() })
+            val session by sessionManager.session.collectAsState()
+            if (session.role != UserRole.OWNER) {
+                RefusalScreen(
+                    message = LocalStrings.current.general.access_refused,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                ExpensesScreen(onBack = { navController.popBackStack() })
+            }
         }
 
         composable(
