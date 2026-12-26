@@ -72,7 +72,6 @@ private fun extractSurfaceTokens(text: String, applicable: List<String>): List<S
 }
 
 fun materialLabelFor(stored: String, variantLabel: String?, strings: RestorativeStrings): String {
-    if (!variantLabel.isNullOrBlank()) return variantLabel
     val map = mapOf(
         "COMPOSITE" to strings.mat_composite,
         "AMALGAM" to strings.mat_amalgam,
@@ -80,6 +79,8 @@ fun materialLabelFor(stored: String, variantLabel: String?, strings: Restorative
         "RESIN_CEMENT" to strings.mat_resin_cement,
         "IRM" to strings.mat_irm
     )
+    val variantKey = stored.materialVariant.uppercase()
+    map[variantKey]?.let { return it }
     map[stored.uppercase()]?.let { return it }
     val matchedEnum = FillingMaterial.entries.find {
         it.name.equals(stored, true) || it.variant.equals(stored, true) || it.label.equals(stored, true)
@@ -88,6 +89,7 @@ fun materialLabelFor(stored: String, variantLabel: String?, strings: Restorative
         map[matchedEnum.variant.uppercase()]?.let { return it }
         map[matchedEnum.name.uppercase()]?.let { return it }
     }
+    if (!variantLabel.isNullOrBlank()) return variantLabel
     return stored
 }
 
@@ -1221,7 +1223,7 @@ fun RestorativeTabMaterial(
                             clinicId = "",
                             procedureType = ProcedureType.FILLING,
                             variant = it.name,
-                            label = it.label,
+                            label = materialLabelFor(it.name, it.label, strings),
                             price = 0.0,
                             updatedAt = 0
                         )
@@ -1229,7 +1231,7 @@ fun RestorativeTabMaterial(
                 }
 
                 variants.forEachIndexed { idx, v ->
-                    val displayLabel = v.label.ifBlank { v.variant }
+                    val displayLabel = materialLabelFor(v.variant, v.label, strings)
                     val selected = details.material.equals(v.variant, true)
 
                     Row(

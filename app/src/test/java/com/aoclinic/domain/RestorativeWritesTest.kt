@@ -177,7 +177,7 @@ class RestorativeWritesTest {
         }
 
         val customVariantLabel = "Custom Premium Composite"
-        val resolved = materialLabelFor("COMPOSITE", customVariantLabel, ArabicStrings.restorative)
+        val resolved = materialLabelFor("MY_CUSTOM", customVariantLabel, ArabicStrings.restorative)
         assertEquals(customVariantLabel, resolved)
     }
 
@@ -326,6 +326,18 @@ class RestorativeWritesTest {
     }
 
     @Test
+    fun testMaterialLabelForCompositeWithSeededEnglishLabelReturnsArabic() {
+        val label = materialLabelFor("COMPOSITE", "Composite", ArabicStrings.restorative)
+        assertEquals(ArabicStrings.restorative.mat_composite, label)
+    }
+
+    @Test
+    fun testMaterialLabelForCustomMaterialReturnsCustomLabel() {
+        val label = materialLabelFor("MY_CUSTOM", "My Custom", ArabicStrings.restorative)
+        assertEquals("My Custom", label)
+    }
+
+    @Test
     fun testMaterialLabelForExtendedResolution() {
         val compositeVariants = listOf("COMPOSITE", "Composite", "composite")
         for (v in compositeVariants) {
@@ -336,7 +348,7 @@ class RestorativeWritesTest {
         }
 
         val customLabel = "Custom Variant Name"
-        assertEquals(customLabel, materialLabelFor("COMPOSITE", customLabel, ArabicStrings.restorative))
+        assertEquals(customLabel, materialLabelFor("MY_CUSTOM", customLabel, ArabicStrings.restorative))
         assertEquals("UnknownStoredValue", materialLabelFor("UnknownStoredValue", null, ArabicStrings.restorative))
     }
 
