@@ -1523,6 +1523,33 @@ data class EndoStrings(
     val root_label: String
 )
 
+data class ReceptionHomeStrings(
+    val waiting_count_label: String,
+    val expected_count_label: String,
+    val chair_count_label: String,
+    val done_count_label: String,
+    val collected_today: String,
+    val debtors_total: String,
+    val heading_waiting: String,
+    val heading_next_up: String,
+    val heading_needs_booking: String,
+    val action_payment: String,
+    val action_arrived: String,
+    val action_book: String,
+    val empty_waiting: String,
+    val empty_next_up: String,
+    val empty_needs_booking: String,
+    val sheet_title: String,
+    val sheet_total_charged: String,
+    val sheet_total_paid: String,
+    val sheet_debt: String,
+    val sheet_amount: String,
+    val source_cash: String,
+    val source_visa: String,
+    val sheet_note: String,
+    val sheet_confirm: String
+)
+
 class AppStrings(
     val general: GeneralStrings,
     val dashboard: DashboardStrings,
@@ -1551,7 +1578,8 @@ class AppStrings(
     val restorativeGroup: RestorativeStrings,
     val surgicalGroup: SurgicalStrings,
     val preventiveGroup: PreventiveStrings,
-    val settingsScreenGroup: SettingsScreenStrings
+    val settingsScreenGroup: SettingsScreenStrings,
+    val receptionHomeGroup: ReceptionHomeStrings
 ) {
     val preventive: PreventiveStrings get() = preventiveGroup
     // General

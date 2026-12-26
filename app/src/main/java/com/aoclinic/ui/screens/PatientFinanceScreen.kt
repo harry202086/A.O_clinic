@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -53,12 +54,15 @@ fun PatientFinanceScreen(
         if (showAddPayment) {
             QuickPaymentSheet(
                 patientName = patient?.name ?: "",
-                debtRemaining = finance.debt,
-                onDismiss = { showAddPayment = false },
-                onConfirm = { amount, source ->
-                    vm.onEvent(PatientProfileUiEvent.AddPayment(amount, "Quick Payment", source))
+                patientPhone = patient?.phone ?: "",
+                finance = finance,
+                errorMessage = null,
+                onClearError = {},
+                onConfirm = { amount, source, note ->
+                    vm.onEvent(PatientProfileUiEvent.AddPayment(amount, note.ifBlank { "Quick Payment" }, source))
                     showAddPayment = false
-                }
+                },
+                onDismiss = { showAddPayment = false }
             )
         }
 

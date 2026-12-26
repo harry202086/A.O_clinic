@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -386,14 +388,17 @@ fun PatientProfileScreen(
         if (showQuickPayment) {
             QuickPaymentSheet(
                 patientName = patient?.name ?: "",
-                debtRemaining = finance.debt,
-                onDismiss = { showQuickPayment = false },
-                onConfirm = { amount, source ->
+                patientPhone = patient?.phone ?: "",
+                finance = finance,
+                errorMessage = null,
+                onClearError = {},
+                onConfirm = { amount, source, note ->
                     if (amount > 0) {
-                        vm.onEvent(PatientProfileUiEvent.AddPayment(amount, "Quick Payment", source))
+                        vm.onEvent(PatientProfileUiEvent.AddPayment(amount, note.ifBlank { "Quick Payment" }, source))
                     }
                     showQuickPayment = false
-                }
+                },
+                onDismiss = { showQuickPayment = false }
             )
         }
 

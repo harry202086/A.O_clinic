@@ -15,6 +15,7 @@ import com.aoclinic.system.CommunicationManager
 import com.aoclinic.system.IdGenerator
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.SessionManager
+import com.aoclinic.system.UserProfile
 import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import kotlinx.coroutines.flow.*
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.Json
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import java.util.concurrent.atomic.AtomicBoolean
 import java.text.SimpleDateFormat
@@ -75,7 +77,39 @@ class AppointmentsBoardVm @Inject constructor(
         _errorMessage.value = null
     }
 
-    val userProfile = authManager.userProfile
+    val userProfile: StateFlow<UserProfile?> = authManager.userProfile
+
+    val isSynced: StateFlow<Boolean> = syncManager.isSynced
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    private val _selectedPatientFinance = MutableStateFlow<PatientFinance?>(null)
+    val selectedPatientFinance: StateFlow<PatientFinance?> = _selectedPatientFinance.asStateFlow()
+
+    private val _selectedPatient = MutableStateFlow<PatientEntity?>(null)
+    val selectedPatient: StateFlow<PatientEntity?> = _selectedPatient.asStateFlow()
+
+    fun openPayment(patientId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val patient = patientRepo.getPatientByIdOnce(patientId)
+                val finance = ledgerEngine.patientFinanceFlow(patientId).first()
+                withContext(Dispatchers.Main) {
+                    _selectedPatient.value = patient
+                    _selectedPatientFinance.value = finance
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message
+                }
+            }
+        }
+    }
+
+    fun clearPayment() {
+        _selectedPatient.value = null
+        _selectedPatientFinance.value = null
+        _errorMessage.value = null
+    }
 
     val todayCollected: StateFlow<Long> = ledgerEngine.clinicEntriesFlow()
         .map { all ->
@@ -265,19 +299,28 @@ class AppointmentsBoardVm @Inject constructor(
     }
 
     private val isRecordingQuick = AtomicBoolean(false)
-    fun recordQuickPayment(patientId: String, amount: Double, discount: Double, source: TransactionSource) {
+    fun recordQuickPayment(patientId: String, amount: Double, source: TransactionSource, note: String = "Quick Payment", onSuccess: () -> Unit = {}) {
         if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 recordPaymentUseCase(
                     patientId = patientId,
                     amount = amount,
-                    discount = discount,
-                    note = "Quick Payment",
+                    discount = 0.0,
+                    note = note,
                     doctorId = "",
                     source = source,
                     visitId = null
                 )
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = null
+                    onSuccess()
+                }
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to record payment: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: "Failed to record payment"
+                }
             } finally {
                 isRecordingQuick.set(false)
             }

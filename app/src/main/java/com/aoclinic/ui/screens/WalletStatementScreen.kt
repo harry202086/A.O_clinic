@@ -9,6 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.LedgerEntry
 import com.aoclinic.data.db.LedgerEntryType
+import com.aoclinic.data.db.PatientEntity
+import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -123,8 +128,11 @@ fun WalletStatementScreen(
     if (showAddFunds) {
         QuickPaymentSheet(
             patientName = patient?.name ?: "Patient",
-            debtRemaining = 0.0,
-            onConfirm = { _, _ ->
+            patientPhone = patient?.phone ?: "",
+            finance = finance ?: PatientFinance(),
+            errorMessage = null,
+            onClearError = {},
+            onConfirm = { _, _, _ ->
                 showAddFunds = false
             },
             onDismiss = { showAddFunds = false }

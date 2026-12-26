@@ -1242,5 +1242,31 @@ val ArabicStrings = AppStrings(
         passwords_do_not_match = "كلمتا السر غير متطابقتين",
         password_changed_successfully = "تم تغيير كلمة السر بنجاح",
         password_change_failed = "فشل تغيير كلمة السر. قد تحتاج لتسجيل الدخول مرة أخرى."
+    ),
+    receptionHomeGroup = ReceptionHomeStrings(
+        waiting_count_label = "في الانتظار",
+        expected_count_label = "متوقع",
+        chair_count_label = "في الكرسي",
+        done_count_label = "تم",
+        collected_today = "المحصّل النهاردة",
+        debtors_total = "عملاء عليهم فلوس",
+        heading_waiting = "قائمة الانتظار",
+        heading_next_up = "اللي بعده",
+        heading_needs_booking = "محتاج حجز",
+        action_payment = "دفعة",
+        action_arrived = "وصل",
+        action_book = "احجز",
+        empty_waiting = "مفيش حد في الانتظار",
+        empty_next_up = "مفيش مواعيد تانية",
+        empty_needs_booking = "مفيش حجوزات محتاجة",
+        sheet_title = "دفعة جديدة",
+        sheet_total_charged = "المطلوب",
+        sheet_total_paid = "المدفوع",
+        sheet_debt = "المتبقي",
+        sheet_amount = "المبلغ",
+        source_cash = "كاش",
+        source_visa = "بطاقة",
+        sheet_note = "ملاحظة",
+        sheet_confirm = "تأكيد الدفعة"
     )
 )

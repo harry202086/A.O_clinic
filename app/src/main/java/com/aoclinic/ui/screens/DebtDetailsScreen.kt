@@ -148,8 +148,11 @@ fun DebtDetailsScreen(
     showQuickPayByPatient?.let { debtor ->
         QuickPaymentSheet(
             patientName = debtor.patientName,
-            debtRemaining = debtor.debt,
-            onConfirm = { _, _ ->
+            patientPhone = "",
+            finance = com.aoclinic.data.db.PatientFinance(totalCharged = debtor.debt, debt = debtor.debt),
+            errorMessage = null,
+            onClearError = {},
+            onConfirm = { _, _, _ ->
                 showQuickPayByPatient = null
             },
             onDismiss = { showQuickPayByPatient = null }

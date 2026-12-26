@@ -1242,5 +1242,31 @@ val EnglishStrings = AppStrings(
         passwords_do_not_match = "Passwords do not match",
         password_changed_successfully = "Password changed successfully",
         password_change_failed = "Failed to change password. Re-login might be required."
+    ),
+    receptionHomeGroup = ReceptionHomeStrings(
+        waiting_count_label = "Waiting",
+        expected_count_label = "Expected",
+        chair_count_label = "In Chair",
+        done_count_label = "Done",
+        collected_today = "Collected Today",
+        debtors_total = "Outstanding Debt",
+        heading_waiting = "Waiting List",
+        heading_next_up = "Next Up",
+        heading_needs_booking = "Needs Booking",
+        action_payment = "Payment",
+        action_arrived = "Arrived",
+        action_book = "Book",
+        empty_waiting = "No patients waiting",
+        empty_next_up = "No upcoming appointments",
+        empty_needs_booking = "No treatment items needing booking",
+        sheet_title = "New Payment",
+        sheet_total_charged = "Total Due",
+        sheet_total_paid = "Paid",
+        sheet_debt = "Remaining",
+        sheet_amount = "Amount",
+        source_cash = "Cash",
+        source_visa = "Card",
+        sheet_note = "Note",
+        sheet_confirm = "Confirm Payment"
     )
 )
