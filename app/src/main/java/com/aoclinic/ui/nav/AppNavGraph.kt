@@ -282,9 +282,6 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 },
-                onOpenWalletStatement = { id ->
-                    navController.navigate("${Routes.WALLET_STATEMENT}/$id")
-                },
                 onOpenLabOrders = { id ->
                     navController.navigate("${Routes.LAB_ORDERS}?patientId=$id")
                 },
@@ -321,19 +318,10 @@ fun AppNavGraph(
             PatientFinanceScreen(
                 patientId = patientId, 
                 onBack = { navController.popBackStack() },
-                onOpenWallet = { id -> navController.navigate("${Routes.WALLET_STATEMENT}/$id") },
                 onOpenPayments = { id -> navController.navigate(Routes.patientPayments(id)) },
                 drawerState = drawerState,
                 onMenu = { /* No-op */ }
             )
-        }
-
-        composable(
-            route = "${Routes.WALLET_STATEMENT}/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
-            WalletStatementScreen(patientId, onBack = { navController.popBackStack() })
         }
 
         composable(

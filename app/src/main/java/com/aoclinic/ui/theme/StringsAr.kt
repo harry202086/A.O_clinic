@@ -407,7 +407,7 @@ val ArabicStrings = AppStrings(
     ),
     financeGroup = FinanceStrings(
         statistics = "الإحصائيات", settlement = "التسوية", expenses = "المصروفات",
-        doctor_revenue = "نشاط الطبيب", wallet_statement = "كشف حساب المحفظة",
+        doctor_revenue = "نشاط الطبيب",
         current_balance = "الرصيد الحالي", transaction_history = "سجل المعاملات", deposit = "إيداع",
         withdrawal = "سحب", financial_analytics = "التحليلات المالية", patient_wallet = "محفظة المريض",
         clinic_performance = "أداء العيادة", daily_comparison = "مقارنة يومية",

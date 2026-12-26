@@ -31,8 +31,7 @@ import com.aoclinic.ui.theme.v2.LocalAppColors
 fun PatientFinancialTab(
     finance: PatientFinance,
     ledgerEntries: List<com.aoclinic.data.db.LedgerEntry>,
-    onAddPayment: () -> Unit,
-    onOpenWalletStatement: () -> Unit
+    onAddPayment: () -> Unit
 ) {
     val L = LocalStrings.current
     
@@ -64,8 +63,7 @@ fun PatientFinancialTab(
                             label = L.wallet_balance,
                             amount = finance.walletBalance,
                             color = LocalAppColors.current.primary,
-                            modifier = Modifier.weight(1f),
-                            onClick = onOpenWalletStatement
+                            modifier = Modifier.weight(1f)
                         )
                         FinanceGridCell(
                             label = L.total_charged,

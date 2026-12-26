@@ -35,8 +35,12 @@ fun QuickPaymentSheet(
     val colors = LocalAppColors.current
     val receptionL = L.receptionHomeGroup
 
-    var amountText by remember { mutableStateOf(if (finance.debt > 0.0) finance.debt.toString() else "") }
+    var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
+
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
+    val debtFormatted = com.aoclinic.ui.theme.v2.formatMoney(finance.debt.toLong(), isArabic)
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -129,6 +133,7 @@ fun QuickPaymentSheet(
                 onValueChange = { s -> if (s.all { c -> c.isDigit() || c == '.' } && s.count { it == '.' } <= 1 && s.substringAfter('.', "").length <= 2) amountText = s },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(receptionL.sheet_amount) },
+                placeholder = { Text("${receptionL.sheet_debt}: $debtFormatted") },
                 textStyle = MonoStyle.copy(fontSize = 24.sp, textAlign = TextAlign.End, color = colors.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
@@ -155,15 +160,17 @@ fun QuickPaymentSheet(
             val amt = amountText.toDoubleOrNull() ?: 0.0
             val isValid = amt > 0.0
 
-            AOClinicButton(
-                text = receptionL.sheet_confirm,
+            Button(
                 onClick = {
                     onConfirm(amt, noteText)
                 },
-                variant = ButtonVariant.SUCCESS,
-                enabled = isValid,
-                modifier = Modifier.fillMaxWidth()
-            )
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = isValid
+            ) {
+                Text(receptionL.sheet_confirm, color = colors.onPrimary, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

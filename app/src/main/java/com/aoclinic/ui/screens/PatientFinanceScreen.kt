@@ -1,7 +1,6 @@
 package com.aoclinic.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -31,7 +29,6 @@ import java.util.*
 fun PatientFinanceScreen(
     patientId: String,
     onBack: () -> Unit,
-    onOpenWallet: (String) -> Unit,
     onOpenPayments: (String) -> Unit = {},
     drawerState: DrawerState,
     onMenu: () -> Unit,
@@ -87,17 +84,6 @@ fun PatientFinanceScreen(
                         Text(L.total_debt, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.textMuted)
                         Spacer(Modifier.height(8.dp))
                         Text("${finance.debt.toInt()} ${L.currency}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if(finance.debt > 0) LocalAppColors.current.danger else LocalAppColors.current.success)
-                        
-                        if (finance.walletBalance > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Surface(
-                                color = LocalAppColors.current.success.copy(alpha = 0.15f),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.clickable { onOpenWallet(patientId) }
-                            ) {
-                                Text("💳 ${L.wallet_balance}: ${finance.walletBalance.toInt()} ${L.currency}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = LocalAppColors.current.success, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            }
-                        }
                     }
                 }
             }
@@ -134,17 +120,6 @@ fun PatientFinanceScreen(
                         Icon(Icons.Rounded.History, contentDescription = null, tint = LocalAppColors.current.primary)
                         Spacer(Modifier.width(4.dp))
                         Text(L.paymentHistoryGroup.title, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = { onOpenWallet(patientId) },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
-                    ) {
-                        Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = LocalAppColors.current.text)
-                        Spacer(Modifier.width(4.dp))
-                        Text(L.wallet, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

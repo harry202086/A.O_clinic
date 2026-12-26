@@ -407,7 +407,7 @@ val EnglishStrings = AppStrings(
     ),
     financeGroup = FinanceStrings(
         statistics = "Statistics", settlement = "Settlement", expenses = "Expenses",
-        doctor_revenue = "Clinician Activity", wallet_statement = "Wallet Statement",
+        doctor_revenue = "Clinician Activity",
         current_balance = "Current Balance", transaction_history = "Transaction History",
         deposit = "Deposit", withdrawal = "Withdrawal", financial_analytics = "Financial Analytics",
         patient_wallet = "Patient Wallet", clinic_performance = "Clinic Performance",

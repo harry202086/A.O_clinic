@@ -590,7 +590,6 @@ data class FinanceStrings(
     val settlement: String,
     val expenses: String,
     val doctor_revenue: String,
-    val wallet_statement: String,
     val current_balance: String,
     val transaction_history: String,
     val deposit: String,
@@ -1895,7 +1894,6 @@ class AppStrings(
     val settlement: String get() = financeGroup.settlement
     val expenses: String get() = financeGroup.expenses
     val doctor_revenue: String get() = financeGroup.doctor_revenue
-    val wallet_statement: String get() = financeGroup.wallet_statement
     val current_balance: String get() = financeGroup.current_balance
     val transaction_history: String get() = financeGroup.transaction_history
     val deposit: String get() = financeGroup.deposit
