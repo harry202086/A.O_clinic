@@ -28,6 +28,8 @@ fun AppointmentRescheduleSheet(
     draft: RescheduleDraft,
     strings: AppointmentStrings,
     allAppointments: List<AppointmentEntity>,
+    errorMessage: String? = null,
+    onClearError: () -> Unit = {},
     onDismiss: () -> Unit,
     onDefer: () -> Unit,
     onConfirm: (Long) -> Unit
@@ -126,6 +128,7 @@ fun AppointmentRescheduleSheet(
                             .clickable {
                                 selectedDayStart = dayStart
                                 selectedStartAt = null
+                                onClearError()
                             },
                         shape = RoundedCornerShape(12.dp),
                         color = if (isSelected) colors.primary else colors.surface,
@@ -168,7 +171,10 @@ fun AppointmentRescheduleSheet(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 76.dp)
                                 .height(40.dp)
-                                .clickable { selectedStartAt = slotTime },
+                                .clickable {
+                                    selectedStartAt = slotTime
+                                    onClearError()
+                                },
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) colors.primary else colors.surface,
                             border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline)
@@ -187,6 +193,24 @@ fun AppointmentRescheduleSheet(
                         }
                     }
                 }
+            }
+
+            // Error Message (when present)
+            if (errorMessage != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.danger.copy(alpha = 0.08f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMessage,
+                        fontSize = 12.sp,
+                        color = colors.danger,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             // Confirm Button

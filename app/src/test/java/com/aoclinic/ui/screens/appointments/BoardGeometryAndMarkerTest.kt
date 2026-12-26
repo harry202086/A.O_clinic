@@ -1,8 +1,13 @@
 package com.aoclinic.ui.screens.appointments
 
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.EncounterStatus
+import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,17 +57,12 @@ class BoardGeometryAndMarkerTest {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        val dayStart = cal.clone().let {
-            (it as Calendar).set(Calendar.HOUR_OF_DAY, 0)
-            it.set(Calendar.MINUTE, 0)
-            it.timeInMillis
-        }
 
-        val topDp = AppointmentsBoardLogic.nowTopDp(cal.timeInMillis, dayStart, window)
+        val topDp = AppointmentsBoardLogic.nowTopDp(cal.timeInMillis, window)
         assertEquals(364f, topDp, 0.001f)
 
         val beforeCal = (cal.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 7) }
-        val beforeTopDp = AppointmentsBoardLogic.nowTopDp(beforeCal.timeInMillis, dayStart, window)
+        val beforeTopDp = AppointmentsBoardLogic.nowTopDp(beforeCal.timeInMillis, window)
         assertEquals(0f, beforeTopDp, 0.001f)
     }
 
@@ -108,5 +108,60 @@ class BoardGeometryAndMarkerTest {
         val set = AppointmentsBoardLogic.openVisitAppointmentIds(listOf(openVisit, closedVisit, nullObjVisit, deletedVisit))
         assertEquals(1, set.size)
         assertTrue(set.contains("A1"))
+    }
+
+    @Test
+    fun testDayCountText() {
+        val arStrings = ArabicStrings.appointmentGroup
+        val enStrings = EnglishStrings.appointmentGroup
+
+        assertEquals("1 موعد", AppointmentsBoardLogic.dayCountText(1, arStrings, true))
+        assertEquals("2 موعدان", AppointmentsBoardLogic.dayCountText(2, arStrings, true))
+        assertEquals("0 مواعيد", AppointmentsBoardLogic.dayCountText(0, arStrings, true))
+        assertEquals("5 مواعيد", AppointmentsBoardLogic.dayCountText(5, arStrings, true))
+        assertEquals("11 موعدًا", AppointmentsBoardLogic.dayCountText(11, arStrings, true))
+        assertEquals("100 موعدًا", AppointmentsBoardLogic.dayCountText(100, arStrings, true))
+
+        assertEquals("1 appointment", AppointmentsBoardLogic.dayCountText(1, enStrings, false))
+        assertEquals("2 appointments", AppointmentsBoardLogic.dayCountText(2, enStrings, false))
+        assertEquals("11 appointments", AppointmentsBoardLogic.dayCountText(11, enStrings, false))
+    }
+
+    @Test
+    fun testNeedsBookingPatientResolution() {
+        val now = 5000L
+        val visit = VisitEntity(
+            id = "VIS_1",
+            clinicId = "c1",
+            patientId = "P1",
+            patientName = "Patient One",
+            isClosed = false
+        )
+        val recordWithVisit = ToothRecordEntity(
+            id = "REC_1",
+            clinicId = "c1",
+            visitId = "VIS_1",
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.PROPOSED
+        )
+        val recordNoPatient = ToothRecordEntity(
+            id = "REC_2",
+            clinicId = "c1",
+            visitId = "VIS_NONE",
+            procedureType = ProcedureType.CROWN,
+            status = RecordStatus.PROPOSED
+        )
+
+        val entries = AppointmentsBoardLogic.needsBooking(
+            appointments = emptyList(),
+            planItems = listOf(recordWithVisit, recordNoPatient),
+            now = now,
+            visitById = mapOf("VIS_1" to visit)
+        )
+
+        assertEquals(1, entries.size)
+        assertEquals("P1", entries[0].patientId)
+        assertEquals("Patient One", entries[0].patientName)
+        assertEquals("REC_1", entries[0].procedureId)
     }
 }

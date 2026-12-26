@@ -17,6 +17,7 @@ import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.resolveIsArabic
 import kotlinx.serialization.json.Json
 import java.util.Calendar
+import java.util.Locale
 
 enum class BoardStatus { BOOKED, ARRIVED, CHAIR, DONE }
 
@@ -33,7 +34,8 @@ data class DayWindow(val startMinute: Int, val endMinute: Int) {
 
 data class BookingDraft(
     val startAt: Long?,
-    val planItem: ToothRecordEntity?
+    val planItem: ToothRecordEntity?,
+    val patientId: String? = null
 )
 
 data class RescheduleDraft(
@@ -62,11 +64,24 @@ object AppointmentsBoardLogic {
     const val BASE_END_MINUTE = 20 * 60
     const val SLOT_MINUTES = 30
     const val SLOT_HEIGHT_DP = 52
+    const val NOW_DOT_DP = 6
+    const val NOW_LABEL_GAP_DP = 4
 
     private val json = Json { ignoreUnknownKeys = true }
 
     fun appointmentStringsFor(appLanguage: AppLanguage, deviceLanguage: String): AppointmentStrings {
         return if (resolveIsArabic(appLanguage, deviceLanguage)) ArabicStrings.appointmentGroup else EnglishStrings.appointmentGroup
+    }
+
+    fun dayCountText(count: Int, strings: AppointmentStrings, isArabic: Boolean): String {
+        val template = when (count) {
+            1 -> strings.day_count_one
+            2 -> strings.day_count_two
+            0 -> strings.day_count_few
+            in 3..10 -> strings.day_count_few
+            else -> strings.day_count_many
+        }
+        return String.format(Locale.getDefault(), template, count)
     }
 
     fun statusOf(contactStatus: String): BoardStatus? {
@@ -303,7 +318,7 @@ object AppointmentsBoardLogic {
         return if (mins <= 0) 1 else mins
     }
 
-    fun nowTopDp(now: Long, dayStart: Long, window: DayWindow): Float {
+    fun nowTopDp(now: Long, window: DayWindow): Float {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val raw = (minute - window.startMinute) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
@@ -324,7 +339,9 @@ object AppointmentsBoardLogic {
     fun needsBooking(
         appointments: List<AppointmentEntity>,
         planItems: List<ToothRecordEntity>,
-        now: Long
+        now: Long,
+        visitById: Map<String, VisitEntity> = emptyMap(),
+        caseById: Map<String, TreatmentCaseEntity> = emptyMap()
     ): List<NeedsBookingEntry> {
         val activeAppts = appointments.filter { !it.isDeleted }
         val map = mutableMapOf<Pair<String, String?>, NeedsBookingEntry>()
@@ -333,6 +350,7 @@ object AppointmentsBoardLogic {
 
         for ((pair, group) in apptGroups) {
             val (pid, procId) = pair
+            if (pid.isBlank()) continue
             val cancelledAppts = group.filter { it.contactStatus == "CANCELLED" }
             if (cancelledAppts.isNotEmpty()) {
                 val hasFutureBooking = group.any {
@@ -355,8 +373,24 @@ object AppointmentsBoardLogic {
 
         for (record in planItems) {
             val linkedAppt = activeAppts.find { it.procedureId == record.id }
-            val pid = linkedAppt?.patientId ?: ""
-            val pName = linkedAppt?.patientName ?: ""
+            val visit = visitById[record.visitId]
+            val caseEntity = caseById[record.caseId]
+
+            val pid = when {
+                !linkedAppt?.patientId.isNullOrBlank() -> linkedAppt!!.patientId
+                !visit?.patientId.isNullOrBlank() -> visit!!.patientId
+                !caseEntity?.patientId.isNullOrBlank() -> caseEntity!!.patientId
+                else -> ""
+            }
+
+            if (pid.isBlank()) continue
+
+            val pName = when {
+                !linkedAppt?.patientName.isNullOrBlank() -> linkedAppt!!.patientName
+                !visit?.patientName.isNullOrBlank() -> visit!!.patientName
+                else -> ""
+            }
+
             val pair = Pair(pid, record.id)
 
             if (!map.containsKey(pair)) {
@@ -372,7 +406,7 @@ object AppointmentsBoardLogic {
             }
         }
 
-        return map.values.sortedBy { it.lastDate }
+        return map.values.filter { it.patientId.isNotBlank() }.sortedBy { it.lastDate }
     }
 
     fun sessionCount(record: ToothRecordEntity): Int {

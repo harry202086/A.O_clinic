@@ -78,8 +78,13 @@ fun AppointmentsBoardScreen(
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
+    var rescheduleError by remember { mutableStateOf<String?>(null) }
     var pendingUndo by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmDeleteDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
+
+    LaunchedEffect(rescheduleDraft) {
+        rescheduleError = null
+    }
 
     LaunchedEffect(errorMessage, activeApptForSheet, bookingDraft, cancelSheetAppt, rescheduleDraft) {
         if (activeApptForSheet != null || bookingDraft != null || cancelSheetAppt != null || rescheduleDraft != null) return@LaunchedEffect
@@ -133,8 +138,8 @@ fun AppointmentsBoardScreen(
         AppointmentsBoardLogic.planItems(planItemRecords, allApps, now)
     }
 
-    val needsBookingEntries = remember(allApps, planItemRecords, now) {
-        AppointmentsBoardLogic.needsBooking(allApps, planItemRecords, now)
+    val needsBookingEntries = remember(allApps, planItemRecords, visitById, caseById, now) {
+        AppointmentsBoardLogic.needsBooking(allApps, planItemRecords, now, visitById, caseById)
     }
 
     val openVisitApptIds = remember(visitById) {
@@ -213,7 +218,7 @@ fun AppointmentsBoardScreen(
             ) {
                 val locale = if (isArabic) Locale("ar", "EG") else Locale.ENGLISH
                 val dateStr = SimpleDateFormat("EEEE, dd MMMM", locale).format(Date(selectedDayStart))
-                val countStr = String.format(Locale.getDefault(), appointmentStrings.day_count_format, selectedDayApps.size, selectedDayApps.size)
+                val countStr = AppointmentsBoardLogic.dayCountText(selectedDayApps.size, appointmentStrings, isArabic)
                 Text(
                     text = "$dateStr · $countStr",
                     fontSize = 13.sp,
@@ -389,7 +394,7 @@ fun AppointmentsBoardScreen(
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp)
                                     .clickable {
-                                        bookingDraft = BookingDraft(null, record)
+                                        bookingDraft = BookingDraft(null, record, entry.patientId.takeIf { it.isNotBlank() })
                                     },
                                 shape = RoundedCornerShape(10.dp),
                                 color = colors.surfaceAlt
@@ -463,7 +468,7 @@ fun AppointmentsBoardScreen(
                                         }
 
                                         Button(
-                                            onClick = { bookingDraft = BookingDraft(null, record) },
+                                            onClick = { bookingDraft = BookingDraft(null, record, entry.patientId.takeIf { it.isNotBlank() }) },
                                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
                                             shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -595,7 +600,7 @@ fun AppointmentsBoardScreen(
 
                     // 9. Now Line (Only when selected day is today)
                     if (selectedDayStart == todayStart) {
-                        val nowY = AppointmentsBoardLogic.nowTopDp(now, selectedDayStart, window)
+                        val nowY = AppointmentsBoardLogic.nowTopDp(now, window)
                         // Line from 46dp to trailing edge
                         Box(
                             modifier = Modifier
@@ -607,15 +612,15 @@ fun AppointmentsBoardScreen(
                         // Filled dot at 46dp start
                         Box(
                             modifier = Modifier
-                                .offset(x = 43.dp, y = (nowY - 2.5f).dp)
-                                .size(6.dp)
+                                .offset(x = (46 - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp)
+                                .size(AppointmentsBoardLogic.NOW_DOT_DP.dp)
                                 .clip(CircleShape)
                                 .background(colors.danger)
                         )
                         // Now label
                         Surface(
                             modifier = Modifier
-                                .offset(x = 4.dp, y = (nowY - 8f).dp),
+                                .offset(x = 4.dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP - AppointmentsBoardLogic.NOW_LABEL_GAP_DP).dp),
                             color = colors.surface,
                             shape = RoundedCornerShape(2.dp)
                         ) {
@@ -1167,7 +1172,10 @@ fun AppointmentsBoardScreen(
             draft = draft,
             strings = appointmentStrings,
             allAppointments = allApps,
+            errorMessage = rescheduleError,
+            onClearError = { rescheduleError = null },
             onDismiss = {
+                rescheduleError = null
                 val undoData = pendingUndo
                 rescheduleDraft = null
                 if (undoData != null) {
@@ -1185,6 +1193,7 @@ fun AppointmentsBoardScreen(
                 }
             },
             onDefer = {
+                rescheduleError = null
                 val undoData = pendingUndo
                 rescheduleDraft = null
                 if (undoData != null) {
@@ -1216,6 +1225,9 @@ fun AppointmentsBoardScreen(
                             if (success) {
                                 rescheduleDraft = null
                                 pendingUndo = null
+                                rescheduleError = null
+                            } else {
+                                rescheduleError = appointmentStrings.error_reschedule_failed
                             }
                         }
                     }

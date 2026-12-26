@@ -58,7 +58,12 @@ fun AppointmentBookingSheet(
     var selectedPatientName by remember { mutableStateOf("") }
     var patientPickedManually by remember { mutableStateOf(false) }
 
-    LaunchedEffect(draft.planItem, visitById, caseById, patients, allAppointments) {
+    LaunchedEffect(draft.planItem, draft.patientId, visitById, caseById, patients, allAppointments) {
+        if (!draft.patientId.isNullOrBlank()) {
+            selectedPatientId = draft.patientId
+            selectedPatientName = patients.find { it.id == draft.patientId }?.name ?: ""
+            return@LaunchedEffect
+        }
         val item = draft.planItem ?: return@LaunchedEffect
         if (patientPickedManually) return@LaunchedEffect
         val (id, name) = AppointmentsBoardLogic.planItemPatient(item, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient)
