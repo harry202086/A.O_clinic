@@ -42,7 +42,8 @@ data class RescheduleDraft(
     val patientName: String,
     val procedureId: String?,
     val originalDate: Long,
-    val durationMinutes: Int
+    val durationMinutes: Int,
+    val cancelReasonCode: String? = null
 )
 
 data class CancelOutcome(val draft: RescheduleDraft)
@@ -51,7 +52,9 @@ data class NeedsBookingEntry(
     val patientId: String,
     val patientName: String,
     val procedureId: String?,
-    val lastDate: Long
+    val lastDate: Long,
+    val cancelReasonCode: String? = null,
+    val originalDate: Long? = null
 )
 
 object AppointmentsBoardLogic {
@@ -289,6 +292,31 @@ object AppointmentsBoardLogic {
         }
     }
 
+    fun lateMinutes(appointment: AppointmentEntity, now: Long): Int {
+        val isBooked = appointment.contactStatus != "ARRIVED" &&
+                appointment.contactStatus != "SEATED" &&
+                appointment.contactStatus != "COMPLETED" &&
+                appointment.contactStatus != "CANCELLED" &&
+                appointment.contactStatus != "NO_SHOW"
+        if (!isBooked || now <= appointment.date) return 0
+        val mins = ((now - appointment.date) / 60_000L).toInt()
+        return if (mins <= 0) 1 else mins
+    }
+
+    fun nowTopDp(now: Long, dayStart: Long, window: DayWindow): Float {
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val raw = (minute - window.startMinute) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
+        val totalHeight = window.slotCount * SLOT_HEIGHT_DP.toFloat()
+        return raw.coerceIn(0f, totalHeight)
+    }
+
+    fun openVisitAppointmentIds(visits: List<VisitEntity>): Set<String> {
+        return visits.filter { !it.isClosed && !it.isDeleted && !it.objectiveId.isNullOrBlank() }
+            .mapNotNull { it.objectiveId }
+            .toSet()
+    }
+
     fun blockLine(parts: List<String?>): String {
         return parts.filter { !it.isNullOrBlank() }.map { it!!.trim() }.filter { it.isNotBlank() }.joinToString(" · ")
     }
@@ -311,13 +339,15 @@ object AppointmentsBoardLogic {
                     it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" && it.date >= now
                 }
                 if (!hasFutureBooking) {
-                    val maxCancelledDate = cancelledAppts.maxOf { it.date }
+                    val newestCancelled = cancelledAppts.maxByOrNull { it.date }!!
                     val pName = group.firstOrNull { it.patientName.isNotBlank() }?.patientName ?: ""
                     map[pair] = NeedsBookingEntry(
                         patientId = pid,
                         patientName = pName,
                         procedureId = procId,
-                        lastDate = maxCancelledDate
+                        lastDate = newestCancelled.date,
+                        cancelReasonCode = newestCancelled.cancelReason,
+                        originalDate = newestCancelled.date
                     )
                 }
             }
@@ -335,7 +365,9 @@ object AppointmentsBoardLogic {
                     patientId = pid,
                     patientName = pName,
                     procedureId = record.id,
-                    lastDate = lastDate
+                    lastDate = lastDate,
+                    cancelReasonCode = null,
+                    originalDate = null
                 )
             }
         }

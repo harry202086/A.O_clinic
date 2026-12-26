@@ -335,12 +335,13 @@ class AppointmentsBoardLifecycleTest {
             procedureId = "PROC_1",
             date = dateMillis,
             durationMinutes = 45,
+            notes = "Initial note",
             contactStatus = "PENDING"
         )
         appointmentRepo.upsertAppointment(appt1)
 
         var outcome1: CancelOutcome? = null
-        vm.cancelAppointment(appt1.id, CancelReason.PATIENT) { outcome1 = it }
+        vm.cancelAppointment(appt1.id, CancelReason.PATIENT, "Patient called") { outcome1 = it }
         pumpEvents()
 
         assertNotNull(outcome1)
@@ -350,11 +351,13 @@ class AppointmentsBoardLifecycleTest {
         assertEquals("PROC_1", outcome1!!.draft.procedureId)
         assertEquals(dateMillis, outcome1!!.draft.originalDate)
         assertEquals(45, outcome1!!.draft.durationMinutes)
+        assertEquals("PATIENT", outcome1!!.draft.cancelReasonCode)
 
         val appt1After = appointmentRepo.getAppointmentByIdOnce("APT_CANCEL_1")
         assertNotNull(appt1After)
         assertEquals("CANCELLED", appt1After!!.contactStatus)
         assertEquals("PATIENT", appt1After.cancelReason)
+        assertEquals("Initial note\nPatient called", appt1After.notes)
 
         val appt2 = AppointmentEntity(
             id = "APT_CANCEL_2",
@@ -364,12 +367,13 @@ class AppointmentsBoardLifecycleTest {
             procedureId = null,
             date = dateMillis,
             durationMinutes = 30,
+            notes = "Existing note",
             contactStatus = "PENDING"
         )
         appointmentRepo.upsertAppointment(appt2)
 
         var outcome2: CancelOutcome? = null
-        vm.cancelAppointment(appt2.id, CancelReason.DOCTOR) { outcome2 = it }
+        vm.cancelAppointment(appt2.id, CancelReason.DOCTOR, "   ") { outcome2 = it }
         pumpEvents()
 
         assertNotNull(outcome2)
@@ -377,6 +381,7 @@ class AppointmentsBoardLifecycleTest {
         assertNotNull(appt2After)
         assertEquals("CANCELLED", appt2After!!.contactStatus)
         assertEquals("DOCTOR", appt2After.cancelReason)
+        assertEquals("Existing note", appt2After.notes)
     }
 
     @Test
@@ -519,6 +524,7 @@ class AppointmentsBoardLifecycleTest {
             patientName = "Patient One",
             procedureId = "proc1",
             contactStatus = "CANCELLED",
+            cancelReason = "PATIENT",
             date = 1000L
         )
 
@@ -528,6 +534,8 @@ class AppointmentsBoardLifecycleTest {
         assertEquals("Patient One", entries[0].patientName)
         assertEquals("proc1", entries[0].procedureId)
         assertEquals(1000L, entries[0].lastDate)
+        assertEquals("PATIENT", entries[0].cancelReasonCode)
+        assertEquals(1000L, entries[0].originalDate)
 
         val futureAppt = AppointmentEntity(
             id = "a2",

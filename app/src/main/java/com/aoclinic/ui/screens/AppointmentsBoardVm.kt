@@ -478,6 +478,7 @@ class AppointmentsBoardVm @Inject constructor(
     fun cancelAppointment(
         appointmentId: String,
         reason: CancelReason,
+        note: String = "",
         onResult: (com.aoclinic.ui.screens.appointments.CancelOutcome?) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -488,9 +489,16 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val now = System.currentTimeMillis()
+                val trimmedNote = note.trim()
+                val updatedNotes = if (trimmedNote.isBlank()) {
+                    appt.notes
+                } else {
+                    if (appt.notes.isBlank()) trimmedNote else "${appt.notes}\n$trimmedNote"
+                }
                 val cancelledAppt = appt.copy(
                     contactStatus = "CANCELLED",
                     cancelReason = reason.code,
+                    notes = updatedNotes,
                     updatedAt = now
                 )
                 appointmentRepo.upsertAppointment(cancelledAppt)
@@ -500,7 +508,8 @@ class AppointmentsBoardVm @Inject constructor(
                     patientName = appt.patientName,
                     procedureId = appt.procedureId,
                     originalDate = appt.date,
-                    durationMinutes = appt.durationMinutes
+                    durationMinutes = appt.durationMinutes,
+                    cancelReasonCode = reason.code
                 )
                 onResult(com.aoclinic.ui.screens.appointments.CancelOutcome(draft))
             } catch (e: Exception) {

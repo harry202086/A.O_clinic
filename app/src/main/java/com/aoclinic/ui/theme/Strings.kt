@@ -572,7 +572,24 @@ data class AppointmentStrings(
     val undo_label: String,
     val need_patient: String,
     val need_time: String,
-    val error_session_not_ready: String
+    val error_session_not_ready: String,
+    val day_count_format: String,
+    val now_label: String,
+    val late_format: String,
+    val cancel_reason_patient: String,
+    val cancel_reason_doctor: String,
+    val cancel_reason_consequence: String,
+    val cancel_note_label: String,
+    val confirm_cancel_action: String,
+    val reschedule_title: String,
+    val reschedule_strip_patient: String,
+    val reschedule_strip_doctor: String,
+    val confirm_new_appointment: String,
+    val defer_to_needs_booking: String,
+    val cancel_tag_patient: String,
+    val cancel_tag_doctor: String,
+    val was_at_format: String,
+    val visit_open: String
 )
 
 data class LabStrings(
