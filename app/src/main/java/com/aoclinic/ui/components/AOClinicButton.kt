@@ -28,7 +28,8 @@ fun AOClinicButton(
     variant: ButtonVariant = ButtonVariant.PRIMARY,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
+    fillWidth: Boolean = true
 ) {
     val shape = ShapeButton
     
@@ -60,7 +61,7 @@ fun AOClinicButton(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .height(54.dp)
             .then(
                 if (variant == ButtonVariant.PRIMARY && enabled) 
@@ -73,7 +74,7 @@ fun AOClinicButton(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .then(if (fillWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight().padding(horizontal = 16.dp))
                 .then(if (backgroundBrush != null) Modifier.background(backgroundBrush) else Modifier),
             contentAlignment = Alignment.Center
         ) {

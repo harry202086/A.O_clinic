@@ -70,7 +70,7 @@ fun PatientCommandCenterHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AoButton(
-                        text = "Call",
+                        text = L.call,
                         onClick = {
                             val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${patient.phone}"))
                             context.startActivity(intent)
@@ -79,7 +79,7 @@ fun PatientCommandCenterHeader(
                         modifier = Modifier.height(36.dp)
                     )
                     AoButton(
-                        text = "WhatsApp",
+                        text = L.whatsapp,
                         onClick = {
                             val cleanPhone = patient.phone.replace("+", "").replace(" ", "")
                             val formattedPhone = if (cleanPhone.startsWith("0")) "2" + cleanPhone else if (cleanPhone.startsWith("20")) cleanPhone else "20$cleanPhone"
@@ -108,25 +108,25 @@ fun PatientCommandCenterHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AoButton(
-                    text = "New Visit",
+                    text = L.new_visit,
                     onClick = onOpenChart,
                     style = AoButtonStyle.Primary,
                     modifier = Modifier.height(36.dp)
                 )
                 AoButton(
-                    text = "Schedule Appointment",
+                    text = L.schedule_appointment,
                     onClick = onScheduleVisit,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)
                 )
                 AoButton(
-                    text = "Payment",
+                    text = L.payment,
                     onClick = onAddPayment,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)
                 )
                 AoButton(
-                    text = "Chart",
+                    text = L.chart,
                     onClick = onOpenChart,
                     style = AoButtonStyle.Secondary,
                     modifier = Modifier.height(36.dp)

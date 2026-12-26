@@ -37,6 +37,11 @@ fun PatientFinanceScreen(
     val L = LocalStrings.current
     LaunchedEffect(patientId) { vm.init(patientId) }
 
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isArabic = com.aoclinic.ui.theme.v2.resolveIsArabic(com.aoclinic.LocalAppLanguage.current, configuration.locales[0].language)
+    val dateLocale = if (isArabic) Locale.forLanguageTag("ar") else Locale.ENGLISH
+    val sdf = remember(dateLocale) { SimpleDateFormat("dd MMM yyyy", dateLocale) }
+
     val patient by vm.patient.collectAsState()
     val finance by vm.finance.collectAsState()
     val visitsWithFinance by vm.visitsWithFinance.collectAsState()
@@ -127,7 +132,6 @@ fun PatientFinanceScreen(
             item { Text(L.visit_history, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text) }
 
             items(visitsWithFinance.sortedByDescending { it.visit.visitDate }) { item ->
-                val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     color = LocalAppColors.current.surfaceAlt,

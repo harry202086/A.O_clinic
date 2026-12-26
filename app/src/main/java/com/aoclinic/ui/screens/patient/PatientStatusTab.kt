@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
-import com.aoclinic.ui.screens.EncounterResolutionStatus
 import com.aoclinic.ui.screens.PatientProfileUiState
 import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.LocalStrings
@@ -66,9 +65,9 @@ fun PatientStatusTab(
                     .padding(vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                StatusMoneyCell("CHARGED", charged, c.text)
-                StatusMoneyCell("PAID", paid, c.text)
-                StatusMoneyCell("DUE", due, c.text)
+                StatusMoneyCell(L.patientGroup.status_charged, charged, c.text)
+                StatusMoneyCell(L.patientGroup.status_paid, paid, c.text)
+                StatusMoneyCell(L.patientGroup.status_due, due, c.text)
             }
         }
 
@@ -92,15 +91,6 @@ fun PatientStatusTab(
 
         if (unfinished.isNotEmpty()) {
             item { StatusNeedsWorkCard(unfinished, onOpenProcedure) }
-        } else if (uiState.activeEncounter.status == EncounterResolutionStatus.NO_ACTIVE_ENCOUNTER) {
-            item {
-                Text(
-                    text = "Nothing open.",
-                    color = c.textMuted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
         }
     }
 }

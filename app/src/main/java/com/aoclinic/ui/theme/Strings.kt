@@ -162,6 +162,9 @@ data class PatientStrings(
     val schedule_appointment: String,
     val payment: String,
     val chart: String,
+    val status_charged: String,
+    val status_paid: String,
+    val status_due: String,
     val relation_daughter: String,
     val relation_aunt: String,
     val relation_grandmother: String,
@@ -1670,6 +1673,14 @@ class AppStrings(
     val family_id: String get() = patientGroup.family_id
     val search_hint: String get() = patientGroup.search_hint
     val call_patient: String get() = patientGroup.call_patient
+    val call: String get() = patientGroup.call
+    val whatsapp: String get() = patientGroup.whatsapp
+    val schedule_appointment: String get() = patientGroup.schedule_appointment
+    val payment: String get() = patientGroup.payment
+    val chart: String get() = patientGroup.chart
+    val status_charged: String get() = patientGroup.status_charged
+    val status_paid: String get() = patientGroup.status_paid
+    val status_due: String get() = patientGroup.status_due
     val all: String get() = patientGroup.all
     val profile: String get() = patientGroup.profile
     val digital_ledger: String get() = patientGroup.digital_ledger

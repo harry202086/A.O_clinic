@@ -105,7 +105,10 @@ val EnglishStrings = AppStrings(
         new_visit = "New visit",
         schedule_appointment = "Schedule Appointment",
         payment = "Payment",
-        chart = "Chart"
+        chart = "Chart",
+        status_charged = "CHARGED",
+        status_paid = "PAID",
+        status_due = "DUE",
     ),
     profileGroup = PatientProfileStrings(
         patient_profile = "Patient Profile", clinical_record = "Record", finance = "Finance",

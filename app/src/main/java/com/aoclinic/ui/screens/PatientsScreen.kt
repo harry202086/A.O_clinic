@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.PatientEntity
@@ -262,17 +263,21 @@ fun PatientsScreen(
                                                 ageYears = patient.age,
                                                 size = 48.dp
                                             )
-                                            Column {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = patient.name,
                                                     style = AoSectionStyle,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = colors.text
+                                                    color = colors.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
                                                     text = "${patient.age}y · ${patient.phone} • #${patient.id.takeLast(6)}",
                                                     style = AoCaptionStyle,
-                                                    color = colors.textMuted
+                                                    color = colors.textMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }

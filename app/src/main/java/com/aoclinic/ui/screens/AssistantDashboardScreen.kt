@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -200,7 +201,7 @@ fun AssistantDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (arrivalTimeStr.isNotBlank()) {
                                                 Text(text = "Arrival: $arrivalTimeStr", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
@@ -214,7 +215,8 @@ fun AssistantDashboardScreen(
                                     AOClinicButton(
                                         text = receptionL.action_payment,
                                         onClick = { vm.openPayment(appt.patientId) },
-                                        variant = ButtonVariant.SUCCESS
+                                        variant = ButtonVariant.SUCCESS,
+                                        fillWidth = false
                                     )
                                 }
                             }
@@ -241,13 +243,14 @@ fun AssistantDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(text = "$timeStr (${appt.durationMinutes}m)", fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                     }
                                     AOClinicButton(
                                         text = receptionL.action_arrived,
                                         onClick = { vm.markArrived(appt.id) },
-                                        variant = ButtonVariant.PRIMARY
+                                        variant = ButtonVariant.PRIMARY,
+                                        fillWidth = false
                                     )
                                 }
                             }
@@ -278,7 +281,7 @@ fun AssistantDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text)
+                                        Text(text = pName, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         if (blockText.isNotBlank()) {
                                             Text(text = blockText, fontSize = 11.sp, color = LocalAppColors.current.textMuted)
                                         }
@@ -286,7 +289,8 @@ fun AssistantDashboardScreen(
                                     AOClinicButton(
                                         text = receptionL.action_book,
                                         onClick = { bookingDraft = BookingDraft(null, record) },
-                                        variant = ButtonVariant.SUCCESS
+                                        variant = ButtonVariant.SUCCESS,
+                                        fillWidth = false
                                     )
                                 }
                             }
