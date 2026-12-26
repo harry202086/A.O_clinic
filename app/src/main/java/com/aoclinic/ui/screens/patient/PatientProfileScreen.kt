@@ -62,6 +62,7 @@ fun PatientProfileScreen(
     onEditPatient: (String) -> Unit,
     onTransferPatient: (String) -> Unit,
     onOpenPatient: (String) -> Unit,
+    onOpenFinance: (String) -> Unit = {},
     onOpenLabOrders: ((String) -> Unit)? = null,
     onOpenAppointment: (() -> Unit)? = null,
     onAddFamilyMember: ((String, String) -> Unit)? = null,
@@ -892,8 +893,10 @@ fun PatientProfileTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
 
 @Composable
 fun PatientHistoryTab(
+    patientId: String = "",
     timeline: List<TimelineEntry>,
     onOpenProcedure: (visitId: String, toothNumber: Int, procedureType: String, recordId: String?) -> Unit = { _, _, _, _ -> },
+    onOpenFinance: (String) -> Unit = {},
     onOpenLabOrders: (String) -> Unit = {},
     onOpenAppointment: () -> Unit = {}
 ) {
@@ -901,7 +904,7 @@ fun PatientHistoryTab(
         timelineList = timeline,
         onOpenProcedure = onOpenProcedure,
         onOpenLab = { pid -> onOpenLabOrders(pid) },
-        onOpenFinance = { _ -> },
+        onOpenFinance = { pid -> onOpenFinance(if (pid.isNotBlank()) pid else patientId) },
         onOpenAppointment = onOpenAppointment
     )
 }

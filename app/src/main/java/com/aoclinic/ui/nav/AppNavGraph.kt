@@ -282,6 +282,9 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 },
+                onOpenFinance = { id ->
+                    navController.navigate("${Routes.PATIENT_FINANCE_FULL}/$id")
+                },
                 onOpenLabOrders = { id ->
                     navController.navigate("${Routes.LAB_ORDERS}?patientId=$id")
                 },

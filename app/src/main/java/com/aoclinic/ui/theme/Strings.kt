@@ -67,7 +67,6 @@ data class PatientStrings(
     val all_patients: String,
     val with_debt: String,
     val not_visited: String,
-    val wallet: String,
     val debt: String,
     val paid: String,
     val settled: String,
@@ -595,7 +594,6 @@ data class FinanceStrings(
     val deposit: String,
     val withdrawal: String,
     val financial_analytics: String,
-    val patient_wallet: String,
     val clinic_performance: String,
     val daily_comparison: String,
     val total_debt: String,
@@ -1655,7 +1653,6 @@ class AppStrings(
     val all_patients: String get() = patientGroup.all_patients
     val with_debt: String get() = patientGroup.with_debt
     val not_visited: String get() = patientGroup.not_visited
-    val wallet: String get() = patientGroup.wallet
     val debt: String get() = patientGroup.debt
     val paid: String get() = patientGroup.paid
     val settled: String get() = patientGroup.settled
@@ -1899,7 +1896,6 @@ class AppStrings(
     val deposit: String get() = financeGroup.deposit
     val withdrawal: String get() = financeGroup.withdrawal
     val financial_analytics: String get() = financeGroup.financial_analytics
-    val patient_wallet: String get() = financeGroup.patient_wallet
     val clinic_performance: String get() = financeGroup.clinic_performance
     val daily_comparison: String get() = financeGroup.daily_comparison
     val total_debt: String get() = financeGroup.total_debt

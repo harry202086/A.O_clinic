@@ -22,7 +22,7 @@ val ArabicStrings = AppStrings(
     ),
     patientGroup = PatientStrings(
         patients = "المرضى", patient = "مريض", patients_count = "مرضى", search_patient = "ابحث بالاسم أو الهاتف...",
-        all_patients = "الكل", with_debt = "عليهم ديون", not_visited = "لم يزوروا", wallet = "محفظة",
+        all_patients = "الكل", with_debt = "عليهم ديون", not_visited = "لم يزوروا",
         debt = "دين", paid = "مدفوع", settled = "مسدد", balance = "رصيد",
         no_patients = "لا يوجد مرضى بعد. اضغط + لإضافة أول مريض", no_patients_action = "أضف أول مريض", last_visit = "آخر زيارة",
         full_name = "الاسم الكامل", phone = "الهاتف", age = "السن", gender = "الجنس", male = "ذكر",
@@ -409,7 +409,7 @@ val ArabicStrings = AppStrings(
         statistics = "الإحصائيات", settlement = "التسوية", expenses = "المصروفات",
         doctor_revenue = "نشاط الطبيب",
         current_balance = "الرصيد الحالي", transaction_history = "سجل المعاملات", deposit = "إيداع",
-        withdrawal = "سحب", financial_analytics = "التحليلات المالية", patient_wallet = "محفظة المريض",
+        withdrawal = "سحب", financial_analytics = "التحليلات المالية",
         clinic_performance = "أداء العيادة", daily_comparison = "مقارنة يومية",
         total_debt = "إجمالي المديونية", total_expenses = "إجمالي المصاريف", income_logs = "سجلات الدخل",
         net_income = "الصافي", revenue = "الإيرادات", lab_costs = "تكاليف المعمل",
