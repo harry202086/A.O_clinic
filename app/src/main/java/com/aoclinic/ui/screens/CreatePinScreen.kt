@@ -83,11 +83,15 @@ fun CreatePinScreen(
                         scope.launch {
                             val resultState = nextState.saveWith { passcode ->
                                 vm.setPasscode(passcode)
-                                vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
-                                vm.setLockEnabled(true)
                             }
                             flowState = resultState
                             if (resultState.error == null) {
+                                try {
+                                    vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
+                                    vm.setLockEnabled(true)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("CreatePinScreen", "Failed to save preferences", e)
+                                }
                                 onPinCreated()
                             }
                         }

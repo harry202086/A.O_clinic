@@ -137,7 +137,7 @@ fun SettingsScreen(
                             })
                         }
                         val status by vm.status.collectAsState()
-                        if (status != null && SettingsDataRow.BACKUP in dataRows) {
+                        if (status != null && SettingsDataRow.EXPORT in dataRows) {
                             val isSuccess = status!!.contains("Successful") || status!!.contains("complete")
                             Text(
                                 text = status!!,

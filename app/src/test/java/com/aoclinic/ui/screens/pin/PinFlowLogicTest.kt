@@ -136,6 +136,17 @@ class PinFlowLogicTest {
     }
 
     @Test
+    fun testSaveWithSuccessRegardlessOfSubsequentOperations() = runBlocking {
+        val state = PinFlowState(step = PinStep.CONFIRM, newPin = "1234", hasPasscode = true, isVerifying = true)
+        val result = state.saveWith { passcode ->
+            assertEquals("1234", passcode)
+        }
+        assertEquals(PinStep.SUCCESS, result.step)
+        assertEquals(false, result.isVerifying)
+        assertNull(result.error)
+    }
+
+    @Test
     fun testSaveWithFailure() = runBlocking {
         val state = PinFlowState(step = PinStep.CONFIRM, newPin = "1234", hasPasscode = true, isVerifying = true)
         val result = state.saveWith { passcode ->
