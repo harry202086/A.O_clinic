@@ -60,8 +60,10 @@ fun PatientFinanceScreen(
                 finance = finance,
                 errorMessage = null,
                 onClearError = {},
-                onConfirm = { amount, source, note ->
-                    vm.onEvent(PatientProfileUiEvent.AddPayment(amount, note.ifBlank { "Quick Payment" }, source))
+                onConfirm = { amount, note ->
+                    if (amount > 0) {
+                        vm.onEvent(PatientProfileUiEvent.AddPayment(amount, note.ifBlank { "Quick Payment" }, TransactionSource.CASH))
+                    }
                     showAddPayment = false
                 },
                 onDismiss = { showAddPayment = false }

@@ -178,38 +178,6 @@ class AppointmentsBoardVm @Inject constructor(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val todayAppointments: StateFlow<List<AppointmentWithPatient>> = activeClinicIdFlow
-        .flatMapLatest { cid ->
-            combine(
-                appointmentRepo.allAppointmentsFlow(),
-                patientRepo.patientsFlow(cid),
-                ledgerEngine.getFinancialSummaryFlow(0L)
-            ) { appts, patients, financialSummary ->
-                val start = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                val end = start + 86400000L
-
-                appts.filter { it.date in start until end }
-                    .sortedBy { it.date }
-                    .map { appt ->
-                        val patient = patients.find { it.id == appt.patientId }
-                        val debt = financialSummary.debtorsList.find { it.patientId == appt.patientId }?.remainingAmount ?: 0.0
-                        
-                        AppointmentWithPatient(
-                            appointment = appt,
-                            patient = patient,
-                            hasActiveProcedure = true,
-                            financeSummary = if (debt > 0) ProcedureFinanceSummary(0.0, 0.0, debt) else null
-                        )
-                    }
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    @OptIn(ExperimentalCoroutinesApi::class)
     val allAppointmentsGrouped: StateFlow<Map<String, List<AppointmentWithPatient>>> = activeClinicIdFlow
         .flatMapLatest { cid ->
             combine(
@@ -299,7 +267,7 @@ class AppointmentsBoardVm @Inject constructor(
     }
 
     private val isRecordingQuick = AtomicBoolean(false)
-    fun recordQuickPayment(patientId: String, amount: Double, source: TransactionSource, note: String = "Quick Payment", onSuccess: () -> Unit = {}) {
+    fun recordQuickPayment(patientId: String, amount: Double, note: String = "Quick Payment", onSuccess: () -> Unit = {}) {
         if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -307,9 +275,9 @@ class AppointmentsBoardVm @Inject constructor(
                     patientId = patientId,
                     amount = amount,
                     discount = 0.0,
-                    note = note,
+                    note = note.ifBlank { "Quick Payment" },
                     doctorId = "",
-                    source = source,
+                    source = TransactionSource.CASH,
                     visitId = null
                 )
                 withContext(Dispatchers.Main) {

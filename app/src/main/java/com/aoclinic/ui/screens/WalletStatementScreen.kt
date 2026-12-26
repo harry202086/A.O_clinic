@@ -5,24 +5,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.LedgerEntry
 import com.aoclinic.data.db.LedgerEntryType
-import com.aoclinic.data.db.PatientEntity
-import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.theme.*
@@ -40,8 +32,6 @@ fun WalletStatementScreen(
     val transactions by vm.patientLedgerFlow(patientId).collectAsState(initial = emptyList())
     val patient by vm.patientFlow(patientId).collectAsState(initial = null)
     val finance by vm.patientFinanceFlow(patientId).collectAsState(initial = null)
-    
-    var showAddFunds by remember { mutableStateOf(false) }
 
     val walletTransactions = remember(transactions) {
         transactions.filter { !it.isDeleted }
@@ -112,31 +102,7 @@ fun WalletStatementScreen(
                     }
                 }
             }
-
-            // 4. ADD FUNDS button
-            Box(Modifier.padding(16.dp)) {
-                AOClinicButton(
-                    text = "+ Add Funds",
-                    variant = ButtonVariant.SUCCESS,
-                    onClick = { showAddFunds = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
         }
-    }
-
-    if (showAddFunds) {
-        QuickPaymentSheet(
-            patientName = patient?.name ?: "Patient",
-            patientPhone = patient?.phone ?: "",
-            finance = finance ?: PatientFinance(),
-            errorMessage = null,
-            onClearError = {},
-            onConfirm = { _, _, _ ->
-                showAddFunds = false
-            },
-            onDismiss = { showAddFunds = false }
-        )
     }
 }
 

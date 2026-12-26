@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -146,16 +147,24 @@ fun DebtDetailsScreen(
     }
 
     showQuickPayByPatient?.let { debtor ->
+        val debtorFinance by vm.patientFinanceFlow(debtor.patientId).collectAsState(initial = com.aoclinic.data.db.PatientFinance(totalCharged = debtor.debt, debt = debtor.debt))
+        val errorMessage by vm.errorMessage.collectAsState()
+
         QuickPaymentSheet(
             patientName = debtor.patientName,
             patientPhone = "",
-            finance = com.aoclinic.data.db.PatientFinance(totalCharged = debtor.debt, debt = debtor.debt),
-            errorMessage = null,
-            onClearError = {},
-            onConfirm = { _, _, _ ->
-                showQuickPayByPatient = null
+            finance = debtorFinance,
+            errorMessage = errorMessage,
+            onClearError = vm::clearErrorMessage,
+            onConfirm = { amount, note ->
+                vm.recordQuickPayment(debtor.patientId, amount, note) {
+                    showQuickPayByPatient = null
+                }
             },
-            onDismiss = { showQuickPayByPatient = null }
+            onDismiss = {
+                showQuickPayByPatient = null
+                vm.clearErrorMessage()
+            }
         )
     }
 }

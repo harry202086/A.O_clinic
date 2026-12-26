@@ -316,8 +316,8 @@ fun AssistantDashboardScreen(
             finance = selectedPatientFinance!!,
             errorMessage = errorMessage,
             onClearError = vm::clearErrorMessage,
-            onConfirm = { amount, source, note ->
-                vm.recordQuickPayment(selectedPatient!!.id, amount, source, note) {
+            onConfirm = { amount, note ->
+                vm.recordQuickPayment(selectedPatient!!.id, amount, note) {
                     vm.clearPayment()
                 }
             },

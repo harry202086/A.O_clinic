@@ -12,7 +12,3 @@ fun TransactionSource.displayLabel(): String = when (this) {
     TransactionSource.OTHER -> "Other"
     TransactionSource.UNKNOWN -> "Unknown"
 }
-
-val PAYMENT_PICKER_SOURCES: List<TransactionSource> = listOf(
-    TransactionSource.CASH, TransactionSource.INSTAPAY, TransactionSource.VODAFONE_CASH
-)

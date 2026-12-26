@@ -1,8 +1,6 @@
 package com.aoclinic.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +15,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.data.db.PatientFinance
 import com.aoclinic.domain.*
 import com.aoclinic.ui.theme.*
@@ -31,7 +28,7 @@ fun QuickPaymentSheet(
     finance: PatientFinance,
     errorMessage: String?,
     onClearError: () -> Unit,
-    onConfirm: (amount: Double, source: TransactionSource, note: String) -> Unit,
+    onConfirm: (amount: Double, note: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val L = LocalStrings.current
@@ -39,7 +36,6 @@ fun QuickPaymentSheet(
     val receptionL = L.receptionHomeGroup
 
     var amountText by remember { mutableStateOf(if (finance.debt > 0.0) finance.debt.toString() else "") }
-    var selectedSource by remember { mutableStateOf(TransactionSource.CASH) }
     var noteText by remember { mutableStateOf("") }
 
     ModalBottomSheet(
@@ -138,36 +134,6 @@ fun QuickPaymentSheet(
                 singleLine = true
             )
 
-            // Method Chips: Cash and Card
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val methods = listOf(
-                    TransactionSource.CASH to receptionL.source_cash,
-                    TransactionSource.VISA to receptionL.source_visa
-                )
-                methods.forEach { (src, label) ->
-                    val isSelected = selectedSource == src
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surfaceAlt)
-                            .border(1.dp, if (isSelected) colors.primary else colors.outline, RoundedCornerShape(8.dp))
-                            .clickable { selectedSource = src },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) colors.primary else colors.textMuted,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
-
             // Optional Note Line
             OutlinedTextField(
                 value = noteText,
@@ -192,7 +158,7 @@ fun QuickPaymentSheet(
             AOClinicButton(
                 text = receptionL.sheet_confirm,
                 onClick = {
-                    onConfirm(amt, selectedSource, noteText)
+                    onConfirm(amt, noteText)
                 },
                 variant = ButtonVariant.SUCCESS,
                 enabled = isValid,

@@ -2,6 +2,8 @@ package com.aoclinic.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aoclinic.data.db.PatientFinance
+import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.data.repo.LedgerEngine
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.system.AccessPolicy
@@ -9,11 +11,22 @@ import com.aoclinic.system.AuthManager
 import com.aoclinic.system.Capability
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
+import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class DebtorEntry(
@@ -29,7 +42,8 @@ class DebtDetailsVm @Inject constructor(
     private val ledgerEngine: LedgerEngine,
     private val patientRepository: PatientRepository,
     private val sessionManager: SessionManager,
-    private val accessPolicy: AccessPolicy
+    private val accessPolicy: AccessPolicy,
+    private val recordPaymentUseCase: RecordPaymentUseCase
 ) : ViewModel() {
 
     val session: StateFlow<ClinicSession> get() = sessionManager.session
@@ -65,6 +79,49 @@ class DebtDetailsVm @Inject constructor(
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    fun clearErrorMessage() {
+        _errorMessage.value = null
+    }
+
+    fun patientFinanceFlow(patientId: String): Flow<PatientFinance> = ledgerEngine.patientFinanceFlow(patientId)
+
+    private val isRecordingQuick = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun recordQuickPayment(
+        patientId: String,
+        amount: Double,
+        note: String,
+        onSuccess: () -> Unit
+    ) {
+        if (!isRecordingQuick.compareAndSet(false, true)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                recordPaymentUseCase(
+                    patientId = patientId,
+                    amount = amount,
+                    discount = 0.0,
+                    note = note.ifBlank { "Quick Payment" },
+                    doctorId = "",
+                    source = TransactionSource.CASH,
+                    visitId = null
+                )
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = null
+                    onSuccess()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("DebtDetailsVm", "Failed to record payment: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: "Failed to record payment"
+                }
+            } finally {
+                isRecordingQuick.set(false)
+            }
+        }
+    }
 
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
