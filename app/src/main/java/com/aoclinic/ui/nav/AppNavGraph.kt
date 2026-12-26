@@ -156,10 +156,7 @@ fun AppNavGraph(
         composable(Routes.DAILY_SETTLEMENT) {
             val session by sessionManager.session.collectAsState()
             if (session.role != UserRole.OWNER) {
-                RefusalScreen(
-                    message = LocalStrings.current.general.access_refused,
-                    onBack = { navController.popBackStack() }
-                )
+                RefusalScreen(onBack = { navController.popBackStack() })
             } else {
                 DailySettlementScreen(
                     onBack = { navController.popBackStack() },
@@ -453,10 +450,7 @@ fun AppNavGraph(
         composable(Routes.FINANCIAL_CENTER) {
             val session by sessionManager.session.collectAsState()
             if (session.role != UserRole.OWNER) {
-                RefusalScreen(
-                    message = LocalStrings.current.general.access_refused,
-                    onBack = { navController.popBackStack() }
-                )
+                RefusalScreen(onBack = { navController.popBackStack() })
             } else {
                 FinancialCenterScreen(
                     onBack = { navController.popBackStack() },
@@ -487,10 +481,7 @@ fun AppNavGraph(
         composable(Routes.EXPENSES) {
             val session by sessionManager.session.collectAsState()
             if (session.role != UserRole.OWNER) {
-                RefusalScreen(
-                    message = LocalStrings.current.general.access_refused,
-                    onBack = { navController.popBackStack() }
-                )
+                RefusalScreen(onBack = { navController.popBackStack() })
             } else {
                 ExpensesScreen(onBack = { navController.popBackStack() })
             }

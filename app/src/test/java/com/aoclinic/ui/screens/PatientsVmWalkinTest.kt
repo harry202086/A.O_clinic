@@ -1,6 +1,7 @@
 package com.aoclinic.ui.screens
 
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.repo.AppointmentRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.system.ClinicSession
@@ -98,6 +99,13 @@ class PatientsVmWalkinTest {
 
     @Test
     fun testEditExistingPatientCreatesNone() = runTest {
+        val existingPatient = PatientEntity(
+            id = "p1", clinicId = "clinic1", name = "Old Name", age = 25, phone = "01234567890", address = "Giza", gender = "Male"
+        )
+        coEvery { patientRepo.getPatientByIdOnce("p1") } returns existingPatient
+        vm.loadPatient("p1")
+        advanceUntilIdle()
+
         coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
         coEvery { upsertPatientUseCase(any()) } returns com.aoclinic.domain.AppResult.Success(Unit)
 
@@ -116,5 +124,28 @@ class PatientsVmWalkinTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(any()) }
+    }
+
+    @Test
+    fun testFailedPatientSaveCreatesNoWalkinAppointment() = runTest {
+        val error = com.aoclinic.domain.AppError.DatabaseError("Insert failed", Exception())
+        coEvery { upsertPatientUseCase(any()) } returns com.aoclinic.domain.AppResult.Error(error)
+
+        vm.savePatient(
+            mode = PatientFormMode.ADD,
+            name = "Test Patient",
+            age = "30",
+            phone = "01234567890",
+            address = "Cairo",
+            gender = "Male",
+            medicalHistory = "",
+            chronicMeds = "",
+            forbiddenDrugs = ""
+        )
+
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(any()) }
+        assertEquals("Insert failed", vm.formState.value.error)
     }
 }

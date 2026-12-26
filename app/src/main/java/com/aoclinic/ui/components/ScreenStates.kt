@@ -97,7 +97,6 @@ fun ErrorState(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefusalScreen(
-    message: String,
     onBack: () -> Unit
 ) {
     val L = LocalStrings.current
@@ -105,7 +104,7 @@ fun RefusalScreen(
         containerColor = LocalAppColors.current.background,
         topBar = {
             DetailTopBar(
-                title = L.general.access_refused,
+                title = L.general.app_name,
                 onBack = onBack
             )
         }
@@ -126,7 +125,7 @@ fun RefusalScreen(
                     fontSize = 48.sp
                 )
                 Text(
-                    text = message,
+                    text = L.general.access_refused,
                     style = MaterialTheme.typography.titleMedium,
                     color = LocalAppColors.current.text,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center

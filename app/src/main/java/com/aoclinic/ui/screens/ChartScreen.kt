@@ -62,10 +62,7 @@ fun ChartScreen(
     val userProfile by vm.userProfile.collectAsState()
     val isOwner = userProfile?.role == UserRole.OWNER
     if (!isOwner) {
-        RefusalScreen(
-            message = LocalStrings.current.general.access_refused,
-            onBack = onBack
-        )
+        RefusalScreen(onBack = onBack)
         return
     }
     val L = LocalStrings.current

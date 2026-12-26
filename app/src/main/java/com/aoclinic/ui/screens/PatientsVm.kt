@@ -354,15 +354,21 @@ class PatientsVm @Inject constructor(
                         version = existing.version + 1
                     )
                 }
-                upsertPatientUseCase(patient)
-                if (mode == PatientFormMode.ADD) {
-                    try {
-                        createWalkinAppointmentUseCase(patient.id, patient.name)
-                    } catch (e: Exception) {
-                        android.util.Log.e("PatientsVm", "Failed to create walk-in appointment: ${e.message}", e)
+                when (val result = upsertPatientUseCase(patient)) {
+                    is AppResult.Success -> {
+                        if (mode == PatientFormMode.ADD) {
+                            try {
+                                createWalkinAppointmentUseCase(patient.id, patient.name)
+                            } catch (e: Exception) {
+                                android.util.Log.e("PatientsVm", "Failed to create walk-in appointment: ${e.message}", e)
+                            }
+                        }
+                        _formState.value = _formState.value.copy(isSaving = false, saveSuccessPatientId = patient.id, selectedRelative = null)
+                    }
+                    is AppResult.Error -> {
+                        _formState.value = _formState.value.copy(isSaving = false, error = result.error.message)
                     }
                 }
-                _formState.value = _formState.value.copy(isSaving = false, saveSuccessPatientId = patient.id, selectedRelative = null)
             } catch (e: Exception) {
                 _formState.value = _formState.value.copy(isSaving = false, error = e.localizedMessage)
             }
