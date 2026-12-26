@@ -462,7 +462,8 @@ class SyncManager @Inject constructor(
                                  local.isCompleted != remote.isCompleted ||
                                  local.isDeleted != remote.isDeleted ||
                                  local.durationMinutes != remote.durationMinutes ||
-                                 local.procedureId != remote.procedureId
+                                 local.procedureId != remote.procedureId ||
+                                 local.cancelReason != remote.cancelReason
 
             val hasPendingOutbox = pendingPushDao.getPendingPush("appointments", docId) != null
 

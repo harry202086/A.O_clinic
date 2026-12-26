@@ -767,6 +767,35 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate_146_147_seeded() {
+        val db = helper.createDatabase(TEST_DB, 146)
+        db.execSQL("INSERT INTO appointments (id, clinicId, patientId, patientName, date, arrivedAt, seatedAt, nextStep, notes, durationMinutes, procedureId, contactStatus, isCompleted, completed, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('APT_1', 'CLINIC_1', 'PAT_1', 'John Doe', 1000, NULL, NULL, '', '', 30, NULL, 'PENDING', 0, 0, 'SYNCED', 'DOC_1', 0, 1000, 1, 0, 0, 0, 0, 'DEV_1')")
+        db.close()
+
+        val migratedDb = helper.runMigrationsAndValidate(TEST_DB, 147, true, AppDatabase.MIGRATION_146_147)
+
+        val cursor = migratedDb.query("SELECT id, cancelReason FROM appointments WHERE id = 'APT_1'")
+        assertTrue(cursor.moveToFirst())
+        assertEquals("APT_1", cursor.getString(0))
+        assertTrue(cursor.isNull(1))
+        cursor.close()
+
+        migratedDb.execSQL("UPDATE appointments SET cancelReason='PATIENT' WHERE id='APT_1'")
+        val cursorPat = migratedDb.query("SELECT cancelReason FROM appointments WHERE id = 'APT_1'")
+        assertTrue(cursorPat.moveToFirst())
+        assertEquals("PATIENT", cursorPat.getString(0))
+        cursorPat.close()
+
+        migratedDb.execSQL("UPDATE appointments SET cancelReason='DOCTOR' WHERE id='APT_1'")
+        val cursorDoc = migratedDb.query("SELECT cancelReason FROM appointments WHERE id = 'APT_1'")
+        assertTrue(cursorDoc.moveToFirst())
+        assertEquals("DOCTOR", cursorDoc.getString(0))
+        cursorDoc.close()
+
+        migratedDb.close()
+    }
+
+    @Test
     @Ignore("real finding: chain gap, see docs")
     fun chain_100_to_121() {
         helper.createDatabase(TEST_DB, 100).close()

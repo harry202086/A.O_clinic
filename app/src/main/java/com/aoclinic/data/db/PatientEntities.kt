@@ -111,6 +111,7 @@ data class AppointmentEntity(
     var procedureId: String? = null,
 
     var contactStatus: String = "PENDING",
+    var cancelReason: String? = null,
 
     @get:PropertyName("isCompleted")
     @set:PropertyName("isCompleted")

@@ -97,4 +97,29 @@ class Gate4PersistenceSyncTest {
         assertEquals(1, list.size)
         assertEquals(150.0, list[0].amount, 0.001)
     }
+
+    @Test
+    fun testAppointmentCancelReasonPersistence() = runBlocking<Unit> {
+        val appt = AppointmentEntity(
+            id = "apt-1",
+            clinicId = "clinic-A",
+            contactStatus = "CANCELLED",
+            cancelReason = "PATIENT"
+        )
+        db.appointmentDao().upsert(appt)
+
+        val fetched = db.appointmentDao().getByIdOnce("clinic-A", "apt-1")
+        assertNotNull(fetched)
+        assertEquals("PATIENT", fetched!!.cancelReason)
+
+        db.appointmentDao().upsert(fetched.copy(cancelReason = "DOCTOR"))
+        val fetchedDoc = db.appointmentDao().getByIdOnce("clinic-A", "apt-1")
+        assertNotNull(fetchedDoc)
+        assertEquals("DOCTOR", fetchedDoc!!.cancelReason)
+
+        db.appointmentDao().upsert(fetchedDoc.copy(cancelReason = null))
+        val fetchedNull = db.appointmentDao().getByIdOnce("clinic-A", "apt-1")
+        assertNotNull(fetchedNull)
+        assertNull(fetchedNull!!.cancelReason)
+    }
 }
