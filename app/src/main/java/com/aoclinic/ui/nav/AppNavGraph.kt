@@ -27,6 +27,7 @@ import com.aoclinic.system.UserRole
 import com.aoclinic.ui.screens.*
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardScreen
 import com.aoclinic.ui.screens.patient.PatientProfileScreen
+import com.aoclinic.ui.screens.payments.PatientPaymentsScreen
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceScreen
 import kotlinx.coroutines.launch
 
@@ -321,6 +322,7 @@ fun AppNavGraph(
                 patientId = patientId, 
                 onBack = { navController.popBackStack() },
                 onOpenWallet = { id -> navController.navigate("${Routes.WALLET_STATEMENT}/$id") },
+                onOpenPayments = { id -> navController.navigate(Routes.patientPayments(id)) },
                 drawerState = drawerState,
                 onMenu = { /* No-op */ }
             )
@@ -332,6 +334,14 @@ fun AppNavGraph(
         ) { backStackEntry ->
             val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
             WalletStatementScreen(patientId, onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = "${Routes.PATIENT_PAYMENTS}/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
+            PatientPaymentsScreen(patientId, onBack = { navController.popBackStack() })
         }
 
         composable(

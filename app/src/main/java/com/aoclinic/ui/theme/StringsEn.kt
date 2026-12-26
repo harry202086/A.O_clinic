@@ -1268,5 +1268,15 @@ val EnglishStrings = AppStrings(
         source_visa = "Card",
         sheet_note = "Note",
         sheet_confirm = "Confirm Payment"
+    ),
+    paymentHistoryGroup = PaymentHistoryStrings(
+        title = "Payment History",
+        total_paid_row = "Total Paid",
+        summary_title = "Summary",
+        summary_count = "Number of Payments",
+        summary_largest = "Largest Payment",
+        empty = "No recorded payments for this patient",
+        recorded_by_format = "Recorded by %1\$s",
+        footnote = "Payments apply to patient's total balance. Details on finance page."
     )
 )

@@ -1550,6 +1550,17 @@ data class ReceptionHomeStrings(
     val sheet_confirm: String
 )
 
+data class PaymentHistoryStrings(
+    val title: String,
+    val total_paid_row: String,
+    val summary_title: String,
+    val summary_count: String,
+    val summary_largest: String,
+    val empty: String,
+    val recorded_by_format: String,
+    val footnote: String
+)
+
 class AppStrings(
     val general: GeneralStrings,
     val dashboard: DashboardStrings,
@@ -1579,7 +1590,8 @@ class AppStrings(
     val surgicalGroup: SurgicalStrings,
     val preventiveGroup: PreventiveStrings,
     val settingsScreenGroup: SettingsScreenStrings,
-    val receptionHomeGroup: ReceptionHomeStrings
+    val receptionHomeGroup: ReceptionHomeStrings,
+    val paymentHistoryGroup: PaymentHistoryStrings
 ) {
     val preventive: PreventiveStrings get() = preventiveGroup
     // General

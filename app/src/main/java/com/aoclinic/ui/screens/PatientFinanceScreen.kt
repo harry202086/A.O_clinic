@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.TransactionSource
@@ -31,6 +32,7 @@ fun PatientFinanceScreen(
     patientId: String,
     onBack: () -> Unit,
     onOpenWallet: (String) -> Unit,
+    onOpenPayments: (String) -> Unit = {},
     drawerState: DrawerState,
     onMenu: () -> Unit,
     vm: PatientProfileVm = hiltViewModel()
@@ -109,7 +111,7 @@ fun PatientFinanceScreen(
 
             // 3. ACTION BUTTONS
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { showAddPayment = true },
                         modifier = Modifier.weight(1f).height(50.dp),
@@ -117,8 +119,19 @@ fun PatientFinanceScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(L.add_payment, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(4.dp))
+                        Text(L.add_payment, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = { onOpenPayments(patientId) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
+                    ) {
+                        Icon(Icons.Rounded.History, contentDescription = null, tint = LocalAppColors.current.primary)
+                        Spacer(Modifier.width(4.dp))
+                        Text(L.paymentHistoryGroup.title, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
 
                     OutlinedButton(
@@ -128,8 +141,8 @@ fun PatientFinanceScreen(
                         border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppColors.current.outline)
                     ) {
                         Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = LocalAppColors.current.text)
-                        Spacer(Modifier.width(8.dp))
-                        Text(L.wallet, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(4.dp))
+                        Text(L.wallet, color = LocalAppColors.current.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

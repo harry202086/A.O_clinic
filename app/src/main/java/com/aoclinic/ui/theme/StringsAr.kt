@@ -1268,5 +1268,15 @@ val ArabicStrings = AppStrings(
         source_visa = "بطاقة",
         sheet_note = "ملاحظة",
         sheet_confirm = "تأكيد الدفعة"
+    ),
+    paymentHistoryGroup = PaymentHistoryStrings(
+        title = "سجل المدفوعات",
+        total_paid_row = "إجمالي المدفوع",
+        summary_title = "ملخص",
+        summary_count = "عدد الدفعات",
+        summary_largest = "أكبر دفعة",
+        empty = "مفيش دفعات مسجلة للمريض ده",
+        recorded_by_format = "سجّلها %1\$s",
+        footnote = "الدفعة بتتسجل على إجمالي حساب المريض، والتفاصيل في صفحة الحسابات"
     )
 )

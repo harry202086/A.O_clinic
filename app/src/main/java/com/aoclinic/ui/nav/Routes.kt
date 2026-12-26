@@ -42,6 +42,8 @@ object Routes {
     const val DOCTOR_REVENUE_DETAILS = "doctor_revenue_details"
     const val EXPENSES = "expenses"
     const val WALLET_STATEMENT = "wallet_statement"
+    const val PATIENT_PAYMENTS = "patient_payments"
+    fun patientPayments(patientId: String): String = "$PATIENT_PAYMENTS/$patientId"
     const val PATIENT_FINANCE_FULL = "patient_finance_full"
     const val AUDIT_LOGS = "audit_logs"
     const val PRICE_LIST = "price_list"
