@@ -751,7 +751,6 @@ data class AuthStrings(
     val confirm_pin: String,
     val save_pin: String,
     val enable_biometric: String,
-    val pin_mismatch: String,
     val pin_too_simple: String,
     val locked_wait: String,
     val verification_check_failed: String,
@@ -769,7 +768,8 @@ data class AuthStrings(
     val pin_success_title: String,
     val pin_success_body: String,
     val pin_done: String,
-    val pin_step_format: String
+    val pin_step_format: String,
+    val pin_save_failed: String
 )
 
 data class FormStrings(

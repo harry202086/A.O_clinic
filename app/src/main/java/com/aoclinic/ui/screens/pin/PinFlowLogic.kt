@@ -2,7 +2,7 @@ package com.aoclinic.ui.screens.pin
 
 enum class PinStep { CURRENT, NEW, CONFIRM, SUCCESS }
 
-enum class PinError { WRONG_CURRENT, MISMATCH, SAME_AS_CURRENT, TOO_SIMPLE }
+enum class PinError { WRONG_CURRENT, MISMATCH, SAME_AS_CURRENT, TOO_SIMPLE, SAVE_FAILED }
 
 data class PinFlowState(
     val step: PinStep,
@@ -79,6 +79,28 @@ data class PinFlowState(
         isVerifying = false,
         error = null
     )
+}
+
+suspend fun PinFlowState.saveWith(setPasscode: suspend (String) -> Unit): PinFlowState {
+    return try {
+        setPasscode(newPin)
+        saved()
+    } catch (e: Exception) {
+        copy(isVerifying = false, entered = "", error = PinError.SAVE_FAILED)
+    }
+}
+
+suspend fun PinFlowState.verifyCurrent(
+    verify: suspend (String) -> Boolean,
+    recordFailure: suspend () -> Int
+): PinFlowState {
+    val valid = verify(entered)
+    return if (valid) {
+        currentAccepted(entered)
+    } else {
+        recordFailure()
+        verifyFailed(PinError.WRONG_CURRENT)
+    }
 }
 
 fun startPinFlow(hasPasscode: Boolean): PinFlowState {

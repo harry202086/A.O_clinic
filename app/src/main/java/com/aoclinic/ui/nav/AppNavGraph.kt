@@ -528,7 +528,6 @@ fun AppNavGraph(
         composable(Routes.MANAGE_CLINICS) { ManageClinicsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.MANAGE_DOCTORS) { ManageDoctorsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.ADD_ASSISTANT) { AddAssistantScreen(onBack = { navController.popBackStack() }) }
-        composable(Routes.SETTINGS_SECURITY) { SecuritySettingsScreen(onBack = { navController.popBackStack() }, onNavigateToChangePin = { navController.navigate(Routes.CHANGE_PIN) }) }
         composable(Routes.CHANGE_PIN) { ChangePinScreen(onExit = { navController.popBackStack() }) }
         composable(Routes.SETTINGS_CLINIC) { ClinicSettingsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.SETTINGS_BACKUP) { BackupSettingsScreen(onBack = { navController.popBackStack() }) }

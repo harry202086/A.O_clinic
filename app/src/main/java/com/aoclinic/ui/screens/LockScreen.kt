@@ -1,6 +1,5 @@
 package com.aoclinic.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
@@ -102,10 +101,6 @@ fun LockScreen(
         if (canUseBiometrics) {
             showBiometricPrompt()
         }
-    }
-
-    BackHandler {
-        onSignOut()
     }
 
     fun submitPin(enteredPin: String) {

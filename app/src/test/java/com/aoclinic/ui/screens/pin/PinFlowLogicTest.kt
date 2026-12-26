@@ -1,5 +1,6 @@
 package com.aoclinic.ui.screens.pin
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -121,5 +122,63 @@ class PinFlowLogicTest {
         }
         assertEquals(PinStep.NEW, state.step)
         assertEquals(PinError.TOO_SIMPLE, state.error)
+    }
+
+    @Test
+    fun testSaveWithSuccess() = runBlocking {
+        val state = PinFlowState(step = PinStep.CONFIRM, newPin = "1234", hasPasscode = true, isVerifying = true)
+        val result = state.saveWith { passcode ->
+            assertEquals("1234", passcode)
+        }
+        assertEquals(PinStep.SUCCESS, result.step)
+        assertEquals(false, result.isVerifying)
+        assertNull(result.error)
+    }
+
+    @Test
+    fun testSaveWithFailure() = runBlocking {
+        val state = PinFlowState(step = PinStep.CONFIRM, newPin = "1234", hasPasscode = true, isVerifying = true)
+        val result = state.saveWith { passcode ->
+            throw RuntimeException("Database error")
+        }
+        assertEquals(PinStep.CONFIRM, result.step)
+        assertEquals(false, result.isVerifying)
+        assertEquals(PinError.SAVE_FAILED, result.error)
+    }
+
+    @Test
+    fun testVerifyCurrentFailure() = runBlocking {
+        var state = startPinFlow(hasPasscode = true)
+        state = state.onDigit("1").onDigit("2").onDigit("3").onDigit("4")
+        var failureCalled = 0
+        val result = state.verifyCurrent(
+            verify = { false },
+            recordFailure = {
+                failureCalled++
+                1
+            }
+        )
+        assertEquals(1, failureCalled)
+        assertEquals(PinStep.CURRENT, result.step)
+        assertEquals(PinError.WRONG_CURRENT, result.error)
+        assertEquals("", result.entered)
+    }
+
+    @Test
+    fun testVerifyCurrentSuccess() = runBlocking {
+        var state = startPinFlow(hasPasscode = true)
+        state = state.onDigit("1").onDigit("2").onDigit("3").onDigit("4")
+        var failureCalled = 0
+        val result = state.verifyCurrent(
+            verify = { true },
+            recordFailure = {
+                failureCalled++
+                1
+            }
+        )
+        assertEquals(0, failureCalled)
+        assertEquals(PinStep.NEW, result.step)
+        assertEquals("1234", result.currentPin)
+        assertNull(result.error)
     }
 }

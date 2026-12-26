@@ -81,10 +81,15 @@ fun CreatePinScreen(
                     } else {
                         flowState = nextState.withVerify()
                         scope.launch {
-                            vm.setPasscode(nextState.newPin)
-                            vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
-                            vm.setLockEnabled(true)
-                            onPinCreated()
+                            val resultState = nextState.saveWith { passcode ->
+                                vm.setPasscode(passcode)
+                                vm.setBiometricEnabled(enableBiometric && canUseBiometrics)
+                                vm.setLockEnabled(true)
+                            }
+                            flowState = resultState
+                            if (resultState.error == null) {
+                                onPinCreated()
+                            }
                         }
                     }
                 }
@@ -206,6 +211,7 @@ fun CreatePinScreen(
                 val errText = when (flowState.error) {
                     PinError.MISMATCH -> authL.pin_error_mismatch
                     PinError.TOO_SIMPLE -> authL.pin_too_simple
+                    PinError.SAVE_FAILED -> authL.pin_save_failed
                     else -> ""
                 }
                 Text(

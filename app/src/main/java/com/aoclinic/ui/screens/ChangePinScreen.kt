@@ -25,6 +25,8 @@ import com.aoclinic.ui.components.v2.*
 import com.aoclinic.ui.screens.pin.*
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 @Composable
@@ -40,6 +42,21 @@ fun ChangePinScreen(
 
     val isArabic = resolveIsArabic(LocalAppLanguage.current, LocalConfiguration.current.locales[0].language)
 
+    val lockedUntil by vm.lockedUntilFlow.collectAsState(initial = 0L)
+    var lockoutSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lockedUntil) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val remMs = lockedUntil - now
+            lockoutSeconds = if (remMs > 0) ((remMs + 999L) / 1000L).toInt() else 0
+            if (remMs <= 0) break
+            delay(1000L)
+        }
+    }
+
+    val isLocked = lockoutSeconds > 0
+
     var flowState by remember { mutableStateOf(startPinFlow(hasPasscode = true)) }
 
     BackHandler {
@@ -53,21 +70,20 @@ fun ChangePinScreen(
     }
 
     fun onDigitEntered(digit: String) {
-        if (flowState.isVerifying || flowState.entered.length >= 4) return
+        if (isLocked || flowState.isVerifying || flowState.entered.length >= 4) return
         val nextState = flowState.onDigit(digit)
         flowState = nextState
 
         if (nextState.entered.length == 4) {
             when (nextState.step) {
                 PinStep.CURRENT -> {
+                    if (isLocked) return
                     flowState = nextState.withVerify()
                     scope.launch {
-                        val valid = vm.verifyPasscode(nextState.entered)
-                        if (valid) {
-                            flowState = nextState.currentAccepted(nextState.entered)
-                        } else {
-                            flowState = nextState.verifyFailed(PinError.WRONG_CURRENT)
-                        }
+                        flowState = nextState.verifyCurrent(
+                            verify = { vm.verifyPasscode(it) },
+                            recordFailure = { vm.recordFailedPinAttempt() }
+                        )
                     }
                 }
                 PinStep.NEW -> {
@@ -90,8 +106,9 @@ fun ChangePinScreen(
                     } else {
                         flowState = nextState.withVerify()
                         scope.launch {
-                            vm.setPasscode(nextState.newPin)
-                            flowState = nextState.saved()
+                            flowState = nextState.saveWith { passcode ->
+                                vm.setPasscode(passcode)
+                            }
                         }
                     }
                 }
@@ -222,7 +239,7 @@ fun ChangePinScreen(
         AoPinDots(
             filledCount = if (flowState.step == PinStep.SUCCESS) 4 else flowState.entered.length,
             length = 4,
-            isError = flowState.error != null
+            isError = flowState.error != null || isLocked
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -240,16 +257,25 @@ fun ChangePinScreen(
                     strokeWidth = 2.dp,
                     color = colors.primary
                 )
-            } else if (flowState.error != null) {
-                val errText = when (flowState.error) {
-                    PinError.WRONG_CURRENT -> authL.wrong_pin
-                    PinError.MISMATCH -> authL.pin_error_mismatch
-                    PinError.SAME_AS_CURRENT -> authL.pin_error_same
-                    PinError.TOO_SIMPLE -> authL.pin_too_simple
-                    null -> ""
+            } else if (isLocked || flowState.error != null) {
+                val textToDisplay = when {
+                    isLocked -> {
+                        val secFormatted = formatCount(lockoutSeconds, isArabic)
+                        String.format(authL.locked_wait, secFormatted)
+                    }
+                    else -> {
+                        when (flowState.error) {
+                            PinError.WRONG_CURRENT -> authL.wrong_pin
+                            PinError.MISMATCH -> authL.pin_error_mismatch
+                            PinError.SAME_AS_CURRENT -> authL.pin_error_same
+                            PinError.TOO_SIMPLE -> authL.pin_too_simple
+                            PinError.SAVE_FAILED -> authL.pin_save_failed
+                            null -> ""
+                        }
+                    }
                 }
                 Text(
-                    text = errText,
+                    text = textToDisplay,
                     style = AoCaptionStyle,
                     color = colors.danger
                 )
@@ -263,7 +289,7 @@ fun ChangePinScreen(
             AoNumPad(
                 onDigit = { onDigitEntered(it) },
                 onBackspace = { onBackspacePressed() },
-                enabled = !flowState.isVerifying,
+                enabled = !isLocked && !flowState.isVerifying,
                 onBiometric = null
             )
         } else {
