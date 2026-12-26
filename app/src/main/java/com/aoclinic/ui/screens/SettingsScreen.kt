@@ -92,6 +92,7 @@ fun SettingsScreen(
     }
 
     val visibleSections = remember(userProfile?.role) { visibleSettingsSections(userProfile?.role) }
+    val dataRows = remember(userProfile?.role) { dataRowsVisibleTo(userProfile?.role) }
 
     Scaffold(
         containerColor = LocalAppColors.current.background,
@@ -124,25 +125,19 @@ fun SettingsScreen(
             }
 
             // 3. SETTINGS GROUPS
-            if (SettingsSection.CLINIC in visibleSections) {
-                item {
-                    SettingsGroup(title = L.clinic_title) {
-                        SettingsRow(icon = Icons.Rounded.People, label = L.manage_doctors, onClick = { onNavigate(Routes.MANAGE_DOCTORS) })
-                        SettingsRow(icon = Icons.Rounded.Storefront, label = L.manage_clinics, onClick = { onNavigate(Routes.MANAGE_CLINICS) })
-                        SettingsRow(icon = Icons.Rounded.ListAlt, label = L.price_list, onClick = { onNavigate(Routes.PRICE_LIST) })
-                    }
-                }
-            }
-
             if (SettingsSection.DATA in visibleSections) {
                 item {
                     SettingsGroup(title = L.data_title) {
-                        SettingsRow(icon = Icons.Rounded.CloudUpload, label = L.backup_restore, onClick = { onNavigate(Routes.SETTINGS_BACKUP) })
-                        SettingsRow(icon = Icons.Rounded.FileDownload, label = L.export_data, onClick = {
-                            exportLauncher.launch("AO_Clinic_Backup_${SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())}.aobk")
-                        })
+                        if (SettingsDataRow.BACKUP in dataRows) {
+                            SettingsRow(icon = Icons.Rounded.CloudUpload, label = L.backup_restore, onClick = { onNavigate(Routes.SETTINGS_BACKUP) })
+                        }
+                        if (SettingsDataRow.EXPORT in dataRows) {
+                            SettingsRow(icon = Icons.Rounded.FileDownload, label = L.export_data, onClick = {
+                                exportLauncher.launch("AO_Clinic_Backup_${SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())}.aobk")
+                            })
+                        }
                         val status by vm.status.collectAsState()
-                        if (status != null) {
+                        if (status != null && SettingsDataRow.BACKUP in dataRows) {
                             val isSuccess = status!!.contains("Successful") || status!!.contains("complete")
                             Text(
                                 text = status!!,
@@ -152,7 +147,7 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
                         }
-                        if (com.aoclinic.BuildConfig.DEBUG && (userProfile?.role == com.aoclinic.system.UserRole.OWNER)) {
+                        if (com.aoclinic.BuildConfig.DEBUG && SettingsDataRow.MONEY_CHECK in dataRows) {
                             SettingsRow(icon = Icons.Rounded.AccountBalance, label = L.money_check, onClick = {
                                 scope.launch {
                                     moneyCheckResults = vm.runMoneyCheck()

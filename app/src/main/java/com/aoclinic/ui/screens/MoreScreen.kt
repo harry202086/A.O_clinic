@@ -43,16 +43,15 @@ fun MoreScreen(
             MoreItem(m.price_list, Icons.Rounded.PriceChange, Routes.PRICE_LIST),
             MoreItem(m.expenses, Icons.Rounded.Receipt, Routes.EXPENSES),
             MoreItem(m.manage_doctors, Icons.Rounded.MedicalServices, Routes.MANAGE_DOCTORS),
+            MoreItem(m.manage_clinics, Icons.Rounded.Storefront, Routes.MANAGE_CLINICS),
             MoreItem(m.sync_status, Icons.Rounded.CloudSync, Routes.SYNC_REVIEW),
             MoreItem(m.sync_health, Icons.Rounded.HealthAndSafety, Routes.SYNC_HEALTH),
-            MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS),
-            MoreItem(m.backup, Icons.Rounded.Backup, Routes.SETTINGS_BACKUP)
+            MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS)
         )
         UserRole.SPECIALIST, UserRole.ASSISTANT, UserRole.RECEPTION -> listOf(
             MoreItem(m.labs, Icons.Rounded.Science, Routes.LAB_ORDERS),
             MoreItem(m.sync_health, Icons.Rounded.HealthAndSafety, Routes.SYNC_HEALTH),
-            MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS),
-            MoreItem(m.backup, Icons.Rounded.Backup, Routes.SETTINGS_BACKUP)
+            MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS)
         )
         UserRole.NONE -> listOf(
             MoreItem(m.settings, Icons.Rounded.Settings, Routes.SETTINGS)

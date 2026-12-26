@@ -37,13 +37,23 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
-enum class SettingsSection { PROFILE, CLINIC, DATA, CLINIC_PROFILE, SECURITY, PREFERENCES, LOGOUT }
+enum class SettingsSection { PROFILE, DATA, CLINIC_PROFILE, SECURITY, PREFERENCES, LOGOUT }
+
+enum class SettingsDataRow { BACKUP, EXPORT, MONEY_CHECK }
+
+fun dataRowsVisibleTo(role: UserRole?): Set<SettingsDataRow> {
+    return if (role == UserRole.OWNER) {
+        SettingsDataRow.entries.toSet()
+    } else {
+        setOf(SettingsDataRow.BACKUP)
+    }
+}
 
 fun visibleSettingsSections(role: UserRole?): Set<SettingsSection> {
     return if (role == UserRole.OWNER) {
         SettingsSection.entries.toSet()
     } else {
-        setOf(SettingsSection.PROFILE, SettingsSection.SECURITY, SettingsSection.PREFERENCES, SettingsSection.LOGOUT)
+        setOf(SettingsSection.PROFILE, SettingsSection.DATA, SettingsSection.SECURITY, SettingsSection.PREFERENCES, SettingsSection.LOGOUT)
     }
 }
 

@@ -648,10 +648,6 @@ data class SettingStrings(
 )
 
 data class SettingsScreenStrings(
-    val clinic_title: String,
-    val manage_doctors: String,
-    val manage_clinics: String,
-    val price_list: String,
     val data_title: String,
     val backup_restore: String,
     val export_data: String,
@@ -1045,6 +1041,7 @@ data class MoreV2Strings(
     val price_list: String,
     val expenses: String,
     val manage_doctors: String,
+    val manage_clinics: String,
     val sync_status: String,
     val sync_health: String,
     val settings: String,
