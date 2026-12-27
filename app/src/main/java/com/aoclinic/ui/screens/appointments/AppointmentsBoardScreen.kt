@@ -161,7 +161,7 @@ fun AppointmentsBoardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 2. Day strip (7 chips)
@@ -331,7 +331,7 @@ fun AppointmentsBoardScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = String.format(Locale.getDefault(), appointmentStrings.minutes_format, waitedMin),
+                                            text = String.format(Locale.ENGLISH, appointmentStrings.minutes_format, waitedMin),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.warning
@@ -506,7 +506,7 @@ fun AppointmentsBoardScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val dotColor = statusColor(status, colors)
-                        if (status == BoardStatus.BOOKED) {
+                        if (status == BoardStatus.BOOKED || status == BoardStatus.DONE) {
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
@@ -538,160 +538,185 @@ fun AppointmentsBoardScreen(
                 border = BorderStroke(0.5.dp, colors.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height((window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp)
+                        .height((window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP + 14).dp)
                 ) {
-                    // Grid lines, times & free slot outlines
-                    (0 until window.slotCount).forEach { idx ->
-                        val topOffset = (idx * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp
-                        val slotStart = AppointmentsBoardLogic.slotStartMillis(selectedDayStart, idx, window)
-                        val timeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotStart))
-
-                        // Gutter time
-                        Text(
-                            text = timeStr,
-                            fontSize = 11.sp,
-                            color = colors.textMuted,
-                            modifier = Modifier.offset(x = 4.dp, y = topOffset + 2.dp)
-                        )
-
-                        // Boundary line
-                        HorizontalDivider(
-                            modifier = Modifier.offset(y = topOffset),
-                            color = colors.outline.copy(alpha = 0.6f),
-                            thickness = 1.dp
-                        )
-
-                        // Free slot outline & label
-                        if (bookableIndexes.contains(idx)) {
+                    // Column 1: Time labels (46.dp)
+                    Column(
+                        modifier = Modifier
+                            .width(46.dp)
+                            .fillMaxHeight()
+                    ) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        (0 until window.slotCount).forEach { idx ->
+                            val slotStart = AppointmentsBoardLogic.slotStartMillis(selectedDayStart, idx, window)
+                            val timeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotStart))
                             Box(
                                 modifier = Modifier
-                                    .offset(x = 46.dp, y = topOffset + 2.dp)
-                                    .fillMaxWidth()
-                                    .padding(end = 12.dp)
-                                    .height((AppointmentsBoardLogic.SLOT_HEIGHT_DP - 4).dp)
-                                    .drawBehind {
-                                        val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-                                        drawRoundRect(
-                                            color = colors.outline,
-                                            cornerRadius = cornerRadius,
-                                            style = Stroke(
-                                                width = 1.dp.toPx(),
-                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
-                                            )
-                                        )
-                                    }
-                                    .clickable {
-                                        bookingDraft = BookingDraft(slotStart, null)
-                                    },
-                                contentAlignment = Alignment.CenterStart
+                                    .height(AppointmentsBoardLogic.SLOT_HEIGHT_DP.dp)
+                                    .padding(start = 4.dp),
+                                contentAlignment = Alignment.TopStart
                             ) {
                                 Text(
-                                    text = "${appointmentStrings.free_slot} · ${appointmentStrings.tap_to_book}",
+                                    text = timeStr,
                                     fontSize = 11.sp,
-                                    color = colors.textMuted,
-                                    modifier = Modifier.padding(start = 12.dp)
+                                    color = colors.textMuted
                                 )
                             }
                         }
                     }
 
-                    // 9. Now Line (Only when selected day is today)
-                    if (selectedDayStart == todayStart) {
-                        val nowY = AppointmentsBoardLogic.nowTopDp(now, window)
-                        // Line from 46dp to trailing edge
-                        Box(
-                            modifier = Modifier
-                                .offset(x = 46.dp, y = nowY.dp)
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(colors.danger)
-                        )
-                        // Filled dot at 46dp start
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (46 - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp)
-                                .size(AppointmentsBoardLogic.NOW_DOT_DP.dp)
-                                .clip(CircleShape)
-                                .background(colors.danger)
-                        )
-                        // Now label
-                        Surface(
-                            modifier = Modifier
-                                .offset(x = 4.dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP - AppointmentsBoardLogic.NOW_LABEL_GAP_DP).dp),
-                            color = colors.surface,
-                            shape = RoundedCornerShape(2.dp)
-                        ) {
-                            Text(
-                                text = appointmentStrings.now_label,
-                                fontSize = 10.sp,
-                                color = colors.danger,
-                                modifier = Modifier.padding(horizontal = 2.dp)
-                            )
-                        }
-                    }
+                    // Column 2: Cards, free slots, now line (weight(1f).padding(end = 12.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(end = 12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height((window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp)
+                            ) {
+                                // Grid lines & Free slot outlines (NO offset x = 46.dp)
+                                (0 until window.slotCount).forEach { idx ->
+                                    val topOffset = (idx * AppointmentsBoardLogic.SLOT_HEIGHT_DP).dp
+                                    val slotStart = AppointmentsBoardLogic.slotStartMillis(selectedDayStart, idx, window)
 
-                    // Empty day indicator
-                    if (selectedDayApps.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = appointmentStrings.no_appointments_day,
-                                fontSize = 12.sp,
-                                color = colors.textMuted
-                            )
-                        }
-                    }
+                                    // Boundary line
+                                    HorizontalDivider(
+                                        modifier = Modifier.offset(y = topOffset),
+                                        color = colors.outline.copy(alpha = 0.6f),
+                                        thickness = 1.dp
+                                    )
 
-                    // Appointment Blocks
-                    selectedDayApps.forEach { appt ->
-                        val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return@forEach
-                        val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
-                        val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
+                                    // Free slot outline & label
+                                    if (bookableIndexes.contains(idx)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(y = topOffset + 2.dp)
+                                                .fillMaxWidth()
+                                                .height((AppointmentsBoardLogic.SLOT_HEIGHT_DP - 4).dp)
+                                                .drawBehind {
+                                                    val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                                                    drawRoundRect(
+                                                        color = colors.outline,
+                                                        cornerRadius = cornerRadius,
+                                                        style = Stroke(
+                                                            width = 1.dp.toPx(),
+                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                                                        )
+                                                    )
+                                                }
+                                                .clickable {
+                                                    bookingDraft = BookingDraft(slotStart, null)
+                                                },
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Text(
+                                                text = "${appointmentStrings.free_slot} · ${appointmentStrings.tap_to_book}",
+                                                fontSize = 11.sp,
+                                                color = colors.textMuted,
+                                                modifier = Modifier.padding(start = 12.dp)
+                                            )
+                                        }
+                                    }
+                                }
 
-                        val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
-                        val isOpenVisit = openVisitApptIds.contains(appt.id)
+                                // 9. Now Line (Only when selected day is today)
+                                if (selectedDayStart == todayStart) {
+                                    val nowY = AppointmentsBoardLogic.nowTopDp(now, window)
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(y = nowY.dp)
+                                            .fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(colors.danger)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = (-AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp)
+                                            .size(AppointmentsBoardLogic.NOW_DOT_DP.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.danger)
+                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .offset(x = 2.dp, y = (nowY - 7f).coerceAtLeast(0f).dp),
+                                        color = colors.surface,
+                                        shape = RoundedCornerShape(2.dp)
+                                    ) {
+                                        Text(
+                                            text = appointmentStrings.now_label,
+                                            fontSize = 10.sp,
+                                            color = colors.danger,
+                                            modifier = Modifier.padding(horizontal = 2.dp)
+                                        )
+                                    }
+                                }
 
-                        val bgColor = when (status) {
-                            BoardStatus.BOOKED -> colors.surfaceAlt
-                            BoardStatus.ARRIVED -> colors.warning.copy(alpha = 0.12f)
-                            BoardStatus.CHAIR -> colors.primary
-                            BoardStatus.DONE -> colors.surface
-                        }
+                                // Empty day indicator
+                                if (selectedDayApps.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = appointmentStrings.no_appointments_day,
+                                            fontSize = 12.sp,
+                                            color = colors.textMuted
+                                        )
+                                    }
+                                }
 
-                        val blockBorder = when {
-                            status == BoardStatus.DONE -> BorderStroke(0.5.dp, colors.outline)
-                            isOpenVisit -> BorderStroke(3.dp, colors.primary)
-                            lateMins > 0 -> BorderStroke(1.dp, colors.danger)
-                            status == BoardStatus.ARRIVED -> BorderStroke(1.dp, colors.warning)
-                            status == BoardStatus.CHAIR -> BorderStroke(1.dp, colors.primary)
-                            else -> BorderStroke(0.5.dp, colors.outline)
-                        }
+                                // Appointment Blocks (NO offset x = 46.dp)
+                                selectedDayApps.forEach { appt ->
+                                    val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return@forEach
+                                    val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
+                                    val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
 
-                        val startBorderColor = statusColor(status, colors)
-                        val textColor = when (status) {
-                            BoardStatus.CHAIR -> colors.onPrimary
-                            BoardStatus.DONE -> colors.textMuted
-                            else -> colors.text
-                        }
-                        val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
+                                    val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
+                                    val isOpenVisit = openVisitApptIds.contains(appt.id)
 
-                        Surface(
-                            modifier = Modifier
-                                .offset(x = 46.dp, y = topDp.dp)
-                                .fillMaxWidth()
-                                .padding(end = 12.dp)
-                                .height(heightDp.dp)
-                                .alpha(blockAlpha)
-                                .clickable { activeApptForSheet = appt },
-                            shape = RoundedCornerShape(10.dp),
-                            color = bgColor,
-                            border = blockBorder
-                        ) {
+                                    val bgColor = when (status) {
+                                        BoardStatus.BOOKED -> colors.surfaceAlt
+                                        BoardStatus.ARRIVED -> colors.warning.copy(alpha = 0.12f)
+                                        BoardStatus.CHAIR -> colors.primary
+                                        BoardStatus.DONE -> colors.surface
+                                    }
+
+                                    val blockBorder = when {
+                                        status == BoardStatus.DONE -> BorderStroke(0.5.dp, colors.outline)
+                                        isOpenVisit -> BorderStroke(3.dp, colors.primary)
+                                        lateMins > 0 -> BorderStroke(1.dp, colors.danger)
+                                        status == BoardStatus.ARRIVED -> BorderStroke(1.dp, colors.warning)
+                                        status == BoardStatus.CHAIR -> BorderStroke(1.dp, colors.primary)
+                                        else -> BorderStroke(0.5.dp, colors.outline)
+                                    }
+
+                                    val startBorderColor = statusColor(status, colors)
+                                    val textColor = when (status) {
+                                        BoardStatus.CHAIR -> colors.onPrimary
+                                        BoardStatus.DONE -> colors.textMuted
+                                        else -> colors.text
+                                    }
+                                    val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .offset(y = topDp.dp)
+                                            .fillMaxWidth()
+                                            .height(heightDp.dp)
+                                            .alpha(blockAlpha)
+                                            .clickable { activeApptForSheet = appt },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = bgColor,
+                                        border = blockBorder
+                                    ) {
                             Row(modifier = Modifier.fillMaxSize()) {
                                 // 4dp Start Border
                                 Box(
@@ -802,6 +827,7 @@ fun AppointmentsBoardScreen(
             }
         }
     }
+}
 
     // Modal Bottom Sheet for Active Appointment
     activeApptForSheet?.let { appt ->
@@ -1277,4 +1303,6 @@ fun AppointmentsBoardScreen(
             }
         )
     }
+}
+}
 }

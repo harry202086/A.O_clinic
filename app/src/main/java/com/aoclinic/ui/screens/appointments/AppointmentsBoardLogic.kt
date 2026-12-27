@@ -498,9 +498,9 @@ object AppointmentsBoardLogic {
     fun openDurationText(
         openedAt: Long,
         now: Long,
-        lessThanHour: String = "أقل من ساعة",
-        hoursMinutes: String = "%1\$d ساعة و %2\$d دقيقة",
-        daysHours: String = "%1\$d يوم و %2\$d ساعة"
+        lessThanHour: String,
+        hoursMinutes: String,
+        daysHours: String
     ): String {
         val diffMs = (now - openedAt).coerceAtLeast(0L)
         val diffMins = diffMs / 60_000L
@@ -510,8 +510,28 @@ object AppointmentsBoardLogic {
         val remHours = hours % 24
         return when {
             hours < 1 -> lessThanHour
-            days < 1 -> String.format(Locale.getDefault(), hoursMinutes, hours, mins)
-            else -> String.format(Locale.getDefault(), daysHours, days, remHours)
+            days < 1 -> {
+                if (mins == 0L) {
+                    when (hours) {
+                        1L -> "ساعة واحدة"
+                        2L -> "ساعتان"
+                        else -> "$hours ساعات"
+                    }
+                } else {
+                    String.format(Locale.getDefault(), hoursMinutes, hours, mins)
+                }
+            }
+            else -> {
+                if (remHours == 0L) {
+                    when (days) {
+                        1L -> "يوم واحد"
+                        2L -> "يومان"
+                        else -> "$days أيام"
+                    }
+                } else {
+                    String.format(Locale.getDefault(), daysHours, days, remHours)
+                }
+            }
         }
     }
 }

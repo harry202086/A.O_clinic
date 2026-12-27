@@ -638,6 +638,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteClinicalFacts(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicalFactEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank() || remote.patientId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid clinical_facts document: id=${remote.id}, clinicId=${remote.clinicId}, patientId=${remote.patientId}")
+            return
+        }
         val local = dbInstance.clinicalFactDao().getFactByIdOnce(clinicId, docId)
         if (PullPolicy.applyFact(local?.version, remote.version)) {
             dbInstance.clinicalFactDao().upsertFact(remote)
@@ -646,6 +650,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteCanonicalClinicalFindings(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalClinicalFindingEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank() || remote.patientId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid canonical_clinical_findings document: id=${remote.id}, clinicId=${remote.clinicId}, patientId=${remote.patientId}")
+            return
+        }
         val local = dbInstance.canonicalProcedureDao().getFindingByIdOnce(clinicId, docId)
         if (local == null) {
             dbInstance.canonicalProcedureDao().upsertFinding(remote)
@@ -654,6 +662,10 @@ class SyncManager @Inject constructor(
 
     internal suspend fun applyRemoteCanonicalClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalClinicalProcedureEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank() || remote.patientId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid canonical_clinical_procedures document: id=${remote.id}, clinicId=${remote.clinicId}, patientId=${remote.patientId}")
+            return
+        }
         val local = dbInstance.canonicalProcedureDao().getProcedureByIdOnce(clinicId, docId)
         val contentDiffers = local != null && json.encodeToString(local) != json.encodeToString(remote)
         val hasPendingLocalPush = dbInstance.pendingPushDao().getPendingPush("canonical_clinical_procedures", docId) != null
@@ -698,6 +710,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteCanonicalToothStates(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanonicalToothStateEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank() || remote.patientId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid canonical_tooth_states document: id=${remote.id}, clinicId=${remote.clinicId}, patientId=${remote.patientId}")
+            return
+        }
         val local = dbInstance.canonicalProcedureDao().getToothStateByIdOnce(clinicId, docId)
         if (PullPolicy.applyToothState(local?.updatedAt, remote.updatedAt)) {
             dbInstance.canonicalProcedureDao().upsertToothState(remote)
@@ -1155,6 +1171,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteToothDiagnoses(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ToothDiagnosisEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank() || remote.patientId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid tooth_diagnoses document: id=${remote.id}, clinicId=${remote.clinicId}, patientId=${remote.patientId}")
+            return
+        }
         val local = dbInstance.toothDiagnosisDao().getByIdOnce(docId)
         if (local == null || remote.updatedAt >= local.updatedAt) {
             dbInstance.toothDiagnosisDao().upsert(remote)
@@ -1163,6 +1183,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteClinicDiagnosisCatalog(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicDiagnosisCatalogEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid clinic_diagnosis_catalog document: id=${remote.id}, clinicId=${remote.clinicId}")
+            return
+        }
         val local = dbInstance.clinicDiagnosisCatalogDao().getByIdOnce(docId)
         if (local == null || remote.updatedAt >= local.updatedAt) {
             dbInstance.clinicDiagnosisCatalogDao().upsert(remote)
@@ -1171,6 +1195,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteDiagnosisProcedureLinks(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(DiagnosisProcedureLinkEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        if (remote.id.isBlank() || remote.clinicId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid diagnosis_procedure_links document: id=${remote.id}, clinicId=${remote.clinicId}")
+            return
+        }
         val local = dbInstance.diagnosisProcedureLinkDao().getByIdOnce(docId)
         if (local == null || remote.updatedAt >= local.updatedAt) {
             dbInstance.diagnosisProcedureLinkDao().upsert(remote)
@@ -1179,6 +1207,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteClinicalProcedures(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(ClinicalProcedureEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || clinicId.isBlank() || remote.visitId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid clinical_procedures document: id=${remote.id}, clinicId=$clinicId, visitId=${remote.visitId}")
+            return
+        }
         val local = dbInstance.clinicalProcedureDao().getByIdOnce(docId)
         if (local == null || remote.updatedAt >= local.updatedAt) {
             dbInstance.clinicalProcedureDao().upsert(remote)
@@ -1187,6 +1219,10 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteTreatmentSessions(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(TreatmentSessionEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || clinicId.isBlank() || remote.procedureId.isBlank() || remote.visitId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid treatment_sessions document: id=${remote.id}, clinicId=$clinicId, procedureId=${remote.procedureId}")
+            return
+        }
         val local = dbInstance.treatmentSessionDao().getByIdOnce(docId)
         if (local == null || remote.timestamp >= local.timestamp) {
             dbInstance.treatmentSessionDao().upsert(remote)
@@ -1195,6 +1231,10 @@ class SyncManager @Inject constructor(
 
     internal suspend fun applyRemoteCanals(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(CanalEntity::class.java)!!.copy(id = docId)
+        if (remote.id.isBlank() || clinicId.isBlank() || remote.sessionId.isBlank()) {
+            Log.w("SyncManager", "Skipping invalid canals document: id=${remote.id}, clinicId=$clinicId, sessionId=${remote.sessionId}")
+            return
+        }
         val local = dbInstance.canalDao().getByIdOnce(docId)
         if (local == null || remote.timestamp >= local.timestamp) {
             dbInstance.canalDao().upsert(remote)
