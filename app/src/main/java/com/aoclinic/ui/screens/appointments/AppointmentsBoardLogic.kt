@@ -529,23 +529,6 @@ object AppointmentsBoardLogic {
     fun openDurationText(
         openedAt: Long,
         now: Long,
-        lessThanHour: String,
-        hoursMinutes: String,
-        daysHours: String
-    ): String {
-        return openDurationText(
-            openedAt, now,
-            lessThanHour,
-            hoursMinutes, hoursMinutes, hoursMinutes, hoursMinutes,
-            daysHours, daysHours, daysHours, daysHours,
-            hoursMinutes, hoursMinutes, hoursMinutes, hoursMinutes,
-            daysHours, daysHours, daysHours, daysHours, daysHours
-        )
-    }
-
-    fun openDurationText(
-        openedAt: Long,
-        now: Long,
         homeStrings: com.aoclinic.ui.theme.ReceptionHomeStrings
     ): String {
         return openDurationText(
@@ -612,8 +595,8 @@ object AppointmentsBoardLogic {
                     }
                 } else {
                     when (hours) {
-                        1L -> if (hour1Mins.contains("%2\$")) String.format(Locale.getDefault(), hour1Mins, hours, mins) else String.format(Locale.getDefault(), hour1Mins, mins)
-                        2L -> if (hour2Mins.contains("%2\$")) String.format(Locale.getDefault(), hour2Mins, hours, mins) else String.format(Locale.getDefault(), hour2Mins, mins)
+                        1L -> String.format(Locale.getDefault(), hour1Mins, hours, mins)
+                        2L -> String.format(Locale.getDefault(), hour2Mins, hours, mins)
                         in 3L..10L -> String.format(Locale.getDefault(), hoursFewMins, hours, mins)
                         else -> String.format(Locale.getDefault(), hoursManyMins, hours, mins)
                     }

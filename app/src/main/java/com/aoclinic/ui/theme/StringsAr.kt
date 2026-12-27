@@ -1312,8 +1312,8 @@ val ArabicStrings = AppStrings(
         open_age_day_2 = "منذ يومين",
         open_age_days_few = "منذ %d أيام",
         open_age_days_many = "منذ %d يوم",
-        open_age_hour_1_mins = "منذ ساعة و%d دقيقة",
-        open_age_hour_2_mins = "منذ ساعتين و%d دقيقة",
+        open_age_hour_1_mins = "منذ ساعة و%2\$d دقيقة",
+        open_age_hour_2_mins = "منذ ساعتين و%2\$d دقيقة",
         open_age_hours_few_mins = "منذ %d ساعات و%d دقيقة",
         open_age_hours_many_mins = "منذ %d ساعة و%d دقيقة",
         open_age_day1_hour_1 = "منذ يوم وساعة",
@@ -1333,17 +1333,3 @@ val ArabicStrings = AppStrings(
         footnote = "الدفعة بتتسجل على إجمالي حساب المريض، والتفاصيل في صفحة الحسابات"
     )
 )
-
-fun formatArabicHours(hours: Long): String = when (hours) {
-    1L -> "ساعة واحدة"
-    2L -> "ساعتان"
-    in 3L..10L -> "$hours ساعات"
-    else -> "$hours ساعة"
-}
-
-fun formatArabicDays(days: Long): String = when (days) {
-    1L -> "يوم واحد"
-    2L -> "يومان"
-    in 3L..10L -> "$days أيام"
-    else -> "$days يوم"
-}

@@ -346,8 +346,6 @@ class ProcedurePriceCorrectionTest {
     @Test
     fun testBothAuditRowsPushedOnClosedVisitPriceEdit() = runBlocking {
         val syncManager = mockk<SyncManager>(relaxed = true)
-        val pushedAudits = mutableListOf<AuditLogEntity>()
-        coEvery { syncManager.pushAuditLog(capture(pushedAudits)) } returns Unit
 
         val testRepo = ClinicalRepository(
             db = db,
@@ -382,8 +380,6 @@ class ProcedurePriceCorrectionTest {
 
         db.visitDao().upsert(visit.copy(isClosed = true))
 
-        pushedAudits.clear()
-
         val editSave = testRepo.saveProcedureWithFinancialConsequence(
             patientId = "PAT_1",
             explicitVisitId = visit.id,
@@ -396,11 +392,11 @@ class ProcedurePriceCorrectionTest {
         )
         assertTrue(editSave is AppResult.Success)
 
-        kotlinx.coroutines.delay(100)
-
-        assertTrue("Both audit rows must be pushed for cloud sync", pushedAudits.size >= 2)
-        val pushedActions = pushedAudits.map { it.action }
-        assertTrue(pushedActions.contains(AuditActions.EDIT_PROCEDURE_PRICE))
-        assertTrue(pushedActions.contains(AuditActions.EDIT_PROCEDURE_AFTER_CLOSE))
+        val outbox = db.pendingPushDao().getAll()
+        val auditPending = outbox.filter { it.collection == "audit_logs" }
+        assertTrue("Both audit rows must be enqueued in pending push outbox", auditPending.size >= 2)
+        val auditActions = auditPending.map { push -> db.auditLogDao().getByIdOnce(push.documentId)?.action }.filterNotNull()
+        assertTrue(auditActions.contains(AuditActions.EDIT_PROCEDURE_PRICE))
+        assertTrue(auditActions.contains(AuditActions.EDIT_PROCEDURE_AFTER_CLOSE))
     }
 }

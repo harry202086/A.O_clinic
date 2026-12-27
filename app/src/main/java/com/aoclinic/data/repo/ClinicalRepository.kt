@@ -282,7 +282,6 @@ class ClinicalRepository @Inject constructor(
         return try {
             var resolvedVisit: VisitEntity? = null
             var resolvedToothRecord: ToothRecordEntity? = null
-            val auditLogsToPush = mutableListOf<AuditLogEntity>()
 
             Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_NONCANCELLABLE_START")
             withContext(NonCancellable) {
@@ -915,8 +914,28 @@ class ClinicalRepository @Inject constructor(
                         )
                         db.auditLogDao().insert(priceAudit)
                         db.auditLogDao().insert(closeAudit)
-                        auditLogsToPush.add(priceAudit)
-                        auditLogsToPush.add(closeAudit)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = priceAudit.id,
+                                collection = "audit_logs",
+                                documentId = priceAudit.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = closeAudit.id,
+                                collection = "audit_logs",
+                                documentId = closeAudit.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     } else if (costChanged) {
                         val priceAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -932,7 +951,17 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(priceAudit)
-                        auditLogsToPush.add(priceAudit)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = priceAudit.id,
+                                collection = "audit_logs",
+                                documentId = priceAudit.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     } else if (visitObj.isClosed) {
                         val closeAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -948,7 +977,17 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(closeAudit)
-                        auditLogsToPush.add(closeAudit)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = closeAudit.id,
+                                collection = "audit_logs",
+                                documentId = closeAudit.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     } else {
                         val standardAudit = AuditLogEntity(
                             id = "AUD_${now}_${toothRecord.id}",
@@ -964,7 +1003,17 @@ class ClinicalRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(standardAudit)
-                        auditLogsToPush.add(standardAudit)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = standardAudit.id,
+                                collection = "audit_logs",
+                                documentId = standardAudit.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                     }
                 }
                     val txDuration = SystemClock.elapsedRealtime() - txStartTime
@@ -980,17 +1029,6 @@ class ClinicalRepository @Inject constructor(
             Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_REPOSITORY_RETURN | SUCCESS | durationMs=$repoDuration")
 
             Log.d("AO_FORENSIC_B1_SAVE", "ClinicalRepository.saveProcedureWithFinancialConsequence COMMITTED commitTimestamp=${System.currentTimeMillis()}")
-
-            // Post-commit local-first outbox sync dispatch:
-            // Visits and tooth_records are durably persisted to PendingPush outbox and processed asynchronously by SyncWorker.
-            // Audit log push is dispatched non-blockingly so network availability never blocks local save completion.
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    auditLogsToPush.forEach { syncManager.pushAuditLog(it) }
-                } catch (e: Exception) {
-                    Log.w("AO_FORENSIC_B1_SAVE", "Background audit log sync push deferred: ${e.message}")
-                }
-            }
 
             AppResult.Success(Pair(resolvedVisit!!, resolvedToothRecord!!))
         } catch (e: Exception) {
