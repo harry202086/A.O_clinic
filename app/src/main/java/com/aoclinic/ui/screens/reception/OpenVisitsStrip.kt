@@ -45,9 +45,7 @@ fun OpenVisitsStrip(
         AppointmentsBoardLogic.openDurationText(
             it.visitDate,
             now,
-            L.open_age_less_than_hour,
-            L.open_age_hours_minutes,
-            L.open_age_days_hours
+            L
         )
     } ?: ""
 

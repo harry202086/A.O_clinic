@@ -592,31 +592,17 @@ class AppointmentsBoardLogicTest {
     fun testOpenDurationTextArabicFormsThroughStringsAr() {
         val now = 1000000000000L
         val arGroup = ArabicStrings.receptionHomeGroup
-        val less = arGroup.open_age_less_than_hour
-        val hm = arGroup.open_age_hours_minutes
-        val dh = arGroup.open_age_days_hours
 
         // < 1 hour
-        assertEquals("أقل من ساعة", AppointmentsBoardLogic.openDurationText(now - 30 * 60_000L, now, less, hm, dh))
+        assertEquals("أقل من ساعة", AppointmentsBoardLogic.openDurationText(now - 30 * 60_000L, now, arGroup))
         
-        // Assert whole string at 60, 90, 1440, 1500, 3h15 and 11h30
-        val res60 = AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ ساعة واحدة", res60)
-
-        val res90 = AppointmentsBoardLogic.openDurationText(now - 90 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ ساعة واحدة و 30 دقيقة", res90)
-
-        val res1440 = AppointmentsBoardLogic.openDurationText(now - 1440 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ يوم واحد", res1440)
-
-        val res1500 = AppointmentsBoardLogic.openDurationText(now - 1500 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ يوم واحد و ساعة واحدة", res1500)
-
-        val res3h15 = AppointmentsBoardLogic.openDurationText(now - (3 * 3600_000L + 15 * 60_000L), now, less, hm, dh)
-        assertEquals("منذ 3 ساعات و 15 دقيقة", res3h15)
-
-        val res11h30 = AppointmentsBoardLogic.openDurationText(now - (11 * 3600_000L + 30 * 60_000L), now, less, hm, dh)
-        assertEquals("منذ 11 ساعة و 30 دقيقة", res11h30)
+        // Assert whole string at 60, 120, 195, 690, 1440 and 1500 minutes matching E2 exactly
+        assertEquals("منذ ساعة", AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, arGroup))
+        assertEquals("منذ ساعتين", AppointmentsBoardLogic.openDurationText(now - 120 * 60_000L, now, arGroup))
+        assertEquals("منذ 3 ساعات و15 دقيقة", AppointmentsBoardLogic.openDurationText(now - (3 * 3600_000L + 15 * 60_000L), now, arGroup))
+        assertEquals("منذ 11 ساعة و30 دقيقة", AppointmentsBoardLogic.openDurationText(now - (11 * 3600_000L + 30 * 60_000L), now, arGroup))
+        assertEquals("منذ يوم", AppointmentsBoardLogic.openDurationText(now - 1440 * 60_000L, now, arGroup))
+        assertEquals("منذ يوم وساعة", AppointmentsBoardLogic.openDurationText(now - 1500 * 60_000L, now, arGroup))
     }
 
     @Test

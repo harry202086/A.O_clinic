@@ -533,6 +533,66 @@ object AppointmentsBoardLogic {
         hoursMinutes: String,
         daysHours: String
     ): String {
+        return openDurationText(
+            openedAt, now,
+            lessThanHour,
+            hoursMinutes, hoursMinutes, hoursMinutes, hoursMinutes,
+            daysHours, daysHours, daysHours, daysHours,
+            hoursMinutes, hoursMinutes, hoursMinutes, hoursMinutes,
+            daysHours, daysHours, daysHours, daysHours, daysHours
+        )
+    }
+
+    fun openDurationText(
+        openedAt: Long,
+        now: Long,
+        homeStrings: com.aoclinic.ui.theme.ReceptionHomeStrings
+    ): String {
+        return openDurationText(
+            openedAt, now,
+            homeStrings.open_age_less_than_hour,
+            homeStrings.open_age_hour_1,
+            homeStrings.open_age_hour_2,
+            homeStrings.open_age_hours_few,
+            homeStrings.open_age_hours_many,
+            homeStrings.open_age_day_1,
+            homeStrings.open_age_day_2,
+            homeStrings.open_age_days_few,
+            homeStrings.open_age_days_many,
+            homeStrings.open_age_hour_1_mins,
+            homeStrings.open_age_hour_2_mins,
+            homeStrings.open_age_hours_few_mins,
+            homeStrings.open_age_hours_many_mins,
+            homeStrings.open_age_day1_hour_1,
+            homeStrings.open_age_day1_hours,
+            homeStrings.open_age_day2_hours,
+            homeStrings.open_age_days_few_hours,
+            homeStrings.open_age_days_many_hours
+        )
+    }
+
+    fun openDurationText(
+        openedAt: Long,
+        now: Long,
+        lessThanHour: String,
+        hour1: String,
+        hour2: String,
+        hoursFew: String,
+        hoursMany: String,
+        day1: String,
+        day2: String,
+        daysFew: String,
+        daysMany: String,
+        hour1Mins: String,
+        hour2Mins: String,
+        hoursFewMins: String,
+        hoursManyMins: String,
+        day1Hour1: String,
+        day1Hours: String,
+        day2Hours: String,
+        daysFewHours: String,
+        daysManyHours: String
+    ): String {
         val diffMs = (now - openedAt).coerceAtLeast(0L)
         val diffMins = diffMs / 60_000L
         val hours = diffMins / 60
@@ -540,43 +600,44 @@ object AppointmentsBoardLogic {
         val days = hours / 24
         val remHours = hours % 24
 
-        val isArabic = hoursMinutes.contains("ساعة") || hoursMinutes.contains("منذ") || daysHours.contains("يوم") || lessThanHour.contains("ساعة")
-        if (isArabic) {
-            return when {
-                hours < 1 -> lessThanHour
-                days < 1 -> {
-                    if (mins == 0L) {
-                        "منذ ${com.aoclinic.ui.theme.formatArabicHours(hours)}"
-                    } else {
-                        "منذ ${com.aoclinic.ui.theme.formatArabicHours(hours)} و $mins دقيقة"
-                    }
-                }
-                else -> {
-                    if (remHours == 0L) {
-                        "منذ ${com.aoclinic.ui.theme.formatArabicDays(days)}"
-                    } else {
-                        "منذ ${com.aoclinic.ui.theme.formatArabicDays(days)} و ${com.aoclinic.ui.theme.formatArabicHours(remHours)}"
-                    }
-                }
-            }
-        }
-
         return when {
             hours < 1 -> lessThanHour
             days < 1 -> {
-                val fmt = if (mins == 0L) hoursMinutes.substringBefore(" %2$") else hoursMinutes
                 if (mins == 0L) {
-                    String.format(Locale.getDefault(), fmt, hours)
+                    when (hours) {
+                        1L -> if (hour1.contains("%")) String.format(Locale.getDefault(), hour1, hours) else hour1
+                        2L -> if (hour2.contains("%")) String.format(Locale.getDefault(), hour2, hours) else hour2
+                        in 3L..10L -> String.format(Locale.getDefault(), hoursFew, hours)
+                        else -> String.format(Locale.getDefault(), hoursMany, hours)
+                    }
                 } else {
-                    String.format(Locale.getDefault(), fmt, hours, mins)
+                    when (hours) {
+                        1L -> if (hour1Mins.contains("%2\$")) String.format(Locale.getDefault(), hour1Mins, hours, mins) else String.format(Locale.getDefault(), hour1Mins, mins)
+                        2L -> if (hour2Mins.contains("%2\$")) String.format(Locale.getDefault(), hour2Mins, hours, mins) else String.format(Locale.getDefault(), hour2Mins, mins)
+                        in 3L..10L -> String.format(Locale.getDefault(), hoursFewMins, hours, mins)
+                        else -> String.format(Locale.getDefault(), hoursManyMins, hours, mins)
+                    }
                 }
             }
             else -> {
-                val fmt = if (remHours == 0L) daysHours.substringBefore(" %2$") else daysHours
                 if (remHours == 0L) {
-                    String.format(Locale.getDefault(), fmt, days)
+                    when (days) {
+                        1L -> if (day1.contains("%")) String.format(Locale.getDefault(), day1, days) else day1
+                        2L -> if (day2.contains("%")) String.format(Locale.getDefault(), day2, days) else day2
+                        in 3L..10L -> String.format(Locale.getDefault(), daysFew, days)
+                        else -> String.format(Locale.getDefault(), daysMany, days)
+                    }
                 } else {
-                    String.format(Locale.getDefault(), fmt, days, remHours)
+                    when (days) {
+                        1L -> if (remHours == 1L) {
+                            if (day1Hour1.contains("%")) String.format(Locale.getDefault(), day1Hour1, days, remHours) else day1Hour1
+                        } else {
+                            String.format(Locale.getDefault(), day1Hours, days, remHours)
+                        }
+                        2L -> String.format(Locale.getDefault(), day2Hours, days, remHours)
+                        in 3L..10L -> String.format(Locale.getDefault(), daysFewHours, days, remHours)
+                        else -> String.format(Locale.getDefault(), daysManyHours, days, remHours)
+                    }
                 }
             }
         }

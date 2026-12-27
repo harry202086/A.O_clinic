@@ -550,7 +550,6 @@ class LedgerEngine @Inject constructor(
             }
         }
         val now = System.currentTimeMillis()
-        val auditLogsToPush = mutableListOf<AuditLogEntity>()
         val auditIdBase = operationId.ifBlank { IdGenerator.audit() }
 
         db.withTransaction {
@@ -634,7 +633,6 @@ class LedgerEngine @Inject constructor(
                         isDelete = false
                     )
                 )
-                auditLogsToPush.add(auditEntity)
             }
 
             if (p(discount) > 0L) {
@@ -680,7 +678,6 @@ class LedgerEngine @Inject constructor(
                         isDelete = false
                     )
                 )
-                auditLogsToPush.add(auditEntity)
             }
         }
         CoroutineScope(Dispatchers.IO).launch {

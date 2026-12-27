@@ -145,98 +145,112 @@ fun RenderAppointmentCard(
                     }
                 }
                 val tagColor = if (lateMins > 0 && status != BoardStatus.DONE) colors.danger else textColor
+                val duration = AppointmentSchedule.effectiveDuration(appt.durationMinutes)
 
-                if (narrow) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = pName,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = tagLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = tagColor,
-                            maxLines = 1
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = pName,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = tagLabel,
-                            fontSize = 11.sp,
-                            color = tagColor,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                // Line 2: Reason + Role Extra
-                val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
-                val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else ""
-                val reasonPart = appt.nextStep.ifBlank { procLabel }
-
-                val blockText = if (isDoctor) {
-                    val toothPart = if (record != null) {
-                        if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
-                    } else null
-                    val sessPart = if (record != null) {
-                        val sessCount = AppointmentsBoardLogic.sessionCount(record)
-                        String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
-                    } else null
-                    val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
-                    AppointmentsBoardLogic.blockLine(listOf(reasonPart, toothPart, sessPart, painPart))
-                } else {
-                    val due = balances[appt.patientId] ?: 0.0
-                    val balText = if (due > 0.0) {
-                        String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
-                    } else {
-                        appointmentStrings.balance_paid
-                    }
-                    AppointmentsBoardLogic.blockLine(listOf(reasonPart, balText))
-                }
-
-                if (blockText.isNotBlank()) {
+                if (duration < 60) {
                     Text(
-                        text = blockText,
-                        fontSize = 12.sp,
-                        color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
+                        text = pName,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
+                } else {
+                    if (narrow) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = pName,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = tagLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = tagColor,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = pName,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = tagLabel,
+                                fontSize = 11.sp,
+                                color = tagColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
 
-                // Line 3: Visit Open (for non-finished open visits)
-                if (isOpenVisit && status != BoardStatus.DONE) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = appointmentStrings.visit_open,
-                        fontSize = 10.sp,
-                        color = colors.primary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    if (duration > 90) {
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        // Line 2: Reason + Role Extra
+                        val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
+                        val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else ""
+                        val reasonPart = appt.nextStep.ifBlank { procLabel }
+
+                        val blockText = if (isDoctor) {
+                            val toothPart = if (record != null) {
+                                if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
+                            } else null
+                            val sessPart = if (record != null) {
+                                val sessCount = AppointmentsBoardLogic.sessionCount(record)
+                                String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
+                            } else null
+                            val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
+                            AppointmentsBoardLogic.blockLine(listOf(reasonPart, toothPart, sessPart, painPart))
+                        } else {
+                            val due = balances[appt.patientId] ?: 0.0
+                            val balText = if (due > 0.0) {
+                                String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
+                            } else {
+                                appointmentStrings.balance_paid
+                            }
+                            AppointmentsBoardLogic.blockLine(listOf(reasonPart, balText))
+                        }
+
+                        if (blockText.isNotBlank()) {
+                            Text(
+                                text = blockText,
+                                fontSize = 12.sp,
+                                color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        // Line 3: Visit Open (for non-finished open visits)
+                        if (isOpenVisit && status != BoardStatus.DONE) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = appointmentStrings.visit_open,
+                                fontSize = 10.sp,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -296,7 +310,7 @@ fun AppointmentsBoardScreen(
     val errorMessage by vm.errorMessage.collectAsState()
 
     var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
-    var overflowClusterSheetAppts by remember { mutableStateOf<List<AppointmentEntity>?>(null) }
+    var overflowClusterSheetAppts by remember { mutableStateOf<Pair<List<AppointmentEntity>, Int>?>(null) }
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
@@ -987,7 +1001,7 @@ fun AppointmentsBoardScreen(
                                                 colWidth = colWidth,
                                                 xOffset = xOffset,
                                                 colors = colors,
-                                                onClick = { overflowClusterSheetAppts = overflowAppts }
+                                                onClick = { overflowClusterSheetAppts = Pair(overflowAppts, N) }
                                             )
                                         }
                                     }
@@ -1473,7 +1487,7 @@ fun AppointmentsBoardScreen(
         )
     }
 
-    overflowClusterSheetAppts?.let { overflowList ->
+    overflowClusterSheetAppts?.let { (overflowList, clusterSize) ->
         ModalBottomSheet(
             onDismissRequest = { overflowClusterSheetAppts = null },
             containerColor = colors.surface
@@ -1485,7 +1499,7 @@ fun AppointmentsBoardScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = String.format(Locale.getDefault(), appointmentStrings.overlapping_cases, overflowList.size),
+                    text = String.format(Locale.getDefault(), appointmentStrings.overlapping_cases, clusterSize),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = colors.text

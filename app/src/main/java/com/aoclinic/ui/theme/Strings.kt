@@ -1581,8 +1581,23 @@ data class ReceptionHomeStrings(
     val close_visit_confirm: String,
     val close_visit_failed: String,
     val open_age_less_than_hour: String,
-    val open_age_hours_minutes: String,
-    val open_age_days_hours: String
+    val open_age_hour_1: String,
+    val open_age_hour_2: String,
+    val open_age_hours_few: String,
+    val open_age_hours_many: String,
+    val open_age_day_1: String,
+    val open_age_day_2: String,
+    val open_age_days_few: String,
+    val open_age_days_many: String,
+    val open_age_hour_1_mins: String,
+    val open_age_hour_2_mins: String,
+    val open_age_hours_few_mins: String,
+    val open_age_hours_many_mins: String,
+    val open_age_day1_hour_1: String,
+    val open_age_day1_hours: String,
+    val open_age_day2_hours: String,
+    val open_age_days_few_hours: String,
+    val open_age_days_many_hours: String
 )
 
 data class PaymentHistoryStrings(
