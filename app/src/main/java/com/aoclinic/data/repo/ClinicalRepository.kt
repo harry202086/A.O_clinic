@@ -6,6 +6,7 @@ import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.AppError
+import com.aoclinic.ui.nav.Routes
 import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.SyncManager
 import androidx.room.withTransaction
@@ -326,8 +327,8 @@ class ClinicalRepository @Inject constructor(
 
                         // 1. Visit Resolution / Creation
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_TX_VISIT_START")
-                        val visitObj = if (!explicitVisitId.isNullOrBlank() && explicitVisitId != "current") {
-                            val existing = visitDao.getByIdOnce(explicitVisitId)
+                        val visitObj = if (!Routes.isSyntheticVisitId(explicitVisitId)) {
+                            val existing = visitDao.getByIdOnce(explicitVisitId!!)
                             if (existing == null || existing.patientId != patientId || existing.clinicId != clinicId || existing.isDeleted) {
                                 throw IllegalStateException("Invalid or unauthorized visit ID: $explicitVisitId")
                             }
@@ -1053,7 +1054,7 @@ class ClinicalRepository @Inject constructor(
         if (r.clinicId != session.activeClinicId) {
             return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: ToothRecord clinicId mismatch. Expected: ${session.activeClinicId}, Got: ${r.clinicId}"))
         }
-        if (r.visitId == "current" || r.visitId.isBlank()) {
+        if (Routes.isSyntheticVisitId(r.visitId)) {
             return AppResult.Error(AppError.DatabaseError("Invalid visit context: visitId cannot be 'current' or blank during persistence"))
         }
         return try {

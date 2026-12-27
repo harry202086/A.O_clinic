@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.aoclinic.data.db.*
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
+import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -144,10 +145,28 @@ class EncounterRepository @Inject constructor(
                         if (appointment == null || appointment.patientId != patientId || appointment.clinicId != clinicId) {
                             throw IllegalStateException("SECURITY_VIOLATION: Invalid or unauthorized appointment ID: $explicitAppointmentId")
                         }
-                        explicitAppointmentId
+                        val referenceDate = activeVisits.firstOrNull { it.objectiveId == explicitAppointmentId }?.visitDate
+                            ?: activeVisits.firstOrNull()?.visitDate
+                            ?: now
+                        val sameDay = appointment.date <= 0L || referenceDate <= 0L ||
+                                AppointmentsBoardLogic.dayStartOf(appointment.date) == AppointmentsBoardLogic.dayStartOf(referenceDate)
+                        val validStatus = (appointment.contactStatus == "ARRIVED" || appointment.contactStatus == "SEATED") &&
+                                !appointment.isDeleted && !appointment.isCompleted
+                        if (sameDay && validStatus) {
+                            explicitAppointmentId
+                        } else {
+                            null
+                        }
+                    } else if (activeVisits.size > 1) {
+                        null
                     } else {
+                        val referenceDate = activeVisits.firstOrNull()?.visitDate ?: now
                         val arrivedAppts = appointmentDao.forPatientOnce(clinicId, patientId).filter {
-                            (it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED") && !it.isDeleted && !it.isCompleted
+                            (it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED") &&
+                                    !it.isDeleted && !it.isCompleted &&
+                                    (it.date <= 0L || referenceDate <= 0L ||
+                                     AppointmentsBoardLogic.dayStartOf(it.date) == AppointmentsBoardLogic.dayStartOf(referenceDate) ||
+                                     (it.arrivedAt != null && AppointmentsBoardLogic.dayStartOf(it.arrivedAt!!) == AppointmentsBoardLogic.dayStartOf(referenceDate)))
                         }
                         when {
                             arrivedAppts.size == 1 -> arrivedAppts.first().id

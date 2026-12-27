@@ -53,6 +53,12 @@ object Routes {
     const val MORE = "more"
     const val PRESCRIPTION = "prescription"
 
+    val NO_VISIT_SENTINELS = setOf("", "none", "current")
+
+    fun isSyntheticVisitId(visitId: String?): Boolean {
+        return visitId.isNullOrBlank() || visitId.trim().lowercase() in NO_VISIT_SENTINELS
+    }
+
     fun prescription(patientId: String, visitId: String = "current", recordId: String? = null): String {
         var path = "$PRESCRIPTION/$patientId?visitId=$visitId"
         if (!recordId.isNullOrBlank()) path += "&recordId=$recordId"
@@ -69,13 +75,14 @@ object Routes {
     }
 
     fun resolveProcedureNavigation(visitId: String, tooth: Int, typeStr: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {
+        val normalizedVisitId = if (isSyntheticVisitId(visitId)) "" else visitId
         if (typeStr == "MISSING" || typeStr == "EXISTING_PROSTHO") {
             return "procedure_view_only"
         }
         if (typeStr == "DRUG_PRESCRIPTION") {
-            return prescription(patientId ?: "", visitId, recordId)
+            return prescription(patientId ?: "", normalizedVisitId, recordId)
         }
-        return procedureWorkspace(visitId, tooth, typeStr, units, patientId, appointmentId, recordId, contextId)
+        return procedureWorkspace(normalizedVisitId, tooth, typeStr, units, patientId, appointmentId, recordId, contextId)
     }
 
     fun chart(patientId: String, visitId: String = "none", appointmentId: String? = null): String {

@@ -14,6 +14,7 @@ import com.aoclinic.domain.pricing.PriceVariantResolver
 import com.aoclinic.domain.workspace.CanonicalProcedureWorkspaceContext
 import com.aoclinic.domain.workspace.ProcedureModuleRegistry
 import com.aoclinic.system.*
+import com.aoclinic.ui.nav.Routes
 import com.aoclinic.ui.components.clinical.findingBelongsToTooth
 import com.aoclinic.usecase.clinical.DeleteMediaUseCase
 import com.aoclinic.usecase.clinical.DeleteToothRecordUseCase
@@ -160,8 +161,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                 // 1. Encounter Context Resolution (P2-02 Locked Rules)
                 Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$initCorr] INIT_VISIT_START")
                 val resolvedVisit: VisitEntity = when {
-                    !explicitVisitId.isNullOrBlank() && explicitVisitId != "current" -> {
-                        val foundVisit = encounterRepo.getVisitById(explicitVisitId)
+                    !Routes.isSyntheticVisitId(explicitVisitId) -> {
+                        val foundVisit = encounterRepo.getVisitById(explicitVisitId!!)
                         if (foundVisit == null || foundVisit.patientId != patientId || foundVisit.isDeleted) {
                             throw IllegalStateException("Invalid or unauthorized visit ID: $explicitVisitId")
                         }

@@ -16,6 +16,7 @@ import com.aoclinic.system.MediaStoreManager
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.UserRole
 import com.aoclinic.system.UserProfile
+import com.aoclinic.ui.nav.Routes
 import com.aoclinic.usecase.clinical.UpsertMediaUseCase
 import com.aoclinic.usecase.clinical.UpsertToothRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -219,7 +220,7 @@ class ChartVm @Inject constructor(
         val pId = _patientId.value ?: return
 
         viewModelScope.launch(Dispatchers.IO) {
-            if ((vId == "current" || vId.isBlank() || vId == "none") && pId.isNotBlank()) {
+            if (Routes.isSyntheticVisitId(vId) && pId.isNotBlank()) {
                 val res = clinicalRepo.resolveOrCreateActiveVisit(pId, _appointmentId.value)
                 if (res is AppResult.Success) {
                     vId = res.data.id

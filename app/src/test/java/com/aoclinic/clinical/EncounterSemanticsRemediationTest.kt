@@ -114,7 +114,7 @@ class EncounterSemanticsRemediationTest {
                 id = apptId,
                 clinicId = "clinic-A",
                 patientId = pat,
-                contactStatus = "PENDING"
+                contactStatus = "ARRIVED"
             )
         )
 
@@ -186,8 +186,8 @@ class EncounterSemanticsRemediationTest {
     fun testMultipleOpenVisitsResolutionAndConflict() = runBlocking {
         val pat = "PAT_MULTI"
         val clinicId = "clinic-A"
-        val appt1 = AppointmentEntity(id = "APPT_1", clinicId = clinicId, patientId = pat, contactStatus = "PENDING", date = 1000L)
-        val appt2 = AppointmentEntity(id = "APPT_2", clinicId = clinicId, patientId = pat, contactStatus = "PENDING", date = 2000L)
+        val appt1 = AppointmentEntity(id = "APPT_1", clinicId = clinicId, patientId = pat, contactStatus = "ARRIVED", date = 1000L)
+        val appt2 = AppointmentEntity(id = "APPT_2", clinicId = clinicId, patientId = pat, contactStatus = "ARRIVED", date = 2000L)
         db.appointmentDao().upsert(appt1)
         db.appointmentDao().upsert(appt2)
 

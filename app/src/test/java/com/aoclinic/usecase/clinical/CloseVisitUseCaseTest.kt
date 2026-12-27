@@ -101,13 +101,15 @@ class CloseVisitUseCaseTest {
         val patId = "PAT_1"
         val apptId = "APPT_1"
         val visitId = "VISIT_1"
+        val now = System.currentTimeMillis()
 
         db.appointmentDao().upsert(
             AppointmentEntity(
                 id = apptId,
                 clinicId = "clinic-A",
                 patientId = patId,
-                contactStatus = "PENDING",
+                date = now,
+                contactStatus = "ARRIVED",
                 isCompleted = false
             )
         )
@@ -118,6 +120,7 @@ class CloseVisitUseCaseTest {
                 clinicId = "clinic-A",
                 patientId = patId,
                 objectiveId = apptId,
+                visitDate = now,
                 status = EncounterStatus.OPEN,
                 isClosed = false
             )
@@ -219,7 +222,7 @@ class CloseVisitUseCaseTest {
                 patientId = patId,
                 date = apptDate,
                 durationMinutes = 60, // scheduled for 60 mins -> end at now + 40 mins
-                contactStatus = "PENDING",
+                contactStatus = "ARRIVED",
                 isCompleted = false
             )
         )
@@ -230,6 +233,7 @@ class CloseVisitUseCaseTest {
                 clinicId = "clinic-A",
                 patientId = patId,
                 objectiveId = apptId,
+                visitDate = apptDate,
                 status = EncounterStatus.OPEN,
                 isClosed = false
             )
@@ -260,7 +264,7 @@ class CloseVisitUseCaseTest {
                 patientId = patId,
                 date = apptDate,
                 durationMinutes = 60, // scheduled for 60 mins -> ended at now - 30 mins
-                contactStatus = "PENDING",
+                contactStatus = "SEATED",
                 isCompleted = false
             )
         )
@@ -271,6 +275,7 @@ class CloseVisitUseCaseTest {
                 clinicId = "clinic-A",
                 patientId = patId,
                 objectiveId = apptId,
+                visitDate = apptDate,
                 status = EncounterStatus.OPEN,
                 isClosed = false
             )
@@ -284,5 +289,145 @@ class CloseVisitUseCaseTest {
         assertEquals(60, updatedAppt!!.durationMinutes) // duration unchanged
         assertEquals("COMPLETED", updatedAppt.contactStatus)
         assertTrue(updatedAppt.isCompleted)
+    }
+
+    @Test
+    fun testNoRawNoneComparisonOutsideHelper() {
+        var root = java.io.File("app/src/main/java/com/aoclinic")
+        if (!root.exists()) root = java.io.File("../app/src/main/java/com/aoclinic")
+        if (!root.exists()) root = java.io.File("../../app/src/main/java/com/aoclinic")
+
+        val violations = mutableListOf<String>()
+
+        root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Routes.kt" }.forEach { file ->
+            val relPath = file.relativeTo(root).path
+            file.readLines().forEachIndexed { lineIdx, line ->
+                if (line.contains("visitId") || line.contains("vId") || line.contains("explicitVisitId")) {
+                    if (line.contains("== \"none\"") || line.contains("!= \"none\"") || line.contains("\"none\" ==")) {
+                        violations.add("$relPath:${lineIdx + 1}: $line")
+                    }
+                }
+            }
+        }
+
+        assertTrue("No raw 'none' visitId comparisons allowed outside Routes.isSyntheticVisitId. Violations: $violations", violations.isEmpty())
+    }
+
+    @Test
+    fun testTomorrowBookingUntouchedOnVisitResolutionAndClose() = runBlocking {
+        val patId = "PAT_TOMORROW"
+        val apptId = "APPT_TOMORROW"
+        val now = System.currentTimeMillis()
+        val tomorrowDate = now + 24 * 3600_000L // tomorrow
+
+        db.appointmentDao().upsert(
+            AppointmentEntity(
+                id = apptId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                date = tomorrowDate,
+                durationMinutes = 60,
+                contactStatus = "BOOKED",
+                isCompleted = false
+            )
+        )
+
+        val res = encounterRepo.resolveOrCreateActiveVisit(patId, apptId)
+        assertTrue(res is AppResult.Success)
+        val visit = (res as AppResult.Success).data
+
+        assertNull(visit.objectiveId)
+
+        val apptAfterResolve = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(apptAfterResolve)
+        assertEquals(60, apptAfterResolve!!.durationMinutes)
+        assertEquals("BOOKED", apptAfterResolve.contactStatus)
+        assertFalse(apptAfterResolve.isCompleted)
+
+        val closeRes = closeVisitUseCase(visit.id)
+        assertTrue(closeRes is AppResult.Success)
+
+        val apptAfterClose = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(apptAfterClose)
+        assertEquals(60, apptAfterClose!!.durationMinutes)
+        assertEquals("BOOKED", apptAfterClose.contactStatus)
+        assertFalse(apptAfterClose.isCompleted)
+    }
+
+    @Test
+    fun testCloseVisitSameDayArrivedAppointmentCompleted() = runBlocking {
+        val patId = "PAT_SAMEDAY"
+        val apptId = "APPT_SAMEDAY"
+        val now = System.currentTimeMillis()
+
+        db.appointmentDao().upsert(
+            AppointmentEntity(
+                id = apptId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                date = now - 10 * 60_000L,
+                durationMinutes = 30,
+                contactStatus = "ARRIVED",
+                isCompleted = false
+            )
+        )
+
+        val res = encounterRepo.resolveOrCreateActiveVisit(patId, apptId)
+        assertTrue(res is AppResult.Success)
+        val visit = (res as AppResult.Success).data
+        assertEquals(apptId, visit.objectiveId)
+
+        val closeRes = closeVisitUseCase(visit.id)
+        assertTrue(closeRes is AppResult.Success)
+
+        val apptAfterClose = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(apptAfterClose)
+        assertEquals("COMPLETED", apptAfterClose!!.contactStatus)
+        assertTrue(apptAfterClose.isCompleted)
+    }
+
+    @Test
+    fun testCloseVisitBlankObjectiveIdCompletesSameDayArrivedAppointment() = runBlocking {
+        val patId = "PAT_BLANK_OBJ"
+        val apptId = "APPT_ARRIVED_SAMEDAY"
+        val visitId = "VISIT_BLANK_OBJ"
+        val now = System.currentTimeMillis()
+
+        db.appointmentDao().upsert(
+            AppointmentEntity(
+                id = apptId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                date = now - 15 * 60_000L,
+                durationMinutes = 45,
+                contactStatus = "SEATED",
+                isCompleted = false
+            )
+        )
+
+        db.visitDao().upsert(
+            VisitEntity(
+                id = visitId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                objectiveId = null,
+                visitDate = now,
+                status = EncounterStatus.OPEN,
+                isClosed = false
+            )
+        )
+
+        val closeRes = closeVisitUseCase(visitId)
+        assertTrue(closeRes is AppResult.Success)
+
+        val visitAfterClose = db.visitDao().getByIdOnce(visitId)
+        assertNotNull(visitAfterClose)
+        assertTrue(visitAfterClose!!.isClosed)
+        assertEquals(apptId, visitAfterClose.objectiveId)
+
+        val apptAfterClose = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(apptAfterClose)
+        assertEquals("COMPLETED", apptAfterClose!!.contactStatus)
+        assertTrue(apptAfterClose.isCompleted)
     }
 }
