@@ -184,8 +184,7 @@ object AppointmentsBoardLogic {
     fun dayAppointments(all: List<AppointmentEntity>, dayStart: Long): List<AppointmentEntity> {
         val nextDayStart = dayStarts(dayStart, 2).getOrElse(1) { dayStart + 86_400_000L }
         return all.filter { appt ->
-            !appt.isDeleted && appt.date >= dayStart && appt.date < nextDayStart && statusOf(appt.contactStatus) != null &&
-            !(appt.contactStatus == "ARRIVED" && appt.nextStep == "Walk-in")
+            !appt.isDeleted && appt.date >= dayStart && appt.date < nextDayStart && statusOf(appt.contactStatus) != null
         }.sortedBy { it.date }
     }
 
@@ -541,10 +540,45 @@ object AppointmentsBoardLogic {
         val days = hours / 24
         val remHours = hours % 24
 
+        val isArabic = hoursMinutes.contains("ساعة") || hoursMinutes.contains("منذ") || daysHours.contains("يوم") || lessThanHour.contains("ساعة")
+        if (isArabic) {
+            return when {
+                hours < 1 -> lessThanHour
+                days < 1 -> {
+                    if (mins == 0L) {
+                        "منذ ${com.aoclinic.ui.theme.formatArabicHours(hours)}"
+                    } else {
+                        "منذ ${com.aoclinic.ui.theme.formatArabicHours(hours)} و $mins دقيقة"
+                    }
+                }
+                else -> {
+                    if (remHours == 0L) {
+                        "منذ ${com.aoclinic.ui.theme.formatArabicDays(days)}"
+                    } else {
+                        "منذ ${com.aoclinic.ui.theme.formatArabicDays(days)} و ${com.aoclinic.ui.theme.formatArabicHours(remHours)}"
+                    }
+                }
+            }
+        }
+
         return when {
             hours < 1 -> lessThanHour
-            days < 1 -> String.format(Locale.getDefault(), hoursMinutes, hours, mins)
-            else -> String.format(Locale.getDefault(), daysHours, days, remHours)
+            days < 1 -> {
+                val fmt = if (mins == 0L) hoursMinutes.substringBefore(" %2$") else hoursMinutes
+                if (mins == 0L) {
+                    String.format(Locale.getDefault(), fmt, hours)
+                } else {
+                    String.format(Locale.getDefault(), fmt, hours, mins)
+                }
+            }
+            else -> {
+                val fmt = if (remHours == 0L) daysHours.substringBefore(" %2$") else daysHours
+                if (remHours == 0L) {
+                    String.format(Locale.getDefault(), fmt, days)
+                } else {
+                    String.format(Locale.getDefault(), fmt, days, remHours)
+                }
+            }
         }
     }
 }

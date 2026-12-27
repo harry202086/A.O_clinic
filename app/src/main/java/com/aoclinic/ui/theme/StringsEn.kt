@@ -422,7 +422,8 @@ val EnglishStrings = AppStrings(
         was_at_format = "Was %1\$s",
         visit_open = "Visit open",
         booking_day_over = "That day is over. Pick another day.",
-        booking_day_full = "That day is full. Pick another day."
+        booking_day_full = "That day is full. Pick another day.",
+        overlapping_cases = "Overlapping cases (%d total)"
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

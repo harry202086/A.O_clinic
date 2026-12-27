@@ -689,7 +689,6 @@ class LedgerEngine @Inject constructor(
                 db.ledgerDao().getById("WIN_$paymentId")?.let { push(it) }
                 db.ledgerDao().getById("WIN_${paymentId}_OVR")?.let { push(it) }
                 db.ledgerDao().getById("DSC_PAY_$paymentId")?.let { push(it) }
-                auditLogsToPush.forEach { syncManager.pushAuditLog(it) }
             } catch (e: Exception) {
                 Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
             }

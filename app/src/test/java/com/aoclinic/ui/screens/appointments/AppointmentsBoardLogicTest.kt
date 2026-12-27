@@ -599,34 +599,28 @@ class AppointmentsBoardLogicTest {
         // < 1 hour
         assertEquals("أقل من ساعة", AppointmentsBoardLogic.openDurationText(now - 30 * 60_000L, now, less, hm, dh))
         
-        // B2 required cases: 1h, 2h, 3h15, 11h, 11h30 and 26h asserting prefix "منذ" and both numbers present
-        val res1h = AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ 1 ساعة و 0 دقيقة", res1h)
-        assertTrue(res1h.startsWith("منذ") && res1h.contains("1") && res1h.contains("0"))
+        // Assert whole string at 60, 90, 1440, 1500, 3h15 and 11h30
+        val res60 = AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ ساعة واحدة", res60)
 
-        val res2h = AppointmentsBoardLogic.openDurationText(now - 120 * 60_000L, now, less, hm, dh)
-        assertEquals("منذ 2 ساعة و 0 دقيقة", res2h)
-        assertTrue(res2h.startsWith("منذ") && res2h.contains("2") && res2h.contains("0"))
+        val res90 = AppointmentsBoardLogic.openDurationText(now - 90 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ ساعة واحدة و 30 دقيقة", res90)
+
+        val res1440 = AppointmentsBoardLogic.openDurationText(now - 1440 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ يوم واحد", res1440)
+
+        val res1500 = AppointmentsBoardLogic.openDurationText(now - 1500 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ يوم واحد و ساعة واحدة", res1500)
 
         val res3h15 = AppointmentsBoardLogic.openDurationText(now - (3 * 3600_000L + 15 * 60_000L), now, less, hm, dh)
-        assertEquals("منذ 3 ساعة و 15 دقيقة", res3h15)
-        assertTrue(res3h15.startsWith("منذ") && res3h15.contains("3") && res3h15.contains("15"))
-
-        val res11h = AppointmentsBoardLogic.openDurationText(now - 11 * 3600_000L, now, less, hm, dh)
-        assertEquals("منذ 11 ساعة و 0 دقيقة", res11h)
-        assertTrue(res11h.startsWith("منذ") && res11h.contains("11") && res11h.contains("0"))
+        assertEquals("منذ 3 ساعات و 15 دقيقة", res3h15)
 
         val res11h30 = AppointmentsBoardLogic.openDurationText(now - (11 * 3600_000L + 30 * 60_000L), now, less, hm, dh)
         assertEquals("منذ 11 ساعة و 30 دقيقة", res11h30)
-        assertTrue(res11h30.startsWith("منذ") && res11h30.contains("11") && res11h30.contains("30"))
-
-        val res26h = AppointmentsBoardLogic.openDurationText(now - 26 * 3600_000L, now, less, hm, dh)
-        assertEquals("منذ 1 يوم و 2 ساعة", res26h)
-        assertTrue(res26h.startsWith("منذ") && res26h.contains("1") && res26h.contains("2"))
     }
 
     @Test
-    fun testDayAppointmentsOrderedByDateAndSkipsArrivedWalkin() {
+    fun testDayAppointmentsOrderedByDateAndIncludesArrivedWalkin() {
         val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
         val dayStart = cal.timeInMillis
 
@@ -637,14 +631,15 @@ class AppointmentsBoardLogicTest {
 
         val dayApps = AppointmentsBoardLogic.dayAppointments(listOf(appt1, appt2, walkinArrived, walkinSeated), dayStart)
 
-        // Skipped walkinArrived
-        assertEquals(3, dayApps.size)
-        assertFalse(dayApps.any { it.id == "3" })
+        // Includes arrived walk-in
+        assertEquals(4, dayApps.size)
+        assertTrue(dayApps.any { it.id == "3" })
 
-        // Ordered by date ascending (9:00, 10:00, 11:00)
+        // Ordered by date ascending (9:00, 9:15, 10:00, 11:00)
         assertEquals("2", dayApps[0].id)
-        assertEquals("1", dayApps[1].id)
-        assertEquals("4", dayApps[2].id)
+        assertEquals("3", dayApps[1].id)
+        assertEquals("1", dayApps[2].id)
+        assertEquals("4", dayApps[3].id)
     }
 
     @Test

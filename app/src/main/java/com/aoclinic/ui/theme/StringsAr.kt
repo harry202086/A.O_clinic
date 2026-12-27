@@ -422,7 +422,8 @@ val ArabicStrings = AppStrings(
         was_at_format = "كان %1\$s",
         visit_open = "زيارة مفتوحة",
         booking_day_over = "اليوم ده عدّى — اختار يوم تاني",
-        booking_day_full = "اليوم ده مليان — اختار يوم تاني"
+        booking_day_full = "اليوم ده مليان — اختار يوم تاني",
+        overlapping_cases = "حالات متعارضة (إجمالي %d)"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

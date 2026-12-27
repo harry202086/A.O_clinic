@@ -594,7 +594,8 @@ data class AppointmentStrings(
     val was_at_format: String,
     val visit_open: String,
     val booking_day_over: String,
-    val booking_day_full: String
+    val booking_day_full: String,
+    val overlapping_cases: String
 )
 
 data class LabStrings(
