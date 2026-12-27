@@ -164,18 +164,28 @@ class LedgerEngine @Inject constructor(
                             isDelete = false
                         )
                     )
-                    db.auditLogDao().insert(
-                        AuditLogEntity(
-                            id = "AUD_${now}_REV_$recordId",
+                    val auditLog = AuditLogEntity(
+                        id = "AUD_${now}_REV_$recordId",
+                        clinicId = targetClinicId,
+                        doctorId = doctorId,
+                        doctorName = "System Doctor",
+                        patientId = patientId,
+                        action = AuditActions.SOFT_DELETE_REVERSAL,
+                        entityType = "LedgerEntry",
+                        entityId = "REV_$recordId",
+                        newValue = "DELETED",
+                        timestamp = now
+                    )
+                    db.auditLogDao().insert(auditLog)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = auditLog.id,
+                            collection = "audit_logs",
+                            documentId = auditLog.id,
                             clinicId = targetClinicId,
-                            doctorId = doctorId,
-                            doctorName = "System Doctor",
-                            patientId = patientId,
-                            action = AuditActions.SOFT_DELETE_REVERSAL,
-                            entityType = "LedgerEntry",
-                            entityId = "REV_$recordId",
-                            newValue = "DELETED",
-                            timestamp = now
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
                         )
                     )
                 }
@@ -613,6 +623,17 @@ class LedgerEngine @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditEntity)
+                db.pendingPushDao().insert(
+                    PendingPushEntity(
+                        id = auditEntity.id,
+                        collection = "audit_logs",
+                        documentId = auditEntity.id,
+                        clinicId = targetClinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
                 auditLogsToPush.add(auditEntity)
             }
 
@@ -648,6 +669,17 @@ class LedgerEngine @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditEntity)
+                db.pendingPushDao().insert(
+                    PendingPushEntity(
+                        id = auditEntity.id,
+                        collection = "audit_logs",
+                        documentId = auditEntity.id,
+                        clinicId = targetClinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
                 auditLogsToPush.add(auditEntity)
             }
         }

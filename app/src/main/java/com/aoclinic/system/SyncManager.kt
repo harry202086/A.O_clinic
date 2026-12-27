@@ -304,7 +304,8 @@ class SyncManager @Inject constructor(
         "diagnosis_procedure_links" to ::applyRemoteDiagnosisProcedureLinks,
         "clinical_procedures" to ::applyRemoteClinicalProcedures,
         "treatment_sessions" to ::applyRemoteTreatmentSessions,
-        "canals" to ::applyRemoteCanals
+        "canals" to ::applyRemoteCanals,
+        "audit_logs" to ::applyRemoteAuditLogs
     )
 
     private fun setupClinicListeners(clinicId: String, role: UserRole) {
@@ -1238,6 +1239,14 @@ class SyncManager @Inject constructor(
         val local = dbInstance.canalDao().getByIdOnce(docId)
         if (local == null || remote.timestamp >= local.timestamp) {
             dbInstance.canalDao().upsert(remote)
+        }
+    }
+
+    private suspend fun applyRemoteAuditLogs(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(AuditLogEntity::class.java)!!.copy(id = docId, clinicId = clinicId)
+        val local = dbInstance.auditLogDao().getByIdOnce(clinicId, docId)
+        if (local == null) {
+            dbInstance.auditLogDao().insert(remote)
         }
     }
 

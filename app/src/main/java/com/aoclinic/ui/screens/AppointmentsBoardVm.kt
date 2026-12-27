@@ -387,11 +387,17 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val now = System.currentTimeMillis()
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
+                    AppointmentSchedule.floorToMinute(now)
+                } else {
+                    appt.date
+                }
                 appointmentRepo.upsertAppointment(
                     appt.copy(
                         contactStatus = "SEATED",
                         arrivedAt = appt.arrivedAt ?: now,
                         seatedAt = now,
+                        date = newDate,
                         updatedAt = now
                     )
                 )

@@ -598,21 +598,70 @@ class AppointmentsBoardLogicTest {
 
         // < 1 hour
         assertEquals("أقل من ساعة", AppointmentsBoardLogic.openDurationText(now - 30 * 60_000L, now, less, hm, dh))
-        // 1 hour
-        assertEquals("ساعة واحدة", AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh))
-        // 2 hours
-        assertEquals("ساعتان", AppointmentsBoardLogic.openDurationText(now - 120 * 60_000L, now, less, hm, dh))
-        // 3 hours
-        assertEquals("3 ساعات", AppointmentsBoardLogic.openDurationText(now - 180 * 60_000L, now, less, hm, dh))
-        // 11 hours
-        assertEquals("11 ساعة", AppointmentsBoardLogic.openDurationText(now - 660 * 60_000L, now, less, hm, dh))
-        // 1 day
-        assertEquals("يوم واحد", AppointmentsBoardLogic.openDurationText(now - 1440 * 60_000L, now, less, hm, dh))
-        // 2 days
-        assertEquals("يومان", AppointmentsBoardLogic.openDurationText(now - 2880 * 60_000L, now, less, hm, dh))
-        // 3 days
-        assertEquals("3 أيام", AppointmentsBoardLogic.openDurationText(now - 4320 * 60_000L, now, less, hm, dh))
-        // 11 days
-        assertEquals("11 يوم", AppointmentsBoardLogic.openDurationText(now - 15840 * 60_000L, now, less, hm, dh))
+        
+        // B2 required cases: 1h, 2h, 3h15, 11h, 11h30 and 26h asserting prefix "منذ" and both numbers present
+        val res1h = AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ 1 ساعة و 0 دقيقة", res1h)
+        assertTrue(res1h.startsWith("منذ") && res1h.contains("1") && res1h.contains("0"))
+
+        val res2h = AppointmentsBoardLogic.openDurationText(now - 120 * 60_000L, now, less, hm, dh)
+        assertEquals("منذ 2 ساعة و 0 دقيقة", res2h)
+        assertTrue(res2h.startsWith("منذ") && res2h.contains("2") && res2h.contains("0"))
+
+        val res3h15 = AppointmentsBoardLogic.openDurationText(now - (3 * 3600_000L + 15 * 60_000L), now, less, hm, dh)
+        assertEquals("منذ 3 ساعة و 15 دقيقة", res3h15)
+        assertTrue(res3h15.startsWith("منذ") && res3h15.contains("3") && res3h15.contains("15"))
+
+        val res11h = AppointmentsBoardLogic.openDurationText(now - 11 * 3600_000L, now, less, hm, dh)
+        assertEquals("منذ 11 ساعة و 0 دقيقة", res11h)
+        assertTrue(res11h.startsWith("منذ") && res11h.contains("11") && res11h.contains("0"))
+
+        val res11h30 = AppointmentsBoardLogic.openDurationText(now - (11 * 3600_000L + 30 * 60_000L), now, less, hm, dh)
+        assertEquals("منذ 11 ساعة و 30 دقيقة", res11h30)
+        assertTrue(res11h30.startsWith("منذ") && res11h30.contains("11") && res11h30.contains("30"))
+
+        val res26h = AppointmentsBoardLogic.openDurationText(now - 26 * 3600_000L, now, less, hm, dh)
+        assertEquals("منذ 1 يوم و 2 ساعة", res26h)
+        assertTrue(res26h.startsWith("منذ") && res26h.contains("1") && res26h.contains("2"))
+    }
+
+    @Test
+    fun testDayAppointmentsOrderedByDateAndSkipsArrivedWalkin() {
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+
+        val appt1 = AppointmentEntity(id = "1", patientId = "p1", date = dayStart + 10 * 3600_000L, contactStatus = "PENDING")
+        val appt2 = AppointmentEntity(id = "2", patientId = "p2", date = dayStart + 9 * 3600_000L, contactStatus = "BOOKED")
+        val walkinArrived = AppointmentEntity(id = "3", patientId = "p3", date = dayStart + 9 * 3600_000L + 15 * 60_000L, contactStatus = "ARRIVED", nextStep = "Walk-in")
+        val walkinSeated = AppointmentEntity(id = "4", patientId = "p4", date = dayStart + 11 * 3600_000L, contactStatus = "SEATED", nextStep = "Walk-in")
+
+        val dayApps = AppointmentsBoardLogic.dayAppointments(listOf(appt1, appt2, walkinArrived, walkinSeated), dayStart)
+
+        // Skipped walkinArrived
+        assertEquals(3, dayApps.size)
+        assertFalse(dayApps.any { it.id == "3" })
+
+        // Ordered by date ascending (9:00, 10:00, 11:00)
+        assertEquals("2", dayApps[0].id)
+        assertEquals("1", dayApps[1].id)
+        assertEquals("4", dayApps[2].id)
+    }
+
+    @Test
+    fun testClusterAppointmentsOverlaps() {
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+
+        val apptA = AppointmentEntity(id = "A", date = dayStart + 10 * 3600_000L, durationMinutes = 60)
+        val apptB = AppointmentEntity(id = "B", date = dayStart + 10 * 3600_000L + 30 * 60_000L, durationMinutes = 60) // overlaps with A
+        val apptC = AppointmentEntity(id = "C", date = dayStart + 13 * 3600_000L, durationMinutes = 30) // no overlap
+
+        val clusters = AppointmentsBoardLogic.clusterAppointments(listOf(apptA, apptB, apptC))
+        assertEquals(2, clusters.size)
+        assertEquals(2, clusters[0].size) // cluster containing A and B
+        assertEquals("A", clusters[0][0].id) // earlier start on left
+        assertEquals("B", clusters[0][1].id)
+        assertEquals(1, clusters[1].size) // cluster containing C
+        assertEquals("C", clusters[1][0].id)
     }
 }

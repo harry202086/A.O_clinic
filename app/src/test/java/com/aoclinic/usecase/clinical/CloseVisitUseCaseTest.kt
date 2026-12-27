@@ -203,4 +203,86 @@ class CloseVisitUseCaseTest {
         val visit = db.visitDao().getByIdOnce(visitId)
         assertFalse(visit!!.isClosed)
     }
+
+    @Test
+    fun testCloseVisitEarlyShrinksDurationToElapsedWith15MinFloor() = runBlocking {
+        val patId = "PAT_EARLY"
+        val apptId = "APPT_EARLY"
+        val visitId = "VISIT_EARLY"
+        val now = System.currentTimeMillis()
+        val apptDate = now - 20 * 60_000L // 20 minutes ago
+
+        db.appointmentDao().upsert(
+            AppointmentEntity(
+                id = apptId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                date = apptDate,
+                durationMinutes = 60, // scheduled for 60 mins -> end at now + 40 mins
+                contactStatus = "PENDING",
+                isCompleted = false
+            )
+        )
+
+        db.visitDao().upsert(
+            VisitEntity(
+                id = visitId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                objectiveId = apptId,
+                status = EncounterStatus.OPEN,
+                isClosed = false
+            )
+        )
+
+        val result = closeVisitUseCase(visitId)
+        assertTrue(result is AppResult.Success)
+
+        val updatedAppt = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(updatedAppt)
+        assertEquals(20, updatedAppt!!.durationMinutes) // 20 mins elapsed
+        assertEquals("COMPLETED", updatedAppt.contactStatus)
+        assertTrue(updatedAppt.isCompleted)
+    }
+
+    @Test
+    fun testCloseVisitLateLeavesDurationUnchanged() = runBlocking {
+        val patId = "PAT_LATE"
+        val apptId = "APPT_LATE"
+        val visitId = "VISIT_LATE"
+        val now = System.currentTimeMillis()
+        val apptDate = now - 90 * 60_000L // 90 minutes ago
+
+        db.appointmentDao().upsert(
+            AppointmentEntity(
+                id = apptId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                date = apptDate,
+                durationMinutes = 60, // scheduled for 60 mins -> ended at now - 30 mins
+                contactStatus = "PENDING",
+                isCompleted = false
+            )
+        )
+
+        db.visitDao().upsert(
+            VisitEntity(
+                id = visitId,
+                clinicId = "clinic-A",
+                patientId = patId,
+                objectiveId = apptId,
+                status = EncounterStatus.OPEN,
+                isClosed = false
+            )
+        )
+
+        val result = closeVisitUseCase(visitId)
+        assertTrue(result is AppResult.Success)
+
+        val updatedAppt = db.appointmentDao().getByIdOnce(apptId)
+        assertNotNull(updatedAppt)
+        assertEquals(60, updatedAppt!!.durationMinutes) // duration unchanged
+        assertEquals("COMPLETED", updatedAppt.contactStatus)
+        assertTrue(updatedAppt.isCompleted)
+    }
 }

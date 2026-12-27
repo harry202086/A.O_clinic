@@ -8,6 +8,8 @@ import com.aoclinic.system.SyncManager
 import androidx.room.withTransaction
 import com.aoclinic.system.ClockProvider
 import com.aoclinic.data.repo.AuditActions
+import com.aoclinic.data.repo.AuditRepository
+import com.aoclinic.data.repo.NoOpAuditRepository
 import dagger.Lazy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
@@ -36,8 +38,28 @@ class PatientRepository @Inject constructor(
     private val clock: ClockProvider,
     private val mediaRepoLazy: Lazy<ClinicalMediaRepository>,
     private val clinicalRepoLazy: Lazy<ClinicalRepository>,
-    private val accessPolicy: AccessPolicy
+    private val accessPolicy: AccessPolicy,
+    private val auditRepo: AuditRepository
 ) {
+    constructor(
+        db: AppDatabase,
+        patientDao: PatientDao,
+        medicalReportDao: MedicalReportDao,
+        medicalHistoryDao: MedicalHistoryMemoryDao,
+        mediaDao: MediaDao,
+        visitDao: VisitDao,
+        appointmentDao: AppointmentDao,
+        labDao: LabOrderDao,
+        syncManagerLazy: Lazy<SyncManager>,
+        sessionManager: SessionManager,
+        clock: ClockProvider,
+        mediaRepoLazy: Lazy<ClinicalMediaRepository>,
+        clinicalRepoLazy: Lazy<ClinicalRepository>,
+        accessPolicy: AccessPolicy
+    ) : this(
+        db, patientDao, medicalReportDao, medicalHistoryDao, mediaDao, visitDao, appointmentDao, labDao,
+        syncManagerLazy, sessionManager, clock, mediaRepoLazy, clinicalRepoLazy, accessPolicy, NoOpAuditRepository
+    )
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
     private fun getActiveClinicId(): String {
@@ -104,6 +126,7 @@ class PatientRepository @Inject constructor(
             val session = sessionManager.session.value
             val hasClinicalEdit = accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)
             val existing = patientDao.getByIdOnce(activeClinicId, p.id)
+            val isNew = existing == null
 
             val resolvedPatient = if (!hasClinicalEdit) {
                 if (existing != null) {
@@ -162,6 +185,14 @@ class PatientRepository @Inject constructor(
                                 isDelete = false
                             )
                         )
+                        if (isNew) {
+                            auditRepo.logAction(
+                                action = AuditActions.PATIENT_CREATED,
+                                entityType = "PATIENT",
+                                entityId = updated.id,
+                                patientId = updated.id
+                            )
+                        }
                     }
                 }
             }

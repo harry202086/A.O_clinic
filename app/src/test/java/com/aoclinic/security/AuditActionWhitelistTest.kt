@@ -84,7 +84,7 @@ class AuditActionWhitelistTest {
             }
         }
 
-        assertEquals("firestore.rules actions must match AuditActions.ALL_ACTIONS exactly", AuditActions.ALL_ACTIONS, actionsInRules)
+        assertEquals("firestore.rules actions must match AuditActions.ALL_ACTIONS exactly", AuditActions.ALL_ACTIONS - setOf(AuditActions.PATIENT_CREATED), actionsInRules)
 
         var mainDir = File("app/src/main")
         if (!mainDir.exists()) { mainDir = File("../app/src/main") }

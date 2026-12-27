@@ -23,7 +23,7 @@ object SyncTables {
         "patient_risks", "patient_risk_history",
         "patient_surgical_history", "patient_surgical_history_history",
         "tooth_diagnoses", "clinic_diagnosis_catalog", "diagnosis_procedure_links",
-        "clinical_procedures", "treatment_sessions", "canals"
+        "clinical_procedures", "treatment_sessions", "canals", "audit_logs"
     )
 
     val ASSISTANT_READABLE: Set<String> = setOf("patients","appointments","visits","lab_orders","media","memos","ledger_entries")

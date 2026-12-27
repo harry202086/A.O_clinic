@@ -42,7 +42,6 @@ fun AppNavGraph(
     sessionManager: SessionManager,
     drawerState: DrawerState,
     setCustomDrawer: ((@Composable ColumnScope.() -> Unit)?) -> Unit,
-    bottomBarHeight: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -444,8 +443,7 @@ fun AppNavGraph(
                 },
                 onOpenProcedure = { patientId, appointmentId ->
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
-                },
-                bottomBarHeight = bottomBarHeight
+                }
             )
         }
         

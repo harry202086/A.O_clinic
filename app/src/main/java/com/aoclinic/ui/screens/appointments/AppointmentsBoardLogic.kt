@@ -184,8 +184,40 @@ object AppointmentsBoardLogic {
     fun dayAppointments(all: List<AppointmentEntity>, dayStart: Long): List<AppointmentEntity> {
         val nextDayStart = dayStarts(dayStart, 2).getOrElse(1) { dayStart + 86_400_000L }
         return all.filter { appt ->
-            !appt.isDeleted && appt.date >= dayStart && appt.date < nextDayStart && statusOf(appt.contactStatus) != null
+            !appt.isDeleted && appt.date >= dayStart && appt.date < nextDayStart && statusOf(appt.contactStatus) != null &&
+            !(appt.contactStatus == "ARRIVED" && appt.nextStep == "Walk-in")
+        }.sortedBy { it.date }
+    }
+
+    fun clusterAppointments(apps: List<AppointmentEntity>): List<List<AppointmentEntity>> {
+        if (apps.isEmpty()) return emptyList()
+        val sorted = apps.sortedBy { it.date }
+        val visited = mutableSetOf<String>()
+        val clusters = mutableListOf<List<AppointmentEntity>>()
+
+        for (app in sorted) {
+            if (app.id in visited) continue
+            val cluster = mutableListOf(app)
+            visited.add(app.id)
+
+            var added = true
+            while (added) {
+                added = false
+                for (other in sorted) {
+                    if (other.id in visited) continue
+                    val overlapsWithCluster = cluster.any { c ->
+                        AppointmentSchedule.overlaps(c.date, c.scheduledEnd(), other.date, other.scheduledEnd())
+                    }
+                    if (overlapsWithCluster) {
+                        cluster.add(other)
+                        visited.add(other.id)
+                        added = true
+                    }
+                }
+            }
+            clusters.add(cluster.sortedBy { it.date })
         }
+        return clusters
     }
 
     fun arrivalKey(appointment: AppointmentEntity): Long {
@@ -509,42 +541,10 @@ object AppointmentsBoardLogic {
         val days = hours / 24
         val remHours = hours % 24
 
-        val useArabicFormat = hoursMinutes.contains("%1\$s") || daysHours.contains("%1\$s")
-        val hourArg: Any = if (useArabicFormat) com.aoclinic.ui.theme.formatArabicHours(hours) else hours
-        val dayArg: Any = if (useArabicFormat) com.aoclinic.ui.theme.formatArabicDays(days) else days
-
         return when {
             hours < 1 -> lessThanHour
-            days < 1 -> {
-                if (mins == 0L) {
-                    try {
-                        String.format(Locale.getDefault(), hoursMinutes, hourArg)
-                    } catch (_: Exception) {
-                        String.format(Locale.getDefault(), hoursMinutes, hours)
-                    }
-                } else {
-                    try {
-                        String.format(Locale.getDefault(), hoursMinutes, hourArg, mins)
-                    } catch (_: Exception) {
-                        String.format(Locale.getDefault(), hoursMinutes, hours, mins)
-                    }
-                }
-            }
-            else -> {
-                if (remHours == 0L) {
-                    try {
-                        String.format(Locale.getDefault(), daysHours, dayArg)
-                    } catch (_: Exception) {
-                        String.format(Locale.getDefault(), daysHours, days)
-                    }
-                } else {
-                    try {
-                        String.format(Locale.getDefault(), daysHours, dayArg, remHours)
-                    } catch (_: Exception) {
-                        String.format(Locale.getDefault(), daysHours, days, remHours)
-                    }
-                }
-            }
+            days < 1 -> String.format(Locale.getDefault(), hoursMinutes, hours, mins)
+            else -> String.format(Locale.getDefault(), daysHours, days, remHours)
         }
     }
 }

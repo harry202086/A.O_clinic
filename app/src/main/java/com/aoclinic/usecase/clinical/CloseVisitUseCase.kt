@@ -6,6 +6,7 @@ import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.domain.AppError
 import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.EncounterStatus
+import com.aoclinic.domain.scheduledEnd
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,11 +27,19 @@ class CloseVisitUseCase @Inject constructor(
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(objId)
                 if (appt != null && appt.patientId == visit.patientId) {
+                    val scheduledEnd = appt.scheduledEnd()
+                    val newDuration = if (scheduledEnd > now) {
+                        val elapsed = ((now - appt.date) / 60_000L).toInt().coerceAtLeast(15)
+                        elapsed
+                    } else {
+                        appt.durationMinutes
+                    }
                     appointmentRepo.upsertAppointment(
                         appt.copy(
+                            durationMinutes = newDuration,
                             contactStatus = "COMPLETED",
                             isCompleted = true,
-                            updatedAt = System.currentTimeMillis()
+                            updatedAt = now
                         )
                     )
                 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.data.db.AppointmentEntity
+import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.ProcedureType
@@ -39,6 +40,7 @@ import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.DetailTopBar
 import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.screens.getLocalizedProcedureName
+import com.aoclinic.ui.theme.AppointmentStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.AppColors
 import com.aoclinic.ui.theme.v2.LocalAppColors
@@ -57,13 +59,177 @@ fun statusColor(status: BoardStatus, colors: AppColors): Color {
     }
 }
 
+@Composable
+fun RenderAppointmentCard(
+    appt: AppointmentEntity,
+    topDp: Float,
+    heightDp: Float,
+    colWidth: androidx.compose.ui.unit.Dp,
+    xOffset: androidx.compose.ui.unit.Dp,
+    isOverlapping: Boolean,
+    openVisitApptIds: Set<String>,
+    patients: List<PatientEntity>,
+    toothRecords: List<ToothRecordEntity>,
+    now: Long,
+    colors: AppColors,
+    appointmentStrings: AppointmentStrings,
+    onClick: () -> Unit
+) {
+    val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return
+    val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
+    val isOpenVisit = openVisitApptIds.contains(appt.id)
+
+    val bgColor = when (status) {
+        BoardStatus.BOOKED -> colors.surfaceAlt
+        BoardStatus.ARRIVED -> colors.warning.copy(alpha = 0.12f)
+        BoardStatus.CHAIR -> colors.primary
+        BoardStatus.DONE -> colors.surface
+    }
+
+    val blockBorder = when {
+        status == BoardStatus.DONE -> BorderStroke(0.5.dp, colors.outline)
+        isOpenVisit -> BorderStroke(3.dp, colors.primary)
+        lateMins > 0 -> BorderStroke(1.dp, colors.danger)
+        isOverlapping -> BorderStroke(1.dp, colors.warning)
+        status == BoardStatus.ARRIVED -> BorderStroke(1.dp, colors.warning)
+        status == BoardStatus.CHAIR -> BorderStroke(1.dp, colors.primary)
+        else -> BorderStroke(0.5.dp, colors.outline)
+    }
+
+    val startBorderColor = statusColor(status, colors)
+    val textColor = when (status) {
+        BoardStatus.CHAIR -> colors.onPrimary
+        BoardStatus.DONE -> colors.textMuted
+        else -> colors.text
+    }
+    val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
+    val narrow = colWidth < 160.dp
+
+    Surface(
+        modifier = Modifier
+            .offset(x = xOffset, y = topDp.dp)
+            .width(colWidth)
+            .height(heightDp.dp)
+            .alpha(blockAlpha)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = bgColor,
+        border = blockBorder
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(4.dp)
+                    .background(startBorderColor)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                val tagLabel = when {
+                    lateMins > 0 && status != BoardStatus.DONE -> String.format(Locale.getDefault(), appointmentStrings.late_format, lateMins)
+                    else -> when (status) {
+                        BoardStatus.BOOKED -> appointmentStrings.stat_booked
+                        BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
+                        BoardStatus.CHAIR -> appointmentStrings.stat_chair
+                        BoardStatus.DONE -> appointmentStrings.stat_done
+                    }
+                }
+                val tagColor = if (lateMins > 0 && status != BoardStatus.DONE) colors.danger else textColor
+
+                if (narrow) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = pName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tagLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = tagColor,
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = pName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = tagLabel,
+                            fontSize = 11.sp,
+                            color = tagColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RenderOverflowTile(
+    count: Int,
+    topDp: Float,
+    heightDp: Float,
+    colWidth: androidx.compose.ui.unit.Dp,
+    xOffset: androidx.compose.ui.unit.Dp,
+    colors: AppColors,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .offset(x = xOffset, y = topDp.dp)
+            .width(colWidth)
+            .height(heightDp.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surfaceAlt,
+        border = BorderStroke(1.dp, colors.primary)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "+$count",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
     onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
-    bottomBarHeight: Dp = 0.dp,
     vm: AppointmentsBoardVm = hiltViewModel()
 ) {
     val colors = LocalAppColors.current
@@ -77,6 +243,7 @@ fun AppointmentsBoardScreen(
     val errorMessage by vm.errorMessage.collectAsState()
 
     var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
+    var overflowClusterSheetAppts by remember { mutableStateOf<List<AppointmentEntity>?>(null) }
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
@@ -163,7 +330,7 @@ fun AppointmentsBoardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomBarHeight + 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 2. Day strip (7 chips)
@@ -578,7 +745,22 @@ fun AppointmentsBoardScreen(
                             .padding(end = 12.dp)
                     ) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Box(modifier = Modifier.height(14.dp)) {
+                                if (selectedDayStart == todayStart) {
+                                    Surface(
+                                        modifier = Modifier.offset(x = 2.dp, y = (-2).dp),
+                                        color = colors.surface,
+                                        shape = RoundedCornerShape(2.dp)
+                                    ) {
+                                        Text(
+                                            text = appointmentStrings.now_label,
+                                            fontSize = 10.sp,
+                                            color = colors.danger,
+                                            modifier = Modifier.padding(horizontal = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -646,19 +828,6 @@ fun AppointmentsBoardScreen(
                                             .clip(CircleShape)
                                             .background(colors.danger)
                                     )
-                                    Surface(
-                                        modifier = Modifier
-                                            .offset(x = (AppointmentsBoardLogic.NOW_DOT_DP + 6f).dp, y = (nowY - 7f).coerceAtLeast(0f).dp),
-                                        color = colors.surface,
-                                        shape = RoundedCornerShape(2.dp)
-                                    ) {
-                                        Text(
-                                            text = appointmentStrings.now_label,
-                                            fontSize = 10.sp,
-                                            color = colors.danger,
-                                            modifier = Modifier.padding(horizontal = 2.dp)
-                                        )
-                                    }
                                 }
 
                                 // Empty day indicator
@@ -675,156 +844,89 @@ fun AppointmentsBoardScreen(
                                     }
                                 }
 
-                                // Appointment Blocks (NO offset x = 46.dp)
-                                selectedDayApps.forEach { appt ->
-                                    val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return@forEach
-                                    val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
-                                    val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
+                                // Appointment Blocks with Overlap Clustering
+                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                    val totalWidth = maxWidth
+                                    val clusters = remember(selectedDayApps) { AppointmentsBoardLogic.clusterAppointments(selectedDayApps) }
 
-                                    val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
-                                    val isOpenVisit = openVisitApptIds.contains(appt.id)
-
-                                    val bgColor = when (status) {
-                                        BoardStatus.BOOKED -> colors.surfaceAlt
-                                        BoardStatus.ARRIVED -> colors.warning.copy(alpha = 0.12f)
-                                        BoardStatus.CHAIR -> colors.primary
-                                        BoardStatus.DONE -> colors.surface
-                                    }
-
-                                    val blockBorder = when {
-                                        status == BoardStatus.DONE -> BorderStroke(0.5.dp, colors.outline)
-                                        isOpenVisit -> BorderStroke(3.dp, colors.primary)
-                                        lateMins > 0 -> BorderStroke(1.dp, colors.danger)
-                                        status == BoardStatus.ARRIVED -> BorderStroke(1.dp, colors.warning)
-                                        status == BoardStatus.CHAIR -> BorderStroke(1.dp, colors.primary)
-                                        else -> BorderStroke(0.5.dp, colors.outline)
-                                    }
-
-                                    val startBorderColor = statusColor(status, colors)
-                                    val textColor = when (status) {
-                                        BoardStatus.CHAIR -> colors.onPrimary
-                                        BoardStatus.DONE -> colors.textMuted
-                                        else -> colors.text
-                                    }
-                                    val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
-
-                                    Surface(
-                                        modifier = Modifier
-                                            .offset(y = topDp.dp)
-                                            .fillMaxWidth()
-                                            .height(heightDp.dp)
-                                            .alpha(blockAlpha)
-                                            .clickable { activeApptForSheet = appt },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = bgColor,
-                                        border = blockBorder
-                                    ) {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                // 4dp Start Border
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .width(4.dp)
-                                        .background(startBorderColor)
-                                )
-
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
-                                        Text(
-                                            text = pName,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = textColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-
-                                        if (lateMins > 0 && status != BoardStatus.DONE) {
-                                            Text(
-                                                text = String.format(Locale.getDefault(), appointmentStrings.late_format, lateMins),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.danger,
-                                                maxLines = 1
-                                            )
-                                        } else {
-                                            val tagLabel = when (status) {
-                                                BoardStatus.BOOKED -> appointmentStrings.stat_booked
-                                                BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
-                                                BoardStatus.CHAIR -> appointmentStrings.stat_chair
-                                                BoardStatus.DONE -> appointmentStrings.stat_done
+                                    clusters.forEach { cluster ->
+                                        val N = cluster.size
+                                        var bestK = 1
+                                        for (k in 1..N) {
+                                            val colW = (totalWidth - (k - 1).dp * 4) / k
+                                            if (colW >= 96.dp) {
+                                                bestK = k
                                             }
-                                            Text(
-                                                text = tagLabel,
-                                                fontSize = 11.sp,
-                                                color = textColor,
-                                                maxLines = 1
+                                        }
+                                        val k = minOf(bestK, N)
+
+                                        if (N <= k) {
+                                            val colWidth = (totalWidth - (N - 1).dp * 4) / N
+                                            cluster.forEachIndexed { i, appt ->
+                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
+                                                val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
+                                                val xOffset = colWidth * i + (i * 4).dp
+                                                RenderAppointmentCard(
+                                                    appt = appt,
+                                                    topDp = topDp,
+                                                    heightDp = heightDp,
+                                                    colWidth = colWidth,
+                                                    xOffset = xOffset,
+                                                    isOverlapping = N >= 2,
+                                                    openVisitApptIds = openVisitApptIds,
+                                                    patients = patients,
+                                                    toothRecords = toothRecords,
+                                                    now = now,
+                                                    colors = colors,
+                                                    appointmentStrings = appointmentStrings,
+                                                    onClick = { activeApptForSheet = appt }
+                                                )
+                                            }
+                                        } else {
+                                            val visibleCount = k - 1
+                                            val displayCols = visibleCount + 1
+                                            val colWidth = (totalWidth - (displayCols - 1).dp * 4) / displayCols
+
+                                            for (i in 0 until visibleCount) {
+                                                val appt = cluster[i]
+                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
+                                                val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
+                                                val xOffset = colWidth * i + (i * 4).dp
+                                                RenderAppointmentCard(
+                                                    appt = appt,
+                                                    topDp = topDp,
+                                                    heightDp = heightDp,
+                                                    colWidth = colWidth,
+                                                    xOffset = xOffset,
+                                                    isOverlapping = true,
+                                                    openVisitApptIds = openVisitApptIds,
+                                                    patients = patients,
+                                                    toothRecords = toothRecords,
+                                                    now = now,
+                                                    colors = colors,
+                                                    appointmentStrings = appointmentStrings,
+                                                    onClick = { activeApptForSheet = appt }
+                                                )
+                                            }
+
+                                            val overflowAppts = cluster.subList(visibleCount, N)
+                                            val firstAppt = overflowAppts.first()
+                                            val topDp = AppointmentsBoardLogic.topDp(firstAppt.date, selectedDayStart, window)
+                                            val heightDp = AppointmentsBoardLogic.heightDp(firstAppt.durationMinutes)
+                                            val xOffset = colWidth * visibleCount + (visibleCount * 4).dp
+
+                                            RenderOverflowTile(
+                                                count = overflowAppts.size,
+                                                topDp = topDp,
+                                                heightDp = heightDp,
+                                                colWidth = colWidth,
+                                                xOffset = xOffset,
+                                                colors = colors,
+                                                onClick = { overflowClusterSheetAppts = overflowAppts }
                                             )
                                         }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(2.dp))
-
-                                    // Line 2: Reason + Role Extra
-                                    val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
-                                    val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else ""
-                                    val reasonPart = appt.nextStep.ifBlank { procLabel }
-
-                                    val blockText = if (isDoctor) {
-                                        val toothPart = if (record != null) {
-                                            if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
-                                        } else null
-                                        val sessPart = if (record != null) {
-                                            val sessCount = AppointmentsBoardLogic.sessionCount(record)
-                                            String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
-                                        } else null
-                                        val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
-                                        AppointmentsBoardLogic.blockLine(listOf(reasonPart, toothPart, sessPart, painPart))
-                                    } else {
-                                        val due = balances[appt.patientId] ?: 0.0
-                                        val balText = if (due > 0.0) {
-                                            String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
-                                        } else {
-                                            appointmentStrings.balance_paid
-                                        }
-                                        AppointmentsBoardLogic.blockLine(listOf(reasonPart, balText))
-                                    }
-
-                                    Text(
-                                        text = blockText,
-                                        fontSize = 12.sp,
-                                        color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    // Line 3: Visit Open (for non-finished open visits)
-                                    if (isOpenVisit && status != BoardStatus.DONE) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = appointmentStrings.visit_open,
-                                            fontSize = 10.sp,
-                                            color = colors.primary,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
                                     }
                                 }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -1305,6 +1407,213 @@ fun AppointmentsBoardScreen(
             }
         )
     }
+
+    overflowClusterSheetAppts?.let { overflowList ->
+        ModalBottomSheet(
+            onDismissRequest = { overflowClusterSheetAppts = null },
+            containerColor = colors.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Overlapping Cases (${overflowList.size + 1} total)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = colors.text
+                )
+                overflowList.forEach { appt ->
+                    val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                    val timeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.date))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                activeApptForSheet = appt
+                                overflowClusterSheetAppts = null
+                            }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(text = pName, fontWeight = FontWeight.Bold, color = colors.text)
+                            Text(text = timeStr, fontSize = 12.sp, color = colors.textMuted)
+                        }
+                        Text(text = appt.contactStatus, fontSize = 12.sp, color = colors.primary)
+                    }
+                }
+            }
+        }
+    }
 }
+}
+
+@Composable
+fun RenderAppointmentCard(
+    appt: AppointmentEntity,
+    topDp: Float,
+    heightDp: Float,
+    colWidth: androidx.compose.ui.unit.Dp,
+    xOffset: androidx.compose.ui.unit.Dp,
+    isOverlapping: Boolean,
+    openVisitApptIds: Set<String>,
+    patients: List<PatientEntity>,
+    toothRecords: List<ToothRecordEntity>,
+    now: Long,
+    colors: AppColors,
+    appointmentStrings: AppointmentStrings,
+    onClick: () -> Unit
+) {
+    val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return
+    val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
+    val isOpenVisit = openVisitApptIds.contains(appt.id)
+
+    val bgColor = when (status) {
+        BoardStatus.BOOKED -> colors.surfaceAlt
+        BoardStatus.ARRIVED -> colors.warning.copy(alpha = 0.12f)
+        BoardStatus.CHAIR -> colors.primary
+        BoardStatus.DONE -> colors.surface
+    }
+
+    val blockBorder = when {
+        status == BoardStatus.DONE -> BorderStroke(0.5.dp, colors.outline)
+        isOpenVisit -> BorderStroke(3.dp, colors.primary)
+        lateMins > 0 -> BorderStroke(1.dp, colors.danger)
+        isOverlapping -> BorderStroke(1.dp, colors.warning)
+        status == BoardStatus.ARRIVED -> BorderStroke(1.dp, colors.warning)
+        status == BoardStatus.CHAIR -> BorderStroke(1.dp, colors.primary)
+        else -> BorderStroke(0.5.dp, colors.outline)
+    }
+
+    val startBorderColor = statusColor(status, colors)
+    val textColor = when (status) {
+        BoardStatus.CHAIR -> colors.onPrimary
+        BoardStatus.DONE -> colors.textMuted
+        else -> colors.text
+    }
+    val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
+    val narrow = colWidth < 160.dp
+
+    Surface(
+        modifier = Modifier
+            .offset(x = xOffset, y = topDp.dp)
+            .width(colWidth)
+            .height(heightDp.dp)
+            .alpha(blockAlpha)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = bgColor,
+        border = blockBorder
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(4.dp)
+                    .background(startBorderColor)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                val tagLabel = when {
+                    lateMins > 0 && status != BoardStatus.DONE -> String.format(Locale.getDefault(), appointmentStrings.late_format, lateMins)
+                    else -> when (status) {
+                        BoardStatus.BOOKED -> appointmentStrings.stat_booked
+                        BoardStatus.ARRIVED -> appointmentStrings.stat_arrived
+                        BoardStatus.CHAIR -> appointmentStrings.stat_chair
+                        BoardStatus.DONE -> appointmentStrings.stat_done
+                    }
+                }
+                val tagColor = if (lateMins > 0 && status != BoardStatus.DONE) colors.danger else textColor
+
+                if (narrow) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = pName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tagLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = tagColor,
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = pName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = tagLabel,
+                            fontSize = 11.sp,
+                            color = tagColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RenderOverflowTile(
+    count: Int,
+    topDp: Float,
+    heightDp: Float,
+    colWidth: androidx.compose.ui.unit.Dp,
+    xOffset: androidx.compose.ui.unit.Dp,
+    colors: AppColors,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .offset(x = xOffset, y = topDp.dp)
+            .width(colWidth)
+            .height(heightDp.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surfaceAlt,
+        border = BorderStroke(1.dp, colors.primary)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "+$count",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary
+            )
+        }
+    }
 }
 }
