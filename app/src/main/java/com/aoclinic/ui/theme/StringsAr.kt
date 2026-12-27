@@ -1303,8 +1303,8 @@ val ArabicStrings = AppStrings(
         close_visit_confirm = "الزيارة هتقفل، والموعد المرتبط بيها هيبقى منتهي.",
         close_visit_failed = "الزيارة ماقفلتش. جرّب تاني.",
         open_age_less_than_hour = "أقل من ساعة",
-        open_age_hours_minutes = "منذ %1\$d ساعة و %2\$d دقيقة",
-        open_age_days_hours = "منذ %1\$d يوم و %2\$d ساعة"
+        open_age_hours_minutes = "%1\$s",
+        open_age_days_hours = "%1\$s"
     ),
     paymentHistoryGroup = PaymentHistoryStrings(
         title = "سجل المدفوعات",
@@ -1317,3 +1317,17 @@ val ArabicStrings = AppStrings(
         footnote = "الدفعة بتتسجل على إجمالي حساب المريض، والتفاصيل في صفحة الحسابات"
     )
 )
+
+fun formatArabicHours(hours: Long): String = when (hours) {
+    1L -> "ساعة واحدة"
+    2L -> "ساعتان"
+    in 3L..10L -> "$hours ساعات"
+    else -> "$hours ساعة"
+}
+
+fun formatArabicDays(days: Long): String = when (days) {
+    1L -> "يوم واحد"
+    2L -> "يومان"
+    in 3L..10L -> "$days أيام"
+    else -> "$days يوم"
+}

@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.DarkAppColors
@@ -378,6 +380,8 @@ class MainActivity : FragmentActivity() {
                                         BottomBarItem(route = tab.route, icon = tab.icon, label = label)
                                     }
 
+                                    var bottomBarHeight by remember { mutableStateOf(0.dp) }
+                                    val density = LocalDensity.current
                                     val syncState by syncManager.uiState.collectAsState(initial = SyncUiState(SyncStatus.SYNCED, 0))
                                     val indicator = syncState.toIndicator()
 
@@ -391,6 +395,9 @@ class MainActivity : FragmentActivity() {
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .background(appColors.surface)
+                                                        .onGloballyPositioned { coordinates ->
+                                                            bottomBarHeight = with(density) { coordinates.size.height.toDp() }
+                                                        }
                                                 ) {
                                                     AoBottomBar(
                                                         items = bottomBarItems,
@@ -429,6 +436,7 @@ class MainActivity : FragmentActivity() {
                                                 sessionManager = sessionManager,
                                                 drawerState = drawerState,
                                                 setCustomDrawer = { _ -> },
+                                                bottomBarHeight = bottomBarHeight,
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }

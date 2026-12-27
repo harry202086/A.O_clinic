@@ -508,28 +508,41 @@ object AppointmentsBoardLogic {
         val mins = diffMins % 60
         val days = hours / 24
         val remHours = hours % 24
+
+        val useArabicFormat = hoursMinutes.contains("%1\$s") || daysHours.contains("%1\$s")
+        val hourArg: Any = if (useArabicFormat) com.aoclinic.ui.theme.formatArabicHours(hours) else hours
+        val dayArg: Any = if (useArabicFormat) com.aoclinic.ui.theme.formatArabicDays(days) else days
+
         return when {
             hours < 1 -> lessThanHour
             days < 1 -> {
                 if (mins == 0L) {
-                    when (hours) {
-                        1L -> "ساعة واحدة"
-                        2L -> "ساعتان"
-                        else -> "$hours ساعات"
+                    try {
+                        String.format(Locale.getDefault(), hoursMinutes, hourArg)
+                    } catch (_: Exception) {
+                        String.format(Locale.getDefault(), hoursMinutes, hours)
                     }
                 } else {
-                    String.format(Locale.getDefault(), hoursMinutes, hours, mins)
+                    try {
+                        String.format(Locale.getDefault(), hoursMinutes, hourArg, mins)
+                    } catch (_: Exception) {
+                        String.format(Locale.getDefault(), hoursMinutes, hours, mins)
+                    }
                 }
             }
             else -> {
                 if (remHours == 0L) {
-                    when (days) {
-                        1L -> "يوم واحد"
-                        2L -> "يومان"
-                        else -> "$days أيام"
+                    try {
+                        String.format(Locale.getDefault(), daysHours, dayArg)
+                    } catch (_: Exception) {
+                        String.format(Locale.getDefault(), daysHours, days)
                     }
                 } else {
-                    String.format(Locale.getDefault(), daysHours, days, remHours)
+                    try {
+                        String.format(Locale.getDefault(), daysHours, dayArg, remHours)
+                    } catch (_: Exception) {
+                        String.format(Locale.getDefault(), daysHours, days, remHours)
+                    }
                 }
             }
         }

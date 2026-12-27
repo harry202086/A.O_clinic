@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -62,6 +63,7 @@ fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
     onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
+    bottomBarHeight: Dp = 0.dp,
     vm: AppointmentsBoardVm = hiltViewModel()
 ) {
     val colors = LocalAppColors.current
@@ -161,7 +163,7 @@ fun AppointmentsBoardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomBarHeight + 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 2. Day strip (7 chips)
@@ -331,7 +333,7 @@ fun AppointmentsBoardScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = String.format(Locale.ENGLISH, appointmentStrings.minutes_format, waitedMin),
+                                            text = String.format(Locale.getDefault(), appointmentStrings.minutes_format, waitedMin),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.warning
@@ -646,7 +648,7 @@ fun AppointmentsBoardScreen(
                                     )
                                     Surface(
                                         modifier = Modifier
-                                            .offset(x = 2.dp, y = (nowY - 7f).coerceAtLeast(0f).dp),
+                                            .offset(x = (AppointmentsBoardLogic.NOW_DOT_DP + 6f).dp, y = (nowY - 7f).coerceAtLeast(0f).dp),
                                         color = colors.surface,
                                         shape = RoundedCornerShape(2.dp)
                                     ) {

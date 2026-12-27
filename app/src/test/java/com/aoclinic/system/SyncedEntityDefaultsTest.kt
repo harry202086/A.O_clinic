@@ -96,48 +96,7 @@ class SyncedEntityDefaultsTest {
         }
     }
 
-    @Test
-    fun testOpenDurationTextNoZeroTailAndSingularDualForms() {
-        val now = 1000000000000L
-        val lessThanHourStr = "أقل من ساعة"
-        val hoursMinsFmt = "%1\$d ساعة و %2\$d دقيقة"
-        val daysHoursFmt = "%1\$d يوم و %2\$d ساعة"
 
-        // 30 mins
-        val t30m = now - 30 * 60_000L
-        val res30m = AppointmentsBoardLogic.openDurationText(t30m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("أقل من ساعة", res30m)
-
-        // Exactly 60 mins -> 1 hour (no zero tail, singular "ساعة واحدة")
-        val t60m = now - 60 * 60_000L
-        val res60m = AppointmentsBoardLogic.openDurationText(t60m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("ساعة واحدة", res60m)
-
-        // Exactly 120 mins -> 2 hours (dual "ساعتان")
-        val t120m = now - 120 * 60_000L
-        val res120m = AppointmentsBoardLogic.openDurationText(t120m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("ساعتان", res120m)
-
-        // 3 hours 0 mins -> "3 ساعات"
-        val t180m = now - 180 * 60_000L
-        val res180m = AppointmentsBoardLogic.openDurationText(t180m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("3 ساعات", res180m)
-
-        // 3 hours 15 mins -> "3 ساعة و 15 دقيقة"
-        val t3h15m = now - (3 * 3600_000L + 15 * 60_000L)
-        val res3h15m = AppointmentsBoardLogic.openDurationText(t3h15m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("3 ساعة و 15 دقيقة", res3h15m)
-
-        // Exactly 1440 mins -> 1 day (no zero tail, singular "يوم واحد")
-        val t1440m = now - 1440 * 60_000L
-        val res1440m = AppointmentsBoardLogic.openDurationText(t1440m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("يوم واحد", res1440m)
-
-        // Exactly 2880 mins -> 2 days (dual "يومان")
-        val t2880m = now - 2880 * 60_000L
-        val res2880m = AppointmentsBoardLogic.openDurationText(t2880m, now, lessThanHourStr, hoursMinsFmt, daysHoursFmt)
-        assertEquals("يومان", res2880m)
-    }
 
     @Test
     fun testRemoteDocumentWithBlankKeysIsSkipped() = runBlocking {

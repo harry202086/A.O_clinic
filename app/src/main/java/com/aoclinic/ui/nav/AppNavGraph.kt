@@ -9,6 +9,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -40,6 +42,7 @@ fun AppNavGraph(
     sessionManager: SessionManager,
     drawerState: DrawerState,
     setCustomDrawer: ((@Composable ColumnScope.() -> Unit)?) -> Unit,
+    bottomBarHeight: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -441,7 +444,8 @@ fun AppNavGraph(
                 },
                 onOpenProcedure = { patientId, appointmentId ->
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
-                }
+                },
+                bottomBarHeight = bottomBarHeight
             )
         }
         

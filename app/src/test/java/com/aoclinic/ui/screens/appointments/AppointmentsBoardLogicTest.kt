@@ -545,4 +545,74 @@ class AppointmentsBoardLogicTest {
         assertEquals(enStrings.booking_day_over, AppointmentsBoardLogic.dayStateText(BookingDayState.OVER, enStrings))
         assertNull(AppointmentsBoardLogic.dayStateText(BookingDayState.OPEN, enStrings))
     }
+
+    @Test
+    fun testOpenDurationTextNoZeroTailAndSingularDualForms() {
+        val now = 1000000000000L
+        val lessThanHour = "LESS"
+        val hoursMinutes1 = "HOURS:%1\$d"
+        val hoursMinutes2 = "HOURS:%1\$d:%2\$d"
+        val daysHours1 = "DAYS:%1\$d"
+        val daysHours2 = "DAYS:%1\$d:%2\$d"
+
+        // 30 minutes
+        val t30m = now - 30 * 60_000L
+        assertEquals("LESS", AppointmentsBoardLogic.openDurationText(t30m, now, lessThanHour, hoursMinutes1, daysHours1))
+
+        // 59 minutes
+        val t59m = now - 59 * 60_000L
+        assertEquals("LESS", AppointmentsBoardLogic.openDurationText(t59m, now, lessThanHour, hoursMinutes1, daysHours1))
+
+        // 60 minutes (exact hour -> 1 hour, zero tail)
+        val t60m = now - 60 * 60_000L
+        assertEquals("HOURS:1", AppointmentsBoardLogic.openDurationText(t60m, now, lessThanHour, hoursMinutes1, daysHours1))
+
+        // 61 minutes (1 hour 1 min)
+        val t61m = now - 61 * 60_000L
+        assertEquals("HOURS:1:1", AppointmentsBoardLogic.openDurationText(t61m, now, lessThanHour, hoursMinutes2, daysHours2))
+
+        // 90 minutes (1 hour 30 mins)
+        val t90m = now - 90 * 60_000L
+        assertEquals("HOURS:1:30", AppointmentsBoardLogic.openDurationText(t90m, now, lessThanHour, hoursMinutes2, daysHours2))
+
+        // 1439 minutes (23 hours 59 mins)
+        val t1439m = now - 1439 * 60_000L
+        assertEquals("HOURS:23:59", AppointmentsBoardLogic.openDurationText(t1439m, now, lessThanHour, hoursMinutes2, daysHours2))
+
+        // 1440 minutes (exact day -> 1 day, zero tail)
+        val t1440m = now - 1440 * 60_000L
+        assertEquals("DAYS:1", AppointmentsBoardLogic.openDurationText(t1440m, now, lessThanHour, daysHours1, daysHours1))
+
+        // 1500 minutes (1 day 1 hour)
+        val t1500m = now - 1500 * 60_000L
+        assertEquals("DAYS:1:1", AppointmentsBoardLogic.openDurationText(t1500m, now, lessThanHour, daysHours2, daysHours2))
+    }
+
+    @Test
+    fun testOpenDurationTextArabicFormsThroughStringsAr() {
+        val now = 1000000000000L
+        val arGroup = ArabicStrings.receptionHomeGroup
+        val less = arGroup.open_age_less_than_hour
+        val hm = arGroup.open_age_hours_minutes
+        val dh = arGroup.open_age_days_hours
+
+        // < 1 hour
+        assertEquals("أقل من ساعة", AppointmentsBoardLogic.openDurationText(now - 30 * 60_000L, now, less, hm, dh))
+        // 1 hour
+        assertEquals("ساعة واحدة", AppointmentsBoardLogic.openDurationText(now - 60 * 60_000L, now, less, hm, dh))
+        // 2 hours
+        assertEquals("ساعتان", AppointmentsBoardLogic.openDurationText(now - 120 * 60_000L, now, less, hm, dh))
+        // 3 hours
+        assertEquals("3 ساعات", AppointmentsBoardLogic.openDurationText(now - 180 * 60_000L, now, less, hm, dh))
+        // 11 hours
+        assertEquals("11 ساعة", AppointmentsBoardLogic.openDurationText(now - 660 * 60_000L, now, less, hm, dh))
+        // 1 day
+        assertEquals("يوم واحد", AppointmentsBoardLogic.openDurationText(now - 1440 * 60_000L, now, less, hm, dh))
+        // 2 days
+        assertEquals("يومان", AppointmentsBoardLogic.openDurationText(now - 2880 * 60_000L, now, less, hm, dh))
+        // 3 days
+        assertEquals("3 أيام", AppointmentsBoardLogic.openDurationText(now - 4320 * 60_000L, now, less, hm, dh))
+        // 11 days
+        assertEquals("11 يوم", AppointmentsBoardLogic.openDurationText(now - 15840 * 60_000L, now, less, hm, dh))
+    }
 }
