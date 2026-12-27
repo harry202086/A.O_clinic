@@ -9,13 +9,13 @@ import com.aoclinic.system.IdGenerator
     indices = [Index("clinicId"), Index(value = ["clinicId", "name"], unique = true)]
 )
 data class ClinicDiagnosisCatalogEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val name: String,
-    val category: String, // Pulp, Periapical, Hard Tissues, Periodontium, Other
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val name: String = "",
+    val category: String = "", // Pulp, Periapical, Hard Tissues, Periodontium, Other
     val usageCount: Int = 0,
     val isSeeded: Boolean = true,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = 0L
 )
 
 @Entity(
@@ -28,15 +28,15 @@ data class ClinicDiagnosisCatalogEntity(
     ]
 )
 data class ToothDiagnosisEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val patientId: String,
-    val toothNumber: Int,
-    val diagnosisName: String,
-    val timestamp: Long = System.currentTimeMillis(),
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val patientId: String = "",
+    val toothNumber: Int = 0,
+    val diagnosisName: String = "",
+    val timestamp: Long = 0L,
     val notes: String? = null,
     val isDeleted: Boolean = false,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = 0L
 )
 
 @Entity(
@@ -44,12 +44,12 @@ data class ToothDiagnosisEntity(
     indices = [Index("clinicId"), Index("diagnosisName"), Index(value = ["clinicId", "diagnosisName", "procedureType"], unique = true)]
 )
 data class DiagnosisProcedureLinkEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val diagnosisName: String,
-    val procedureType: String,
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val diagnosisName: String = "",
+    val procedureType: String = "",
     val linkCount: Int = 1,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = 0L
 )
 
 @Dao

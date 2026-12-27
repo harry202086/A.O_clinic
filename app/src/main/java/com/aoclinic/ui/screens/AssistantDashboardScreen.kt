@@ -120,8 +120,16 @@ fun AssistantDashboardScreen(
 
             if (openVisitsCount > 0) {
                 item {
+                    val oldestOpenVisit = openVisitsList.firstOrNull()
+                    val oldestPatientName: String? = if (oldestOpenVisit != null) {
+                        patients.find { it.id == oldestOpenVisit.patientId }?.name?.takeIf { it.isNotBlank() } ?: oldestOpenVisit.patientName.takeIf { it.isNotBlank() }
+                    } else {
+                        null
+                    }
                     OpenVisitsStrip(
                         count = openVisitsCount,
+                        oldestVisit = oldestOpenVisit,
+                        patientName = oldestPatientName,
                         onClick = {
                             openVisitsErrorMessage = null
                             showOpenVisitsSheet = true
@@ -400,6 +408,9 @@ fun AssistantDashboardScreen(
                 vm.closeVisit(id) { success ->
                     if (success) {
                         openVisitsErrorMessage = null
+                        if (openVisitsList.size <= 1) {
+                            showOpenVisitsSheet = false
+                        }
                     } else {
                         openVisitsErrorMessage = receptionL.close_visit_failed
                     }

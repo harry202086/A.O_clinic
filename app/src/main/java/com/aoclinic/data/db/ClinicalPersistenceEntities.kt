@@ -17,13 +17,13 @@ import com.aoclinic.domain.ProcedureType
     indices = [Index("visitId")]
 )
 data class ClinicalProcedureEntity(
-    @PrimaryKey val id: String,
-    val visitId: String,
-    val toothNumber: Int,
-    val procedureType: ProcedureType,
-    val lifecycle: ProcedureLifecycle,
-    val createdAt: Long,
-    val updatedAt: Long
+    @PrimaryKey val id: String = "",
+    val visitId: String = "",
+    val toothNumber: Int = 0,
+    val procedureType: ProcedureType = ProcedureType.FILLING,
+    val lifecycle: ProcedureLifecycle = ProcedureLifecycle.ACTIVE,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
 )
 
 @Entity(
@@ -39,11 +39,11 @@ data class ClinicalProcedureEntity(
     indices = [Index("procedureId")]
 )
 data class TreatmentSessionEntity(
-    @PrimaryKey val id: String,
-    val procedureId: String,
-    val visitId: String,
-    val timestamp: Long,
-    val notes: String,
+    @PrimaryKey val id: String = "",
+    val procedureId: String = "",
+    val visitId: String = "",
+    val timestamp: Long = 0L,
+    val notes: String = "",
     val clinicalSnapshotJson: String? = null
 )
 
@@ -60,12 +60,12 @@ data class TreatmentSessionEntity(
     indices = [Index("sessionId")]
 )
 data class CanalEntity(
-    @PrimaryKey val id: String,
-    val sessionId: String,
-    val name: String,
-    val workingLengthMm: String?,
-    val obturated: Boolean,
-    val timestamp: Long = System.currentTimeMillis()
+    @PrimaryKey val id: String = "",
+    val sessionId: String = "",
+    val name: String = "",
+    val workingLengthMm: String? = null,
+    val obturated: Boolean = false,
+    val timestamp: Long = 0L
 )
 
 

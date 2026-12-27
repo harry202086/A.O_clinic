@@ -24,29 +24,61 @@ import com.aoclinic.ui.theme.LocalStrings
 import java.util.Locale
 
 @Composable
-fun OpenVisitsStrip(count: Int, onClick: () -> Unit) {
+fun OpenVisitsStrip(
+    count: Int,
+    oldestVisit: VisitEntity?,
+    patientName: String?,
+    onClick: () -> Unit
+) {
     if (count <= 0) return
     val colors = LocalAppColors.current
     val L = LocalStrings.current.receptionHomeGroup
     val text = String.format(Locale.getDefault(), L.open_visits_strip, count)
 
+    val todayStart = remember { AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) }
+    val now = System.currentTimeMillis()
+    val locale = Locale.getDefault()
+
+    val oldestPatientName = patientName ?: oldestVisit?.patientName ?: ""
+    val openedLabel = oldestVisit?.let { AppointmentsBoardLogic.visitOpenedLabel(it.visitDate, todayStart, locale) } ?: ""
+    val ageText = oldestVisit?.let {
+        AppointmentsBoardLogic.openDurationText(
+            it.visitDate,
+            now,
+            L.open_age_less_than_hour,
+            L.open_age_hours_minutes,
+            L.open_age_days_hours
+        )
+    } ?: ""
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.warning.copy(alpha = 0.10f))
             .border(1.dp, colors.warning.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = colors.warning
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.warning
+            )
+            if (oldestVisit != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "$oldestPatientName • $openedLabel • $ageText",
+                    fontSize = 11.sp,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -64,12 +96,6 @@ fun OpenVisitsSheet(
     val L = LocalStrings.current
     val receptionL = L.receptionHomeGroup
     val generalL = L
-
-    LaunchedEffect(visits) {
-        if (visits.isEmpty()) {
-            onDismiss()
-        }
-    }
 
     var visitToClose by remember { mutableStateOf<String?>(null) }
     val todayStart = remember { AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) }

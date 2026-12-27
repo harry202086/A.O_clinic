@@ -1301,7 +1301,10 @@ val EnglishStrings = AppStrings(
         visit_opened_at_format = "Opened %1\$s",
         close_visit_action = "Close visit",
         close_visit_confirm = "The visit closes and its appointment is marked done.",
-        close_visit_failed = "The visit did not close. Try again."
+        close_visit_failed = "The visit did not close. Try again.",
+        open_age_less_than_hour = "Less than an hour",
+        open_age_hours_minutes = "%1\$d h %2\$d m ago",
+        open_age_days_hours = "%1\$d d %2\$d h ago"
     ),
     paymentHistoryGroup = PaymentHistoryStrings(
         title = "Payment History",

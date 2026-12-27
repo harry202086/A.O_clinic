@@ -1578,7 +1578,10 @@ data class ReceptionHomeStrings(
     val visit_opened_at_format: String,
     val close_visit_action: String,
     val close_visit_confirm: String,
-    val close_visit_failed: String
+    val close_visit_failed: String,
+    val open_age_less_than_hour: String,
+    val open_age_hours_minutes: String,
+    val open_age_days_hours: String
 )
 
 data class PaymentHistoryStrings(

@@ -1301,7 +1301,10 @@ val ArabicStrings = AppStrings(
         visit_opened_at_format = "اتفتحت %1\$s",
         close_visit_action = "اقفل الزيارة",
         close_visit_confirm = "الزيارة هتقفل، والموعد المرتبط بيها هيبقى منتهي.",
-        close_visit_failed = "الزيارة ماقفلتش. جرّب تاني."
+        close_visit_failed = "الزيارة ماقفلتش. جرّب تاني.",
+        open_age_less_than_hour = "أقل من ساعة",
+        open_age_hours_minutes = "منذ %1\$d ساعة و %2\$d دقيقة",
+        open_age_days_hours = "منذ %1\$d يوم و %2\$d ساعة"
     ),
     paymentHistoryGroup = PaymentHistoryStrings(
         title = "سجل المدفوعات",

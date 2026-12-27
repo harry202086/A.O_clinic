@@ -410,6 +410,9 @@ class PatientProfileVm @Inject constructor(
         }
     }
     private val _error = MutableStateFlow<AppError?>(null)
+    fun clearError() {
+        _error.value = null
+    }
     private val _clinicDoctors = MutableStateFlow<List<UserProfile>>(emptyList())
 
     val currentClinicId: String? get() = sessionManager.session.value.activeClinicId.takeIf { it.isNotBlank() }

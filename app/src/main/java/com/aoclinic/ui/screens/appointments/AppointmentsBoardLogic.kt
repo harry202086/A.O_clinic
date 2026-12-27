@@ -494,4 +494,24 @@ object AppointmentsBoardLogic {
             BookingDayState.OPEN -> null
         }
     }
+
+    fun openDurationText(
+        openedAt: Long,
+        now: Long,
+        lessThanHour: String = "أقل من ساعة",
+        hoursMinutes: String = "%1\$d ساعة و %2\$d دقيقة",
+        daysHours: String = "%1\$d يوم و %2\$d ساعة"
+    ): String {
+        val diffMs = (now - openedAt).coerceAtLeast(0L)
+        val diffMins = diffMs / 60_000L
+        val hours = diffMins / 60
+        val mins = diffMins % 60
+        val days = hours / 24
+        val remHours = hours % 24
+        return when {
+            hours < 1 -> lessThanHour
+            days < 1 -> String.format(Locale.getDefault(), hoursMinutes, hours, mins)
+            else -> String.format(Locale.getDefault(), daysHours, days, remHours)
+        }
+    }
 }

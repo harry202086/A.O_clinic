@@ -17,15 +17,15 @@ import com.aoclinic.domain.AdministrativeArtifactType
     indices = [Index("clinicId"), Index("patientId"), Index("procedureType")]
 )
 data class CanonicalClinicalProcedureEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val patientId: String,
-    val procedureType: CanonicalProcedureType,
-    val specialty: SpecialtyType,
-    val lifecycle: CanonicalClinicalLifecycle,
-    val sitesJson: String,
-    val createdAt: Long,
-    val updatedAt: Long,
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val patientId: String = "",
+    val procedureType: CanonicalProcedureType = CanonicalProcedureType.FILLING,
+    val specialty: SpecialtyType = SpecialtyType.GENERAL,
+    val lifecycle: CanonicalClinicalLifecycle = CanonicalClinicalLifecycle.ACTIVE,
+    val sitesJson: String = "[]",
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
     val legacyVisitId: String? = null
 )
 
@@ -57,13 +57,13 @@ data class CanonicalTreatmentSessionEntity(
     indices = [Index("clinicId"), Index("patientId")]
 )
 data class CanonicalClinicalFindingEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val patientId: String,
-    val siteJson: String,
-    val findingType: FindingType,
-    val description: String,
-    val timestamp: Long,
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val patientId: String = "",
+    val siteJson: String = "[]",
+    val findingType: FindingType = FindingType.CARIES,
+    val description: String = "",
+    val timestamp: Long = 0L,
     val detailsJson: String = "{}"
 )
 
@@ -105,12 +105,12 @@ interface CanonicalCrownProcedureDao {
     indices = [Index("clinicId"), Index("patientId"), Index("toothNumber")]
 )
 data class CanonicalToothStateEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val patientId: String,
-    val toothNumber: Int,
-    val status: ToothStateStatus,
-    val updatedAt: Long,
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val patientId: String = "",
+    val toothNumber: Int = 0,
+    val status: ToothStateStatus = ToothStateStatus.INTACT,
+    val updatedAt: Long = 0L,
     val detailsJson: String = "{}"
 )
 
@@ -141,7 +141,7 @@ interface CanonicalClinicalProcedureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: CanonicalTreatmentSessionEntity)
 
-    @Query("SELECT * FROM canonical_treatment_sessions WHERE clinicId = :clinicId AND procedureId = :procedureId ORDER BY sequence ASC")
+    @Query("SELECT * FROM canonical_treatment_sessions WHERE clinicId = :clinicId AND procedureId = :procedureId")
     suspend fun getSessionsForProcedureOnce(clinicId: String, procedureId: String): List<CanonicalTreatmentSessionEntity>
 
     @Query("SELECT * FROM canonical_treatment_sessions WHERE clinicId = :clinicId AND id = :id LIMIT 1")
@@ -192,14 +192,14 @@ interface CanonicalClinicalProcedureDao {
     indices = [Index("clinicId"), Index("patientId"), Index("sourceRecordId"), Index("factType")]
 )
 data class ClinicalFactEntity(
-    @PrimaryKey val id: String,
-    val clinicId: String,
-    val patientId: String,
-    val factType: String,
-    val sourceRecordId: String,
-    val subjectJson: String,
-    val payloadJson: String,
-    val timestamp: Long,
+    @PrimaryKey val id: String = "",
+    val clinicId: String = "",
+    val patientId: String = "",
+    val factType: String = "",
+    val sourceRecordId: String = "",
+    val subjectJson: String = "[]",
+    val payloadJson: String = "[]",
+    val timestamp: Long = 0L,
     val actorId: String = "",
     val version: Long = 1L
 )

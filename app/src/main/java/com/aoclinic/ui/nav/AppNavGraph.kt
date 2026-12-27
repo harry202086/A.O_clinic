@@ -328,9 +328,7 @@ fun AppNavGraph(
             PatientFinanceScreen(
                 patientId = patientId, 
                 onBack = { navController.popBackStack() },
-                onOpenPayments = { id -> navController.navigate(Routes.patientPayments(id)) },
-                drawerState = drawerState,
-                onMenu = { /* No-op */ }
+                onOpenPayments = { id -> navController.navigate(Routes.patientPayments(id)) }
             )
         }
 
