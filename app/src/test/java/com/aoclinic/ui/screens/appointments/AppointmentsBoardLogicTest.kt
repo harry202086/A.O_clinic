@@ -6,8 +6,10 @@ import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
+import com.aoclinic.domain.EncounterStatus
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
+import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic.BookingDayState
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
@@ -17,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 class AppointmentsBoardLogicTest {
@@ -462,5 +465,84 @@ class AppointmentsBoardLogicTest {
         } finally {
             TimeZone.setDefault(originalTz)
         }
+    }
+
+    @Test
+    fun testOpenVisitsFilteringAndSorting() {
+        val now = System.currentTimeMillis()
+        val v1 = VisitEntity(id = "1", patientId = "p1", clinicId = "c1", visitDate = now - 2000, isClosed = false, isDeleted = false, status = EncounterStatus.OPEN)
+        val v2 = VisitEntity(id = "2", patientId = "p2", clinicId = "c1", visitDate = now - 1000, isClosed = false, isDeleted = false, status = EncounterStatus.OPEN)
+        val vClosed = VisitEntity(id = "3", patientId = "p3", clinicId = "c1", visitDate = now - 3000, isClosed = true, isDeleted = false, status = EncounterStatus.OPEN)
+        val vDeleted = VisitEntity(id = "4", patientId = "p4", clinicId = "c1", visitDate = now - 4000, isClosed = false, isDeleted = true, status = EncounterStatus.OPEN)
+        val vCompleted = VisitEntity(id = "5", patientId = "p5", clinicId = "c1", visitDate = now - 5000, isClosed = false, isDeleted = false, status = EncounterStatus.COMPLETED)
+        val vUnknown = VisitEntity(id = "6", patientId = "p6", clinicId = "c1", visitDate = now - 6000, isClosed = false, isDeleted = false, status = EncounterStatus.UNKNOWN)
+
+        val list = listOf(v2, vClosed, v1, vDeleted, vCompleted, vUnknown)
+        val open = AppointmentsBoardLogic.openVisits(list)
+        assertEquals(2, open.size)
+        assertEquals("1", open[0].id) // oldest first
+        assertEquals("2", open[1].id)
+    }
+
+    @Test
+    fun testVisitOpenedLabel() {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 14)
+            set(Calendar.MINUTE, 30)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val todayStart = AppointmentsBoardLogic.dayStartOf(cal.timeInMillis)
+        val todayTime = cal.timeInMillis + 60_000L
+        val yesterdayTime = todayStart - 3600_000L
+
+        val locale = Locale.ENGLISH
+        val labelToday = AppointmentsBoardLogic.visitOpenedLabel(todayTime, todayStart, locale)
+        assertEquals("14:31", labelToday)
+
+        val labelYesterday = AppointmentsBoardLogic.visitOpenedLabel(yesterdayTime, todayStart, locale)
+        assertTrue(labelYesterday.contains("23:00"))
+    }
+
+    @Test
+    fun testDayStateFullAndDayStateText() {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, 1)
+        }
+        val futureDayStart = cal.timeInMillis
+        val todayStart = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+
+        val window = DayWindow(AppointmentsBoardLogic.BASE_START_MINUTE, AppointmentsBoardLogic.BASE_END_MINUTE)
+        val apps = mutableListOf<AppointmentEntity>()
+        for (i in 0 until window.slotCount) {
+            val slotStart = AppointmentsBoardLogic.slotStartMillis(futureDayStart, i, window)
+            apps.add(
+                AppointmentEntity(
+                    id = "app_$i",
+                    clinicId = "c1",
+                    patientId = "p_$i",
+                    date = slotStart,
+                    durationMinutes = 30,
+                    contactStatus = "PENDING"
+                )
+            )
+        }
+
+        val state = AppointmentsBoardLogic.dayState(apps, futureDayStart, todayStart, now)
+        assertEquals(BookingDayState.FULL, state)
+
+        val enStrings = EnglishStrings.appointmentGroup
+        val arStrings = ArabicStrings.appointmentGroup
+
+        assertEquals(enStrings.booking_day_full, AppointmentsBoardLogic.dayStateText(BookingDayState.FULL, enStrings))
+        assertEquals(arStrings.booking_day_full, AppointmentsBoardLogic.dayStateText(BookingDayState.FULL, arStrings))
+
+        assertEquals(enStrings.booking_day_over, AppointmentsBoardLogic.dayStateText(BookingDayState.OVER, enStrings))
+        assertNull(AppointmentsBoardLogic.dayStateText(BookingDayState.OPEN, enStrings))
     }
 }

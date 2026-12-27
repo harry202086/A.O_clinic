@@ -1572,7 +1572,13 @@ data class ReceptionHomeStrings(
     val source_cash: String,
     val source_visa: String,
     val sheet_note: String,
-    val sheet_confirm: String
+    val sheet_confirm: String,
+    val open_visits_strip: String,
+    val open_visits_title: String,
+    val visit_opened_at_format: String,
+    val close_visit_action: String,
+    val close_visit_confirm: String,
+    val close_visit_failed: String
 )
 
 data class PaymentHistoryStrings(

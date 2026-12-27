@@ -11,6 +11,7 @@ import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.screens.PatientProfileUiEvent
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
+import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +108,8 @@ class AppointmentsBoardLifecycleTest {
             sessionManager = sessionManager
         )
 
+        val closeVisitUseCase = CloseVisitUseCase(clinicalRepo, appointmentRepo)
+
         vm = AppointmentsBoardVm(
             authManager = authManager,
             sessionManager = sessionManager,
@@ -121,6 +124,7 @@ class AppointmentsBoardLifecycleTest {
             toothRecordRepo = mockk(relaxed = true),
             treatmentCaseRepo = mockk(relaxed = true),
             createWalkinAppointmentUseCase = createWalkinUseCase,
+            closeVisitUseCase = closeVisitUseCase,
             appContext = context
         )
 
@@ -155,7 +159,8 @@ class AppointmentsBoardLifecycleTest {
             treatmentCaseRepo = mockk(relaxed = true),
             upsertMediaUseCase = mockk(relaxed = true),
             upsertPatientUseCase = mockk(relaxed = true),
-            upsertToothRecordUseCase = mockk(relaxed = true)
+            upsertToothRecordUseCase = mockk(relaxed = true),
+            closeVisitUseCase = closeVisitUseCase
         )
     }
 

@@ -1295,7 +1295,13 @@ val EnglishStrings = AppStrings(
         source_cash = "Cash",
         source_visa = "Card",
         sheet_note = "Note",
-        sheet_confirm = "Confirm Payment"
+        sheet_confirm = "Confirm Payment",
+        open_visits_strip = "Open visits: %1\$d",
+        open_visits_title = "Open visits",
+        visit_opened_at_format = "Opened %1\$s",
+        close_visit_action = "Close visit",
+        close_visit_confirm = "The visit closes and its appointment is marked done.",
+        close_visit_failed = "The visit did not close. Try again."
     ),
     paymentHistoryGroup = PaymentHistoryStrings(
         title = "Payment History",

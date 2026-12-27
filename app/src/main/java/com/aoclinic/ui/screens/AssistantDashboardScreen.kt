@@ -31,12 +31,14 @@ import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.TransactionSource
 import com.aoclinic.domain.MoneyFormat
+import com.aoclinic.system.UserRole
 import com.aoclinic.ui.theme.*
 import com.aoclinic.ui.components.*
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import com.aoclinic.ui.screens.appointments.BoardStatus
 import com.aoclinic.ui.screens.appointments.AppointmentBookingSheet
 import com.aoclinic.ui.screens.appointments.BookingDraft
+import com.aoclinic.ui.screens.reception.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -94,6 +96,13 @@ fun AssistantDashboardScreen(
     val dateStr = remember { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()) }
     val clinicTitle = userProfile?.clinicName?.takeIf { it.isNotBlank() } ?: L.reception
 
+    val openVisitsList = remember(visitById) { AppointmentsBoardLogic.openVisits(visitById.values) }
+    val openVisitsCount = openVisitsList.size
+    val canCloseVisits = userProfile?.role == UserRole.OWNER || userProfile?.role == UserRole.SPECIALIST
+
+    var showOpenVisitsSheet by remember { mutableStateOf(false) }
+    var openVisitsErrorMessage by remember { mutableStateOf<String?>(null) }
+
     GlassBackground {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -107,6 +116,18 @@ fun AssistantDashboardScreen(
                     isSynced = isSynced,
                     onMenuClick = onMenuClick
                 )
+            }
+
+            if (openVisitsCount > 0) {
+                item {
+                    OpenVisitsStrip(
+                        count = openVisitsCount,
+                        onClick = {
+                            openVisitsErrorMessage = null
+                            showOpenVisitsSheet = true
+                        }
+                    )
+                }
             }
 
             // SEARCH BAR
@@ -365,6 +386,28 @@ fun AssistantDashboardScreen(
             onDismiss = { showWalkinDialog = false },
             onSuccess = {
                 showWalkinDialog = false
+            }
+        )
+    }
+
+    if (showOpenVisitsSheet) {
+        OpenVisitsSheet(
+            visits = openVisitsList,
+            patients = patients,
+            canCloseVisits = canCloseVisits,
+            errorMessage = openVisitsErrorMessage,
+            onCloseVisit = { id ->
+                vm.closeVisit(id) { success ->
+                    if (success) {
+                        openVisitsErrorMessage = null
+                    } else {
+                        openVisitsErrorMessage = receptionL.close_visit_failed
+                    }
+                }
+            },
+            onDismiss = {
+                showOpenVisitsSheet = false
+                openVisitsErrorMessage = null
             }
         )
     }

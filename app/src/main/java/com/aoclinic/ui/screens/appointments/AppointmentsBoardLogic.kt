@@ -6,6 +6,7 @@ import com.aoclinic.data.db.ToothRecordEntity
 import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
+import com.aoclinic.domain.EncounterStatus
 import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.ToothSymptoms
@@ -16,7 +17,9 @@ import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.resolveIsArabic
 import kotlinx.serialization.json.Json
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 enum class BoardStatus { BOOKED, ARRIVED, CHAIR, DONE }
@@ -470,5 +473,25 @@ object AppointmentsBoardLogic {
 
     fun durationToSave(storedDurationMinutes: Int, selectedDurationMinutes: Int?, touched: Boolean): Int {
         return if (touched && selectedDurationMinutes != null) selectedDurationMinutes else storedDurationMinutes
+    }
+
+    fun openVisits(visits: Collection<VisitEntity>): List<VisitEntity> {
+        return visits.filter { !it.isClosed && !it.isDeleted && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN }
+            .sortedBy { it.visitDate }
+    }
+
+    fun visitOpenedLabel(visitDate: Long, todayStart: Long, locale: Locale): String {
+        val isToday = visitDate >= todayStart && visitDate < todayStart + 86_400_000L
+        val pattern = if (isToday) "HH:mm" else "d MMM HH:mm"
+        val sdf = SimpleDateFormat(pattern, locale)
+        return sdf.format(Date(visitDate))
+    }
+
+    fun dayStateText(state: BookingDayState, strings: AppointmentStrings): String? {
+        return when (state) {
+            BookingDayState.OVER -> strings.booking_day_over
+            BookingDayState.FULL -> strings.booking_day_full
+            BookingDayState.OPEN -> null
+        }
     }
 }

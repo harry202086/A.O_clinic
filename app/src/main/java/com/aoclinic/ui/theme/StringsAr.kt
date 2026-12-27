@@ -1295,7 +1295,13 @@ val ArabicStrings = AppStrings(
         source_cash = "كاش",
         source_visa = "بطاقة",
         sheet_note = "ملاحظة",
-        sheet_confirm = "تأكيد الدفعة"
+        sheet_confirm = "تأكيد الدفعة",
+        open_visits_strip = "زيارات مفتوحة: %1\$d",
+        open_visits_title = "زيارات مفتوحة",
+        visit_opened_at_format = "اتفتحت %1\$s",
+        close_visit_action = "اقفل الزيارة",
+        close_visit_confirm = "الزيارة هتقفل، والموعد المرتبط بيها هيبقى منتهي.",
+        close_visit_failed = "الزيارة ماقفلتش. جرّب تاني."
     ),
     paymentHistoryGroup = PaymentHistoryStrings(
         title = "سجل المدفوعات",

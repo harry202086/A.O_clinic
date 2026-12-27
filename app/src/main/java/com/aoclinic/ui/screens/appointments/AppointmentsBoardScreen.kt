@@ -1168,6 +1168,27 @@ fun AppointmentsBoardScreen(
 
     // Reschedule Sheet
     rescheduleDraft?.let { draft ->
+        val closeRescheduleStep: (Boolean) -> Unit = { offerUndo ->
+            rescheduleError = null
+            val undoData = if (offerUndo) pendingUndo else null
+            rescheduleDraft = null
+            if (undoData != null) {
+                scope.launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = appointmentStrings.cancelled_snackbar,
+                        actionLabel = appointmentStrings.undo_label,
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        vm.undoCancel(undoData.first, undoData.second)
+                    }
+                    pendingUndo = null
+                }
+            } else {
+                pendingUndo = null
+            }
+        }
+
         AppointmentRescheduleSheet(
             draft = draft,
             strings = appointmentStrings,
@@ -1175,40 +1196,11 @@ fun AppointmentsBoardScreen(
             errorMessage = rescheduleError,
             onClearError = { rescheduleError = null },
             onDismiss = {
-                rescheduleError = null
-                val undoData = pendingUndo
-                rescheduleDraft = null
-                if (undoData != null) {
-                    scope.launch {
-                        val result = snackbarHostState.showSnackbar(
-                            message = appointmentStrings.cancelled_snackbar,
-                            actionLabel = appointmentStrings.undo_label,
-                            duration = SnackbarDuration.Short
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            vm.undoCancel(undoData.first, undoData.second)
-                        }
-                        pendingUndo = null
-                    }
-                }
+                // Dismissing the step without booking is the same act as deferring
+                closeRescheduleStep(true)
             },
             onDefer = {
-                rescheduleError = null
-                val undoData = pendingUndo
-                rescheduleDraft = null
-                if (undoData != null) {
-                    scope.launch {
-                        val result = snackbarHostState.showSnackbar(
-                            message = appointmentStrings.cancelled_snackbar,
-                            actionLabel = appointmentStrings.undo_label,
-                            duration = SnackbarDuration.Short
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            vm.undoCancel(undoData.first, undoData.second)
-                        }
-                        pendingUndo = null
-                    }
-                }
+                closeRescheduleStep(true)
             },
             onConfirm = { slotStart ->
                 val duration = draft.durationMinutes
@@ -1223,9 +1215,7 @@ fun AppointmentsBoardScreen(
                     } else {
                         vm.rescheduleAppointment(draft.appointmentId, slotStart, duration) { success ->
                             if (success) {
-                                rescheduleDraft = null
-                                pendingUndo = null
-                                rescheduleError = null
+                                closeRescheduleStep(false)
                             } else {
                                 rescheduleError = appointmentStrings.error_reschedule_failed
                             }

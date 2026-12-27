@@ -124,7 +124,8 @@ class PatientProfileVm @Inject constructor(
     private val accessPolicy: AccessPolicy,
     private val diagRepo: DiagnosisRepository,
     private val clinicalActionHandler: ClinicalActionHandler,
-    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase
+    private val reevaluatePatientRisks: ReevaluatePatientRisksUseCase,
+    private val closeVisitUseCase: CloseVisitUseCase
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _patientId = MutableStateFlow<String?>(null)
@@ -1136,26 +1137,7 @@ class PatientProfileVm @Inject constructor(
                     auditRepo.logAction(AuditActions.DELETE_VISIT, "Visit", visitId, patientId)
                 }
                 is PatientProfileUiEvent.FinalizeVisit -> {
-                    val visit = clinicalRepo.getVisitById(event.id) ?: return@launch
-                    val now = System.currentTimeMillis()
-                    clinicalRepo.upsertVisit(visit.copy(status = EncounterStatus.COMPLETED, isClosed = true, updatedAt = now))
-                    val objId = visit.objectiveId
-                    if (objId != null) {
-                        try {
-                            val appt = appointmentRepo.getAppointmentByIdOnce(objId)
-                            if (appt != null && appt.patientId == visit.patientId) {
-                                appointmentRepo.upsertAppointment(
-                                    appt.copy(
-                                        contactStatus = "COMPLETED",
-                                        isCompleted = true,
-                                        updatedAt = System.currentTimeMillis()
-                                    )
-                                )
-                            }
-                        } catch (e: Exception) {
-                            Log.e("PatientProfileVm", "Failed to complete appointment for visit ${visit.id}: ${e.message}", e)
-                        }
-                    }
+                    closeVisitUseCase(event.id)
                 }
                 is PatientProfileUiEvent.SaveMediaAnnotations -> {
                     val m = mediaRepo.getAllMediaOnce().find { it.id == event.id } ?: return@launch

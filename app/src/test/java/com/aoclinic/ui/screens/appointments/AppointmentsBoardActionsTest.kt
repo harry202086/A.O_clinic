@@ -29,6 +29,7 @@ import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.UiPrefs
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
+import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -116,6 +117,7 @@ class AppointmentsBoardActionsTest {
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
             createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
+            closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
             appContext = context
         )
     }

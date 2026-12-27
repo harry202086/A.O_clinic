@@ -19,6 +19,7 @@ import com.aoclinic.system.UserProfile
 import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
+import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -64,6 +65,7 @@ class AppointmentsBoardVm @Inject constructor(
     private val toothRecordRepo: ToothRecordRepository,
     private val treatmentCaseRepo: TreatmentCaseRepository,
     private val createWalkinAppointmentUseCase: CreateWalkinAppointmentUseCase,
+    private val closeVisitUseCase: CloseVisitUseCase,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
@@ -572,6 +574,33 @@ class AppointmentsBoardVm @Inject constructor(
     fun upsertAppointment(appt: AppointmentEntity) {
         viewModelScope.launch {
             appointmentRepo.upsertAppointment(appt)
+        }
+    }
+
+    fun closeVisit(visitId: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                when (val result = closeVisitUseCase(visitId)) {
+                    is AppResult.Success -> {
+                        withContext(Dispatchers.Main) {
+                            onResult(true)
+                        }
+                    }
+                    is AppResult.Error -> {
+                        val msg = result.error.message ?: "Failed to close visit"
+                        withContext(Dispatchers.Main) {
+                            _errorMessage.value = msg
+                            onResult(false)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to close visit: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: "Failed to close visit"
+                    onResult(false)
+                }
+            }
         }
     }
 
