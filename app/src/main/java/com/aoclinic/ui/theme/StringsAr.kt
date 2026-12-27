@@ -420,7 +420,9 @@ val ArabicStrings = AppStrings(
         cancel_tag_patient = "ملغي من المريض",
         cancel_tag_doctor = "ملغي من الدكتور",
         was_at_format = "كان %1\$s",
-        visit_open = "زيارة مفتوحة"
+        visit_open = "زيارة مفتوحة",
+        booking_day_over = "اليوم ده عدّى — اختار يوم تاني",
+        booking_day_full = "اليوم ده مليان — اختار يوم تاني"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",

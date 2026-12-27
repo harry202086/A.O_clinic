@@ -9,6 +9,8 @@ import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -163,5 +165,28 @@ class BoardGeometryAndMarkerTest {
         assertEquals("P1", entries[0].patientId)
         assertEquals("Patient One", entries[0].patientName)
         assertEquals("REC_1", entries[0].procedureId)
+    }
+
+    @Test
+    fun testDayStateAndBookingDays() {
+        val todayStart = 100_000_000L
+        val days = AppointmentsBoardLogic.dayStarts(todayStart, 5)
+        val today = days[0]
+        val tomorrow = days[1]
+
+        val now = today + 23 * 3600_000L // 23:00 today
+
+        // Yesterday is OVER
+        assertEquals(AppointmentsBoardLogic.BookingDayState.OVER, AppointmentsBoardLogic.dayState(emptyList(), today - 86400000L, today, now))
+
+        // Today with slots in past is OVER
+        assertEquals(AppointmentsBoardLogic.BookingDayState.OVER, AppointmentsBoardLogic.dayState(emptyList(), today, today, now))
+
+        // Tomorrow (empty -> OPEN)
+        assertEquals(AppointmentsBoardLogic.BookingDayState.OPEN, AppointmentsBoardLogic.dayState(emptyList(), tomorrow, today, now))
+
+        // initialBookingDay falls forward from today (OVER/FULL) to tomorrow (OPEN)
+        val initialDay = AppointmentsBoardLogic.initialBookingDay(today, days, emptyList(), today, now)
+        assertEquals(tomorrow, initialDay)
     }
 }

@@ -333,9 +333,7 @@ fun AssistantDashboardScreen(
     bookingDraft?.let { draft ->
         AppointmentBookingSheet(
             draft = draft,
-            dayStart = dayStart,
-            window = window,
-            freeSlotStarts = freeSlotStarts,
+            initialDayStart = dayStart,
             patients = patients,
             planItemRecords = planItemRecords,
             visitById = visitById,

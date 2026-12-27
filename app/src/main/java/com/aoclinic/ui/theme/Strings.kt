@@ -592,7 +592,9 @@ data class AppointmentStrings(
     val cancel_tag_patient: String,
     val cancel_tag_doctor: String,
     val was_at_format: String,
-    val visit_open: String
+    val visit_open: String,
+    val booking_day_over: String,
+    val booking_day_full: String
 )
 
 data class LabStrings(

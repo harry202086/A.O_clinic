@@ -122,32 +122,18 @@ fun AppointmentRescheduleSheet(
                     val isSelected = dayStart == selectedDayStart
                     val isToday = dayStart == todayStart
 
-                    Surface(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 58.dp)
-                            .clickable {
-                                selectedDayStart = dayStart
-                                selectedStartAt = null
-                                onClearError()
-                            },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) colors.primary else colors.surface,
-                        border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            val topText = if (isToday) strings.today else SimpleDateFormat("EEE d", locale).format(Date(dayStart))
-                            Text(
-                                text = topText,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) colors.onPrimary else colors.text
-                            )
+                    AppointmentDayChip(
+                        dayStart = dayStart,
+                        isSelected = isSelected,
+                        isToday = isToday,
+                        todayLabel = strings.today,
+                        locale = locale,
+                        onClick = {
+                            selectedDayStart = dayStart
+                            selectedStartAt = null
+                            onClearError()
                         }
-                    }
+                    )
                 }
             }
 

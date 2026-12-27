@@ -84,6 +84,59 @@ object AppointmentsBoardLogic {
         return String.format(Locale.getDefault(), template, count)
     }
 
+    enum class BookingDayState { OPEN, FULL, OVER }
+
+    fun dayState(
+        dayApps: List<AppointmentEntity>,
+        dayStart: Long,
+        todayStart: Long,
+        now: Long
+    ): BookingDayState {
+        if (dayStart < todayStart) return BookingDayState.OVER
+        val window = windowFor(dayApps)
+        val freeIndexes = freeSlotIndexes(dayApps, window)
+        val bookable = bookableIndexes(freeIndexes, dayStart, window, now, dayStart == todayStart)
+        if (bookable.isNotEmpty()) return BookingDayState.OPEN
+        if (freeIndexes.isNotEmpty()) return BookingDayState.OVER
+        return BookingDayState.FULL
+    }
+
+    fun firstBookableDay(
+        days: List<Long>,
+        appointments: List<AppointmentEntity>,
+        todayStart: Long,
+        now: Long
+    ): Long? {
+        for (dayStart in days) {
+            val dayApps = dayAppointments(appointments, dayStart)
+            if (dayState(dayApps, dayStart, todayStart, now) == BookingDayState.OPEN) {
+                return dayStart
+            }
+        }
+        return null
+    }
+
+    fun initialBookingDay(
+        preferredDay: Long,
+        days: List<Long>,
+        appointments: List<AppointmentEntity>,
+        todayStart: Long,
+        now: Long
+    ): Long? {
+        val prefApps = dayAppointments(appointments, preferredDay)
+        if (dayState(prefApps, preferredDay, todayStart, now) == BookingDayState.OPEN) {
+            return preferredDay
+        }
+        val forwardDays = days.filter { it >= preferredDay }
+        for (dayStart in forwardDays) {
+            val dayApps = dayAppointments(appointments, dayStart)
+            if (dayState(dayApps, dayStart, todayStart, now) == BookingDayState.OPEN) {
+                return dayStart
+            }
+        }
+        return null
+    }
+
     fun statusOf(contactStatus: String): BoardStatus? {
         return when (contactStatus) {
             "ARRIVED" -> BoardStatus.ARRIVED

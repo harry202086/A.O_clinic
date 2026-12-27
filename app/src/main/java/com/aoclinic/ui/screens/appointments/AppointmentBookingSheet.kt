@@ -2,7 +2,9 @@ package com.aoclinic.ui.screens.appointments
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,9 +33,7 @@ import java.util.*
 @Composable
 fun AppointmentBookingSheet(
     draft: BookingDraft,
-    dayStart: Long,
-    window: DayWindow,
-    freeSlotStarts: List<Long>,
+    initialDayStart: Long,
     patients: List<PatientEntity>,
     planItemRecords: List<ToothRecordEntity>,
     visitById: Map<String, VisitEntity>,
@@ -52,6 +52,28 @@ fun AppointmentBookingSheet(
 
     val isArabic = resolveIsArabic(LocalAppLanguage.current, LocalConfiguration.current.locales[0].language)
     val locale = if (isArabic) Locale("ar", "EG") else Locale.ENGLISH
+
+    val now = System.currentTimeMillis()
+    val todayStart = AppointmentsBoardLogic.dayStartOf(now)
+    val days = remember(todayStart) { AppointmentsBoardLogic.dayStarts(todayStart) }
+    var selectedDayStart by remember {
+        mutableLongStateOf(
+            AppointmentsBoardLogic.initialBookingDay(initialDayStart, days, allAppointments, todayStart, now) ?: initialDayStart
+        )
+    }
+
+    val dayApps = remember(allAppointments, selectedDayStart) {
+        AppointmentsBoardLogic.dayAppointments(allAppointments, selectedDayStart)
+    }
+
+    val window = remember(dayApps) {
+        AppointmentsBoardLogic.windowFor(dayApps)
+    }
+
+    val freeIndexes = AppointmentsBoardLogic.freeSlotIndexes(dayApps, window)
+    val bookableIndexes = AppointmentsBoardLogic.bookableIndexes(freeIndexes, selectedDayStart, window, now, selectedDayStart == todayStart)
+    val freeSlotStarts = bookableIndexes.map { AppointmentsBoardLogic.slotStartMillis(selectedDayStart, it, window) }
+    val dayState = AppointmentsBoardLogic.dayState(dayApps, selectedDayStart, todayStart, now)
 
     // Patient state
     var selectedPatientId by remember { mutableStateOf("") }
@@ -138,7 +160,7 @@ fun AppointmentBookingSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Title
-            val dayStr = SimpleDateFormat("EEE d MMM yyyy", locale).format(Date(dayStart))
+            val dayStr = SimpleDateFormat("EEE d MMM yyyy", locale).format(Date(selectedDayStart))
             val timeStr = selectedStartAt?.let { SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(it)) } ?: ""
             val titleText = if (timeStr.isNotBlank()) {
                 "${appointmentStrings.booking_title} · $dayStr $timeStr"
@@ -287,7 +309,33 @@ fun AppointmentBookingSheet(
 
             // Time Selection (if draft carried no fixed startAt)
             if (draft.startAt == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Day Row (7 chips)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        days.forEach { dayStart ->
+                            val isSelected = dayStart == selectedDayStart
+                            val isToday = dayStart == todayStart
+
+                            AppointmentDayChip(
+                                dayStart = dayStart,
+                                isSelected = isSelected,
+                                isToday = isToday,
+                                todayLabel = appointmentStrings.today,
+                                locale = locale,
+                                onClick = {
+                                    selectedDayStart = dayStart
+                                    selectedStartAt = null
+                                    onClearError()
+                                }
+                            )
+                        }
+                    }
+
                     Text(
                         text = appointmentStrings.time_label,
                         fontSize = 11.sp,
@@ -295,10 +343,20 @@ fun AppointmentBookingSheet(
                     )
 
                     if (freeSlotStarts.isEmpty()) {
+                        val emptyMsg = when (dayState) {
+                            AppointmentsBoardLogic.BookingDayState.OVER -> appointmentStrings.booking_day_over
+                            AppointmentsBoardLogic.BookingDayState.FULL -> appointmentStrings.booking_day_full
+                            AppointmentsBoardLogic.BookingDayState.OPEN -> appointmentStrings.no_free_slots
+                        }
+                        val emptyColor = when (dayState) {
+                            AppointmentsBoardLogic.BookingDayState.OVER -> colors.textMuted
+                            AppointmentsBoardLogic.BookingDayState.FULL -> colors.warning
+                            AppointmentsBoardLogic.BookingDayState.OPEN -> colors.textMuted
+                        }
                         Text(
-                            text = appointmentStrings.no_free_slots,
+                            text = emptyMsg,
                             fontSize = 12.sp,
-                            color = colors.warning
+                            color = emptyColor
                         )
                     } else {
                         FlowRow(
@@ -323,7 +381,7 @@ fun AppointmentBookingSheet(
                 }
             }
 
-            // Duration Choices (four options: 30m, 1h, 1h30, 2h)
+            // Duration Choices (four options: 30, 60, 90, 120 minutes)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = appointmentStrings.duration_label,

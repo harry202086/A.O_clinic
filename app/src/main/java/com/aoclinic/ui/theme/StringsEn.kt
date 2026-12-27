@@ -420,7 +420,9 @@ val EnglishStrings = AppStrings(
         cancel_tag_patient = "Cancelled by patient",
         cancel_tag_doctor = "Cancelled by doctor",
         was_at_format = "Was %1\$s",
-        visit_open = "Visit open"
+        visit_open = "Visit open",
+        booking_day_over = "That day is over. Pick another day.",
+        booking_day_full = "That day is full. Pick another day."
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

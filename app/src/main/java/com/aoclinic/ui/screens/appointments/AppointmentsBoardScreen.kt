@@ -1266,9 +1266,7 @@ fun AppointmentsBoardScreen(
     bookingDraft?.let { draft ->
         AppointmentBookingSheet(
             draft = draft,
-            dayStart = selectedDayStart,
-            window = window,
-            freeSlotStarts = freeSlotStarts,
+            initialDayStart = selectedDayStart,
             patients = patients,
             planItemRecords = planItemRecords,
             visitById = visitById,
