@@ -1,5 +1,7 @@
 package com.aoclinic.ui.screens.appointments
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.*
+import kotlinx.coroutines.delay
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.data.db.AppointmentEntity
@@ -299,11 +304,151 @@ fun RenderOverflowTile(
                 fontFamily = FontFamily.Monospace,
                 color = colors.warning
             )
-            Text(
-                text = "more",
-                fontSize = 9.sp,
-                color = colors.warning
-            )
+        }
+    }
+}
+
+private @Composable fun NowOnChairCard(
+    patientName: String?,
+    seatedAt: Long?,
+    bookedMinutes: Int,
+    nextCaseText: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val colors = LocalAppColors.current
+    val strings = LocalStrings.current
+    val appointmentStrings = strings.appointmentGroup
+
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(seatedAt) {
+        while (true) {
+            delay(30_000)
+            tick++
+        }
+    }
+
+    val currentTick = tick
+    val elapsedMs = if (seatedAt != null) (System.currentTimeMillis() - seatedAt).coerceAtLeast(0L) else 0L
+    val elapsedMins = (elapsedMs / 60_000L).toInt()
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(0.5.dp, colors.outline)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = appointmentStrings.now_on_chair_label.uppercase(Locale.getDefault()),
+                        fontSize = 10.sp,
+                        letterSpacing = 0.08.em,
+                        color = colors.textMuted
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    if (seatedAt != null) {
+                        Text(
+                            text = patientName ?: appointmentStrings.unknown_patient,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.text
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val seatTimeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(seatedAt))
+                        val sinceText = String.format(Locale.getDefault(), appointmentStrings.in_chair_since_format, seatTimeStr, bookedMinutes)
+                        Text(
+                            text = sinceText,
+                            fontSize = 12.sp,
+                            color = colors.textMuted
+                        )
+                    } else {
+                        Text(
+                            text = appointmentStrings.chair_free_label,
+                            fontSize = 14.sp,
+                            color = colors.text
+                        )
+                        if (!nextCaseText.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = nextCaseText,
+                                fontSize = 12.sp,
+                                color = colors.textMuted
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (seatedAt != null) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = elapsedMins.toString(),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = colors.text
+                            )
+                            val minutesWord = appointmentStrings.minutes_format.replace(Regex("\\d+"), "").trim()
+                            Text(
+                                text = minutesWord,
+                                fontSize = 10.sp,
+                                color = colors.textMuted
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = colors.textMuted
+                    )
+                }
+            }
+
+            if (seatedAt != null) {
+                val fraction = (elapsedMins / bookedMinutes.toFloat()).coerceIn(0f, 1f)
+                val animatedFraction by animateFloatAsState(
+                    targetValue = fraction,
+                    animationSpec = tween(300),
+                    label = "chairProgress"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.surfaceAlt)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animatedFraction)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.primary)
+                    )
+                }
+            }
         }
     }
 }
@@ -788,6 +933,39 @@ fun AppointmentsBoardScreen(
                     }
                 }
             }
+
+            val seatedAppt = remember(selectedDayApps) {
+                selectedDayApps.filter { it.contactStatus == "SEATED" }
+                    .maxByOrNull { it.seatedAt ?: 0L }
+            }
+            val seatedPatientName = seatedAppt?.let { appt ->
+                patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+            }
+            val nextAppt = remember(selectedDayApps) {
+                selectedDayApps.filter {
+                    val st = AppointmentsBoardLogic.statusOf(it.contactStatus)
+                    st == BoardStatus.BOOKED || st == BoardStatus.ARRIVED
+                }.sortedBy { it.date }.firstOrNull()
+            }
+            val nextCaseText = nextAppt?.let { appt ->
+                val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                val timeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.date))
+                String.format(Locale.getDefault(), appointmentStrings.chair_next_format, pName, timeStr)
+            }
+
+            NowOnChairCard(
+                patientName = seatedPatientName,
+                seatedAt = seatedAppt?.seatedAt,
+                bookedMinutes = seatedAppt?.durationMinutes ?: 30,
+                nextCaseText = nextCaseText,
+                onClick = {
+                    val target = seatedAppt ?: nextAppt
+                    if (target != null) {
+                        activeApptForSheet = target
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // 8. Timeline card (Grid, Now Line & Blocks)
             Surface(
