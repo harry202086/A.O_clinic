@@ -24,7 +24,6 @@ import com.aoclinic.usecase.clinical.UpsertMediaUseCase
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
-import com.aoclinic.ui.screens.AppointmentsBoardVm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -96,8 +95,16 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
         viewModelScope.launch(Dispatchers.IO) {
-            closeVisitUseCase?.invoke(prompt.openVisitId)
-            seatPatientUseCase?.executeSeatingAndLinkVisit(prompt.appointmentId, _uiState.value.visit?.id ?: "")
+            val closeRes = closeVisitUseCase?.invoke(prompt.openVisitId)
+            if (closeRes is AppResult.Error) {
+                _uiState.update { it.copy(validationError = closeRes.error.message, isLoading = false) }
+                return@launch
+            }
+            seatPatientUseCase?.completeSeatingAfterPrompt(
+                promptAppointmentId = prompt.appointmentId,
+                patientId = _uiState.value.patient?.id ?: "",
+                visitId = _uiState.value.visit?.id ?: ""
+            )
             _closePreviousVisitPrompt.value = null
             val cb = pendingOnSuccess
             pendingOnSuccess = null
@@ -107,7 +114,11 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun leavePreviousVisitOpenAndSeat(prompt: CloseVisitPrompt) {
         viewModelScope.launch(Dispatchers.IO) {
-            seatPatientUseCase?.executeSeatingAndLinkVisit(prompt.appointmentId, _uiState.value.visit?.id ?: "")
+            seatPatientUseCase?.completeSeatingAfterPrompt(
+                promptAppointmentId = prompt.appointmentId,
+                patientId = _uiState.value.patient?.id ?: "",
+                visitId = _uiState.value.visit?.id ?: ""
+            )
             _closePreviousVisitPrompt.value = null
             val cb = pendingOnSuccess
             pendingOnSuccess = null
@@ -120,7 +131,12 @@ class ProcedureWorkspaceVm @Inject constructor(
             onSuccess()
             return
         }
-        val seatRes = seatUseCase.seatForProcedureSave(patientId, status, visitId)
+        val seatRes = seatUseCase.seatForProcedureSave(
+            patientId = patientId,
+            savedStatus = status,
+            visitId = visitId,
+            explicitAppointmentId = _uiState.value.canonicalContext?.appointmentId
+        )
         when (seatRes) {
             is SeatResult.PromptClosePrevious -> {
                 pendingOnSuccess = onSuccess
@@ -133,7 +149,8 @@ class ProcedureWorkspaceVm @Inject constructor(
                 )
             }
             is SeatResult.Error -> {
-                _uiState.update { it.copy(validationError = seatRes.message, isLoading = false) }
+                val err = if (seatRes.message == "error_seat_failed") "error_seat_failed" else seatRes.message
+                _uiState.update { it.copy(validationError = err, isLoading = false) }
             }
             is SeatResult.Success -> {
                 onSuccess()
@@ -1016,7 +1033,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                     is AppResult.Success -> {
                         val reactivated = res.data.second
                         _uiState.update { it.copy(currentRecord = reactivated, isLoading = false) }
-                        onSuccess()
+                        handleSaveSuccess(_uiState.value.patient?.id ?: "", reactivated.status, record.visitId) {
+                            onSuccess()
+                        }
                     }
                     is AppResult.Error -> {
                         _uiState.update { it.copy(validationError = res.error.message, isLoading = false) }
@@ -1088,6 +1107,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         is AppResult.Success -> {
                             record = saveRes.data.second
                             _uiState.update { it.copy(currentRecord = record) }
+                            handleSaveSuccess(patientId, record.status, visitId) {}
                         }
                         is AppResult.Error -> {
                             _uiState.update { it.copy(validationError = saveRes.error.message) }

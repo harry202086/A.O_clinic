@@ -8,8 +8,8 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.domain.*
 import com.aoclinic.system.IdGenerator
-import com.aoclinic.system.SessionManager
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
+import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,17 +30,12 @@ class SeatPatientUseCase @Inject constructor(
     private val appointmentRepo: AppointmentRepository,
     private val encounterRepo: EncounterRepository,
     private val patientRepo: PatientRepository,
-    private val sessionManager: SessionManager,
-    private val closeVisitUseCase: CloseVisitUseCase
+    private val createWalkinAppointmentUseCase: CreateWalkinAppointmentUseCase
 ) {
-    suspend operator fun invoke(appointmentId: String): SeatResult {
-        return checkAndSeat(appointmentId)
-    }
-
     suspend fun checkAndSeat(appointmentId: String): SeatResult {
         return try {
             val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
-                ?: return SeatResult.Error("Error: Appointment not found")
+                ?: return SeatResult.Error("error_seat_failed")
 
             val allVisits = encounterRepo.getAllVisitsOnce()
             val openVisits = AppointmentsBoardLogic.openVisits(allVisits)
@@ -63,7 +58,7 @@ class SeatPatientUseCase @Inject constructor(
 
                 if (targetVisit != null) {
                     val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
-                    val olderName = patientEntity?.name ?: "Unknown Patient"
+                    val olderName = patientEntity?.name.orEmpty()
                     val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != dayStart
                     val visitDateStr = if (isOlderDay) {
                         AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, dayStart, java.util.Locale.getDefault())
@@ -84,15 +79,15 @@ class SeatPatientUseCase @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated check: ${e.message}", e)
-            SeatResult.Error(e.message ?: "Error: Failed to mark seated")
+            SeatResult.Error(e.message ?: "error_seat_failed")
         }
     }
 
-    suspend fun seatInternal(appointmentId: String, explicitVisitId: String? = null): SeatResult {
+    suspend fun seatInternal(appointmentId: String): SeatResult {
         return try {
             val now = System.currentTimeMillis()
             val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
-                ?: return SeatResult.Error("Appointment not found")
+                ?: return SeatResult.Error("error_seat_failed")
             val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
                 AppointmentSchedule.floorToMinute(now)
             } else {
@@ -107,21 +102,22 @@ class SeatPatientUseCase @Inject constructor(
                     updatedAt = now
                 )
             )
-            val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, explicitVisitId ?: appointmentId)
+            val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
             if (res is AppResult.Error) {
                 return SeatResult.Error(res.error.message)
             }
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated: ${e.message}", e)
-            SeatResult.Error(e.message ?: "Failed to mark seated")
+            SeatResult.Error(e.message ?: "error_seat_failed")
         }
     }
 
     suspend fun seatForProcedureSave(
         patientId: String,
         savedStatus: RecordStatus,
-        visitId: String
+        visitId: String,
+        explicitAppointmentId: String? = null
     ): SeatResult {
         if (savedStatus == RecordStatus.PROPOSED) {
             return SeatResult.Success
@@ -143,6 +139,7 @@ class SeatPatientUseCase @Inject constructor(
             it.patientId == patientId &&
             !it.isDeleted &&
             it.contactStatus != "CANCELLED" &&
+            it.contactStatus != "NO_SHOW" &&
             AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
         }
         val alreadySeatedOrCompleted = todayAppts.any {
@@ -152,26 +149,18 @@ class SeatPatientUseCase @Inject constructor(
             return SeatResult.Success
         }
 
-        val targetAppt = todayAppts.minByOrNull { Math.abs(it.date - now) }
-        val appointmentId = if (targetAppt != null) {
-            targetAppt.id
-        } else {
-            val patient = patientRepo.getPatientByIdOnce(patientId)
-            val patientName = patient?.name ?: "Unknown Patient"
-            val newApptId = IdGenerator.appointment()
-            val walkin = AppointmentEntity(
-                id = newApptId,
-                clinicId = visit.clinicId,
-                patientId = patientId,
-                patientName = patientName,
-                date = AppointmentSchedule.floorToMinute(now),
-                arrivedAt = now,
-                contactStatus = "ARRIVED",
-                nextStep = "Walk-in"
-            )
-            appointmentRepo.upsertAppointment(walkin)
-            newApptId
-        }
+        val explicitAppt = if (!explicitAppointmentId.isNullOrBlank()) {
+            allAppts.find {
+                it.id == explicitAppointmentId &&
+                it.patientId == patientId &&
+                !it.isDeleted &&
+                it.contactStatus != "CANCELLED" &&
+                it.contactStatus != "NO_SHOW" &&
+                AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
+            }
+        } else null
+
+        val targetAppt = explicitAppt ?: todayAppts.minByOrNull { Math.abs(it.date - now) }
 
         val allVisits = encounterRepo.getAllVisitsOnce()
         val openVisits = AppointmentsBoardLogic.openVisits(allVisits)
@@ -191,7 +180,7 @@ class SeatPatientUseCase @Inject constructor(
 
             if (targetVisit != null) {
                 val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
-                val olderName = patientEntity?.name ?: "Unknown Patient"
+                val olderName = patientEntity?.name.orEmpty()
                 val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != todayStart
                 val visitDateStr = if (isOlderDay) {
                     AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, todayStart, java.util.Locale.getDefault())
@@ -200,21 +189,44 @@ class SeatPatientUseCase @Inject constructor(
                 return SeatResult.PromptClosePrevious(
                     openVisit = targetVisit,
                     olderPatientName = olderName,
-                    appointmentId = appointmentId,
+                    appointmentId = targetAppt?.id.orEmpty(),
                     isOlderDay = isOlderDay,
                     visitDateStr = visitDateStr
                 )
             }
         }
 
-        return executeSeatingAndLinkVisit(appointmentId, visitId)
+        return completeSeatingAfterPrompt(
+            promptAppointmentId = targetAppt?.id.orEmpty(),
+            patientId = patientId,
+            visitId = visitId
+        )
+    }
+
+    suspend fun completeSeatingAfterPrompt(
+        promptAppointmentId: String,
+        patientId: String,
+        visitId: String
+    ): SeatResult {
+        val finalApptId = if (promptAppointmentId.isNotBlank()) {
+            promptAppointmentId
+        } else {
+            val patient = patientRepo.getPatientByIdOnce(patientId)
+            val patientName = patient?.name.orEmpty()
+            when (val walkinRes = createWalkinAppointmentUseCase(patientId, patientName)) {
+                is AppResult.Success -> walkinRes.data.objectiveId ?: return SeatResult.Error("error_seat_failed")
+                is AppResult.Error -> return SeatResult.Error(walkinRes.error.message)
+            }
+        }
+
+        return executeSeatingAndLinkVisit(finalApptId, visitId)
     }
 
     suspend fun executeSeatingAndLinkVisit(appointmentId: String, visitId: String): SeatResult {
         return try {
             val now = System.currentTimeMillis()
             val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
-                ?: return SeatResult.Error("Appointment not found")
+                ?: return SeatResult.Error("error_seat_failed")
             val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
                 AppointmentSchedule.floorToMinute(now)
             } else {
@@ -238,7 +250,7 @@ class SeatPatientUseCase @Inject constructor(
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to execute seating and link visit: ${e.message}", e)
-            SeatResult.Error(e.message ?: "Failed to seat patient")
+            SeatResult.Error(e.message ?: "error_seat_failed")
         }
     }
 }

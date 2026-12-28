@@ -40,6 +40,52 @@ fun ProcedureWorkspaceScreen(
     onOpenPrescription: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ProcedureWorkspaceBody(
+            patientId = patientId,
+            visitId = visitId,
+            toothNumber = toothNumber,
+            procedureTypeName = procedureTypeName,
+            units = units,
+            existingRecordId = existingRecordId,
+            appointmentId = appointmentId,
+            contextId = contextId,
+            vm = vm,
+            onOpenLabOrder = onOpenLabOrder,
+            onOpenPrescription = onOpenPrescription,
+            onBack = onBack
+        )
+
+        val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
+        closePrompt?.let { prompt ->
+            com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet(
+                olderPatientName = prompt.olderPatientName,
+                visitDateStr = prompt.visitDateStr,
+                isOlderDay = prompt.isOlderDay,
+                appointmentStrings = LocalStrings.current.appointmentGroup,
+                onCloseIt = { vm.closePreviousVisitAndSeat(prompt) },
+                onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
+                onDismiss = { vm.dismissClosePreviousVisitPrompt() }
+            )
+        }
+    }
+}
+
+@Composable
+fun ProcedureWorkspaceBody(
+    patientId: String,
+    visitId: String = "current",
+    toothNumber: Int = 0,
+    procedureTypeName: String,
+    units: String = "none",
+    existingRecordId: String? = null,
+    appointmentId: String? = null,
+    contextId: String? = null,
+    vm: ProcedureWorkspaceVm,
+    onOpenLabOrder: (LabOrderEntity) -> Unit = {},
+    onOpenPrescription: (String) -> Unit,
+    onBack: () -> Unit
+) {
     val uiState by vm.uiState.collectAsState()
     val procedureType = remember(procedureTypeName) {
         try { ProcedureType.valueOf(procedureTypeName) } catch (_: Exception) { ProcedureType.FILLING }
@@ -346,18 +392,5 @@ fun ProcedureWorkspaceScreen(
                 onDismiss = vm::dismissLabOrderCreateConfirmation
             )
         }
-    }
-
-    val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
-    closePrompt?.let { prompt ->
-        com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet(
-            olderPatientName = prompt.olderPatientName,
-            visitDateStr = prompt.visitDateStr,
-            isOlderDay = prompt.isOlderDay,
-            appointmentStrings = LocalStrings.current.appointmentGroup,
-            onCloseIt = { vm.closePreviousVisitAndSeat(prompt) },
-            onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
-            onDismiss = { vm.dismissClosePreviousVisitPrompt() }
-        )
     }
 }

@@ -74,8 +74,7 @@ class AppointmentsBoardVm @Inject constructor(
         appointmentRepo = appointmentRepo,
         encounterRepo = encounterRepo,
         patientRepo = patientRepo,
-        sessionManager = sessionManager,
-        closeVisitUseCase = closeVisitUseCase
+        createWalkinAppointmentUseCase = createWalkinAppointmentUseCase
     ),
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {

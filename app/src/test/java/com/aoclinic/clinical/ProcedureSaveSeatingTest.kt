@@ -3,16 +3,9 @@ package com.aoclinic.clinical
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
-import com.aoclinic.system.ClinicSession
-import com.aoclinic.system.MembershipStatus
-import com.aoclinic.system.SessionManager
-import com.aoclinic.system.SessionState
-import com.aoclinic.system.UserRole
-import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
 import io.mockk.*
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -24,29 +17,28 @@ class ProcedureSaveSeatingTest {
     private val appointmentRepo = mockk<AppointmentRepository>(relaxed = true)
     private val encounterRepo = mockk<EncounterRepository>(relaxed = true)
     private val patientRepo = mockk<PatientRepository>(relaxed = true)
-    private val sessionManager = mockk<SessionManager>(relaxed = true)
-    private val closeVisitUseCase = mockk<CloseVisitUseCase>(relaxed = true)
+
+    private val createWalkinAppointmentUseCase = mockk<com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase> {
+        coEvery { this@mockk(any(), any()) } returns AppResult.Success(
+            VisitEntity(
+                id = "VISIT_WALKIN",
+                clinicId = "CLINIC_A",
+                patientId = "PAT_1",
+                objectiveId = "APPT_WALKIN",
+                visitDate = System.currentTimeMillis()
+            )
+        )
+    }
 
     private val seatPatientUseCase = SeatPatientUseCase(
         appointmentRepo = appointmentRepo,
         encounterRepo = encounterRepo,
         patientRepo = patientRepo,
-        sessionManager = sessionManager,
-        closeVisitUseCase = closeVisitUseCase
+        createWalkinAppointmentUseCase = createWalkinAppointmentUseCase
     )
 
     @Before
     fun setup() {
-        every { sessionManager.session } returns MutableStateFlow(
-            ClinicSession(
-                uid = "DOC_1",
-                activeClinicId = "CLINIC_A",
-                membershipStatus = MembershipStatus.ACTIVE,
-                sessionState = SessionState.SESSION_READY,
-                role = UserRole.SPECIALIST,
-                displayName = "Dr. Test"
-            )
-        )
     }
 
     @After
