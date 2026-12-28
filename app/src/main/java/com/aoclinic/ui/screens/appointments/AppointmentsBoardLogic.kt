@@ -11,6 +11,7 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.ToothSymptoms
 import com.aoclinic.domain.scheduledEnd
+import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.AppointmentStrings
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
@@ -524,10 +525,85 @@ object AppointmentsBoardLogic {
         return map.values.filter { it.patientId.isNotBlank() }.sortedBy { it.lastDate }
     }
 
+    fun patientRecords(
+        patientId: String,
+        toothRecords: List<ToothRecordEntity>,
+        visitById: Map<String, VisitEntity>,
+        caseById: Map<String, TreatmentCaseEntity>
+    ): List<ToothRecordEntity> {
+        if (patientId.isBlank()) return emptyList()
+        return toothRecords.filter { record ->
+            val visitPatientId = visitById[record.visitId]?.patientId
+            val casePatientId = caseById[record.caseId]?.patientId
+            visitPatientId == patientId || casePatientId == patientId
+        }
+    }
+
     fun sessionCount(record: ToothRecordEntity): Int {
         return runCatching {
             ProcedureDetails.parse(record.detailsJson, record.procedureType).sessions.size
         }.getOrDefault(1).coerceAtLeast(1)
+    }
+
+    fun sessionNumberForRecord(record: ToothRecordEntity, currentVisitId: String?): Int {
+        val details = runCatching {
+            ProcedureDetails.parse(record.detailsJson, record.procedureType)
+        }.getOrNull() ?: return 1
+
+        val sortedSessions = details.sessions.sortedBy { it.date }
+        if (!currentVisitId.isNullOrBlank()) {
+            val matchedIdx = sortedSessions.indexOfFirst { it.visitId == currentVisitId }
+            if (matchedIdx >= 0) {
+                return matchedIdx + 1
+            }
+        }
+        return sortedSessions.size + 1
+    }
+
+    fun formatSessionLine(
+        record: ToothRecordEntity,
+        currentVisitId: String?,
+        appointmentStrings: AppointmentStrings,
+        strings: com.aoclinic.ui.theme.AppStrings
+    ): String {
+        val sessionNum = sessionNumberForRecord(record, currentVisitId)
+        val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessionNum)
+        val procName = getLocalizedProcedureName(record.procedureType, strings)
+        val toothStr = if (record.toothNumber > 0) record.toothNumber.toString() else appointmentStrings.tooth_general
+        return "$sessText · $procName $toothStr"
+    }
+
+    fun openProcedures(
+        patientRecords: List<ToothRecordEntity>
+    ): List<ToothRecordEntity> {
+        return patientRecords.filter {
+            !it.isDeleted &&
+            !it.isClosed &&
+            (it.status == RecordStatus.PROPOSED || it.status == RecordStatus.ACTIVE)
+        }
+    }
+
+    fun patientSessionLines(
+        patientRecords: List<ToothRecordEntity>,
+        currentVisitId: String?,
+        appointmentStrings: AppointmentStrings,
+        strings: com.aoclinic.ui.theme.AppStrings,
+        maxLines: Int = 3
+    ): List<String> {
+        val openProcs = openProcedures(patientRecords)
+        if (openProcs.isEmpty()) return emptyList()
+
+        val lines = mutableListOf<String>()
+        val displayProcs = openProcs.take(maxLines)
+        for (proc in displayProcs) {
+            lines.add(formatSessionLine(proc, currentVisitId, appointmentStrings, strings))
+        }
+        if (openProcs.size > maxLines) {
+            val remaining = openProcs.size - maxLines
+            val moreText = String.format(Locale.getDefault(), appointmentStrings.board_overlap_more, remaining)
+            lines.add("+$moreText")
+        }
+        return lines
     }
 
     fun durationToSave(storedDurationMinutes: Int, selectedDurationMinutes: Int?, touched: Boolean): Int {

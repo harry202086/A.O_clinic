@@ -275,9 +275,7 @@ fun AppointmentBookingSheet(
 
                         patientPlanItems.forEach { item ->
                             val isSelected = selectedProcedureId == item.id
-                            val procLabel = getLocalizedProcedureName(item.procedureType, strings)
-                            val toothInfo = if (item.toothNumber > 0) "#${item.toothNumber}" else appointmentStrings.tooth_general
-                            val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, AppointmentsBoardLogic.sessionCount(item))
+                            val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, appointmentStrings, strings)
 
                             FilterChip(
                                 selected = isSelected,
@@ -285,7 +283,7 @@ fun AppointmentBookingSheet(
                                     selectedProcedureId = item.id
                                     onClearError()
                                 },
-                                label = { Text("$procLabel · $toothInfo · $sessText", fontSize = 12.sp) }
+                                label = { Text(lineText, fontSize = 12.sp) }
                             )
                         }
                     }

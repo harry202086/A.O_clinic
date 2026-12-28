@@ -382,15 +382,29 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    data class CloseVisitPrompt(val openVisit: VisitEntity, val olderPatientName: String, val appointmentId: String)
+    data class CloseVisitPrompt(
+        val openVisit: VisitEntity,
+        val olderPatientName: String,
+        val appointmentId: String,
+        val isOlderDay: Boolean = false,
+        val visitDateStr: String? = null
+    )
 
     private val _closePreviousVisitPrompt = MutableStateFlow<CloseVisitPrompt?>(null)
     val closePreviousVisitPrompt: StateFlow<CloseVisitPrompt?> = _closePreviousVisitPrompt
 
+    fun dismissClosePreviousVisitPrompt() {
+        _closePreviousVisitPrompt.value = null
+    }
+
     fun markSeated(appointmentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
+                if (appt == null) {
+                    _errorMessage.value = currentAppointmentStrings.error_seat_failed
+                    return@launch
+                }
                 val openVisits = AppointmentsBoardLogic.openVisits(visitById.value.values)
                     .filter { it.patientId != appt.patientId }
 
@@ -403,12 +417,27 @@ class AppointmentsBoardVm @Inject constructor(
                         .toSet()
 
                     val seatedOpenVisit = openVisits.find { it.patientId in seatedPatientIds }
-                    val targetVisit = seatedOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
+                    val sameDayOpenVisit = openVisits.filter {
+                        AppointmentsBoardLogic.dayStartOf(it.visitDate) == dayStart
+                    }.maxByOrNull { it.visitDate }
+
+                    val targetVisit = seatedOpenVisit ?: sameDayOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
 
                     if (targetVisit != null) {
                         val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
                         val olderName = patientEntity?.name ?: currentAppointmentStrings.unknown_patient
-                        _closePreviousVisitPrompt.value = CloseVisitPrompt(targetVisit, olderName, appointmentId)
+                        val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != dayStart
+                        val visitDateStr = if (isOlderDay) {
+                            AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, dayStart, Locale.getDefault())
+                        } else null
+
+                        _closePreviousVisitPrompt.value = CloseVisitPrompt(
+                            openVisit = targetVisit,
+                            olderPatientName = olderName,
+                            appointmentId = appointmentId,
+                            isOlderDay = isOlderDay,
+                            visitDateStr = visitDateStr
+                        )
                     } else {
                         markSeatedInternal(appointmentId)
                     }

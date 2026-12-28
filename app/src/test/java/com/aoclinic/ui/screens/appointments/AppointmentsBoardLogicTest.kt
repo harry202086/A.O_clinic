@@ -788,4 +788,65 @@ class AppointmentsBoardLogicTest {
         assertEquals(1, clusters[1].size) // cluster containing C
         assertEquals("C", clusters[1][0].id)
     }
+
+    @Test
+    fun testSessionLinesAndRules() {
+        val strings = EnglishStrings
+        val apptStrings = EnglishStrings.appointmentGroup
+
+        // 1. An appointment with no procedure shows no session line.
+        val emptyLines = AppointmentsBoardLogic.patientSessionLines(emptyList(), null, apptStrings, strings)
+        assertTrue(emptyLines.isEmpty())
+
+        // 2. An appointment linked to a procedure with two recorded sessions shows Session 3.
+        val recordTwoSessions = ToothRecordEntity(
+            id = "r1",
+            clinicId = "c1",
+            procedureType = ProcedureType.RCT,
+            toothNumber = 36,
+            status = RecordStatus.ACTIVE,
+            detailsJson = """{"sessions":[{"date":1000,"visitId":"v1"},{"date":2000,"visitId":"v2"}]}"""
+        )
+        val lineTwoSessions = AppointmentsBoardLogic.formatSessionLine(recordTwoSessions, null, apptStrings, strings)
+        assertTrue(lineTwoSessions.startsWith("Session 3"))
+
+        // 3. A linked procedure with no recorded sessions shows Session 1 and names the procedure.
+        val recordZeroSessions = ToothRecordEntity(
+            id = "r2",
+            clinicId = "c1",
+            procedureType = ProcedureType.FILLING,
+            toothNumber = 46,
+            status = RecordStatus.PROPOSED,
+            detailsJson = """{"sessions":[]}"""
+        )
+        val lineZeroSessions = AppointmentsBoardLogic.formatSessionLine(recordZeroSessions, null, apptStrings, strings)
+        assertTrue(lineZeroSessions.startsWith("Session 1"))
+
+        // 4. An appointment whose visit matches a recorded session shows that session's real position.
+        val lineMatched = AppointmentsBoardLogic.formatSessionLine(recordTwoSessions, "v1", apptStrings, strings)
+        assertTrue(lineMatched.startsWith("Session 1"))
+
+        // 5. A general procedure shows the general badge instead of a tooth number.
+        val recordGeneral = ToothRecordEntity(
+            id = "r3",
+            clinicId = "c1",
+            procedureType = ProcedureType.FILLING,
+            toothNumber = 0,
+            status = RecordStatus.PROPOSED,
+            detailsJson = """{"sessions":[]}"""
+        )
+        val lineGeneral = AppointmentsBoardLogic.formatSessionLine(recordGeneral, null, apptStrings, strings)
+        assertTrue(lineGeneral.contains(apptStrings.tooth_general))
+
+        // 6. A patient with two open procedures shows two lines, each with its own next session; closing one removes its line.
+        val recordClosed = recordTwoSessions.copy(id = "r_closed", isClosed = true)
+        val multiRecords = listOf(recordTwoSessions, recordZeroSessions, recordClosed)
+        val multiLines = AppointmentsBoardLogic.patientSessionLines(multiRecords, null, apptStrings, strings)
+        assertEquals(2, multiLines.size)
+
+        // Closing one (setting recordZeroSessions to isClosed = true) removes its line
+        val singleOpenRecords = listOf(recordTwoSessions, recordZeroSessions.copy(isClosed = true))
+        val singleLines = AppointmentsBoardLogic.patientSessionLines(singleOpenRecords, null, apptStrings, strings)
+        assertEquals(1, singleLines.size)
+    }
 }
