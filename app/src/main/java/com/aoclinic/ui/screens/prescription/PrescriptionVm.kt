@@ -16,6 +16,8 @@ import com.aoclinic.system.SessionManager
 import com.aoclinic.system.buildPrescriptionPdfFileName
 import com.aoclinic.system.buildPrescriptionVersionPdfFileName
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
+import com.aoclinic.usecase.clinical.SeatPatientUseCase
+import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -73,7 +75,9 @@ class PrescriptionVm @Inject constructor(
     private val mediaRepo: ClinicalMediaRepository,
     private val mediaStoreManager: MediaStoreManager,
     private val sessionManager: SessionManager,
-    private val draftStore: PrescriptionDraftStore
+    private val draftStore: PrescriptionDraftStore,
+    private val seatPatientUseCase: SeatPatientUseCase? = null,
+    private val closeVisitUseCase: CloseVisitUseCase? = null
 ) : ViewModel() {
 
     constructor(

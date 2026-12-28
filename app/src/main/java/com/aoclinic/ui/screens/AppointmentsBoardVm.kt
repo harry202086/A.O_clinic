@@ -20,6 +20,8 @@ import com.aoclinic.system.collectedBetween
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
+import com.aoclinic.usecase.clinical.SeatPatientUseCase
+import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -49,6 +51,8 @@ data class ProcedureFinanceSummary(
     val remaining: Double
 )
 
+
+
 @HiltViewModel
 @Suppress("DEPRECATION_ERROR")
 class AppointmentsBoardVm @Inject constructor(
@@ -66,6 +70,13 @@ class AppointmentsBoardVm @Inject constructor(
     private val treatmentCaseRepo: TreatmentCaseRepository,
     private val createWalkinAppointmentUseCase: CreateWalkinAppointmentUseCase,
     private val closeVisitUseCase: CloseVisitUseCase,
+    private val seatPatientUseCase: SeatPatientUseCase = SeatPatientUseCase(
+        appointmentRepo = appointmentRepo,
+        encounterRepo = encounterRepo,
+        patientRepo = patientRepo,
+        sessionManager = sessionManager,
+        closeVisitUseCase = closeVisitUseCase
+    ),
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; classDiscriminator = "kind" }
@@ -399,54 +410,19 @@ class AppointmentsBoardVm @Inject constructor(
 
     fun markSeated(appointmentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
-                if (appt == null) {
-                    _errorMessage.value = currentAppointmentStrings.error_seat_failed
-                    return@launch
-                }
-                val openVisits = AppointmentsBoardLogic.openVisits(visitById.value.values)
-                    .filter { it.patientId != appt.patientId }
-
-                if (openVisits.isNotEmpty()) {
-                    val allApps = appointmentRepo.getAllAppointmentsOnce()
-                    val dayStart = AppointmentsBoardLogic.dayStartOf(appt.date)
-                    val dayEnd = dayStart + 86_400_000L
-                    val seatedPatientIds = allApps.filter { it.date >= dayStart && it.date < dayEnd && it.contactStatus == "SEATED" }
-                        .map { it.patientId }
-                        .toSet()
-
-                    val seatedOpenVisit = openVisits.find { it.patientId in seatedPatientIds }
-                    val sameDayOpenVisit = openVisits.filter {
-                        AppointmentsBoardLogic.dayStartOf(it.visitDate) == dayStart
-                    }.maxByOrNull { it.visitDate }
-
-                    val targetVisit = seatedOpenVisit ?: sameDayOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
-
-                    if (targetVisit != null) {
-                        val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
-                        val olderName = patientEntity?.name ?: currentAppointmentStrings.unknown_patient
-                        val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != dayStart
-                        val visitDateStr = if (isOlderDay) {
-                            AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, dayStart, Locale.getDefault())
-                        } else null
-
-                        _closePreviousVisitPrompt.value = CloseVisitPrompt(
-                            openVisit = targetVisit,
-                            olderPatientName = olderName,
-                            appointmentId = appointmentId,
-                            isOlderDay = isOlderDay,
-                            visitDateStr = visitDateStr
-                        )
-                    } else {
-                        markSeatedInternal(appointmentId)
-                    }
-                } else {
-                    markSeatedInternal(appointmentId)
-                }
-            } catch (e: Exception) {
-                Log.e("AppointmentsBoardVm", "Failed to mark seated check: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_seat_failed
+            val res = seatPatientUseCase.checkAndSeat(appointmentId)
+            if (res is SeatResult.PromptClosePrevious) {
+                _closePreviousVisitPrompt.value = CloseVisitPrompt(
+                    openVisit = res.openVisit,
+                    olderPatientName = res.olderPatientName,
+                    appointmentId = res.appointmentId,
+                    isOlderDay = res.isOlderDay,
+                    visitDateStr = res.visitDateStr
+                )
+            } else if (res is SeatResult.Error) {
+                _errorMessage.value = mapErrorMessage(res.message)
+            } else if (res is SeatResult.Success) {
+                _closePreviousVisitPrompt.value = null
             }
         }
     }
@@ -454,30 +430,11 @@ class AppointmentsBoardVm @Inject constructor(
     fun markSeatedInternal(appointmentId: String) {
         _closePreviousVisitPrompt.value = null
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val now = System.currentTimeMillis()
-                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
-                val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
-                    AppointmentSchedule.floorToMinute(now)
-                } else {
-                    appt.date
+            when (val res = seatPatientUseCase.seatInternal(appointmentId)) {
+                is SeatResult.Error -> {
+                    _errorMessage.value = mapErrorMessage(res.message)
                 }
-                appointmentRepo.upsertAppointment(
-                    appt.copy(
-                        contactStatus = "SEATED",
-                        arrivedAt = appt.arrivedAt ?: now,
-                        seatedAt = now,
-                        date = newDate,
-                        updatedAt = now
-                    )
-                )
-                val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
-                if (res is AppResult.Error) {
-                    _errorMessage.value = mapErrorMessage(res.error.message)
-                }
-            } catch (e: Exception) {
-                Log.e("AppointmentsBoardVm", "Failed to mark seated: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_seat_failed
+                else -> {}
             }
         }
     }

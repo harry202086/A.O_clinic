@@ -220,4 +220,8 @@ class EncounterRepository @Inject constructor(
             }
         }
     }
+
+    suspend fun upsertVisit(visit: VisitEntity) {
+        visitDao.upsert(visit)
+    }
 }

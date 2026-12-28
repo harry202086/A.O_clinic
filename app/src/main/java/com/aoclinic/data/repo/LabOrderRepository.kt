@@ -118,8 +118,7 @@ class LabOrderRepository @Inject constructor(
                 updatedAt = now
             )
 
-        var auditLogToPush: AuditLogEntity? = null
-        try {
+            try {
             withContext(NonCancellable) {
                 db.withTransaction {
                     val existingLinkedIds = labDao.labOrdersForProcedureOnce(clinicId, procedureId)
@@ -165,7 +164,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
 
                     val visitId = db.toothRecordDao().getByIdOnce(procedureId)?.visitId
                     if (!visitId.isNullOrBlank()) {
@@ -274,8 +272,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     db.pendingPushDao().insert(
@@ -315,7 +312,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
 
                     if (existing.labName != labName || existing.labPhone != labPhone) {
                         val changedFields = buildList {
@@ -478,8 +474,7 @@ class LabOrderRepository @Inject constructor(
 
             val requestHistoryId = "LOH_REM_${labOrderId}_v$expectedVersion"
             var remakeOrder: LabOrderEntity? = null
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     val existingRequest = db.labOrderHistoryDao().getByIdOnce(requestHistoryId)
                     if (existingRequest != null) {
@@ -557,8 +552,7 @@ class LabOrderRepository @Inject constructor(
                                 isDelete = false
                             )
                         )
-                        auditLogToPush = audit
-                        remakeOrder = updatedOrder
+                            remakeOrder = updatedOrder
                     }
                 }
             }
@@ -610,8 +604,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -664,7 +657,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
                 }
             }
 
@@ -699,8 +691,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -753,7 +744,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
                 }
             }
 
@@ -790,8 +780,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -844,7 +833,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
                     testFailureHook?.invoke()
                 }
             }
@@ -903,8 +891,7 @@ class LabOrderRepository @Inject constructor(
                 version = labOrder.version + 1
             )
 
-            var auditLogToPush: AuditLogEntity? = null
-            withContext(NonCancellable) {
+                    withContext(NonCancellable) {
                 db.withTransaction {
                     // LedgerEngine performs the existing expense/ledger mutation; defer all cloud work
                     // until this outer transaction commits so both local projections are atomic.
@@ -950,7 +937,6 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    auditLogToPush = audit
                 }
             }
 

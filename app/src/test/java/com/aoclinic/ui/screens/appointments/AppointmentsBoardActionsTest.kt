@@ -26,6 +26,7 @@ import com.aoclinic.system.SessionState
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
+import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
@@ -120,6 +121,7 @@ class AppointmentsBoardActionsTest {
             treatmentCaseRepo = treatmentCaseRepo,
             createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
+            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, sessionManager, CloseVisitUseCase(mockk(relaxed = true), appointmentRepo)),
             appContext = context
         )
     }
@@ -627,6 +629,7 @@ class AppointmentsBoardActionsTest {
             treatmentCaseRepo = treatmentCaseRepo,
             createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
+            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, sessionManager, CloseVisitUseCase(mockk(relaxed = true), appointmentRepo)),
             appContext = ApplicationProvider.getApplicationContext()
         )
     }
@@ -641,6 +644,7 @@ class AppointmentsBoardActionsTest {
             isClosed = false
         )
         every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
         val testVm = createTestVm()
         val job = testVm.visitById.onEach {}.launchIn(this)
 
@@ -679,6 +683,7 @@ class AppointmentsBoardActionsTest {
             isClosed = false
         )
         every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
         val testVm = createTestVm()
         val job = testVm.visitById.onEach {}.launchIn(this)
 
@@ -725,6 +730,7 @@ class AppointmentsBoardActionsTest {
         coEvery { mockClinicalRepo.getVisitById("VISIT_OLD") } returns olderVisit
         coEvery { mockClinicalRepo.upsertVisit(any()) } returns AppResult.Success(Unit)
         every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
 
         val closeUseCase = CloseVisitUseCase(mockClinicalRepo, appointmentRepo)
         val testVm = AppointmentsBoardVm(
@@ -742,6 +748,7 @@ class AppointmentsBoardActionsTest {
             treatmentCaseRepo = treatmentCaseRepo,
             createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = closeUseCase,
+            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, sessionManager, closeUseCase),
             appContext = ApplicationProvider.getApplicationContext()
         )
         val job = testVm.visitById.onEach {}.launchIn(this)
@@ -789,6 +796,7 @@ class AppointmentsBoardActionsTest {
         coEvery { mockClinicalRepo.getVisitById("VISIT_OLD") } returns olderVisit
         coEvery { mockClinicalRepo.upsertVisit(any()) } returns AppResult.Error(com.aoclinic.domain.AppError.DatabaseError("Close failed"))
         every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
 
         val closeUseCase = CloseVisitUseCase(mockClinicalRepo, appointmentRepo)
         val testVm = AppointmentsBoardVm(
@@ -806,6 +814,7 @@ class AppointmentsBoardActionsTest {
             treatmentCaseRepo = treatmentCaseRepo,
             createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = closeUseCase,
+            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, sessionManager, closeUseCase),
             appContext = ApplicationProvider.getApplicationContext()
         )
         val job = testVm.visitById.onEach {}.launchIn(this)
@@ -856,6 +865,7 @@ class AppointmentsBoardActionsTest {
             isClosed = false
         )
         every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(oldestVisit, seatedPatientVisit))
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(oldestVisit, seatedPatientVisit)
         val testVm = createTestVm()
         val job = testVm.visitById.onEach {}.launchIn(this)
 

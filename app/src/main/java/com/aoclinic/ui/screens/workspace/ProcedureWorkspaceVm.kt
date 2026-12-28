@@ -21,6 +21,10 @@ import com.aoclinic.usecase.clinical.DeleteToothRecordUseCase
 import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import com.aoclinic.usecase.clinical.UpsertLabOrderUseCase
 import com.aoclinic.usecase.clinical.UpsertMediaUseCase
+import com.aoclinic.usecase.clinical.SeatPatientUseCase
+import com.aoclinic.usecase.clinical.SeatResult
+import com.aoclinic.usecase.clinical.CloseVisitUseCase
+import com.aoclinic.ui.screens.AppointmentsBoardVm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -62,11 +66,80 @@ class ProcedureWorkspaceVm @Inject constructor(
     private val db: AppDatabase,
     private val clinicalContextRegistry: ClinicalContextRegistry = ClinicalContextRegistry(),
     private val transactionCoordinator: TransactionCoordinator,
-    private val diagnosisRepo: DiagnosisRepository
+    private val diagnosisRepo: DiagnosisRepository,
+    private val seatPatientUseCase: SeatPatientUseCase? = null,
+    private val closeVisitUseCase: CloseVisitUseCase? = null
 ) : ViewModel() {
 
     private var labOrderCreateInFlight = false
     private var pendingLabOrderCreationArgs: LabOrderCreationArgs? = null
+
+    data class CloseVisitPrompt(
+        val openVisitId: String,
+        val olderPatientName: String,
+        val appointmentId: String,
+        val isOlderDay: Boolean = false,
+        val visitDateStr: String? = null
+    )
+
+    private val _closePreviousVisitPrompt = MutableStateFlow<CloseVisitPrompt?>(null)
+    val closePreviousVisitPrompt: StateFlow<CloseVisitPrompt?> = _closePreviousVisitPrompt.asStateFlow()
+
+    private var pendingOnSuccess: (() -> Unit)? = null
+
+    fun dismissClosePreviousVisitPrompt() {
+        _closePreviousVisitPrompt.value = null
+        val cb = pendingOnSuccess
+        pendingOnSuccess = null
+        cb?.invoke()
+    }
+
+    fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
+        viewModelScope.launch(Dispatchers.IO) {
+            closeVisitUseCase?.invoke(prompt.openVisitId)
+            seatPatientUseCase?.executeSeatingAndLinkVisit(prompt.appointmentId, _uiState.value.visit?.id ?: "")
+            _closePreviousVisitPrompt.value = null
+            val cb = pendingOnSuccess
+            pendingOnSuccess = null
+            cb?.invoke()
+        }
+    }
+
+    fun leavePreviousVisitOpenAndSeat(prompt: CloseVisitPrompt) {
+        viewModelScope.launch(Dispatchers.IO) {
+            seatPatientUseCase?.executeSeatingAndLinkVisit(prompt.appointmentId, _uiState.value.visit?.id ?: "")
+            _closePreviousVisitPrompt.value = null
+            val cb = pendingOnSuccess
+            pendingOnSuccess = null
+            cb?.invoke()
+        }
+    }
+
+    private suspend fun handleSaveSuccess(patientId: String, status: RecordStatus, visitId: String, onSuccess: () -> Unit) {
+        val seatUseCase = seatPatientUseCase ?: run {
+            onSuccess()
+            return
+        }
+        val seatRes = seatUseCase.seatForProcedureSave(patientId, status, visitId)
+        when (seatRes) {
+            is SeatResult.PromptClosePrevious -> {
+                pendingOnSuccess = onSuccess
+                _closePreviousVisitPrompt.value = CloseVisitPrompt(
+                    openVisitId = seatRes.openVisit.id,
+                    olderPatientName = seatRes.olderPatientName,
+                    appointmentId = seatRes.appointmentId,
+                    isOlderDay = seatRes.isOlderDay,
+                    visitDateStr = seatRes.visitDateStr
+                )
+            }
+            is SeatResult.Error -> {
+                _uiState.update { it.copy(validationError = seatRes.message, isLoading = false) }
+            }
+            is SeatResult.Success -> {
+                onSuccess()
+            }
+        }
+    }
 
     private val _uiState = MutableStateFlow(ProcedureWorkspaceUiState())
     val uiState: StateFlow<ProcedureWorkspaceUiState> = _uiState.asStateFlow()
@@ -840,7 +913,9 @@ class ProcedureWorkspaceVm @Inject constructor(
                         
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_ONSUCCESS_START")
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_NAVIGATION_START")
-                        onSuccess()
+                        handleSaveSuccess(patientId, savedRecord.status, visitId) {
+                            onSuccess()
+                        }
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_NAVIGATION_END")
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${System.currentTimeMillis()}, thread=${Thread.currentThread().name}, corr=$correlationId] SAVE_COROUTINE_FINISH")
                     }

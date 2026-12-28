@@ -1,6 +1,8 @@
 package com.aoclinic.ui.screens.workspace
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -344,5 +346,18 @@ fun ProcedureWorkspaceScreen(
                 onDismiss = vm::dismissLabOrderCreateConfirmation
             )
         }
+    }
+
+    val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
+    closePrompt?.let { prompt ->
+        com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet(
+            olderPatientName = prompt.olderPatientName,
+            visitDateStr = prompt.visitDateStr,
+            isOlderDay = prompt.isOlderDay,
+            appointmentStrings = LocalStrings.current.appointmentGroup,
+            onCloseIt = { vm.closePreviousVisitAndSeat(prompt) },
+            onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
+            onDismiss = { vm.dismissClosePreviousVisitPrompt() }
+        )
     }
 }
