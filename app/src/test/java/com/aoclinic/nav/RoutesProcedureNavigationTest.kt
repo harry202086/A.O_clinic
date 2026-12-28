@@ -55,4 +55,31 @@ class RoutesProcedureNavigationTest {
         assertTrue(ProcedureSerializer.default(ProcedureType.MISSING) is ProcedureDetails.GeneralProcedureDetails)
         assertTrue(ProcedureSerializer.default(ProcedureType.EXISTING_PROSTHO) is ProcedureDetails.GeneralProcedureDetails)
     }
+
+    @Test
+    fun testWorkspaceRouteHasNoEmptyPathSegmentsAndMatchesPattern() {
+        val syntheticRoute = Routes.resolveProcedureNavigation("none", 16, "FILLING", patientId = "PAT_1")
+        assertFalse("Route must not contain empty path segments (//)", syntheticRoute.contains("//"))
+        val syntheticPath = syntheticRoute.substringBefore("?")
+        val syntheticSegments = syntheticPath.split("/")
+        assertEquals(4, syntheticSegments.size)
+        assertEquals("procedure_workspace", syntheticSegments[0])
+        assertEquals("current", syntheticSegments[1])
+        assertEquals("16", syntheticSegments[2])
+        assertEquals("FILLING", syntheticSegments[3])
+
+        val blankRoute = Routes.resolveProcedureNavigation("", 16, "FILLING", patientId = "PAT_1")
+        assertFalse("Blank visitId route must not contain //", blankRoute.contains("//"))
+        val blankPath = blankRoute.substringBefore("?")
+        val blankSegments = blankPath.split("/")
+        assertEquals(4, blankSegments.size)
+        assertEquals("current", blankSegments[1])
+
+        val realRoute = Routes.resolveProcedureNavigation("VIS_123", 16, "FILLING", patientId = "PAT_1")
+        assertFalse("Real visitId route must not contain //", realRoute.contains("//"))
+        val realPath = realRoute.substringBefore("?")
+        val realSegments = realPath.split("/")
+        assertEquals(4, realSegments.size)
+        assertEquals("VIS_123", realSegments[1])
+    }
 }

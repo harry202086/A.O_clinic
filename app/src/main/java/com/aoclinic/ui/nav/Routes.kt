@@ -75,7 +75,7 @@ object Routes {
     }
 
     fun resolveProcedureNavigation(visitId: String, tooth: Int, typeStr: String, units: String = "none", patientId: String? = null, appointmentId: String? = null, recordId: String? = null, contextId: String? = null): String {
-        val normalizedVisitId = if (isSyntheticVisitId(visitId)) "" else visitId
+        val normalizedVisitId = if (isSyntheticVisitId(visitId)) "current" else visitId
         if (typeStr == "MISSING" || typeStr == "EXISTING_PROSTHO") {
             return "procedure_view_only"
         }
