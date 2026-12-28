@@ -29,8 +29,7 @@ class PatientSurgicalHistoryRepository @Inject constructor(
 
     private suspend fun executePostCommitSync(
         patientId: String,
-        entityPush: suspend () -> Unit,
-        auditLogToPush: AuditLogEntity?
+        entityPush: suspend () -> Unit
     ) {
         try {
             reevaluatePatientRisks?.invoke(patientId)
@@ -43,14 +42,6 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientSurgicalHistoryRepository", "Push surgical history failed: ${e.message}", e)
-        }
-        if (auditLogToPush != null) {
-            try {
-                syncManager.pushAuditLog(auditLogToPush)
-            } catch (e: Exception) {
-                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                Log.e("PatientSurgicalHistoryRepository", "Push audit log failed: ${e.message}", e)
-            }
         }
     }
 
@@ -173,7 +164,6 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 syncStatus = "SYNCED"
             )
 
-            var auditLogToPush: AuditLogEntity? = null
             withContext(NonCancellable) {
                 db.withTransaction {
                     surgicalHistoryDao.upsert(entity)
@@ -218,12 +208,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
-                    auditLogToPush = audit
+                    db.pendingPushDao().insert(PendingPushEntity(id = audit.id, collection = "audit_logs", documentId = audit.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                 }
                 executePostCommitSync(
                     patientId = patientId,
-                    entityPush = { syncManager.pushPatientSurgicalHistory(entity) },
-                    auditLogToPush = auditLogToPush
+                    entityPush = { syncManager.pushPatientSurgicalHistory(entity) }
                 )
             }
 
@@ -344,11 +333,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditLog!!)
+                db.pendingPushDao().insert(PendingPushEntity(id = auditLog!!.id, collection = "audit_logs", documentId = auditLog!!.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
             }
             executePostCommitSync(
                 patientId = existing.patientId,
-                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
-                auditLogToPush = auditLog
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) }
             )
         }
 
@@ -440,11 +429,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditLog!!)
+                db.pendingPushDao().insert(PendingPushEntity(id = auditLog!!.id, collection = "audit_logs", documentId = auditLog!!.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
             }
             executePostCommitSync(
                 patientId = existing.patientId,
-                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
-                auditLogToPush = auditLog
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) }
             )
         }
 
@@ -537,11 +526,11 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                     timestamp = now
                 )
                 db.auditLogDao().insert(auditLog!!)
+                db.pendingPushDao().insert(PendingPushEntity(id = auditLog!!.id, collection = "audit_logs", documentId = auditLog!!.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
             }
             executePostCommitSync(
                 patientId = updated.patientId,
-                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
-                auditLogToPush = auditLog
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) }
             )
         }
 

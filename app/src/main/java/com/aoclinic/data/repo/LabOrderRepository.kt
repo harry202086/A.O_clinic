@@ -154,6 +154,17 @@ class LabOrderRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = audit.id,
+                            collection = "audit_logs",
+                            documentId = audit.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
                     auditLogToPush = audit
 
                     val visitId = db.toothRecordDao().getByIdOnce(procedureId)?.visitId
@@ -184,7 +195,6 @@ class LabOrderRepository @Inject constructor(
 
         try {
             syncManager.pushLabOrder(order)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
             val visitIdToPush = db.toothRecordDao().getByIdOnce(procedureId)?.visitId
             if (!visitIdToPush.isNullOrBlank()) {
                 syncManager.pushLabOrderVisit(LabOrderVisitEntity(labOrderId = order.id, visitId = visitIdToPush))
@@ -294,6 +304,17 @@ class LabOrderRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = audit.id,
+                            collection = "audit_logs",
+                            documentId = audit.id,
+                            clinicId = updated.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
                     auditLogToPush = audit
 
                     if (existing.labName != labName || existing.labPhone != labPhone) {
@@ -345,7 +366,6 @@ class LabOrderRepository @Inject constructor(
             }
 
             syncManager.pushLabOrder(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -526,6 +546,17 @@ class LabOrderRepository @Inject constructor(
                             timestamp = now
                         )
                         db.auditLogDao().insert(audit)
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = audit.id,
+                                collection = "audit_logs",
+                                documentId = audit.id,
+                                clinicId = updatedOrder.clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
+                            )
+                        )
                         auditLogToPush = audit
                         remakeOrder = updatedOrder
                     }
@@ -535,7 +566,6 @@ class LabOrderRepository @Inject constructor(
             val resultOrder = remakeOrder ?: return AppResult.Error(AppError.DatabaseError("Remake request failed."))
 
             syncManager.pushLabOrder(resultOrder)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
 
             AppResult.Success(resultOrder)
         } catch (e: Exception) {
@@ -623,12 +653,22 @@ class LabOrderRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = audit.id,
+                            collection = "audit_logs",
+                            documentId = audit.id,
+                            clinicId = updated.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
                     auditLogToPush = audit
                 }
             }
 
             syncManager.pushLabOrder(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -702,12 +742,22 @@ class LabOrderRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = audit.id,
+                            collection = "audit_logs",
+                            documentId = audit.id,
+                            clinicId = updated.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
                     auditLogToPush = audit
                 }
             }
 
             syncManager.pushLabOrder(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -783,13 +833,23 @@ class LabOrderRepository @Inject constructor(
                         timestamp = now
                     )
                     db.auditLogDao().insert(audit)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = audit.id,
+                            collection = "audit_logs",
+                            documentId = audit.id,
+                            clinicId = updated.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
                     auditLogToPush = audit
                     testFailureHook?.invoke()
                 }
             }
 
             syncManager.pushLabOrder(updated)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -895,7 +955,6 @@ class LabOrderRepository @Inject constructor(
             }
 
             syncManager.pushLabOrder(updatedLabOrder)
-            auditLogToPush?.let { syncManager.pushAuditLog(it) }
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update Lab Fee failed", e))
