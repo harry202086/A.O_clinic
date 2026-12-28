@@ -25,6 +25,7 @@ class RepositoryAuditPendingPushTest {
     private lateinit var db: AppDatabase
     private val sessionManager = mockk<SessionManager>(relaxed = true)
     private val accessPolicy: AccessPolicy = DefaultAccessPolicy()
+    private val syncManager = mockk<SyncManager>(relaxed = true)
     private lateinit var labRepo: LabOrderRepository
     private lateinit var surgRepo: PatientSurgicalHistoryRepository
 
@@ -46,14 +47,16 @@ class RepositoryAuditPendingPushTest {
             )
         )
 
+        every { syncManager.deviceId } returns "DEV_1"
+        coEvery { syncManager.pushLabOrder(any(), any()) } throws RuntimeException("Simulated network push failure")
+        coEvery { syncManager.pushPatientSurgicalHistory(any()) } throws RuntimeException("Simulated network push failure")
+
         labRepo = LabOrderRepository(
             db = db,
             labDao = db.labOrderDao(),
             sessionManager = sessionManager,
             clock = mockk(relaxed = true) { every { now() } returns 1000L },
-            syncManagerLazy = mockk(relaxed = true) {
-                every { get() } returns mockk(relaxed = true) { every { deviceId } returns "DEV_1" }
-            },
+            syncManagerLazy = mockk(relaxed = true) { every { get() } returns syncManager },
             accessPolicy = accessPolicy,
             ledgerEngine = mockk(relaxed = true)
         )
@@ -64,9 +67,7 @@ class RepositoryAuditPendingPushTest {
             sessionManager = sessionManager,
             clock = mockk(relaxed = true) { every { now() } returns 1000L },
             accessPolicy = accessPolicy,
-            syncManagerLazy = mockk(relaxed = true) {
-                every { get() } returns mockk(relaxed = true) { every { deviceId } returns "DEV_1" }
-            }
+            syncManagerLazy = mockk(relaxed = true) { every { get() } returns syncManager }
         )
 
         runBlocking {
@@ -98,10 +99,10 @@ class RepositoryAuditPendingPushTest {
         val auditPushes = pendingPushes.filter { it.collection == "audit_logs" }
         assertEquals(1, auditPushes.size)
 
-        // Verify that failed push keeps the pending push row
-        db.pendingPushDao().delete(auditPushes.first().id)
-        val afterDelete = db.pendingPushDao().getAll().filter { it.collection == "audit_logs" }
-        assertEquals(0, afterDelete.size)
+        // Verify that even though the push failed (threw RuntimeException above), the pending push row survives in Room
+        val survivingPush = auditPushes.first()
+        assertNotNull(survivingPush)
+        assertEquals("audit_logs", survivingPush.collection)
     }
 
     @Test
@@ -118,9 +119,9 @@ class RepositoryAuditPendingPushTest {
         val auditPushes = pendingPushes.filter { it.collection == "audit_logs" }
         assertEquals(1, auditPushes.size)
 
-        // Verify failed push keeps pending push
-        db.pendingPushDao().delete(auditPushes.first().id)
-        val afterDelete = db.pendingPushDao().getAll().filter { it.collection == "audit_logs" }
-        assertEquals(0, afterDelete.size)
+        // Verify that even though the push failed (threw RuntimeException above), the pending push row survives in Room
+        val survivingPush = auditPushes.first()
+        assertNotNull(survivingPush)
+        assertEquals("audit_logs", survivingPush.collection)
     }
 }

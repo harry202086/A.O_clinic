@@ -25,6 +25,7 @@ data class ProcedureWorkspaceUiState(
     val manualCostOverride: Double? = null,
     val resolvedCost: Double = 0.0,
     val validationError: String? = null,
+    val seatFailureReason: com.aoclinic.usecase.clinical.SeatFailureReason? = null,
     val isLoading: Boolean = true,
     val showNextAppointmentPrompt: Boolean = false,
     

@@ -82,7 +82,7 @@ class SeatPatientUseCase @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated check: ${e.message}", e)
-            SeatResult.Error(SeatFailureReason.Other(e.message ?: "error_seat_failed"))
+            SeatResult.Error(SeatFailureReason.Other(e.message ?: "Failed to mark seated"))
         }
     }
 
@@ -117,7 +117,7 @@ class SeatPatientUseCase @Inject constructor(
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated: ${e.message}", e)
-            SeatResult.Error(SeatFailureReason.Other(e.message ?: "error_seat_failed"))
+            SeatResult.Error(SeatFailureReason.Other(e.message ?: "Failed to mark seated"))
         }
     }
 
@@ -284,7 +284,7 @@ class SeatPatientUseCase @Inject constructor(
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to execute seating and link visit: ${e.message}", e)
-            SeatResult.Error(SeatFailureReason.Other(e.message ?: "error_seat_failed"))
+            SeatResult.Error(SeatFailureReason.Other(e.message ?: "Failed to mark seated"))
         }
     }
 }

@@ -25,9 +25,6 @@ import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.usecase.clinical.SeatFailureReason
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
-import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
-import com.aoclinic.ui.theme.v2.AppLanguage
-import java.util.Locale
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -153,12 +150,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                 )
             }
             is SeatResult.Error -> {
-                val apptStrings = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.SYSTEM, Locale.getDefault().language)
-                val err = when (seatRes.reason) {
-                    is SeatFailureReason.SeatFailed -> apptStrings.error_seat_failed
-                    is SeatFailureReason.Other -> seatRes.reason.message
-                }
-                _uiState.update { it.copy(validationError = err, isLoading = false) }
+                _uiState.update { it.copy(seatFailureReason = seatRes.reason, isLoading = false) }
             }
             is SeatResult.Success -> {
                 onSuccess()
@@ -1255,6 +1247,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     }
 
     fun clearValidationError() {
-        _uiState.update { it.copy(validationError = null) }
+        _uiState.update { it.copy(validationError = null, seatFailureReason = null) }
     }
 }
