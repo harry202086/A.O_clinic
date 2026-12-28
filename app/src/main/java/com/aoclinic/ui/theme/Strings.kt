@@ -518,6 +518,7 @@ data class AppointmentStrings(
     val waiting_room: String,
     val nobody_waiting: String,
     val minutes_format: String,
+    val short_minute_unit: String,
     val start_now: String,
     val needs_booking: String,
     val needs_booking_hint: String,

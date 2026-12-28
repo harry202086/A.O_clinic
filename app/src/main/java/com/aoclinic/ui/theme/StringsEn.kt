@@ -346,6 +346,7 @@ val EnglishStrings = AppStrings(
         waiting_room = "Waiting room",
         nobody_waiting = "Nobody waiting",
         minutes_format = "%d min",
+        short_minute_unit = "min",
         start_now = "Start",
         needs_booking = "Needs booking",
         needs_booking_hint = "Plan items with no appointment",

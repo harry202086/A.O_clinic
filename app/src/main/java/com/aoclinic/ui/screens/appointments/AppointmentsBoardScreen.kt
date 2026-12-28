@@ -322,9 +322,11 @@ private @Composable fun NowOnChairCard(
 
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(seatedAt) {
-        while (true) {
-            delay(30_000)
-            tick++
+        if (seatedAt != null) {
+            while (true) {
+                delay(30_000)
+                tick++
+            }
         }
     }
 
@@ -407,9 +409,8 @@ private @Composable fun NowOnChairCard(
                                 fontFamily = FontFamily.Monospace,
                                 color = colors.text
                             )
-                            val minutesWord = appointmentStrings.minutes_format.replace(Regex("\\d+"), "").trim()
                             Text(
-                                text = minutesWord,
+                                text = appointmentStrings.short_minute_unit,
                                 fontSize = 10.sp,
                                 color = colors.textMuted
                             )
@@ -425,27 +426,39 @@ private @Composable fun NowOnChairCard(
             }
 
             if (seatedAt != null) {
-                val fraction = (elapsedMins / bookedMinutes.toFloat()).coerceIn(0f, 1f)
-                val animatedFraction by animateFloatAsState(
-                    targetValue = fraction,
-                    animationSpec = tween(300),
-                    label = "chairProgress"
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.surfaceAlt)
-                ) {
+                if (bookedMinutes > 0) {
+                    val fraction = (elapsedMins / bookedMinutes.toFloat()).coerceIn(0f, 1f)
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = fraction,
+                        animationSpec = tween(300),
+                        label = "chairProgress"
+                    )
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(animatedFraction)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp)
+                            .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(colors.primary)
+                            .background(colors.surfaceAlt)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedFraction)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(colors.primary)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.surfaceAlt)
                     )
                 }
             }
@@ -671,6 +684,16 @@ fun AppointmentsBoardScreen(
 
             // 5. Waiting room card (Only when selected day is today)
             if (selectedDayStart == todayStart) {
+                var queueTick by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(30_000)
+                        queueTick++
+                    }
+                }
+                val currentQueueTick = queueTick
+                val currentNow = System.currentTimeMillis()
+
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.surface,
@@ -681,12 +704,23 @@ fun AppointmentsBoardScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = appointmentStrings.waiting_room,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textMuted
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = String.format(Locale.getDefault(), appointmentStrings.waiting_room_header_format, waitingApps.size),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.text
+                            )
+                            Text(
+                                text = appointmentStrings.longest_wait_first_label,
+                                fontSize = 10.sp,
+                                color = colors.textMuted
+                            )
+                        }
 
                         if (waitingApps.isEmpty()) {
                             Surface(
@@ -701,59 +735,85 @@ fun AppointmentsBoardScreen(
                                 )
                             }
                         } else {
-                            waitingApps.forEachIndexed { index, appt ->
-                                val patientName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
-                                val procedureLabel = appt.nextStep.ifBlank {
-                                    val type = runCatching { ProcedureType.valueOf(appt.procedureId ?: "") }.getOrNull()
-                                    if (type != null) getLocalizedProcedureName(type, strings) else ""
-                                }
-                                val waitedMin = AppointmentsBoardLogic.minutesWaited(appt.arrivedAt, now)
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = patientName,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.text
-                                        )
-                                        if (procedureLabel.isNotBlank()) {
-                                            Text(
-                                                text = procedureLabel,
-                                                fontSize = 12.sp,
-                                                color = colors.textMuted
-                                            )
-                                        }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                waitingApps.forEach { appt ->
+                                    val patientName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                                    val procedureLabel = appt.nextStep.ifBlank {
+                                        val type = runCatching { ProcedureType.valueOf(appt.procedureId ?: "") }.getOrNull()
+                                        if (type != null) getLocalizedProcedureName(type, strings) else ""
                                     }
+                                    val waitedMin = AppointmentsBoardLogic.minutesWaited(appt.arrivedAt, currentNow)
+                                    val thresholdLevel = AppointmentsBoardLogic.waitingThresholdLevel(waitedMin)
+                                    val edgeColor = when (thresholdLevel) {
+                                        2 -> colors.danger
+                                        1 -> colors.warning
+                                        else -> colors.outline
+                                    }
+                                    val arrTimeStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.arrivedAt ?: appt.date))
+                                    val subText = if (procedureLabel.isNotBlank()) "$arrTimeStr · $procedureLabel" else arrTimeStr
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { activeApptForSheet = appt },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = colors.surfaceAlt
                                     ) {
-                                        Text(
-                                            text = String.format(Locale.getDefault(), appointmentStrings.minutes_format, waitedMin),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.warning
-                                        )
-                                        Button(
-                                            onClick = { vm.markSeated(appt.id) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                            modifier = Modifier.height(32.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(appointmentStrings.start_now, fontSize = 12.sp, color = colors.onPrimary)
+                                            Row(
+                                                modifier = Modifier.weight(1f),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(3.dp)
+                                                        .height(36.dp)
+                                                        .clip(RoundedCornerShape(1.5.dp))
+                                                        .background(edgeColor)
+                                                )
+                                                Column(
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = patientName,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = colors.text
+                                                    )
+                                                    Text(
+                                                        text = subText,
+                                                        fontSize = 11.5.sp,
+                                                        color = colors.textMuted
+                                                    )
+                                                }
+                                            }
+
+                                            Column(
+                                                horizontalAlignment = Alignment.End,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = waitedMin.toString(),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = colors.text
+                                                )
+                                                Text(
+                                                    text = appointmentStrings.short_minute_unit,
+                                                    fontSize = 9.sp,
+                                                    color = colors.textMuted
+                                                )
+                                            }
                                         }
                                     }
-                                }
-
-                                if (index < waitingApps.size - 1) {
-                                    HorizontalDivider(color = colors.outline.copy(alpha = 0.5f), thickness = 0.5.dp)
                                 }
                             }
                         }
@@ -941,10 +1001,10 @@ fun AppointmentsBoardScreen(
             val seatedPatientName = seatedAppt?.let { appt ->
                 patients.find { it.id == appt.patientId }?.name ?: appt.patientName
             }
-            val nextAppt = remember(selectedDayApps) {
+            val nextAppt = remember(selectedDayApps, now) {
                 selectedDayApps.filter {
                     val st = AppointmentsBoardLogic.statusOf(it.contactStatus)
-                    st == BoardStatus.BOOKED || st == BoardStatus.ARRIVED
+                    st == BoardStatus.BOOKED && it.date >= now
                 }.sortedBy { it.date }.firstOrNull()
             }
             val nextCaseText = nextAppt?.let { appt ->

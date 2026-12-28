@@ -346,6 +346,7 @@ val ArabicStrings = AppStrings(
         waiting_room = "في الانتظار",
         nobody_waiting = "لا أحد في الانتظار",
         minutes_format = "%d د",
+        short_minute_unit = "دقيقة",
         start_now = "ابدأ",
         needs_booking = "محتاجين حجز",
         needs_booking_hint = "من خطط العلاج، مفيش ميعاد ليها",
