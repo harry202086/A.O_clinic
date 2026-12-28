@@ -382,7 +382,33 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
+    data class CloseVisitPrompt(val openVisit: VisitEntity, val olderPatientName: String, val appointmentId: String)
+
+    private val _closePreviousVisitPrompt = MutableStateFlow<CloseVisitPrompt?>(null)
+    val closePreviousVisitPrompt: StateFlow<CloseVisitPrompt?> = _closePreviousVisitPrompt
+
     fun markSeated(appointmentId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                val openVisits = AppointmentsBoardLogic.openVisits(visitById.value.values)
+                val otherOpenVisit = openVisits.find { it.patientId != appt.patientId }
+                if (otherOpenVisit != null) {
+                    val patientEntity = patientRepo.getPatientByIdOnce(otherOpenVisit.patientId)
+                    val olderName = patientEntity?.name ?: currentAppointmentStrings.unknown_patient
+                    _closePreviousVisitPrompt.value = CloseVisitPrompt(otherOpenVisit, olderName, appointmentId)
+                } else {
+                    markSeatedInternal(appointmentId)
+                }
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to mark seated check: ${e.message}", e)
+                _errorMessage.value = e.message ?: currentAppointmentStrings.error_seat_failed
+            }
+        }
+    }
+
+    fun markSeatedInternal(appointmentId: String) {
+        _closePreviousVisitPrompt.value = null
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val now = System.currentTimeMillis()
@@ -410,6 +436,16 @@ class AppointmentsBoardVm @Inject constructor(
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_seat_failed
             }
         }
+    }
+
+    fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
+        closeVisit(prompt.openVisit.id) { _ ->
+            markSeatedInternal(prompt.appointmentId)
+        }
+    }
+
+    fun leavePreviousVisitOpenAndSeat(prompt: CloseVisitPrompt) {
+        markSeatedInternal(prompt.appointmentId)
     }
 
     fun createWalkinAppointment(patientId: String, patientName: String) {

@@ -4,12 +4,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,8 +68,8 @@ fun RenderAppointmentCard(
     appt: AppointmentEntity,
     topDp: Float,
     heightDp: Float,
-    colWidth: androidx.compose.ui.unit.Dp,
-    xOffset: androidx.compose.ui.unit.Dp,
+    colWidth: Dp,
+    xOffset: Dp,
     isOverlapping: Boolean,
     openVisitApptIds: Set<String>,
     patients: List<PatientEntity>,
@@ -77,7 +81,8 @@ fun RenderAppointmentCard(
     appointmentStrings: AppointmentStrings,
     generalStrings: com.aoclinic.ui.theme.GeneralStrings,
     strings: com.aoclinic.ui.theme.AppStrings,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val status = AppointmentsBoardLogic.statusOf(appt.contactStatus) ?: return
     val lateMins = AppointmentsBoardLogic.lateMinutes(appt, now)
@@ -107,7 +112,6 @@ fun RenderAppointmentCard(
         else -> colors.text
     }
     val blockAlpha = if (status == BoardStatus.DONE) 0.55f else 1f
-    val narrow = colWidth < 160.dp
 
     Surface(
         modifier = Modifier
@@ -115,7 +119,7 @@ fun RenderAppointmentCard(
             .width(colWidth)
             .height(heightDp.dp)
             .alpha(blockAlpha)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = blockBorder
@@ -145,37 +149,34 @@ fun RenderAppointmentCard(
                     }
                 }
                 val tagColor = if (lateMins > 0 && status != BoardStatus.DONE) colors.danger else textColor
-                val duration = AppointmentSchedule.effectiveDuration(appt.durationMinutes)
 
-                if (duration < 60) {
+                if (isOverlapping) {
                     Text(
                         text = pName,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = textColor,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = tagLabel,
+                        fontSize = 10.sp,
+                        color = tagColor,
+                        maxLines = 1
+                    )
                 } else {
-                    if (narrow) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = pName,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tagLabel,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = tagColor,
-                                maxLines = 1
-                            )
-                        }
+                    val duration = AppointmentSchedule.effectiveDuration(appt.durationMinutes)
+                    if (duration < 60) {
+                        Text(
+                            text = pName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -199,56 +200,54 @@ fun RenderAppointmentCard(
                                 maxLines = 1
                             )
                         }
-                    }
 
-                    if (duration > 90) {
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        // Line 2: Reason + Role Extra
-                        val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
-                        val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else ""
-                        val reasonPart = appt.nextStep.ifBlank { procLabel }
-
-                        val blockText = if (isDoctor) {
-                            val toothPart = if (record != null) {
-                                if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
-                            } else null
-                            val sessPart = if (record != null) {
-                                val sessCount = AppointmentsBoardLogic.sessionCount(record)
-                                String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
-                            } else null
-                            val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
-                            AppointmentsBoardLogic.blockLine(listOf(reasonPart, toothPart, sessPart, painPart))
-                        } else {
-                            val due = balances[appt.patientId] ?: 0.0
-                            val balText = if (due > 0.0) {
-                                String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
-                            } else {
-                                appointmentStrings.balance_paid
-                            }
-                            AppointmentsBoardLogic.blockLine(listOf(reasonPart, balText))
-                        }
-
-                        if (blockText.isNotBlank()) {
-                            Text(
-                                text = blockText,
-                                fontSize = 12.sp,
-                                color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        // Line 3: Visit Open (for non-finished open visits)
-                        if (isOpenVisit && status != BoardStatus.DONE) {
+                        if (duration > 90) {
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = appointmentStrings.visit_open,
-                                fontSize = 10.sp,
-                                color = colors.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
+
+                            val record: ToothRecordEntity? = toothRecords.find { it.id == appt.procedureId }
+                            val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else ""
+                            val reasonPart = appt.nextStep.ifBlank { procLabel }
+
+                            val blockText = if (isDoctor) {
+                                val toothPart = if (record != null) {
+                                    if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
+                                } else null
+                                val sessPart = if (record != null) {
+                                    val sessCount = AppointmentsBoardLogic.sessionCount(record)
+                                    String.format(Locale.getDefault(), appointmentStrings.session_format, sessCount)
+                                } else null
+                                val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
+                                AppointmentsBoardLogic.blockLine(listOf(reasonPart, toothPart, sessPart, painPart))
+                            } else {
+                                val due = balances[appt.patientId] ?: 0.0
+                                val balText = if (due > 0.0) {
+                                    String.format(Locale.getDefault(), appointmentStrings.balance_due, String.format(Locale.getDefault(), "%.0f %s", due, generalStrings.currency))
+                                } else {
+                                    appointmentStrings.balance_paid
+                                }
+                                AppointmentsBoardLogic.blockLine(listOf(reasonPart, balText))
+                            }
+
+                            if (blockText.isNotBlank()) {
+                                Text(
+                                    text = blockText,
+                                    fontSize = 12.sp,
+                                    color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (isOpenVisit && status != BoardStatus.DONE) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = appointmentStrings.visit_open,
+                                    fontSize = 10.sp,
+                                    color = colors.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -262,9 +261,10 @@ fun RenderOverflowTile(
     count: Int,
     topDp: Float,
     heightDp: Float,
-    colWidth: androidx.compose.ui.unit.Dp,
-    xOffset: androidx.compose.ui.unit.Dp,
+    colWidth: Dp,
+    xOffset: Dp,
     colors: AppColors,
+    appointmentStrings: AppointmentStrings,
     onClick: () -> Unit
 ) {
     Surface(
@@ -272,20 +272,41 @@ fun RenderOverflowTile(
             .offset(x = xOffset, y = topDp.dp)
             .width(colWidth)
             .height(heightDp.dp)
+            .drawBehind {
+                val cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                drawRoundRect(
+                    color = colors.warning.copy(alpha = 0.08f),
+                    cornerRadius = cornerRadius
+                )
+                drawRoundRect(
+                    color = colors.warning,
+                    cornerRadius = cornerRadius,
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                    )
+                )
+            }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
-        color = colors.surfaceAlt,
-        border = BorderStroke(1.dp, colors.primary)
+        color = Color.Transparent
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.fillMaxSize().padding(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "+$count",
-                fontSize = 16.sp,
+                text = String.format(Locale.getDefault(), appointmentStrings.board_overlap_more, count),
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = colors.primary
+                fontFamily = FontFamily.Monospace,
+                color = colors.warning
+            )
+            Text(
+                text = "more",
+                fontSize = 9.sp,
+                color = colors.warning
             )
         }
     }
@@ -311,6 +332,8 @@ fun AppointmentsBoardScreen(
 
     var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
     var overflowClusterSheetAppts by remember { mutableStateOf<Pair<List<AppointmentEntity>, Int>?>(null) }
+    var longPressedAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
+    val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
@@ -922,26 +945,36 @@ fun AppointmentsBoardScreen(
 
                                     clusters.forEach { cluster ->
                                         val N = cluster.size
-                                        var bestK = 1
-                                        for (k in 1..N) {
-                                            val colW = (totalWidth - (k - 1).dp * 4) / k
-                                            if (colW >= 96.dp) {
-                                                bestK = k
+                                        val geometry = AppointmentsBoardLogic.clusterGeometry(N)
+                                        if (geometry.hasRail) {
+                                            val minTop = cluster.minOf { AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window) }
+                                            val maxBottom = cluster.maxOf {
+                                                val top = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window)
+                                                val h = AppointmentsBoardLogic.heightDp(it.durationMinutes)
+                                                top + h
                                             }
+                                            val railHeight = maxBottom - minTop
+                                            Box(
+                                                modifier = Modifier
+                                                    .offset(x = 40.dp, y = minTop.dp)
+                                                    .width(3.dp)
+                                                    .height(railHeight.dp)
+                                                    .background(colors.warning, RoundedCornerShape(2.dp))
+                                            )
                                         }
-                                        val k = minOf(bestK, N)
 
-                                        if (N <= k) {
-                                            val colWidth = (totalWidth - (N - 1).dp * 4) / N
-                                            cluster.forEachIndexed { i, appt ->
-                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
+                                        if (N <= 2) {
+                                            val sortedCluster = cluster.sortedWith(compareBy({ it.date }, { it.id }))
+                                            val laneW = if (N == 1) totalWidth - 46.dp - 12.dp else 149.dp
+                                            sortedCluster.forEachIndexed { i, appt ->
+                                                val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(appt), selectedDayStart, window)
                                                 val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
-                                                val xOffset = colWidth * i + (i * 4).dp
+                                                val xOffset = if (N == 1) 46.dp else 46.dp + (149.dp + 4.dp) * i
                                                 RenderAppointmentCard(
                                                     appt = appt,
                                                     topDp = topDp,
                                                     heightDp = heightDp,
-                                                    colWidth = colWidth,
+                                                    colWidth = laneW,
                                                     xOffset = xOffset,
                                                     isOverlapping = N >= 2,
                                                     openVisitApptIds = openVisitApptIds,
@@ -954,24 +987,23 @@ fun AppointmentsBoardScreen(
                                                     appointmentStrings = appointmentStrings,
                                                     generalStrings = generalStrings,
                                                     strings = strings,
-                                                    onClick = { activeApptForSheet = appt }
+                                                    onClick = { activeApptForSheet = appt },
+                                                    onLongClick = { longPressedAppt = appt }
                                                 )
                                             }
                                         } else {
-                                            val visibleCount = k - 1
-                                            val displayCols = visibleCount + 1
-                                            val colWidth = (totalWidth - (displayCols - 1).dp * 4) / displayCols
-
-                                            for (i in 0 until visibleCount) {
-                                                val appt = cluster[i]
-                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
+                                            val sortedCluster = cluster.sortedWith(compareBy({ it.date }, { it.id }))
+                                            val laneW = 127.dp
+                                            for (i in 0 until 2) {
+                                                val appt = sortedCluster[i]
+                                                val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(appt), selectedDayStart, window)
                                                 val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
-                                                val xOffset = colWidth * i + (i * 4).dp
+                                                val xOffset = 46.dp + (127.dp + 4.dp) * i
                                                 RenderAppointmentCard(
                                                     appt = appt,
                                                     topDp = topDp,
                                                     heightDp = heightDp,
-                                                    colWidth = colWidth,
+                                                    colWidth = laneW,
                                                     xOffset = xOffset,
                                                     isOverlapping = true,
                                                     openVisitApptIds = openVisitApptIds,
@@ -984,24 +1016,30 @@ fun AppointmentsBoardScreen(
                                                     appointmentStrings = appointmentStrings,
                                                     generalStrings = generalStrings,
                                                     strings = strings,
-                                                    onClick = { activeApptForSheet = appt }
+                                                    onClick = { activeApptForSheet = appt },
+                                                    onLongClick = { longPressedAppt = appt }
                                                 )
                                             }
 
-                                            val overflowAppts = cluster.subList(visibleCount, N)
+                                            val overflowAppts = sortedCluster.subList(2, N)
                                             val firstAppt = overflowAppts.first()
-                                            val topDp = AppointmentsBoardLogic.topDp(firstAppt.date, selectedDayStart, window)
-                                            val heightDp = AppointmentsBoardLogic.heightDp(firstAppt.durationMinutes)
-                                            val xOffset = colWidth * visibleCount + (visibleCount * 4).dp
+                                            val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(firstAppt), selectedDayStart, window)
+                                            val maxBottom = sortedCluster.maxOf {
+                                                AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window) +
+                                                        AppointmentsBoardLogic.heightDp(it.durationMinutes)
+                                            }
+                                            val heightDp = (maxBottom - topDp).coerceAtLeast(AppointmentsBoardLogic.SLOT_HEIGHT_DP.toFloat() - 4f)
+                                            val xOffset = 46.dp + (127.dp + 4.dp) * 2
 
                                             RenderOverflowTile(
                                                 count = overflowAppts.size,
                                                 topDp = topDp,
                                                 heightDp = heightDp,
-                                                colWidth = colWidth,
+                                                colWidth = 40.dp,
                                                 xOffset = xOffset,
                                                 colors = colors,
-                                                onClick = { overflowClusterSheetAppts = Pair(overflowAppts, N) }
+                                                appointmentStrings = appointmentStrings,
+                                                onClick = { overflowClusterSheetAppts = Pair(sortedCluster, N) }
                                             )
                                         }
                                     }

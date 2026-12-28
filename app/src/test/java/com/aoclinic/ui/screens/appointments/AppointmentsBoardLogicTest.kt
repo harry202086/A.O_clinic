@@ -565,15 +565,34 @@ class AppointmentsBoardLogicTest {
             open_age_day_2 = "DAYS:2",
             open_age_days_few = "DAYS:%d",
             open_age_days_many = "DAYS:%d",
+            open_age_hour_1_min_1 = "HOURS:1:1",
             open_age_hour_1_mins = "HOURS:%d:%d",
+            open_age_hour_2_min_1 = "HOURS:2:1",
             open_age_hour_2_mins = "HOURS:%d:%d",
+            open_age_hours_few_min_1 = "HOURS:%d:1",
             open_age_hours_few_mins = "HOURS:%d:%d",
+            open_age_hours_many_min_1 = "HOURS:%d:1",
             open_age_hours_many_mins = "HOURS:%d:%d",
+            open_age_day1_min_1 = "DAYS:1:1",
+            open_age_day2_min_1 = "DAYS:2:1",
+            open_age_days_few_min_1 = "DAYS:%d:1",
+            open_age_days_many_min_1 = "DAYS:%d:1",
             open_age_day1_hour_1 = "DAYS:1:1",
-            open_age_day1_hours = "DAYS:%d:%d",
-            open_age_day2_hours = "DAYS:%d:%d",
-            open_age_days_few_hours = "DAYS:%d:%d",
-            open_age_days_many_hours = "DAYS:%d:%d"
+            open_age_day1_hour_2 = "DAYS:1:2",
+            open_age_day1_hours_few = "DAYS:1:%d",
+            open_age_day1_hours_many = "DAYS:1:%d",
+            open_age_day2_hour_1 = "DAYS:2:1",
+            open_age_day2_hour_2 = "DAYS:2:2",
+            open_age_day2_hours_few = "DAYS:2:%d",
+            open_age_day2_hours_many = "DAYS:2:%d",
+            open_age_days_few_hour_1 = "DAYS:%d:1",
+            open_age_days_few_hour_2 = "DAYS:%d:2",
+            open_age_days_few_hours_few = "DAYS:%d:%d",
+            open_age_days_few_hours_many = "DAYS:%d:%d",
+            open_age_days_many_hour_1 = "DAYS:%d:1",
+            open_age_days_many_hour_2 = "DAYS:%d:2",
+            open_age_days_many_hours_few = "DAYS:%d:%d",
+            open_age_days_many_hours_many = "DAYS:%d:%d"
         )
 
         // 30 minutes
@@ -613,10 +632,10 @@ class AppointmentsBoardLogicTest {
     fun testEnglishOpenAgeMinutesWithoutThrowing() {
         val now = 1000000000000L
         val enGroup = EnglishStrings.receptionHomeGroup
-        assertEquals("1 hour 1 minutes ago", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, enGroup))
+        assertEquals("1 hour 1 minute ago", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, enGroup))
         assertEquals("1 hour 30 minutes ago", AppointmentsBoardLogic.openDurationText(now - 90 * 60_000L, now, enGroup))
         assertEquals("1 hour 59 minutes ago", AppointmentsBoardLogic.openDurationText(now - 119 * 60_000L, now, enGroup))
-        assertEquals("2 hours 1 minutes ago", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, enGroup))
+        assertEquals("2 hours 1 minute ago", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, enGroup))
         assertEquals("2 hours 59 minutes ago", AppointmentsBoardLogic.openDurationText(now - 179 * 60_000L, now, enGroup))
     }
 
@@ -624,10 +643,10 @@ class AppointmentsBoardLogicTest {
     fun testArabicOpenAgeMinutesWithoutThrowing() {
         val now = 1000000000000L
         val arGroup = ArabicStrings.receptionHomeGroup
-        assertEquals("منذ ساعة و1 دقيقة", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, arGroup))
+        assertEquals("منذ ساعة ودقيقة", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, arGroup))
         assertEquals("منذ ساعة و30 دقيقة", AppointmentsBoardLogic.openDurationText(now - 90 * 60_000L, now, arGroup))
         assertEquals("منذ ساعة و59 دقيقة", AppointmentsBoardLogic.openDurationText(now - 119 * 60_000L, now, arGroup))
-        assertEquals("منذ ساعتين و1 دقيقة", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, arGroup))
+        assertEquals("منذ ساعتين ودقيقة", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, arGroup))
         assertEquals("منذ ساعتين و59 دقيقة", AppointmentsBoardLogic.openDurationText(now - 179 * 60_000L, now, arGroup))
     }
 
@@ -669,6 +688,87 @@ class AppointmentsBoardLogicTest {
         assertEquals("3", dayApps[1].id)
         assertEquals("1", dayApps[2].id)
         assertEquals("4", dayApps[3].id)
+    }
+
+    @Test
+    fun testWaitingThresholds() {
+        assertEquals(0, AppointmentsBoardLogic.waitingThresholdLevel(0))
+        assertEquals(0, AppointmentsBoardLogic.waitingThresholdLevel(19))
+        assertEquals(1, AppointmentsBoardLogic.waitingThresholdLevel(20))
+        assertEquals(1, AppointmentsBoardLogic.waitingThresholdLevel(39))
+        assertEquals(2, AppointmentsBoardLogic.waitingThresholdLevel(40))
+        assertEquals(2, AppointmentsBoardLogic.waitingThresholdLevel(60))
+    }
+
+    @Test
+    fun testClusterGeometry() {
+        val geomSingle = AppointmentsBoardLogic.clusterGeometry(1)
+        assertFalse(geomSingle.hasRail)
+        assertEquals(1, geomSingle.lanes)
+
+        val geomTwo = AppointmentsBoardLogic.clusterGeometry(2)
+        assertTrue(geomTwo.hasRail)
+        assertEquals(2, geomTwo.lanes)
+        assertEquals(149f, geomTwo.laneWidth, 0.001f)
+        assertFalse(geomTwo.hasTile)
+
+        val geomThree = AppointmentsBoardLogic.clusterGeometry(3)
+        assertTrue(geomThree.hasRail)
+        assertEquals(2, geomThree.lanes)
+        assertEquals(127f, geomThree.laneWidth, 0.001f)
+        assertTrue(geomThree.hasTile)
+        assertEquals(40f, geomThree.tileWidth, 0.001f)
+    }
+
+    @Test
+    fun testEffectiveStartSeatedAppointment() {
+        val bookedTime = 1000L
+        val seatedTime = 2000L
+        val apptBooked = AppointmentEntity(id = "1", patientId = "p1", date = bookedTime, seatedAt = null, contactStatus = "PENDING")
+        val apptSeated = AppointmentEntity(id = "2", patientId = "p2", date = bookedTime, seatedAt = seatedTime, contactStatus = "SEATED")
+
+        assertEquals(bookedTime, AppointmentsBoardLogic.effectiveStart(apptBooked))
+        assertEquals(seatedTime, AppointmentsBoardLogic.effectiveStart(apptSeated))
+    }
+
+    @Test
+    fun testSingularMinuteRemainderOpenAge() {
+        val now = 1000000000000L
+        val enGroup = EnglishStrings.receptionHomeGroup
+        val arGroup = ArabicStrings.receptionHomeGroup
+
+        // 61 minutes (1 hour 1 minute)
+        assertEquals("1 hour 1 minute ago", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, enGroup))
+        assertEquals("منذ ساعة ودقيقة", AppointmentsBoardLogic.openDurationText(now - 61 * 60_000L, now, arGroup))
+
+        // 121 minutes (2 hours 1 minute)
+        assertEquals("2 hours 1 minute ago", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, enGroup))
+        assertEquals("منذ ساعتين ودقيقة", AppointmentsBoardLogic.openDurationText(now - 121 * 60_000L, now, arGroup))
+
+        // 181 minutes (3 hours 1 minute)
+        assertEquals("3 hours 1 minute ago", AppointmentsBoardLogic.openDurationText(now - 181 * 60_000L, now, enGroup))
+        assertEquals("منذ 3 ساعات ودقيقة", AppointmentsBoardLogic.openDurationText(now - 181 * 60_000L, now, arGroup))
+    }
+
+    @Test
+    fun testDayPlusHoursArabicPluralSelection() {
+        val now = 1000000000000L
+        val arGroup = ArabicStrings.receptionHomeGroup
+
+        // 24 hours 1 min (1 day 1 min)
+        assertEquals("منذ يوم ودقيقة", AppointmentsBoardLogic.openDurationText(now - (24 * 3600_000L + 60_000L), now, arGroup))
+
+        // 26 hours (1 day 2 hours) -> منذ يوم وساعتين
+        assertEquals("منذ يوم وساعتين", AppointmentsBoardLogic.openDurationText(now - (26 * 3600_000L), now, arGroup))
+
+        // 35 hours (1 day 11 hours) -> منذ يوم و11 ساعة
+        assertEquals("منذ يوم و11 ساعة", AppointmentsBoardLogic.openDurationText(now - (35 * 3600_000L), now, arGroup))
+
+        // 59 hours (2 days 11 hours) -> منذ يومين و11 ساعة
+        assertEquals("منذ يومين و11 ساعة", AppointmentsBoardLogic.openDurationText(now - (59 * 3600_000L), now, arGroup))
+
+        // 72 hours (3 days 0 hours) -> منذ 3 أيام
+        assertEquals("منذ 3 أيام", AppointmentsBoardLogic.openDurationText(now - 72 * 3600_000L, now, arGroup))
     }
 
     @Test
