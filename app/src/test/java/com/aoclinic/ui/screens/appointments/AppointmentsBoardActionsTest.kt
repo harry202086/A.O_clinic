@@ -119,9 +119,7 @@ class AppointmentsBoardActionsTest {
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager).let { cw ->
-                Pair(cw, cw)
-            }.first,
+            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
             seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager)),
             appContext = context
@@ -629,9 +627,7 @@ class AppointmentsBoardActionsTest {
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager).let { cw ->
-                Pair(cw, cw)
-            }.first,
+            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager),
             closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
             seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager)),
             appContext = ApplicationProvider.getApplicationContext()

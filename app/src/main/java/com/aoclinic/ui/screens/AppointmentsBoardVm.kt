@@ -22,6 +22,7 @@ import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
+import com.aoclinic.usecase.clinical.SeatFailureReason
 import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -349,6 +350,13 @@ class AppointmentsBoardVm @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private fun mapErrorMessage(reason: SeatFailureReason): String {
+        return when (reason) {
+            is SeatFailureReason.SeatFailed -> currentAppointmentStrings.error_seat_failed
+            is SeatFailureReason.Other -> mapErrorMessage(reason.message)
+        }
+    }
+
     private fun mapErrorMessage(msg: String): String {
         return when {
             msg.startsWith("STALE_OPEN_VISIT|") -> {
@@ -419,7 +427,7 @@ class AppointmentsBoardVm @Inject constructor(
                     visitDateStr = res.visitDateStr
                 )
             } else if (res is SeatResult.Error) {
-                _errorMessage.value = mapErrorMessage(res.message)
+                _errorMessage.value = mapErrorMessage(res.reason)
             } else if (res is SeatResult.Success) {
                 _closePreviousVisitPrompt.value = null
             }
@@ -431,7 +439,7 @@ class AppointmentsBoardVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             when (val res = seatPatientUseCase.seatInternal(appointmentId)) {
                 is SeatResult.Error -> {
-                    _errorMessage.value = mapErrorMessage(res.message)
+                    _errorMessage.value = mapErrorMessage(res.reason)
                 }
                 else -> {}
             }

@@ -36,7 +36,7 @@ fun ClosePreviousVisitBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = olderPatientName,
+                text = if (olderPatientName == "unknown_patient") appointmentStrings.unknown_patient else olderPatientName,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = colors.text

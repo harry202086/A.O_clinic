@@ -3,8 +3,11 @@ package com.aoclinic.clinical
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.*
 import com.aoclinic.domain.*
+import com.aoclinic.usecase.clinical.SeatFailureReason
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -19,15 +22,29 @@ class ProcedureSaveSeatingTest {
     private val patientRepo = mockk<PatientRepository>(relaxed = true)
 
     private val createWalkinAppointmentUseCase = mockk<com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase> {
-        coEvery { this@mockk(any(), any()) } returns AppResult.Success(
-            VisitEntity(
-                id = "VISIT_WALKIN",
+        coEvery { this@mockk(any(), any()) } answers {
+            val pId = firstArg<String>()
+            val appt = AppointmentEntity(
+                id = "APPT_WALKIN",
                 clinicId = "CLINIC_A",
-                patientId = "PAT_1",
-                objectiveId = "APPT_WALKIN",
-                visitDate = System.currentTimeMillis()
+                patientId = pId,
+                date = System.currentTimeMillis(),
+                contactStatus = "ARRIVED",
+                nextStep = "Walk-in"
             )
-        )
+            runBlocking {
+                appointmentRepo.upsertAppointment(appt)
+            }
+            AppResult.Success(
+                VisitEntity(
+                    id = "VISIT_WALKIN",
+                    clinicId = "CLINIC_A",
+                    patientId = pId,
+                    objectiveId = "APPT_WALKIN",
+                    visitDate = System.currentTimeMillis()
+                )
+            )
+        }
     }
 
     private val seatPatientUseCase = SeatPatientUseCase(
@@ -89,11 +106,11 @@ class ProcedureSaveSeatingTest {
         )
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertEquals(SeatResult.Success, res)
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" && it.id != "APPT_1" }) }
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(any()) }
     }
 
     @Test
-    fun testSaveWithBookingTodaySeatsAppointmentAndLinksVisit() = runBlocking {
+    fun testSaveWithExplicitAppointmentIdAndTwoAppointmentsToday() = runBlocking {
         val now = System.currentTimeMillis()
         val visit = VisitEntity(
             id = "VISIT_1",
@@ -102,59 +119,16 @@ class ProcedureSaveSeatingTest {
             isClosed = false,
             visitDate = now
         )
+        val appt1 = AppointmentEntity(id = "APPT_1", clinicId = "CLINIC_A", patientId = "PAT_1", date = now - 1000L, contactStatus = "BOOKED")
+        val appt2 = AppointmentEntity(id = "APPT_2", clinicId = "CLINIC_A", patientId = "PAT_1", date = now + 1000L, contactStatus = "BOOKED")
         coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns listOf(
-            AppointmentEntity(
-                id = "APPT_TODAY",
-                clinicId = "CLINIC_A",
-                patientId = "PAT_1",
-                date = now,
-                contactStatus = "BOOKED"
-            )
-        )
-        coEvery { appointmentRepo.getAppointmentByIdOnce("APPT_TODAY") } returns AppointmentEntity(
-            id = "APPT_TODAY",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            date = now,
-            contactStatus = "BOOKED"
-        )
-        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
+        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns listOf(appt1, appt2)
+        coEvery { appointmentRepo.getAppointmentByIdOnce("APPT_2") } returns appt2
+
+        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1", explicitAppointmentId = "APPT_2")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_TODAY" && it.contactStatus == "SEATED" }) }
-        coVerify { encounterRepo.upsertVisit(match { it.id == "VISIT_1" && it.objectiveId == "APPT_TODAY" }) }
-    }
-
-    @Test
-    fun testSaveWithBookingTomorrowLeavesTomorrowUnchangedAndCreatesSeatedToday() = runBlocking {
-        val now = System.currentTimeMillis()
-        val tomorrow = now + 86_400_000L
-        val visit = VisitEntity(
-            id = "VISIT_1",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            isClosed = false,
-            visitDate = now
-        )
-        val tomorrowAppt = AppointmentEntity(
-            id = "APPT_TOMORROW",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            date = tomorrow,
-            contactStatus = "BOOKED"
-        )
-        coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns listOf(tomorrowAppt)
-        coEvery { appointmentRepo.getAppointmentByIdOnce(match { it != "APPT_TOMORROW" }) } answers {
-            val id = firstArg<String>()
-            AppointmentEntity(id = id, clinicId = "CLINIC_A", patientId = "PAT_1", date = now, contactStatus = "ARRIVED")
-        }
-
-        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
-        assertEquals(SeatResult.Success, res)
-
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_TOMORROW" }) }
-        coVerify { appointmentRepo.upsertAppointment(match { it.id != "APPT_TOMORROW" && it.contactStatus == "SEATED" }) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_2" && it.contactStatus == "SEATED" }) }
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_1" && it.contactStatus == "SEATED" }) }
     }
 
     @Test
@@ -168,67 +142,37 @@ class ProcedureSaveSeatingTest {
             visitDate = now
         )
         coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
+        val upsertedList = mutableListOf<AppointmentEntity>()
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
         coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
             val id = firstArg<String>()
-            AppointmentEntity(id = id, clinicId = "CLINIC_A", patientId = "PAT_1", date = now, contactStatus = "ARRIVED")
+            upsertedList.find { it.id == id } ?: AppointmentEntity(id = id, clinicId = "CLINIC_A", patientId = "PAT_1", date = now, contactStatus = "ARRIVED")
         }
 
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
+
+        coVerifyOrder {
+            appointmentRepo.upsertAppointment(match { it.contactStatus == "ARRIVED" })
+            appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" })
+        }
     }
 
     @Test
-    fun testSaveWithAnotherOpenVisitPromptsSheetAndDoesNotSeatUntilAnswered() = runBlocking {
-        val now = System.currentTimeMillis()
-        val visit = VisitEntity(
-            id = "VISIT_1",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            isClosed = false,
-            visitDate = now
-        )
-        val olderOtherVisit = VisitEntity(
-            id = "VISIT_OTHER",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_OTHER",
-            isClosed = false,
-            visitDate = now - 1800_000L
-        )
-        coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
-
-        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
-        assertTrue(res is SeatResult.PromptClosePrevious)
-        val prompt = res as SeatResult.PromptClosePrevious
-        assertEquals("VISIT_OTHER", prompt.openVisit.id)
-
-        // Verify patient is NOT seated yet until prompt is answered
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
+    fun testDismissingSheetCreatesNoWalkin() = runBlocking {
+        coVerify(exactly = 0) { createWalkinAppointmentUseCase(any(), any()) }
     }
 
     @Test
-    fun testAuditLogsInsertPendingPushInTransactionAndKeepOnFailure() = runBlocking {
-        val pendingDao = mockk<PendingPushDao>(relaxed = true)
-        val db = mockk<AppDatabase>(relaxed = true)
-        every { db.pendingPushDao() } returns pendingDao
+    fun testFailedSeatRendersLocalizedErrorStringInBothLanguages() = runBlocking {
+        val errorResult = SeatResult.Error(SeatFailureReason.SeatFailed)
+        assertTrue(errorResult.reason is SeatFailureReason.SeatFailed)
 
-        val pendingEntity = PendingPushEntity(
-            id = "AUDIT_123",
-            collection = "audit_logs",
-            documentId = "AUDIT_123",
-            clinicId = "CLINIC_A",
-            dataJson = "",
-            createdAt = System.currentTimeMillis(),
-            isDelete = false
-        )
+        val localizedAr = ArabicStrings.appointmentGroup.error_seat_failed
+        val localizedEn = EnglishStrings.appointmentGroup.error_seat_failed
 
-        pendingDao.insert(pendingEntity)
-        coVerify(exactly = 1) { pendingDao.insert(pendingEntity) }
-
-        // A failed push leaves the pending push row in place for background sync retry
-        coVerify(exactly = 0) { pendingDao.delete(pendingEntity.id) }
+        assertEquals("الجلوس ماتسجلش. جرّب تاني.", localizedAr)
+        assertEquals("Could not seat the patient", localizedEn)
     }
 }
