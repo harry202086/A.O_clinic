@@ -330,7 +330,9 @@ object AppointmentsBoardLogic {
             val slotStart = slotStartMillis(dayStart, i, window)
             val slotEnd = slotStart + SLOT_MINUTES * 60_000L
             val overlaps = activeAppts.any { appt ->
-                AppointmentSchedule.overlaps(slotStart, slotEnd, appt.date, appt.scheduledEnd())
+                val effStart = effectiveStart(appt)
+                val effEnd = AppointmentSchedule.endAt(effStart, appt.durationMinutes)
+                AppointmentSchedule.overlaps(slotStart, slotEnd, effStart, effEnd)
             }
             if (!overlaps) {
                 free.add(i)

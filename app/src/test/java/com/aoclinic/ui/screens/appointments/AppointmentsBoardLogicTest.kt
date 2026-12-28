@@ -852,4 +852,33 @@ class AppointmentsBoardLogicTest {
         val singleLines = AppointmentsBoardLogic.patientSessionLines(singleOpenRecords, null, apptStrings, procResolver)
         assertEquals(1, singleLines.size)
     }
+
+    @Test
+    fun testSeatedAppointmentFreesBookedSlotAndOccupiesSeatSlot() {
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+        val window = DayWindow(480, 1200) // 8:00 to 20:00
+
+        val bookedStart = dayStart + 10 * 60 * 60_000L // 10:00
+        val seatedStart = dayStart + 11 * 60 * 60_000L // 11:00
+
+        val apptSeated = AppointmentEntity(
+            id = "seated_1",
+            patientId = "p1",
+            date = bookedStart,
+            seatedAt = seatedStart,
+            durationMinutes = 60,
+            contactStatus = "SEATED"
+        )
+
+        val freeSlots = AppointmentsBoardLogic.freeSlotIndexes(listOf(apptSeated), window)
+
+        val idx1000 = (10 * 60 - window.startMinute) / 30
+        val idx1100 = (11 * 60 - window.startMinute) / 30
+
+        // Old booked slot (10:00) is free
+        assertTrue(freeSlots.contains(idx1000))
+        // Real seated slot (11:00) is occupied (busy)
+        assertFalse(freeSlots.contains(idx1100))
+    }
 }
