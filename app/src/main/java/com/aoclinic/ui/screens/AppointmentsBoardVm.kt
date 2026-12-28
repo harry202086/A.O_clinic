@@ -392,11 +392,26 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
                 val openVisits = AppointmentsBoardLogic.openVisits(visitById.value.values)
-                val otherOpenVisit = openVisits.find { it.patientId != appt.patientId }
-                if (otherOpenVisit != null) {
-                    val patientEntity = patientRepo.getPatientByIdOnce(otherOpenVisit.patientId)
-                    val olderName = patientEntity?.name ?: currentAppointmentStrings.unknown_patient
-                    _closePreviousVisitPrompt.value = CloseVisitPrompt(otherOpenVisit, olderName, appointmentId)
+                    .filter { it.patientId != appt.patientId }
+
+                if (openVisits.isNotEmpty()) {
+                    val allApps = appointmentRepo.getAllAppointmentsOnce()
+                    val dayStart = AppointmentsBoardLogic.dayStartOf(appt.date)
+                    val dayEnd = dayStart + 86_400_000L
+                    val seatedPatientIds = allApps.filter { it.date >= dayStart && it.date < dayEnd && it.contactStatus == "SEATED" }
+                        .map { it.patientId }
+                        .toSet()
+
+                    val seatedOpenVisit = openVisits.find { it.patientId in seatedPatientIds }
+                    val targetVisit = seatedOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
+
+                    if (targetVisit != null) {
+                        val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
+                        val olderName = patientEntity?.name ?: currentAppointmentStrings.unknown_patient
+                        _closePreviousVisitPrompt.value = CloseVisitPrompt(targetVisit, olderName, appointmentId)
+                    } else {
+                        markSeatedInternal(appointmentId)
+                    }
                 } else {
                     markSeatedInternal(appointmentId)
                 }
@@ -439,8 +454,10 @@ class AppointmentsBoardVm @Inject constructor(
     }
 
     fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
-        closeVisit(prompt.openVisit.id) { _ ->
-            markSeatedInternal(prompt.appointmentId)
+        closeVisit(prompt.openVisit.id) { success ->
+            if (success) {
+                markSeatedInternal(prompt.appointmentId)
+            }
         }
     }
 

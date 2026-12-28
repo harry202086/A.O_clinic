@@ -1574,6 +1574,56 @@ fun AppointmentsBoardScreen(
             }
         }
     }
+
+    closePrompt?.let { prompt ->
+        ModalBottomSheet(
+            onDismissRequest = { vm.leavePreviousVisitOpenAndSeat(prompt) },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = prompt.olderPatientName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = colors.text
+                )
+                Text(
+                    text = appointmentStrings.close_previous_visit_title,
+                    fontSize = 14.sp,
+                    color = colors.text
+                )
+                Text(
+                    text = appointmentStrings.close_previous_visit_subtitle,
+                    fontSize = 13.sp,
+                    color = colors.textMuted
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = { vm.closePreviousVisitAndSeat(prompt) },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(appointmentStrings.action_close_it, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+                }
+                OutlinedButton(
+                    onClick = { vm.leavePreviousVisitOpenAndSeat(prompt) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, colors.outline)
+                ) {
+                    Text(appointmentStrings.action_leave_open, fontWeight = FontWeight.Bold, color = colors.text)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
 }
 }
 }
