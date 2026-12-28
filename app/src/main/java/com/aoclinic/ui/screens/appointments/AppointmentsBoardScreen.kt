@@ -89,11 +89,11 @@ fun RenderAppointmentCard(
     appointmentStrings: AppointmentStrings,
     generalStrings: com.aoclinic.ui.theme.GeneralStrings,
     strings: com.aoclinic.ui.theme.AppStrings,
-    longPressedAppt: AppointmentEntity? = null,
-    onDismissShortcutMenu: () -> Unit = {},
-    onNoShowShortcut: () -> Unit = {},
-    onCancelShortcut: () -> Unit = {},
-    onRescheduleShortcut: () -> Unit = {},
+    longPressedAppt: AppointmentEntity?,
+    onDismissShortcutMenu: () -> Unit,
+    onNoShowShortcut: () -> Unit,
+    onCancelShortcut: () -> Unit,
+    onRescheduleShortcut: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -861,7 +861,7 @@ fun AppointmentsBoardScreen(
                                     val waitedMin = AppointmentsBoardLogic.minutesWaited(appt.arrivedAt, currentNow)
                                     val thresholdLevel = AppointmentsBoardLogic.waitingThresholdLevel(waitedMin)
                                     val edgeColor = when (thresholdLevel) {
-                                        2 -> colors.danger
+                                        2 -> colors.warningStrong
                                         1 -> colors.warning
                                         else -> colors.outline
                                     }
@@ -927,6 +927,16 @@ fun AppointmentsBoardScreen(
                                                     fontSize = 9.sp,
                                                     color = colors.textMuted
                                                 )
+                                            }
+
+                                            Button(
+                                                onClick = { vm.markSeated(appt.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(32.dp)
+                                            ) {
+                                                Text(appointmentStrings.start_now, fontSize = 12.sp, color = colors.onPrimary)
                                             }
                                         }
                                     }
@@ -1118,10 +1128,7 @@ fun AppointmentsBoardScreen(
                 patients.find { it.id == appt.patientId }?.name ?: appt.patientName
             }
             val nextAppt = remember(selectedDayApps, now) {
-                selectedDayApps.filter {
-                    val st = AppointmentsBoardLogic.statusOf(it.contactStatus)
-                    st == BoardStatus.BOOKED && it.date >= now
-                }.sortedBy { it.date }.firstOrNull()
+                AppointmentsBoardLogic.nextCase(selectedDayApps, now)
             }
             val nextCaseText = nextAppt?.let { appt ->
                 val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
@@ -1336,8 +1343,34 @@ fun AppointmentsBoardScreen(
                                                     appointmentStrings = appointmentStrings,
                                                     generalStrings = generalStrings,
                                                     strings = strings,
+                                                    longPressedAppt = longPressedAppt,
+                                                    onDismissShortcutMenu = { longPressedAppt = null },
+                                                    onNoShowShortcut = {
+                                                        longPressedAppt = null
+                                                        vm.markAppointmentStatus(appt.id, "NO_SHOW")
+                                                    },
+                                                    onCancelShortcut = {
+                                                        longPressedAppt = null
+                                                        cancelSheetAppt = appt
+                                                    },
+                                                    onRescheduleShortcut = {
+                                                        longPressedAppt = null
+                                                        val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                                                        rescheduleDraft = RescheduleDraft(
+                                                            appointmentId = appt.id,
+                                                            patientId = appt.patientId,
+                                                            patientName = pName,
+                                                            procedureId = appt.procedureId,
+                                                            originalDate = appt.date,
+                                                            durationMinutes = appt.durationMinutes
+                                                        )
+                                                    },
                                                     onClick = { activeApptForSheet = appt },
-                                                    onLongClick = { longPressedAppt = appt }
+                                                    onLongClick = {
+                                                        if (AppointmentsBoardLogic.isShortcutMenuAllowed(appt.contactStatus)) {
+                                                            longPressedAppt = appt
+                                                        }
+                                                    }
                                                 )
                                             }
                                         } else {
@@ -1365,8 +1398,34 @@ fun AppointmentsBoardScreen(
                                                     appointmentStrings = appointmentStrings,
                                                     generalStrings = generalStrings,
                                                     strings = strings,
+                                                    longPressedAppt = longPressedAppt,
+                                                    onDismissShortcutMenu = { longPressedAppt = null },
+                                                    onNoShowShortcut = {
+                                                        longPressedAppt = null
+                                                        vm.markAppointmentStatus(appt.id, "NO_SHOW")
+                                                    },
+                                                    onCancelShortcut = {
+                                                        longPressedAppt = null
+                                                        cancelSheetAppt = appt
+                                                    },
+                                                    onRescheduleShortcut = {
+                                                        longPressedAppt = null
+                                                        val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
+                                                        rescheduleDraft = RescheduleDraft(
+                                                            appointmentId = appt.id,
+                                                            patientId = appt.patientId,
+                                                            patientName = pName,
+                                                            procedureId = appt.procedureId,
+                                                            originalDate = appt.date,
+                                                            durationMinutes = appt.durationMinutes
+                                                        )
+                                                    },
                                                     onClick = { activeApptForSheet = appt },
-                                                    onLongClick = { longPressedAppt = appt }
+                                                    onLongClick = {
+                                                        if (AppointmentsBoardLogic.isShortcutMenuAllowed(appt.contactStatus)) {
+                                                            longPressedAppt = appt
+                                                        }
+                                                    }
                                                 )
                                             }
 

@@ -881,4 +881,27 @@ class AppointmentsBoardLogicTest {
         // Real seated slot (11:00) is occupied (busy)
         assertFalse(freeSlots.contains(idx1100))
     }
+
+    @Test
+    fun testNextCaseAndShortcutMenuRules() {
+        val now = 1000000L
+        val apptArrived = AppointmentEntity(id = "1", patientId = "p1", date = now + 1000L, contactStatus = "ARRIVED")
+        val apptPastBooked = AppointmentEntity(id = "2", patientId = "p2", date = now - 5000L, contactStatus = "CONFIRMED")
+        val apptFutureBooked1 = AppointmentEntity(id = "3", patientId = "p3", date = now + 2000L, contactStatus = "CONFIRMED")
+        val apptFutureBooked2 = AppointmentEntity(id = "4", patientId = "p4", date = now + 5000L, contactStatus = "CONFIRMED")
+
+        val dayApps = listOf(apptArrived, apptPastBooked, apptFutureBooked1, apptFutureBooked2)
+
+        // Next case is earliest BOOKED at or after now, never ARRIVED or past
+        val next = AppointmentsBoardLogic.nextCase(dayApps, now)
+        assertEquals("3", next?.id)
+
+        // Shortcut menu allowed for BOOKED (CONFIRMED/PENDING) only
+        assertTrue(AppointmentsBoardLogic.isShortcutMenuAllowed("CONFIRMED"))
+        assertTrue(AppointmentsBoardLogic.isShortcutMenuAllowed("PENDING"))
+        assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("ARRIVED"))
+        assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("SEATED"))
+        assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("COMPLETED"))
+        assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("CANCELLED"))
+    }
 }

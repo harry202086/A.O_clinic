@@ -260,6 +260,17 @@ object AppointmentsBoardLogic {
             )
     }
 
+    fun nextCase(day: List<AppointmentEntity>, now: Long): AppointmentEntity? {
+        return day.filter {
+            val st = statusOf(it.contactStatus)
+            st == BoardStatus.BOOKED && it.date >= now
+        }.sortedBy { it.date }.firstOrNull()
+    }
+
+    fun isShortcutMenuAllowed(contactStatus: String): Boolean {
+        return statusOf(contactStatus) == BoardStatus.BOOKED
+    }
+
     fun counters(day: List<AppointmentEntity>): BoardCounters {
         var booked = 0
         var arrived = 0
