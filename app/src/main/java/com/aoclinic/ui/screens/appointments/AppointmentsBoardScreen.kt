@@ -83,9 +83,6 @@ fun RenderAppointmentCard(
     appointmentStrings: AppointmentStrings,
     generalStrings: com.aoclinic.ui.theme.GeneralStrings,
     strings: com.aoclinic.ui.theme.AppStrings,
-    visitById: Map<String, VisitEntity> = emptyMap(),
-    caseById: Map<String, TreatmentCaseEntity> = emptyMap(),
-    allApps: List<AppointmentEntity> = emptyList(),
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -209,17 +206,14 @@ fun RenderAppointmentCard(
                         if (duration > 90) {
                             Spacer(modifier = Modifier.height(2.dp))
 
-                            val patientRecords = AppointmentsBoardLogic.patientRecords(appt.patientId, toothRecords, visitById, caseById)
-                            val currentVisitId = visitById.values.find { it.objectiveId == appt.id }?.id
-                            val sessionLines = AppointmentsBoardLogic.patientSessionLines(patientRecords, currentVisitId, appointmentStrings, strings, maxLines = 1)
-                            val doctorText = if (sessionLines.isNotEmpty()) {
-                                sessionLines.first()
-                            } else if (appt.nextStep.isNotBlank()) {
-                                appt.nextStep
+                            val record = toothRecords.find { it.id == appt.procedureId }
+                            val procLabel = if (record != null) getLocalizedProcedureName(record.procedureType, strings) else appt.nextStep
+                            val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
+                            val toothPart = if (record != null) {
+                                if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
                             } else null
-
-                            val blockText = if (isDoctor) {
-                                doctorText
+                            val doctorText = if (isDoctor) {
+                                AppointmentsBoardLogic.blockLine(listOf(procLabel.ifBlank { appt.nextStep }, toothPart, painPart))
                             } else {
                                 val due = balances[appt.patientId] ?: 0.0
                                 val balText = if (due > 0.0) {
@@ -230,9 +224,9 @@ fun RenderAppointmentCard(
                                 AppointmentsBoardLogic.blockLine(listOf(appt.nextStep.ifBlank { null }, balText))
                             }
 
-                            if (!blockText.isNullOrBlank()) {
+                            if (!doctorText.isNullOrBlank()) {
                                 Text(
-                                    text = blockText,
+                                    text = doctorText,
                                     fontSize = 12.sp,
                                     color = if (status == BoardStatus.CHAIR) textColor else colors.textMuted,
                                     maxLines = 1,
@@ -687,7 +681,8 @@ fun AppointmentsBoardScreen(
                                                 color = colors.textMuted
                                             )
                                         } else if (record != null) {
-                                            val sessionText = AppointmentsBoardLogic.formatSessionLine(record, null, appointmentStrings, strings)
+                                            val procName = getLocalizedProcedureName(record.procedureType, strings)
+                                            val sessionText = AppointmentsBoardLogic.formatSessionLine(record, null, procName, appointmentStrings)
                                             val painPart = if (AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
                                             val detailText = if (isDoctor) {
                                                 AppointmentsBoardLogic.blockLine(listOf(sessionText, painPart))
@@ -1143,34 +1138,36 @@ fun AppointmentsBoardScreen(
 
                     // Role line
                     if (isDoctor) {
+                        val toothPart = if (record != null) {
+                            if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
+                        } else null
+                        val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
+                        val apptReasonLine = AppointmentsBoardLogic.blockLine(listOf(procLabel.ifBlank { appt.nextStep }, toothPart, painPart))
+
+                        if (apptReasonLine.isNotBlank()) {
+                            Text(
+                                text = apptReasonLine,
+                                fontSize = 13.sp,
+                                color = colors.text,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
                         val patientRecords = AppointmentsBoardLogic.patientRecords(appt.patientId, toothRecords, visitById, caseById)
                         val currentVisitId = visitById.values.find { it.objectiveId == appt.id }?.id
-                        val sessionLines = AppointmentsBoardLogic.patientSessionLines(patientRecords, currentVisitId, appointmentStrings, strings)
-                        val painPart = if (record != null && AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
+                        val procResolver: (ProcedureType) -> String = { type -> getLocalizedProcedureName(type, strings) }
+                        val sessionLines = AppointmentsBoardLogic.patientSessionLines(patientRecords, currentVisitId, appointmentStrings, procResolver)
 
                         if (sessionLines.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 sessionLines.forEach { line ->
-                                    val fullLine = if (line == sessionLines.first() && !painPart.isNullOrBlank()) {
-                                        "$line · $painPart"
-                                    } else {
-                                        line
-                                    }
                                     Text(
-                                        text = fullLine,
-                                        fontSize = 13.sp,
-                                        color = colors.text
+                                        text = line,
+                                        fontSize = 12.sp,
+                                        color = colors.textMuted
                                     )
                                 }
-                            }
-                        } else if (appt.nextStep.isNotBlank() || !painPart.isNullOrBlank()) {
-                            val doctorLine = AppointmentsBoardLogic.blockLine(listOf(procLabel.ifBlank { appt.nextStep }, painPart))
-                            if (doctorLine.isNotBlank()) {
-                                Text(
-                                    text = doctorLine,
-                                    fontSize = 13.sp,
-                                    color = colors.text
-                                )
                             }
                         }
                     } else {

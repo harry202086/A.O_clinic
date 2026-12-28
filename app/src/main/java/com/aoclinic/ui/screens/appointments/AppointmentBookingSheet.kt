@@ -275,7 +275,8 @@ fun AppointmentBookingSheet(
 
                         patientPlanItems.forEach { item ->
                             val isSelected = selectedProcedureId == item.id
-                            val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, appointmentStrings, strings)
+                            val procName = getLocalizedProcedureName(item.procedureType, strings)
+                            val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, procName, appointmentStrings)
 
                             FilterChip(
                                 selected = isSelected,

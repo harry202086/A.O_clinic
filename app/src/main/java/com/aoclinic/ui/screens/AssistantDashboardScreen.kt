@@ -295,7 +295,8 @@ fun AssistantDashboardScreen(
                         } else {
                             planItems.forEach { record ->
                                 val (_, pName) = AppointmentsBoardLogic.planItemPatient(record, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient)
-                                val sessLine = AppointmentsBoardLogic.formatSessionLine(record, null, appointmentStrings, L)
+                                val procName = getLocalizedProcedureName(record.procedureType, L)
+                                val sessLine = AppointmentsBoardLogic.formatSessionLine(record, null, procName, appointmentStrings)
                                 val painPart = if (AppointmentsBoardLogic.hasPain(record)) appointmentStrings.pain_flag else null
                                 val blockText = AppointmentsBoardLogic.blockLine(listOf(sessLine, painPart))
 

@@ -11,7 +11,6 @@ import com.aoclinic.domain.ProcedureDetails
 import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.ToothSymptoms
 import com.aoclinic.domain.scheduledEnd
-import com.aoclinic.ui.screens.getLocalizedProcedureName
 import com.aoclinic.ui.theme.AppointmentStrings
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
@@ -563,13 +562,12 @@ object AppointmentsBoardLogic {
     fun formatSessionLine(
         record: ToothRecordEntity,
         currentVisitId: String?,
-        appointmentStrings: AppointmentStrings,
-        strings: com.aoclinic.ui.theme.AppStrings
+        procName: String,
+        appointmentStrings: AppointmentStrings
     ): String {
         val sessionNum = sessionNumberForRecord(record, currentVisitId)
         val sessText = String.format(Locale.getDefault(), appointmentStrings.session_format, sessionNum)
-        val procName = getLocalizedProcedureName(record.procedureType, strings)
-        val toothStr = if (record.toothNumber > 0) record.toothNumber.toString() else appointmentStrings.tooth_general
+        val toothStr = if (record.toothNumber > 0) "#${record.toothNumber}" else appointmentStrings.tooth_general
         return "$sessText · $procName $toothStr"
     }
 
@@ -587,7 +585,7 @@ object AppointmentsBoardLogic {
         patientRecords: List<ToothRecordEntity>,
         currentVisitId: String?,
         appointmentStrings: AppointmentStrings,
-        strings: com.aoclinic.ui.theme.AppStrings,
+        procNameResolver: (com.aoclinic.domain.ProcedureType) -> String,
         maxLines: Int = 3
     ): List<String> {
         val openProcs = openProcedures(patientRecords)
@@ -596,7 +594,8 @@ object AppointmentsBoardLogic {
         val lines = mutableListOf<String>()
         val displayProcs = openProcs.take(maxLines)
         for (proc in displayProcs) {
-            lines.add(formatSessionLine(proc, currentVisitId, appointmentStrings, strings))
+            val procName = procNameResolver(proc.procedureType)
+            lines.add(formatSessionLine(proc, currentVisitId, procName, appointmentStrings))
         }
         if (openProcs.size > maxLines) {
             val remaining = openProcs.size - maxLines
