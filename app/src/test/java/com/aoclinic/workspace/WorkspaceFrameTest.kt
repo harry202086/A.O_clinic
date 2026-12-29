@@ -2,12 +2,23 @@ package com.aoclinic.workspace
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.aoclinic.LocalAppLanguage
+import com.aoclinic.domain.ProcedureType
+import com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet
+import com.aoclinic.ui.screens.workspace.components.WorkspaceClosePrompt
 import com.aoclinic.ui.screens.workspace.components.WorkspaceFrame
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.AppLanguage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +34,7 @@ class WorkspaceFrameTest {
 
     @Test
     fun testWorkspaceFrameRendersChromeAndInteractions() {
+        var backClicked = false
         var cancelClicked = false
         var finishClicked = false
         var saveClicked = false
@@ -31,47 +43,141 @@ class WorkspaceFrameTest {
         var errorTextState: String? = "Test error message"
 
         composeTestRule.setContent {
-            MaterialTheme {
-                WorkspaceFrame(
-                    patientName = "Jane Doe",
-                    visitDateStr = "2025-05-01",
-                    toothLabel = "Tooth 21",
-                    procedureLabel = "RCT",
-                    errorText = errorTextState,
-                    onDismissError = { dismissErrorClicked = true },
-                    canFinish = canFinishState,
-                    finishLabel = "Finish",
-                    onCancel = { cancelClicked = true },
-                    onFinish = { finishClicked = true },
-                    onSave = { saveClicked = true },
-                    content = { _ ->
-                        Text("Body Slot Content")
-                    }
-                )
+            CompositionLocalProvider(
+                LocalStrings provides EnglishStrings
+            ) {
+                MaterialTheme {
+                    WorkspaceFrame(
+                        patientName = "Jane Doe",
+                        visitDateStr = "2025-05-01",
+                        procedureType = ProcedureType.RCT,
+                        toothNumber = 21,
+                        errorText = errorTextState,
+                        onDismissError = { dismissErrorClicked = true },
+                        canFinish = canFinishState,
+                        finishLabel = EnglishStrings.endoGroup.finish_treatment,
+                        onBack = { backClicked = true },
+                        onCancel = { _, _ -> cancelClicked = true },
+                        onFinish = { finishClicked = true },
+                        onSave = { saveClicked = true },
+                        content = { _ ->
+                            Text("Body Slot Content")
+                        }
+                    )
+                }
             }
         }
 
         // 1. Assert body slot renders
         composeTestRule.onNodeWithText("Body Slot Content").assertIsDisplayed()
 
-        // 2. Assert error banner appears when errorText is set and Dismiss calls onDismissError
-        composeTestRule.onNodeWithText("Test error message").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dismiss").performClick()
-        org.junit.Assert.assertTrue(dismissErrorClicked)
+        // 2. Assert back button calls onBack
+        composeTestRule.onNodeWithContentDescription(EnglishStrings.general.back).performClick()
+        assertTrue(backClicked)
 
-        // 3. Assert Finish is disabled when canFinish is false
-        composeTestRule.onNodeWithText("Finish").assertIsNotEnabled()
+        // 3. Assert error banner appears when errorText is set and Dismiss calls onDismissError
+        composeTestRule.onNodeWithText("Test error message").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(EnglishStrings.general.cancel).onFirst().performClick()
+        assertTrue(dismissErrorClicked)
+
+        // 4. Assert Cancel button opens dialog and confirms
+        composeTestRule.onAllNodesWithText(EnglishStrings.general.cancel).onLast().performClick()
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.confirm_cancellation).performClick()
+        assertTrue(cancelClicked)
+
+        // 5. Assert Finish is disabled when canFinish is false
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertIsNotEnabled()
 
         // Enable canFinish
         canFinishState = true
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Finish").assertIsEnabled()
-        composeTestRule.onNodeWithText("Finish").performClick()
-        org.junit.Assert.assertTrue(finishClicked)
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertIsEnabled()
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).performClick()
+        assertTrue(finishClicked)
 
-        // 4. Assert Save button appears and triggers callback
-        composeTestRule.onNodeWithText("Save Progress (Keep Open)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save Progress (Keep Open)").performClick()
-        org.junit.Assert.assertTrue(saveClicked)
+        // 6. Assert Save button appears and triggers callback
+        composeTestRule.onNodeWithText(EnglishStrings.general.save).assertIsDisplayed()
+        composeTestRule.onNodeWithText(EnglishStrings.general.save).performClick()
+        assertTrue(saveClicked)
+    }
+
+    @Test
+    fun testClosePreviousSheetAndCallbacks() {
+        var closeItClicked = false
+        var leaveOpenClicked = false
+
+        val prompt = WorkspaceClosePrompt(
+            openVisitId = "VISIT_PREV",
+            olderPatientName = "John Older Patient",
+            appointmentId = "APPT_100",
+            isOlderDay = true,
+            visitDateStr = "Yesterday"
+        )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStrings provides EnglishStrings
+            ) {
+                MaterialTheme {
+                    ClosePreviousVisitBottomSheet(
+                        olderPatientName = prompt.olderPatientName,
+                        visitDateStr = prompt.visitDateStr,
+                        isOlderDay = prompt.isOlderDay,
+                        appointmentStrings = EnglishStrings.appointmentGroup,
+                        onCloseIt = { closeItClicked = true },
+                        onLeaveOpen = { leaveOpenClicked = true },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        // Assert Close Previous Visit sheet renders older patient name
+        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
+
+        // Assert "Close it" button fires onCloseIt
+        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_close_it).performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(closeItClicked)
+
+        // Assert "Leave it open" button fires onLeaveOpen
+        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_leave_open).performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(leaveOpenClicked)
+    }
+
+    @Test
+    fun testArabicResourceStringsRendering() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalAppLanguage provides AppLanguage.AR,
+                LocalStrings provides ArabicStrings
+            ) {
+                MaterialTheme {
+                    WorkspaceFrame(
+                        patientName = "أحمد محمد",
+                        visitDateStr = "2025-05-01",
+                        procedureType = ProcedureType.FILLING,
+                        toothNumber = 16,
+                        canFinish = true,
+                        finishLabel = ArabicStrings.endoGroup.finish_treatment,
+                        content = { _ -> Text("المحتوى") }
+                    )
+                }
+            }
+        }
+
+        // Assert Arabic back icon content description resolves from resources ("رجوع")
+        composeTestRule.onNodeWithContentDescription(ArabicStrings.general.back).assertIsDisplayed()
+
+        // Assert Arabic finish button resolves from resources ("إنهاء المعالجة")
+        composeTestRule.onNodeWithText(ArabicStrings.endoGroup.finish_treatment).assertIsDisplayed()
+
+        // Assert Arabic save button resolves from resources ("حفظ")
+        composeTestRule.onNodeWithText(ArabicStrings.general.save).assertIsDisplayed()
+
+        // Assert Arabic keep open subtext resolves from resources ("إبقاء الإجراء مفتوح")
+        composeTestRule.onNodeWithText(ArabicStrings.restorativeGroup.keep_open).assertIsDisplayed()
+
+        // Assert Arabic cancel button resolves from resources ("إلغاء")
+        composeTestRule.onNodeWithText(ArabicStrings.general.cancel).assertIsDisplayed()
     }
 }

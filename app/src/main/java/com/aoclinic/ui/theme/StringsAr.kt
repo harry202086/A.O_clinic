@@ -127,7 +127,6 @@ val ArabicStrings = AppStrings(
         delete_procedure_confirm = "حذف هذا الإجراء؟"
     ),
     procedureGroup = ProcedureStrings(
-        finish_label = "إنهاء",
         tooth_number = "السن", sessions = "الجلسات", add_session = "+ جلسة",
         session_desc = "وصف الجلسة...", session_amount = "المبلغ المدفوع",
         procedure_cost = "تكلفة الإجراء", diagnosis = "التشخيص", notes = "ملاحظات",

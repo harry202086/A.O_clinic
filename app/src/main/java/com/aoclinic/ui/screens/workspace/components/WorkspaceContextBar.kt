@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.screens.workspace.ProcedureEncounterConflictState
+import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 
 @Composable
@@ -56,7 +57,7 @@ fun WorkspaceContextBar(
                         )
                     }
                     TextButton(onClick = onClearError) {
-                        Text("Dismiss", color = LocalAppColors.current.danger)
+                        Text(LocalStrings.current.general.cancel, color = LocalAppColors.current.danger)
                     }
                 }
             }

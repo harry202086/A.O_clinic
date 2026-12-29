@@ -127,7 +127,6 @@ val EnglishStrings = AppStrings(
         delete_procedure_confirm = "Delete this procedure?"
     ),
     procedureGroup = ProcedureStrings(
-        finish_label = "Finish",
         tooth_number = "Tooth", sessions = "Sessions", add_session = "+ Session",
         session_desc = "Session description...", session_amount = "Amount paid",
         procedure_cost = "Procedure Cost", diagnosis = "Diagnosis", notes = "Notes",

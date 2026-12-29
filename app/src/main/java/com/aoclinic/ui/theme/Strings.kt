@@ -209,7 +209,6 @@ data class PatientProfileStrings(
 
 data class ProcedureStrings(
     val tooth_number: String,
-    val finish_label: String,
     val sessions: String,
     val add_session: String,
     val session_desc: String,

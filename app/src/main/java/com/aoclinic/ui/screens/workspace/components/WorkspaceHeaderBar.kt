@@ -55,7 +55,7 @@ fun WorkspaceHeaderBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = LocalStrings.current.general.back)
                     }
                     Column {
                         Text(
