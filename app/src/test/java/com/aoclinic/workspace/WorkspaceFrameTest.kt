@@ -1,14 +1,16 @@
 package com.aoclinic.workspace
 
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
@@ -34,7 +36,7 @@ import org.robolectric.annotation.Config
 class WorkspaceFrameTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun testWorkspaceFrameRendersChromeAndInteractions() {
@@ -60,6 +62,7 @@ class WorkspaceFrameTest {
                         errorText = errorTextState,
                         onDismissError = { dismissErrorClicked = true },
                         canFinish = canFinishState,
+                        readOnly = false,
                         finishLabel = EnglishStrings.endoGroup.finish_treatment,
                         onBack = { backClicked = true },
                         onCancel = { _, _ -> cancelClicked = true },
@@ -80,7 +83,7 @@ class WorkspaceFrameTest {
         composeTestRule.onNodeWithContentDescription(EnglishStrings.general.back).performClick()
         assertTrue(backClicked)
 
-        // 3. Assert error banner appears when errorText is set and Close/Dismiss calls onDismissError
+        // 3. Assert error banner appears when errorText is set and Close calls onDismissError
         composeTestRule.onNodeWithText("Test error message").assertIsDisplayed()
         composeTestRule.onNodeWithText(EnglishStrings.general.close).performClick()
         assertTrue(dismissErrorClicked)
@@ -159,8 +162,8 @@ class WorkspaceFrameTest {
     }
 
     @Test
-    fun testClosePreviousSheetDismissCallback() {
-        var leaveOpenClicked = false
+    fun testCloseSheetRealDismiss() {
+        var dismissPromptCalled = false
         val prompt = WorkspaceClosePrompt(
             openVisitId = "VISIT_PREV",
             olderPatientName = "John Older Patient",
@@ -173,20 +176,21 @@ class WorkspaceFrameTest {
                         patientName = "Jane",
                         visitDateStr = "2025-05-01",
                         closePrompt = prompt,
-                        onLeaveOpen = { leaveOpenClicked = true },
+                        onDismissPrompt = { dismissPromptCalled = true },
                         content = { _ -> Text("Content") }
                     )
                 }
             }
         }
         composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_leave_open).performSemanticsAction(SemanticsActions.OnClick)
-        assertTrue(leaveOpenClicked)
+        composeTestRule.onNodeWithContentDescription("Drag handle").performSemanticsAction(SemanticsActions.Dismiss)
+        composeTestRule.mainClock.advanceTimeBy(10000)
+        composeTestRule.waitForIdle()
+        assertTrue(dismissPromptCalled)
     }
 
     @Test
     fun testInlineVariantCompletedRecord() {
-        var reactivateClicked = false
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStrings provides EnglishStrings) {
                 MaterialTheme {
@@ -198,21 +202,25 @@ class WorkspaceFrameTest {
                         canDelete = true,
                         canCancelCompleted = false,
                         isLoading = false,
+                        readOnly = false,
                         onSaveActive = {},
                         onComplete = {},
                         onCancel = { _, _ -> },
-                        onReactivate = { reactivateClicked = true },
-                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO,
+                        canFinish = true
                     )
                 }
             }
         }
-        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.completed_cancel_info).assertIsDisplayed()
-        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertIsDisplayed().performClick()
-        assertTrue(reactivateClicked)
-        composeTestRule.onNodeWithText(EnglishStrings.general.save).assertDoesNotExist()
-        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertDoesNotExist()
+        // Cancel absent
         composeTestRule.onNodeWithText(EnglishStrings.general.cancel).assertDoesNotExist()
+        // Finish present and disabled
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertIsDisplayed().assertIsNotEnabled()
+        // Save present and enabled
+        composeTestRule.onNodeWithText(EnglishStrings.general.save).assertIsDisplayed().assertIsEnabled()
+        // No Reactivate
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertDoesNotExist()
     }
 
     @Test
@@ -229,6 +237,7 @@ class WorkspaceFrameTest {
                         canDelete = true,
                         canCancelCompleted = false,
                         isLoading = false,
+                        readOnly = false,
                         onSaveActive = {},
                         onComplete = {},
                         onCancel = { _, _ -> },
@@ -240,6 +249,86 @@ class WorkspaceFrameTest {
         }
         composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertIsDisplayed().performClick()
         assertTrue(reactivateClicked)
+    }
+
+    @Test
+    fun testDefaultVariantCompletedRecordRegression() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.COMPLETED,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        readOnly = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.DEFAULT
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.completed_cancel_info).assertIsDisplayed()
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.complete).assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun testFinishDisabledWhenReadOnly() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.ACTIVE,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        readOnly = true,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO,
+                        canFinish = true
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertIsNotEnabled()
+    }
+
+    @Test
+    fun testFinishDisabledWhenCanFinishMissing() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.ACTIVE,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        readOnly = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertIsNotEnabled()
     }
 
     @Test
@@ -276,7 +365,6 @@ class WorkspaceFrameTest {
                         visitDateStr = "2025-05-01",
                         procedureType = ProcedureType.FILLING,
                         recordStatus = RecordStatus.ACTIVE,
-                        toothNumber = 16,
                         canFinish = true,
                         finishLabel = ArabicStrings.endoGroup.finish_treatment,
                         content = { _ -> Text("المحتوى") }

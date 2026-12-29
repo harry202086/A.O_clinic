@@ -1,6 +1,8 @@
 package com.aoclinic.ui.screens.workspace.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -177,6 +179,91 @@ fun WorkspaceHeaderBar(
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalAppColors.current.primary
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkspaceFrameHeader(
+    patientName: String,
+    visitDateStr: String,
+    syncStatus: String,
+    onBack: () -> Unit
+) {
+    val colors = LocalAppColors.current
+    val generalStrings = LocalStrings.current.general
+    val endoStrings = LocalStrings.current.endoGroup
+
+    Surface(
+        color = colors.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(BorderStroke(0.5.dp, colors.outline))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Row One
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = patientName.ifBlank { "" },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+                    color = colors.text
+                )
+                IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = generalStrings.back,
+                        tint = colors.text,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Row Two
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val formattedVisitDate = visitDateStr.ifBlank { "" }
+                Text(
+                    text = String.format(java.util.Locale.getDefault(), endoStrings.visit_with_date, formattedVisitDate),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = colors.textMuted
+                )
+
+                if (syncStatus == "SYNCED") {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = colors.primary.copy(alpha = 0.12f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(colors.success, CircleShape)
+                            )
+                            Text(
+                                text = generalStrings.synced,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = colors.primary
+                            )
+                        }
                     }
                 }
             }

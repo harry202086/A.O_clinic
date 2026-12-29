@@ -36,7 +36,8 @@ fun WorkspaceFrame(
     canCreate: Boolean = true,
     canDelete: Boolean = true,
     canCancelCompleted: Boolean = false,
-    canFinish: Boolean = canEdit,
+    canFinish: Boolean = false,
+    readOnly: Boolean = false,
     finishLabel: String = LocalStrings.current.endoGroup.finish_treatment,
     saveLabel: String? = null,
     keepOpenLabel: String? = null,
@@ -61,14 +62,9 @@ fun WorkspaceFrame(
         Scaffold(
             topBar = {
                 Column {
-                    WorkspaceHeaderBar(
+                    WorkspaceFrameHeader(
                         patientName = patientName,
-                        toothNumber = toothNumber,
-                        units = units,
                         visitDateStr = visitDateStr,
-                        caseId = caseId,
-                        procedureType = procedureType,
-                        recordStatus = recordStatus,
                         syncStatus = syncStatus,
                         onBack = onBack
                     )
@@ -93,6 +89,7 @@ fun WorkspaceFrame(
                     canDelete = canDelete,
                     canCancelCompleted = canCancelCompleted,
                     isLoading = isLoading,
+                    readOnly = readOnly,
                     onSaveActive = onSave,
                     onComplete = onFinish,
                     onCancel = onCancel,

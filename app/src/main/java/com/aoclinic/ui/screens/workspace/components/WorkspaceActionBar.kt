@@ -55,9 +55,8 @@ fun resolveWorkspaceActionBarConfig(
 ): WorkspaceActionBarConfig {
     val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
     val isCancelled = recordStatus == RecordStatus.CANCELLED
-    val isCompleted = recordStatus == RecordStatus.COMPLETED
 
-    val showReactivate = !isPrescription && (isCancelled || (isCompleted && !canCancelCompleted))
+    val showReactivate = !isPrescription && isCancelled
     val showSave = true
     val saveLabelText = if (isPrescription) savePrescriptionLabel else saveActiveLabel
 
@@ -86,12 +85,13 @@ fun WorkspaceActionBar(
     canDelete: Boolean,
     canCancelCompleted: Boolean,
     isLoading: Boolean,
+    readOnly: Boolean = false,
     onSaveActive: () -> Unit,
     onComplete: () -> Unit,
     onCancel: (Double, String) -> Unit,
     onReactivate: () -> Unit,
     layoutVariant: WorkspaceActionBarLayoutVariant = WorkspaceActionBarLayoutVariant.DEFAULT,
-    canFinish: Boolean = canEdit && recordStatus != RecordStatus.COMPLETED,
+    canFinish: Boolean = false,
     finishLabel: String? = null,
     saveLabel: String? = null,
     keepOpenLabel: String? = null,
@@ -115,7 +115,7 @@ fun WorkspaceActionBar(
     if (layoutVariant == WorkspaceActionBarLayoutVariant.INLINE_ENDO) {
         val canOfferCancel = recordStatus != null &&
             recordStatus != RecordStatus.CANCELLED &&
-            (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)
+            recordStatus != RecordStatus.COMPLETED
 
         Surface(
             tonalElevation = 8.dp,
@@ -123,116 +123,97 @@ fun WorkspaceActionBar(
             color = LocalAppColors.current.surface,
             modifier = Modifier.border(BorderStroke(0.5.dp, LocalAppColors.current.outline))
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!config.isPrescription && recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
-                    Surface(
-                        color = LocalAppColors.current.surfaceAlt,
-                        shape = MaterialTheme.shapes.small
+                // Cancel button
+                if (canOfferCancel) {
+                    OutlinedButton(
+                        onClick = {
+                            if (isLoading) return@OutlinedButton
+                            showCancelDialog = true
+                        },
+                        enabled = cancelEnabled(canDelete),
+                        modifier = Modifier
+                            .widthIn(min = 72.dp)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.5f))
                     ) {
                         Text(
-                            text = strings.procedureGroup.completed_cancel_info,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalAppColors.current.textMuted
+                            text = cancelLabel ?: strings.general.cancel,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = LocalAppColors.current.danger,
+                            maxLines = 1
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Cancel button
-                    if (canOfferCancel) {
-                        OutlinedButton(
-                            onClick = {
-                                if (isLoading) return@OutlinedButton
-                                showCancelDialog = true
-                            },
-                            enabled = cancelEnabled(canDelete),
-                            modifier = Modifier
-                                .widthIn(min = 72.dp)
-                                .heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = cancelLabel ?: strings.general.cancel,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = LocalAppColors.current.danger,
-                                maxLines = 1
-                            )
-                        }
+                if (recordStatus == RecordStatus.CANCELLED) {
+                    Button(
+                        onClick = onReactivate,
+                        enabled = !isLoading && canCreate,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                    ) {
+                        Text(
+                            text = strings.procedureGroup.reactivate,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            color = LocalAppColors.current.onPrimary
+                        )
+                    }
+                } else {
+                    // Finish treatment button
+                    OutlinedButton(
+                        onClick = onComplete,
+                        enabled = !isLoading && canFinish && recordStatus != RecordStatus.COMPLETED && !readOnly,
+                        modifier = Modifier
+                            .widthIn(min = 132.dp)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                    ) {
+                        Text(
+                            text = finishLabel ?: strings.endoGroup.finish_treatment,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                            color = if (canFinish && recordStatus != RecordStatus.COMPLETED && !readOnly) LocalAppColors.current.text else LocalAppColors.current.textMuted,
+                            maxLines = 1
+                        )
                     }
 
-                    if (config.showReactivateButton) {
-                        Button(
-                            onClick = onReactivate,
-                            enabled = !isLoading && canCreate,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                    // Save primary button
+                    Button(
+                        onClick = onSaveActive,
+                        enabled = !isLoading && (canCreate || canEdit) && !readOnly,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = strings.procedureGroup.reactivate,
+                                text = saveLabel ?: strings.save,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                 color = LocalAppColors.current.onPrimary
                             )
-                        }
-                    } else {
-                        // Finish treatment button
-                        OutlinedButton(
-                            onClick = onComplete,
-                            enabled = !isLoading && canFinish && canEdit,
-                            modifier = Modifier
-                                .widthIn(min = 132.dp)
-                                .heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
-                        ) {
                             Text(
-                                text = finishLabel ?: strings.endoGroup.finish_treatment,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = if (canFinish && canEdit) LocalAppColors.current.text else LocalAppColors.current.textMuted,
-                                maxLines = 1
+                                text = keepOpenLabel ?: strings.restorativeGroup.keep_open,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                color = LocalAppColors.current.onPrimary.copy(alpha = 0.8f)
                             )
-                        }
-
-                        // Save primary button
-                        Button(
-                            onClick = onSaveActive,
-                            enabled = !isLoading && (canCreate || canEdit) && canEdit,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = saveLabel ?: strings.save,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                    color = LocalAppColors.current.onPrimary
-                                )
-                                Text(
-                                    text = keepOpenLabel ?: strings.restorativeGroup.keep_open,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
-                                    color = LocalAppColors.current.onPrimary.copy(alpha = 0.8f)
-                                )
-                            }
                         }
                     }
                 }
@@ -291,7 +272,7 @@ fun WorkspaceActionBar(
                                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_ACTIVE")
                                     onSaveActive()
                                 },
-                                enabled = !isLoading && (canCreate || canEdit),
+                                enabled = !isLoading && (canCreate || canEdit) && !readOnly,
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
@@ -318,7 +299,7 @@ fun WorkspaceActionBar(
                                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_COMPLETE")
                                     onComplete()
                                 },
-                                enabled = !isLoading && canEdit && config.isCompleteEnabled,
+                                enabled = !isLoading && canFinish && !readOnly && config.isCompleteEnabled,
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)
