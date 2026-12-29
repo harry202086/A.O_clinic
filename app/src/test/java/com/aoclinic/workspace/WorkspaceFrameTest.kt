@@ -11,8 +11,12 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.RecordStatus
 import com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet
+import com.aoclinic.ui.screens.workspace.components.WorkspaceActionBar
+import com.aoclinic.ui.screens.workspace.components.WorkspaceActionBarLayoutVariant
 import com.aoclinic.ui.screens.workspace.components.WorkspaceClosePrompt
+import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.WorkspaceFrame
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.EnglishStrings
@@ -51,6 +55,7 @@ class WorkspaceFrameTest {
                         patientName = "Jane Doe",
                         visitDateStr = "2025-05-01",
                         procedureType = ProcedureType.RCT,
+                        recordStatus = RecordStatus.ACTIVE,
                         toothNumber = 21,
                         errorText = errorTextState,
                         onDismissError = { dismissErrorClicked = true },
@@ -75,9 +80,9 @@ class WorkspaceFrameTest {
         composeTestRule.onNodeWithContentDescription(EnglishStrings.general.back).performClick()
         assertTrue(backClicked)
 
-        // 3. Assert error banner appears when errorText is set and Dismiss calls onDismissError
+        // 3. Assert error banner appears when errorText is set and Close/Dismiss calls onDismissError
         composeTestRule.onNodeWithText("Test error message").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText(EnglishStrings.general.cancel).onFirst().performClick()
+        composeTestRule.onNodeWithText(EnglishStrings.general.close).performClick()
         assertTrue(dismissErrorClicked)
 
         // 4. Assert Cancel button opens dialog and confirms
@@ -155,7 +160,7 @@ class WorkspaceFrameTest {
 
     @Test
     fun testClosePreviousSheetDismissCallback() {
-        var dismissPromptCalled = false
+        var leaveOpenClicked = false
         val prompt = WorkspaceClosePrompt(
             openVisitId = "VISIT_PREV",
             olderPatientName = "John Older Patient",
@@ -168,15 +173,94 @@ class WorkspaceFrameTest {
                         patientName = "Jane",
                         visitDateStr = "2025-05-01",
                         closePrompt = prompt,
-                        onDismissPrompt = { dismissPromptCalled = true },
+                        onLeaveOpen = { leaveOpenClicked = true },
                         content = { _ -> Text("Content") }
                     )
                 }
             }
         }
         composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-        dismissPromptCalled = true
-        assertTrue(dismissPromptCalled)
+        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_leave_open).performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(leaveOpenClicked)
+    }
+
+    @Test
+    fun testInlineVariantCompletedRecord() {
+        var reactivateClicked = false
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.COMPLETED,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = { reactivateClicked = true },
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.completed_cancel_info).assertIsDisplayed()
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertIsDisplayed().performClick()
+        assertTrue(reactivateClicked)
+        composeTestRule.onNodeWithText(EnglishStrings.general.save).assertDoesNotExist()
+        composeTestRule.onNodeWithText(EnglishStrings.endoGroup.finish_treatment).assertDoesNotExist()
+        composeTestRule.onNodeWithText(EnglishStrings.general.cancel).assertDoesNotExist()
+    }
+
+    @Test
+    fun testInlineVariantCancelledRecord() {
+        var reactivateClicked = false
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.CANCELLED,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = { reactivateClicked = true },
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertIsDisplayed().performClick()
+        assertTrue(reactivateClicked)
+    }
+
+    @Test
+    fun testBannerDismissReadsCloseLabel() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceContextBar(
+                        canEdit = true,
+                        encounterConflict = null,
+                        validationError = "Error message",
+                        showNextAppointmentPrompt = false,
+                        onSelectAppointment = {},
+                        onDismissNextAppointment = {},
+                        onClearError = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(EnglishStrings.general.close).assertIsDisplayed()
+        composeTestRule.onNodeWithText(EnglishStrings.general.cancel).assertDoesNotExist()
     }
 
     @Test
@@ -191,6 +275,7 @@ class WorkspaceFrameTest {
                         patientName = "أحمد محمد",
                         visitDateStr = "2025-05-01",
                         procedureType = ProcedureType.FILLING,
+                        recordStatus = RecordStatus.ACTIVE,
                         toothNumber = 16,
                         canFinish = true,
                         finishLabel = ArabicStrings.endoGroup.finish_treatment,

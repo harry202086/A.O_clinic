@@ -57,7 +57,7 @@ fun WorkspaceContextBar(
                         )
                     }
                     TextButton(onClick = onClearError) {
-                        Text(LocalStrings.current.general.cancel, color = LocalAppColors.current.danger)
+                        Text(LocalStrings.current.general.close, color = LocalAppColors.current.danger)
                     }
                 }
             }

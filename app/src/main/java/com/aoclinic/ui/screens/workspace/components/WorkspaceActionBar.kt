@@ -3,6 +3,7 @@ package com.aoclinic.ui.screens.workspace.components
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,8 +55,9 @@ fun resolveWorkspaceActionBarConfig(
 ): WorkspaceActionBarConfig {
     val isPrescription = procedureType == ProcedureType.DRUG_PRESCRIPTION
     val isCancelled = recordStatus == RecordStatus.CANCELLED
+    val isCompleted = recordStatus == RecordStatus.COMPLETED
 
-    val showReactivate = !isPrescription && isCancelled
+    val showReactivate = !isPrescription && (isCancelled || (isCompleted && !canCancelCompleted))
     val showSave = true
     val saveLabelText = if (isPrescription) savePrescriptionLabel else saveActiveLabel
 
@@ -111,84 +113,127 @@ fun WorkspaceActionBar(
     var noteText by remember { mutableStateOf("") }
 
     if (layoutVariant == WorkspaceActionBarLayoutVariant.INLINE_ENDO) {
+        val canOfferCancel = recordStatus != null &&
+            recordStatus != RecordStatus.CANCELLED &&
+            (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)
+
         Surface(
             tonalElevation = 8.dp,
             shadowElevation = 8.dp,
-            color = LocalAppColors.current.surface
+            color = LocalAppColors.current.surface,
+            modifier = Modifier.border(BorderStroke(0.5.dp, LocalAppColors.current.outline))
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Cancel OutlinedButton: min width 72dp
-                OutlinedButton(
-                    onClick = {
-                        if (isLoading) return@OutlinedButton
-                        showCancelDialog = true
-                    },
-                    enabled = cancelEnabled(canDelete),
-                    modifier = Modifier
-                        .widthIn(min = 72.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger),
-                    border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.5f))
-                ) {
-                    Text(
-                        text = cancelLabel ?: strings.general.cancel,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = LocalAppColors.current.danger
-                    )
-                }
-
-                // Finish OutlinedButton: min width 132dp
-                OutlinedButton(
-                    onClick = onComplete,
-                    enabled = !isLoading && canFinish && (canEdit || canCreate),
-                    modifier = Modifier
-                        .widthIn(min = 132.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = LocalAppColors.current.text,
-                        disabledContentColor = LocalAppColors.current.textMuted
-                    ),
-                    border = BorderStroke(1.dp, if (canFinish) LocalAppColors.current.outline else LocalAppColors.current.outline.copy(alpha = 0.5f))
-                ) {
-                    Text(
-                        text = finishLabel ?: strings.endoGroup.finish_treatment,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                        color = if (canFinish) LocalAppColors.current.text else LocalAppColors.current.textMuted
-                    )
-                }
-
-                // Save primary Button: weight 1
-                Button(
-                    onClick = onSaveActive,
-                    enabled = !isLoading && (canCreate || canEdit),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                if (!config.isPrescription && recordStatus == RecordStatus.COMPLETED && !canCancelCompleted) {
+                    Surface(
+                        color = LocalAppColors.current.surfaceAlt,
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = saveLabel ?: strings.save,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                            color = LocalAppColors.current.onPrimary
+                            text = strings.procedureGroup.completed_cancel_info,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalAppColors.current.textMuted
                         )
-                        Text(
-                            text = keepOpenLabel ?: strings.restorativeGroup.keep_open,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = LocalAppColors.current.onPrimary.copy(alpha = 0.8f)
-                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Cancel button
+                    if (canOfferCancel) {
+                        OutlinedButton(
+                            onClick = {
+                                if (isLoading) return@OutlinedButton
+                                showCancelDialog = true
+                            },
+                            enabled = cancelEnabled(canDelete),
+                            modifier = Modifier
+                                .widthIn(min = 72.dp)
+                                .heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = cancelLabel ?: strings.general.cancel,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = LocalAppColors.current.danger,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (config.showReactivateButton) {
+                        Button(
+                            onClick = onReactivate,
+                            enabled = !isLoading && canCreate,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                        ) {
+                            Text(
+                                text = strings.procedureGroup.reactivate,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                color = LocalAppColors.current.onPrimary
+                            )
+                        }
+                    } else {
+                        // Finish treatment button
+                        OutlinedButton(
+                            onClick = onComplete,
+                            enabled = !isLoading && canFinish && canEdit,
+                            modifier = Modifier
+                                .widthIn(min = 132.dp)
+                                .heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.outline)
+                        ) {
+                            Text(
+                                text = finishLabel ?: strings.endoGroup.finish_treatment,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                color = if (canFinish && canEdit) LocalAppColors.current.text else LocalAppColors.current.textMuted,
+                                maxLines = 1
+                            )
+                        }
+
+                        // Save primary button
+                        Button(
+                            onClick = onSaveActive,
+                            enabled = !isLoading && (canCreate || canEdit) && canEdit,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.primary)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = saveLabel ?: strings.save,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = LocalAppColors.current.onPrimary
+                                )
+                                Text(
+                                    text = keepOpenLabel ?: strings.restorativeGroup.keep_open,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                                    color = LocalAppColors.current.onPrimary.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
                     }
                 }
             }
