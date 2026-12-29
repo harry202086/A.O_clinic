@@ -24,8 +24,8 @@ import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 import com.aoclinic.usecase.clinical.SeatFailureReason
-import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.AppointmentStrings
 
 @Composable
 fun ProcedureWorkspaceScreen(
@@ -405,5 +405,23 @@ fun ProcedureWorkspaceBody(
                 onDismiss = vm::dismissLabOrderCreateConfirmation
             )
         }
+    }
+}
+
+fun resolveSeatErrorMessage(reason: SeatFailureReason, strings: AppointmentStrings): String {
+    return when (reason) {
+        is SeatFailureReason.SeatFailed -> strings.error_seat_failed
+        is SeatFailureReason.MultipleOpenVisits -> strings.error_multiple_open_visits
+        is SeatFailureReason.AmbiguousArrivedAppointments -> strings.error_ambiguous_arrived
+        is SeatFailureReason.PermissionDenied -> strings.error_permission_denied_visit
+        is SeatFailureReason.StaleOpenVisit -> {
+            if (reason.dateMillis > 0L) {
+                val formatted = com.aoclinic.system.AOFormatter.formatDate(reason.dateMillis)
+                String.format(strings.error_stale_open_visit, formatted)
+            } else {
+                strings.error_older_visit_open
+            }
+        }
+        is SeatFailureReason.Other -> strings.error_seat_failed
     }
 }

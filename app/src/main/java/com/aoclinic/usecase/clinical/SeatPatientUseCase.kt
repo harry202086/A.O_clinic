@@ -7,7 +7,6 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.domain.*
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
-import com.aoclinic.ui.theme.AppointmentStrings
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,24 +18,6 @@ sealed interface SeatFailureReason {
     object PermissionDenied : SeatFailureReason
     data class StaleOpenVisit(val dateMillis: Long = 0L) : SeatFailureReason
     object Other : SeatFailureReason
-}
-
-fun resolveSeatErrorMessage(reason: SeatFailureReason, strings: AppointmentStrings): String {
-    return when (reason) {
-        is SeatFailureReason.SeatFailed -> strings.error_seat_failed
-        is SeatFailureReason.MultipleOpenVisits -> strings.error_multiple_open_visits
-        is SeatFailureReason.AmbiguousArrivedAppointments -> strings.error_ambiguous_arrived
-        is SeatFailureReason.PermissionDenied -> strings.error_permission_denied_visit
-        is SeatFailureReason.StaleOpenVisit -> {
-            if (reason.dateMillis > 0L) {
-                val formatted = com.aoclinic.system.AOFormatter.formatDate(reason.dateMillis)
-                String.format(strings.error_stale_open_visit, formatted)
-            } else {
-                strings.error_visit_not_opened
-            }
-        }
-        is SeatFailureReason.Other -> strings.error_seat_failed
-    }
 }
 
 private fun mapErrorToReason(msg: String?): SeatFailureReason {

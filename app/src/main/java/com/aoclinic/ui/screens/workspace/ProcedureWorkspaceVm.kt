@@ -94,6 +94,11 @@ class ProcedureWorkspaceVm @Inject constructor(
         cb?.invoke()
     }
 
+    internal fun setClosePreviousVisitPromptForTesting(prompt: CloseVisitPrompt?, onSuccess: (() -> Unit)? = null) {
+        _closePreviousVisitPrompt.value = prompt
+        pendingOnSuccess = onSuccess
+    }
+
     fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
         viewModelScope.launch(Dispatchers.IO) {
             val closeRes = closeVisitUseCase?.invoke(prompt.openVisitId)

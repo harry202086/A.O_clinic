@@ -6,28 +6,42 @@ import com.aoclinic.domain.*
 import com.aoclinic.usecase.clinical.SeatFailureReason
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
+import com.aoclinic.usecase.clinical.SaveProcedureUseCase
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
+import com.aoclinic.ui.screens.workspace.resolveSeatErrorMessage
+import com.aoclinic.ui.theme.v2.UiPrefs
+import com.aoclinic.system.SessionManager
+import com.aoclinic.system.ClinicSession
+import com.aoclinic.system.SessionState
+import com.aoclinic.system.MembershipStatus
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
-import com.aoclinic.ui.theme.v2.UiPrefs
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
 class ProcedureSaveSeatingTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     private val appointmentRepo = mockk<AppointmentRepository>(relaxed = true)
     private val encounterRepo = mockk<EncounterRepository>(relaxed = true)
@@ -68,10 +82,12 @@ class ProcedureSaveSeatingTest {
 
     @Before
     fun setup() {
+        Dispatchers.setMain(testDispatcher)
     }
 
     @After
     fun tearDown() {
+        Dispatchers.resetMain()
         unmockkAll()
     }
 
@@ -289,25 +305,6 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testDismissingSheetCreatesNoWalkin() = runBlocking {
-        val now = System.currentTimeMillis()
-        val visit = VisitEntity(
-            id = "VISIT_1",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            isClosed = false,
-            visitDate = now
-        )
-        val olderOtherVisit = VisitEntity(
-            id = "VISIT_OTHER",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_OTHER",
-            isClosed = false,
-            visitDate = now - 1800_000L
-        )
-        coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
-
         val vm = ProcedureWorkspaceVm(
             patientRepo = patientRepo,
             clinicalRepo = mockk(relaxed = true),
@@ -332,11 +329,42 @@ class ProcedureSaveSeatingTest {
             closeVisitUseCase = mockk(relaxed = true)
         )
 
+        var onSuccessInvoked = false
+        val prompt = ProcedureWorkspaceVm.CloseVisitPrompt(
+            openVisitId = "VISIT_OTHER",
+            olderPatientName = "Patient Other",
+            appointmentId = "APPT_1"
+        )
+        vm.setClosePreviousVisitPromptForTesting(prompt) {
+            onSuccessInvoked = true
+        }
+
+        assertNotNull(vm.closePreviousVisitPrompt.value)
+
         vm.dismissClosePreviousVisitPrompt()
 
         assertNull(vm.closePreviousVisitPrompt.value)
+        assertTrue(onSuccessInvoked)
         coVerify(exactly = 0) { createWalkinAppointmentUseCase(any(), any()) }
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
+    }
+
+    @Test
+    fun testStaleOpenVisitRendersOlderVisitOpenSentenceInBothLanguages() = runBlocking {
+        val reason: SeatFailureReason = SeatFailureReason.StaleOpenVisit(0L)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val uiPrefs = UiPrefs(context)
+
+        uiPrefs.language = AppLanguage.AR
+        val arStrings = AppointmentsBoardLogic.appointmentStringsFor(uiPrefs.language, "ar")
+        val textAr = resolveSeatErrorMessage(reason, arStrings)
+
+        uiPrefs.language = AppLanguage.EN
+        val enStrings = AppointmentsBoardLogic.appointmentStringsFor(uiPrefs.language, "en")
+        val textEn = resolveSeatErrorMessage(reason, enStrings)
+
+        assertEquals("المريض عنده زيارة قديمة مفتوحة لازم تقفلها الأول.", textAr)
+        assertEquals("An older visit is still open for this patient and must be closed first.", textEn)
     }
 
     @Test

@@ -398,6 +398,7 @@ val ArabicStrings = AppStrings(
         error_arrive_failed = "الوصول ماتسجلش. جرّب تاني.",
         error_multiple_open_visits = "المريض عنده أكتر من زيارة مفتوحة. اقفل واحدة الأول وجرب تاني.",
         error_stale_open_visit = "المريض عنده زيارة مفتوحة من %1\$s. اقفلها الأول وبعدين سجّل الوصول.",
+        error_older_visit_open = "المريض عنده زيارة قديمة مفتوحة لازم تقفلها الأول.",
         error_ambiguous_arrived = "فيه أكتر من موعد محضور للمريض النهاردة. حدد الموعد الأول.",
         error_permission_denied_visit = "مش مسموح لك تفتح زيارة.",
         error_visit_not_opened = "اتسجل إنه دخل الكرسي، بس الزيارة مافتتحتش. افتحها من ملف المريض.",

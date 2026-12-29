@@ -398,6 +398,7 @@ val EnglishStrings = AppStrings(
         error_arrive_failed = "Could not mark the patient as arrived",
         error_multiple_open_visits = "This patient has more than one open visit. Close one of them first and try again.",
         error_stale_open_visit = "This patient has an open visit from %1\$s. Close it first, then mark the arrival.",
+        error_older_visit_open = "An older visit is still open for this patient and must be closed first.",
         error_ambiguous_arrived = "More than one appointment for this patient is marked arrived today. Choose the appointment first.",
         error_permission_denied_visit = "You are not allowed to open a visit.",
         error_visit_not_opened = "Seated, but the visit did not open. Open it from the patient's file.",

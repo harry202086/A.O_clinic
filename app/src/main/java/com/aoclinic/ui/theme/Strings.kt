@@ -561,6 +561,7 @@ data class AppointmentStrings(
     val error_arrive_failed: String,
     val error_multiple_open_visits: String,
     val error_stale_open_visit: String,
+    val error_older_visit_open: String,
     val error_ambiguous_arrived: String,
     val error_permission_denied_visit: String,
     val error_visit_not_opened: String,

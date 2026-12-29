@@ -23,7 +23,7 @@ import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.usecase.clinical.SeatFailureReason
-import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
+import com.aoclinic.ui.screens.workspace.resolveSeatErrorMessage
 import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
