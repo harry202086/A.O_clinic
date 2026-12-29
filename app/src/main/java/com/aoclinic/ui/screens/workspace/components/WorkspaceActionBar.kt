@@ -115,7 +115,7 @@ fun WorkspaceActionBar(
     if (layoutVariant == WorkspaceActionBarLayoutVariant.INLINE_ENDO) {
         val canOfferCancel = recordStatus != null &&
             recordStatus != RecordStatus.CANCELLED &&
-            recordStatus != RecordStatus.COMPLETED
+            (recordStatus != RecordStatus.COMPLETED || canCancelCompleted)
 
         Surface(
             tonalElevation = 8.dp,
@@ -299,7 +299,7 @@ fun WorkspaceActionBar(
                                     Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] WORKSPACE_SAVE_BUTTON_COMPLETE")
                                     onComplete()
                                 },
-                                enabled = !isLoading && canFinish && !readOnly && config.isCompleteEnabled,
+                                enabled = !isLoading && canEdit && !readOnly && config.isCompleteEnabled,
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success)

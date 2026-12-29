@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -224,6 +223,33 @@ class WorkspaceFrameTest {
     }
 
     @Test
+    fun testInlineCompletedRecordCanCancelCompletedTrue() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.COMPLETED,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = true,
+                        isLoading = false,
+                        readOnly = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.INLINE_ENDO
+                    )
+                }
+            }
+        }
+        // When canCancelCompleted is true on an inline COMPLETED record, Cancel button is shown
+        composeTestRule.onNodeWithText(EnglishStrings.general.cancel).assertIsDisplayed()
+    }
+
+    @Test
     fun testInlineVariantCancelledRecord() {
         var reactivateClicked = false
         composeTestRule.setContent {
@@ -249,6 +275,33 @@ class WorkspaceFrameTest {
         }
         composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.reactivate).assertIsDisplayed().performClick()
         assertTrue(reactivateClicked)
+    }
+
+    @Test
+    fun testDefaultVariantActiveRecordCompleteEnabled() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceActionBar(
+                        recordStatus = RecordStatus.ACTIVE,
+                        procedureType = ProcedureType.RCT,
+                        canCreate = true,
+                        canEdit = true,
+                        canDelete = true,
+                        canCancelCompleted = false,
+                        isLoading = false,
+                        readOnly = false,
+                        onSaveActive = {},
+                        onComplete = {},
+                        onCancel = { _, _ -> },
+                        onReactivate = {},
+                        layoutVariant = WorkspaceActionBarLayoutVariant.DEFAULT
+                    )
+                }
+            }
+        }
+        // Complete procedure button is present and enabled for DEFAULT active record
+        composeTestRule.onNodeWithText(EnglishStrings.procedureGroup.complete).assertIsDisplayed().assertIsEnabled()
     }
 
     @Test
