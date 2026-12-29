@@ -7,13 +7,51 @@ import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.domain.*
 import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
+import com.aoclinic.ui.theme.AppointmentStrings
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface SeatFailureReason {
     object SeatFailed : SeatFailureReason
-    data class Other(val message: String) : SeatFailureReason
+    object MultipleOpenVisits : SeatFailureReason
+    object AmbiguousArrivedAppointments : SeatFailureReason
+    object PermissionDenied : SeatFailureReason
+    data class StaleOpenVisit(val dateMillis: Long = 0L) : SeatFailureReason
+    object Other : SeatFailureReason
+}
+
+fun resolveSeatErrorMessage(reason: SeatFailureReason, strings: AppointmentStrings): String {
+    return when (reason) {
+        is SeatFailureReason.SeatFailed -> strings.error_seat_failed
+        is SeatFailureReason.MultipleOpenVisits -> strings.error_multiple_open_visits
+        is SeatFailureReason.AmbiguousArrivedAppointments -> strings.error_ambiguous_arrived
+        is SeatFailureReason.PermissionDenied -> strings.error_permission_denied_visit
+        is SeatFailureReason.StaleOpenVisit -> {
+            if (reason.dateMillis > 0L) {
+                val formatted = com.aoclinic.system.AOFormatter.formatDate(reason.dateMillis)
+                String.format(strings.error_stale_open_visit, formatted)
+            } else {
+                strings.error_visit_not_opened
+            }
+        }
+        is SeatFailureReason.Other -> strings.error_seat_failed
+    }
+}
+
+private fun mapErrorToReason(msg: String?): SeatFailureReason {
+    val m = msg.orEmpty()
+    return when {
+        m.contains("MULTIPLE_OPEN_VISITS") -> SeatFailureReason.MultipleOpenVisits
+        m.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> SeatFailureReason.AmbiguousArrivedAppointments
+        m.startsWith("STALE_OPEN_VISIT|") -> {
+            val parts = m.split("|")
+            val dateMillis = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+            SeatFailureReason.StaleOpenVisit(dateMillis)
+        }
+        m.contains("PERMISSION_DENIED") -> SeatFailureReason.PermissionDenied
+        else -> SeatFailureReason.SeatFailed
+    }
 }
 
 sealed interface SeatResult {
@@ -82,7 +120,7 @@ class SeatPatientUseCase @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated check: ${e.message}", e)
-            SeatResult.Error(if (e.message.isNullOrBlank()) SeatFailureReason.SeatFailed else SeatFailureReason.Other(e.message!!))
+            SeatResult.Error(mapErrorToReason(e.message))
         }
     }
 
@@ -112,12 +150,12 @@ class SeatPatientUseCase @Inject constructor(
             )
             val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
             if (res is AppResult.Error) {
-                return SeatResult.Error(SeatFailureReason.Other(res.error.message))
+                return SeatResult.Error(mapErrorToReason(res.error.message))
             }
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated: ${e.message}", e)
-            SeatResult.Error(if (e.message.isNullOrBlank()) SeatFailureReason.SeatFailed else SeatFailureReason.Other(e.message!!))
+            SeatResult.Error(mapErrorToReason(e.message))
         }
     }
 
@@ -236,7 +274,7 @@ class SeatPatientUseCase @Inject constructor(
 
                     validAppt?.id ?: return SeatResult.Error(SeatFailureReason.SeatFailed)
                 }
-                is AppResult.Error -> return SeatResult.Error(SeatFailureReason.Other(walkinRes.error.message))
+                is AppResult.Error -> return SeatResult.Error(mapErrorToReason(walkinRes.error.message))
             }
         }
 
@@ -284,7 +322,7 @@ class SeatPatientUseCase @Inject constructor(
             SeatResult.Success
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to execute seating and link visit: ${e.message}", e)
-            SeatResult.Error(if (e.message.isNullOrBlank()) SeatFailureReason.SeatFailed else SeatFailureReason.Other(e.message!!))
+            SeatResult.Error(mapErrorToReason(e.message))
         }
     }
 }

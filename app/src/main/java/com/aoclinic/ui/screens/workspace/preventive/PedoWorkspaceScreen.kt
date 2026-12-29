@@ -30,6 +30,7 @@ import com.aoclinic.domain.workspace.PreventiveWrites
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceUiState
 import com.aoclinic.ui.screens.workspace.components.MissingPriceDialog
 import com.aoclinic.ui.screens.workspace.components.WorkspaceActionBar
+import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.WorkspaceNotesCard
 import com.aoclinic.ui.screens.workspace.restorative.PriceDialog
 import com.aoclinic.ui.theme.LocalStrings
@@ -317,6 +318,16 @@ fun PedoWorkspaceScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            WorkspaceContextBar(
+                canEdit = uiState.canEdit,
+                encounterConflict = uiState.encounterConflict,
+                validationError = uiState.validationError,
+                showNextAppointmentPrompt = uiState.showNextAppointmentPrompt,
+                onSelectAppointment = onSelectAppointment,
+                onDismissNextAppointment = onDismissNextAppointment,
+                onClearError = onClearError
+            )
+
             // Card 1: CHILD AND BEHAVIOUR
             Surface(
                 shape = RoundedCornerShape(20.dp),

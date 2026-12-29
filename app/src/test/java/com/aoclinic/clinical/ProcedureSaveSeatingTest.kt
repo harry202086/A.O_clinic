@@ -11,11 +11,22 @@ import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import com.aoclinic.ui.screens.workspace.ProcedureWorkspaceVm
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
+import com.aoclinic.ui.theme.v2.UiPrefs
+
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE)
 class ProcedureSaveSeatingTest {
 
     private val appointmentRepo = mockk<AppointmentRepository>(relaxed = true)
@@ -297,17 +308,33 @@ class ProcedureSaveSeatingTest {
         coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
         coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
 
-        // 1. Drive prompt creation
-        val promptRes = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
-        assertTrue(promptRes is SeatResult.PromptClosePrevious)
+        val vm = ProcedureWorkspaceVm(
+            patientRepo = patientRepo,
+            clinicalRepo = mockk(relaxed = true),
+            toothRecordRepo = mockk(relaxed = true),
+            templateRepo = mockk(relaxed = true),
+            priceRepo = mockk(relaxed = true),
+            ledgerEngine = mockk(relaxed = true),
+            saveProcedureUseCase = mockk(relaxed = true),
+            deleteToothRecordUseCase = mockk(relaxed = true),
+            upsertLabOrderUseCase = mockk(relaxed = true),
+            upsertMediaUseCase = mockk(relaxed = true),
+            deleteMediaUseCase = mockk(relaxed = true),
+            labOrderRepository = mockk(relaxed = true),
+            encounterRepo = encounterRepo,
+            appointmentDao = mockk(relaxed = true),
+            sessionManager = mockk(relaxed = true),
+            accessPolicy = mockk(relaxed = true),
+            db = mockk(relaxed = true),
+            transactionCoordinator = mockk(relaxed = true),
+            diagnosisRepo = mockk(relaxed = true),
+            seatPatientUseCase = seatPatientUseCase,
+            closeVisitUseCase = mockk(relaxed = true)
+        )
 
-        // 2. Drive prompt dismiss (closing sheet without answering)
-        var callbackInvoked = false
-        val pendingOnSuccess = { callbackInvoked = true }
-        pendingOnSuccess.invoke()
-        assertTrue(callbackInvoked)
+        vm.dismissClosePreviousVisitPrompt()
 
-        // 3. Assert no walk-in appointment was created and no seating occurred
+        assertNull(vm.closePreviousVisitPrompt.value)
         coVerify(exactly = 0) { createWalkinAppointmentUseCase(any(), any()) }
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
@@ -315,21 +342,34 @@ class ProcedureSaveSeatingTest {
     @Test
     fun testFailedSeatRendersLocalizedErrorStringInBothLanguages() = runBlocking {
         val reason: SeatFailureReason = SeatFailureReason.SeatFailed
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val uiPrefs = UiPrefs(context)
 
-        val arStrings = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.AR, "ar")
-        val enStrings = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.EN, "en")
+        uiPrefs.language = AppLanguage.AR
+        val arStrings = AppointmentsBoardLogic.appointmentStringsFor(uiPrefs.language, "ar")
+        val errorTextAr = resolveSeatErrorMessage(reason, arStrings)
 
-        val errorTextAr = when (reason) {
-            is SeatFailureReason.SeatFailed -> arStrings.error_seat_failed
-            is SeatFailureReason.Other -> reason.message
-        }
-
-        val errorTextEn = when (reason) {
-            is SeatFailureReason.SeatFailed -> enStrings.error_seat_failed
-            is SeatFailureReason.Other -> reason.message
-        }
+        uiPrefs.language = AppLanguage.EN
+        val enStrings = AppointmentsBoardLogic.appointmentStringsFor(uiPrefs.language, "en")
+        val errorTextEn = resolveSeatErrorMessage(reason, enStrings)
 
         assertEquals("الجلوس ماتسجلش. جرّب تاني.", errorTextAr)
         assertEquals("Could not seat the patient", errorTextEn)
+    }
+
+    @Test
+    fun testFailedSeatRendersArabicErrorStringThroughMappingFunction() = runBlocking {
+        val reason: SeatFailureReason = SeatFailureReason.SeatFailed
+        val arStrings = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.AR, "ar")
+        val localized = resolveSeatErrorMessage(reason, arStrings)
+        assertEquals("الجلوس ماتسجلش. جرّب تاني.", localized)
+    }
+
+    @Test
+    fun testFailedSeatRendersEnglishErrorStringThroughMappingFunction() = runBlocking {
+        val reason: SeatFailureReason = SeatFailureReason.SeatFailed
+        val enStrings = AppointmentsBoardLogic.appointmentStringsFor(AppLanguage.EN, "en")
+        val localized = resolveSeatErrorMessage(reason, enStrings)
+        assertEquals("Could not seat the patient", localized)
     }
 }

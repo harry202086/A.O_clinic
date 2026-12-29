@@ -23,6 +23,7 @@ import com.aoclinic.usecase.clinical.CloseVisitUseCase
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
 import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.usecase.clinical.SeatFailureReason
+import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
 import com.aoclinic.system.AOFormatter
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -351,10 +352,7 @@ class AppointmentsBoardVm @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun mapErrorMessage(reason: SeatFailureReason): String {
-        return when (reason) {
-            is SeatFailureReason.SeatFailed -> currentAppointmentStrings.error_seat_failed
-            is SeatFailureReason.Other -> mapErrorMessage(reason.message)
-        }
+        return resolveSeatErrorMessage(reason, currentAppointmentStrings)
     }
 
     private fun mapErrorMessage(msg: String): String {

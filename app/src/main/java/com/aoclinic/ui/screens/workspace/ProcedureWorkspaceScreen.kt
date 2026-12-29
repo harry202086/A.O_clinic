@@ -24,6 +24,7 @@ import com.aoclinic.ui.screens.workspace.restorative.materialLabelFor
 import com.aoclinic.ui.screens.workspace.surgical.SurgicalWorkspaceScreen
 import com.aoclinic.ui.screens.workspace.modules.*
 import com.aoclinic.usecase.clinical.SeatFailureReason
+import com.aoclinic.usecase.clinical.resolveSeatErrorMessage
 import com.aoclinic.ui.theme.LocalStrings
 
 @Composable
@@ -89,12 +90,8 @@ fun ProcedureWorkspaceBody(
 ) {
     val rawUiState by vm.uiState.collectAsState()
     val appointmentStrings = LocalStrings.current.appointmentGroup
-    val seatErrorText = when (val reason = rawUiState.seatFailureReason) {
-        is SeatFailureReason.SeatFailed -> appointmentStrings.error_seat_failed
-        is SeatFailureReason.Other -> {
-            if (reason.message == "error_seat_failed") appointmentStrings.error_seat_failed else reason.message
-        }
-        else -> null
+    val seatErrorText = rawUiState.seatFailureReason?.let { reason ->
+        resolveSeatErrorMessage(reason, appointmentStrings)
     }
     val uiState = remember(rawUiState, seatErrorText) {
         if (seatErrorText != null) {
