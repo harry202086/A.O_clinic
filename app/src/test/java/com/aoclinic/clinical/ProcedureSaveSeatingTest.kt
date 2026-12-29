@@ -75,7 +75,6 @@ class ProcedureSaveSeatingTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
-        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
     }
 
     @After
@@ -132,6 +131,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testSaveWithBookingTodaySeatsAppointmentAndLinksVisit() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val visit = VisitEntity(
             id = "VISIT_1",
@@ -165,6 +165,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testSaveWithBookingTomorrowLeavesTomorrowUnchangedAndCreatesSeatedToday() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val todayStart = AppointmentsBoardLogic.dayStartOf(now)
         val todayEnd = todayStart + 86_400_000L
@@ -207,6 +208,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testSaveWithAnotherOpenVisitPromptsSheetAndDoesNotSeatUntilAnswered() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val visit = VisitEntity(
             id = "VISIT_1",
@@ -248,6 +250,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testSaveWithExplicitAppointmentIdAndTwoAppointmentsToday() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val visit = VisitEntity(
             id = "VISIT_1",
@@ -270,6 +273,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testSaveWithNoBookingCreatesSeatedTodayEntry() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val visit = VisitEntity(
             id = "VISIT_1",
