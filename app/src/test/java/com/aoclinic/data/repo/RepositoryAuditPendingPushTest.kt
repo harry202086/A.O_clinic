@@ -95,6 +95,9 @@ class RepositoryAuditPendingPushTest {
         )
         assertTrue(createRes is AppResult.Success)
 
+        // Verify push was attempted
+        coVerify(exactly = 1) { syncManager.pushLabOrder(any(), any()) }
+
         val pendingPushes = db.pendingPushDao().getAll()
         val auditPushes = pendingPushes.filter { it.collection == "audit_logs" }
         assertEquals(1, auditPushes.size)
@@ -114,6 +117,9 @@ class RepositoryAuditPendingPushTest {
             notes = "None"
         )
         assertTrue(createRes is AppResult.Success)
+
+        // Verify push was attempted
+        coVerify(exactly = 1) { syncManager.pushPatientSurgicalHistory(any()) }
 
         val pendingPushes = db.pendingPushDao().getAll()
         val auditPushes = pendingPushes.filter { it.collection == "audit_logs" }

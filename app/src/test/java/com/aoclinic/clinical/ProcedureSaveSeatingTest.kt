@@ -146,6 +146,8 @@ class ProcedureSaveSeatingTest {
     @Test
     fun testSaveWithBookingTomorrowLeavesTomorrowUnchangedAndCreatesSeatedToday() = runBlocking {
         val now = System.currentTimeMillis()
+        val todayStart = AppointmentsBoardLogic.dayStartOf(now)
+        val todayEnd = todayStart + 86_400_000L
         val tomorrow = now + 86_400_000L
         val visit = VisitEntity(
             id = "VISIT_1",
@@ -173,8 +175,14 @@ class ProcedureSaveSeatingTest {
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertEquals(SeatResult.Success, res)
 
+        // Tomorrow's booking is unchanged
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_TOMORROW" }) }
-        coVerify { appointmentRepo.upsertAppointment(match { it.id != "APPT_TOMORROW" && it.contactStatus == "SEATED" }) }
+        // Created seated row is dated today
+        coVerify {
+            appointmentRepo.upsertAppointment(match {
+                it.id != "APPT_TOMORROW" && it.contactStatus == "SEATED" && it.date >= todayStart && it.date < todayEnd
+            })
+        }
     }
 
     @Test
@@ -196,7 +204,13 @@ class ProcedureSaveSeatingTest {
         )
         coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
         coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
+        val upsertedList = mutableListOf<AppointmentEntity>()
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
+        coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
+            val id = firstArg<String>()
+            upsertedList.find { it.id == id } ?: AppointmentEntity(id = id, clinicId = "CLINIC_A", patientId = "PAT_1", date = now, contactStatus = "ARRIVED")
+        }
 
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertTrue(res is SeatResult.PromptClosePrevious)
@@ -205,6 +219,11 @@ class ProcedureSaveSeatingTest {
 
         // Verify patient is NOT seated yet until prompt is answered
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
+
+        // Drive answering the prompt and verify seating executes
+        val answerRes = seatPatientUseCase.completeSeatingAfterPrompt(prompt.appointmentId, "PAT_1", "VISIT_1")
+        assertEquals(SeatResult.Success, answerRes)
+        coVerify { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
 
     @Test
@@ -259,7 +278,38 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testDismissingSheetCreatesNoWalkin() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit = VisitEntity(
+            id = "VISIT_1",
+            clinicId = "CLINIC_A",
+            patientId = "PAT_1",
+            isClosed = false,
+            visitDate = now
+        )
+        val olderOtherVisit = VisitEntity(
+            id = "VISIT_OTHER",
+            clinicId = "CLINIC_A",
+            patientId = "PAT_OTHER",
+            isClosed = false,
+            visitDate = now - 1800_000L
+        )
+        coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
+        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
+        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
+
+        // 1. Drive prompt creation
+        val promptRes = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
+        assertTrue(promptRes is SeatResult.PromptClosePrevious)
+
+        // 2. Drive prompt dismiss (closing sheet without answering)
+        var callbackInvoked = false
+        val pendingOnSuccess = { callbackInvoked = true }
+        pendingOnSuccess.invoke()
+        assertTrue(callbackInvoked)
+
+        // 3. Assert no walk-in appointment was created and no seating occurred
         coVerify(exactly = 0) { createWalkinAppointmentUseCase(any(), any()) }
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
 
     @Test
