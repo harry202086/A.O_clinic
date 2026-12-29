@@ -374,11 +374,6 @@ class AppointmentsBoardVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
-                val staleCheck = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
-                if (staleCheck is AppResult.Error) {
-                    _errorMessage.value = mapErrorMessage(staleCheck.error.message)
-                    return@launch
-                }
                 val now = System.currentTimeMillis()
                 appointmentRepo.upsertAppointment(
                     appt.copy(
@@ -387,10 +382,6 @@ class AppointmentsBoardVm @Inject constructor(
                         updatedAt = now
                     )
                 )
-                val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
-                if (res is AppResult.Error) {
-                    _errorMessage.value = mapErrorMessage(res.error.message)
-                }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark arrived: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_arrive_failed
@@ -413,6 +404,50 @@ class AppointmentsBoardVm @Inject constructor(
         _closePreviousVisitPrompt.value = null
     }
 
+    data class StaleVisitPrompt(
+        val patientId: String,
+        val patientName: String,
+        val visitId: String,
+        val visitDateMillis: Long,
+        val openWorkItems: List<String>
+    )
+
+    private val _staleOpenVisitPrompt = MutableStateFlow<StaleVisitPrompt?>(null)
+    val staleOpenVisitPrompt: StateFlow<StaleVisitPrompt?> = _staleOpenVisitPrompt
+
+    fun dismissStaleOpenVisitPrompt() {
+        _staleOpenVisitPrompt.value = null
+    }
+
+    private suspend fun handleStaleOpenVisit(appointmentId: String, visitId: String, dateMillis: Long) {
+        val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
+        val patientId = appt?.patientId.orEmpty()
+        val patient = if (patientId.isNotBlank()) patientRepo.getPatientByIdOnce(patientId) else null
+        val patientName = patient?.name ?: appt?.patientName.orEmpty()
+        val visit = encounterRepo.getVisitById(visitId)
+        val visitDate = if (dateMillis > 0L) dateMillis else (visit?.visitDate ?: System.currentTimeMillis())
+
+        val records = toothRecordRepo.getAllToothRecordsOnce().filter { it.visitId == visitId && !it.isDeleted }
+        val openWorkItems = records.map { record ->
+            val procName = record.procedureType.name
+            if (record.toothNumber > 0) {
+                "Tooth ${record.toothNumber}: $procName"
+            } else {
+                procName
+            }
+        }.ifEmpty {
+            listOf("Open Visit")
+        }
+
+        _staleOpenVisitPrompt.value = StaleVisitPrompt(
+            patientId = patientId,
+            patientName = patientName,
+            visitId = visitId,
+            visitDateMillis = visitDate,
+            openWorkItems = openWorkItems
+        )
+    }
+
     fun markSeated(appointmentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val res = seatPatientUseCase.checkAndSeat(appointmentId)
@@ -425,7 +460,12 @@ class AppointmentsBoardVm @Inject constructor(
                     visitDateStr = res.visitDateStr
                 )
             } else if (res is SeatResult.Error) {
-                _errorMessage.value = mapErrorMessage(res.reason)
+                val reason = res.reason
+                if (reason is SeatFailureReason.StaleOpenVisit) {
+                    handleStaleOpenVisit(appointmentId, reason.visitId, reason.dateMillis)
+                } else {
+                    _errorMessage.value = mapErrorMessage(reason)
+                }
             } else if (res is SeatResult.Success) {
                 _closePreviousVisitPrompt.value = null
             }
@@ -435,11 +475,14 @@ class AppointmentsBoardVm @Inject constructor(
     fun markSeatedInternal(appointmentId: String) {
         _closePreviousVisitPrompt.value = null
         viewModelScope.launch(Dispatchers.IO) {
-            when (val res = seatPatientUseCase.seatInternal(appointmentId)) {
-                is SeatResult.Error -> {
-                    _errorMessage.value = mapErrorMessage(res.reason)
+            val res = seatPatientUseCase.seatInternal(appointmentId)
+            if (res is SeatResult.Error) {
+                val reason = res.reason
+                if (reason is SeatFailureReason.StaleOpenVisit) {
+                    handleStaleOpenVisit(appointmentId, reason.visitId, reason.dateMillis)
+                } else {
+                    _errorMessage.value = mapErrorMessage(reason)
                 }
-                else -> {}
             }
         }
     }

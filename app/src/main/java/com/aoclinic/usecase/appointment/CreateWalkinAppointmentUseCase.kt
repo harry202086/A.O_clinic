@@ -1,7 +1,6 @@
 package com.aoclinic.usecase.appointment
 
 import com.aoclinic.data.db.AppointmentEntity
-import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.data.repo.AppointmentRepository
 import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.domain.AppResult
@@ -18,12 +17,7 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
     private val encounterRepo: EncounterRepository,
     private val sessionManager: SessionManager
 ) {
-    suspend operator fun invoke(patientId: String, patientName: String): AppResult<VisitEntity> {
-        val staleCheck = encounterRepo.checkNoStaleOpenVisit(patientId)
-        if (staleCheck is AppResult.Error) {
-            return staleCheck
-        }
-
+    suspend operator fun invoke(patientId: String, patientName: String): AppResult<AppointmentEntity> {
         val clinicId = sessionManager.session.value.activeClinicId
         val allAppts = appointmentRepo.getAllAppointmentsOnce()
         val start = Calendar.getInstance().apply {
@@ -37,16 +31,15 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
         val existing = candidates.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
         if (existing != null) {
             if (existing.contactStatus == "SEATED") {
-                return encounterRepo.resolveOrCreateActiveVisit(patientId, existing.id)
+                return AppResult.Success(existing)
             }
-            appointmentRepo.upsertAppointment(
-                existing.copy(
-                    contactStatus = "ARRIVED",
-                    arrivedAt = existing.arrivedAt ?: System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
+            val updated = existing.copy(
+                contactStatus = "ARRIVED",
+                arrivedAt = existing.arrivedAt ?: System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
             )
-            return encounterRepo.resolveOrCreateActiveVisit(patientId, existing.id)
+            appointmentRepo.upsertAppointment(updated)
+            return AppResult.Success(updated)
         }
 
         val now = System.currentTimeMillis()
@@ -61,6 +54,6 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
             nextStep = "Walk-in"
         )
         appointmentRepo.upsertAppointment(walkin)
-        return encounterRepo.resolveOrCreateActiveVisit(patientId, walkin.id)
+        return AppResult.Success(walkin)
     }
 }

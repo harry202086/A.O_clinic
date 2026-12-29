@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -581,6 +582,7 @@ fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
     onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
+    onOpenChart: (patientId: String, visitId: String) -> Unit,
     vm: AppointmentsBoardVm = hiltViewModel()
 ) {
     val colors = LocalAppColors.current
@@ -597,6 +599,7 @@ fun AppointmentsBoardScreen(
     var overflowClusterSheetAppts by remember { mutableStateOf<Pair<List<AppointmentEntity>, Int>?>(null) }
     var longPressedAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
+    val stalePrompt by vm.staleOpenVisitPrompt.collectAsState()
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
@@ -901,42 +904,56 @@ fun AppointmentsBoardScreen(
                                                         text = patientName,
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.Medium,
-                                                        color = colors.text
+                                                        color = colors.text,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
                                                         text = subText,
                                                         fontSize = 11.5.sp,
-                                                        color = colors.textMuted
+                                                        color = colors.textMuted,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
 
-                                            Column(
-                                                horizontalAlignment = Alignment.End,
-                                                verticalArrangement = Arrangement.Center
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(
-                                                    text = waitedMin.toString(),
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    color = colors.text
-                                                )
-                                                Text(
-                                                    text = appointmentStrings.short_minute_unit,
-                                                    fontSize = 9.sp,
-                                                    color = colors.textMuted
-                                                )
-                                            }
+                                                Column(
+                                                    modifier = Modifier.widthIn(min = 40.dp),
+                                                    horizontalAlignment = Alignment.End,
+                                                    verticalArrangement = Arrangement.Center
+                                                ) {
+                                                    Text(
+                                                        text = waitedMin.toString(),
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        color = colors.text,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                    Text(
+                                                        text = appointmentStrings.short_minute_unit,
+                                                        fontSize = 9.sp,
+                                                        color = colors.textMuted,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
 
-                                            Button(
-                                                onClick = { vm.markSeated(appt.id) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(32.dp)
-                                            ) {
-                                                Text(appointmentStrings.start_now, fontSize = 12.sp, color = colors.onPrimary)
+                                                Button(
+                                                    onClick = { vm.markSeated(appt.id) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(32.dp)
+                                                ) {
+                                                    Text(appointmentStrings.start_now, fontSize = 12.sp, color = colors.onPrimary, maxLines = 1, softWrap = false)
+                                                }
                                             }
                                         }
                                     }
@@ -2011,6 +2028,76 @@ fun AppointmentsBoardScreen(
             onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
             onDismiss = { vm.dismissClosePreviousVisitPrompt() }
         )
+    }
+
+    stalePrompt?.let { stale ->
+        val formattedVisitDate = remember(stale.visitDateMillis) {
+            SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(stale.visitDateMillis))
+        }
+        ModalBottomSheet(
+            onDismissRequest = { vm.dismissStaleOpenVisitPrompt() },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stale.patientName.ifBlank { appointmentStrings.unknown_patient },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = colors.text
+                )
+                Text(
+                    text = String.format(Locale.getDefault(), stringResource(com.aoclinic.R.string.stale_visit_sheet_desc), stale.patientName, formattedVisitDate),
+                    fontSize = 14.sp,
+                    color = colors.text
+                )
+                if (stale.openWorkItems.isNotEmpty()) {
+                    Text(
+                        text = stringResource(com.aoclinic.R.string.stale_visit_open_work_header),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = colors.textMuted
+                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        stale.openWorkItems.forEach { item ->
+                            Text(
+                                text = "• $item",
+                                fontSize = 13.sp,
+                                color = colors.text
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = {
+                        vm.dismissStaleOpenVisitPrompt()
+                        onOpenChart(stale.patientId, stale.visitId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(com.aoclinic.R.string.stale_visit_open_action), fontWeight = FontWeight.Bold, color = colors.onPrimary)
+                }
+                OutlinedButton(
+                    onClick = { vm.dismissStaleOpenVisitPrompt() },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, colors.outline)
+                ) {
+                    Text(stringResource(com.aoclinic.R.string.stale_visit_cancel_action), fontWeight = FontWeight.Bold, color = colors.text)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
     }
 }
 }

@@ -443,6 +443,9 @@ fun AppNavGraph(
                 },
                 onOpenProcedure = { patientId, appointmentId ->
                     navController.navigate(Routes.chart(patientId, "none", appointmentId))
+                },
+                onOpenChart = { patientId, visitId ->
+                    navController.navigate(Routes.chart(patientId, visitId))
                 }
             )
         }

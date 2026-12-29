@@ -211,17 +211,18 @@ class AppointmentsBoardLifecycleTest {
 
         val apptAfter = appointmentRepo.getAppointmentByIdOnce(appt.id)
         assertNotNull(apptAfter)
-        assertEquals("PENDING", apptAfter!!.contactStatus)
-        assertNull(apptAfter.arrivedAt)
+        assertEquals("ARRIVED", apptAfter!!.contactStatus)
+        assertNotNull(apptAfter.arrivedAt)
 
         val visits = db.visitDao().getByPatientIdOnce("PAT_STALE")
         assertEquals(1, visits.size)
         assertFalse(visits[0].isClosed)
 
-        val expectedFormattedDate = AOFormatter.formatDate(yesterdayMillis)
-        val errorMsg = vm.errorMessage.value
-        assertNotNull(errorMsg)
-        assertTrue(errorMsg!!.contains(expectedFormattedDate))
+        vm.markSeated(appt.id)
+        pumpEvents()
+
+        assertNotNull(vm.staleOpenVisitPrompt.value)
+        assertEquals("VISIT_STALE", vm.staleOpenVisitPrompt.value?.visitId)
     }
 
     @Test
@@ -275,14 +276,24 @@ class AppointmentsBoardLifecycleTest {
         db.visitDao().upsert(staleVisit)
 
         val res = createWalkinUseCase("PAT_W_STALE", "Walkin Stale")
-        assertTrue(res is AppResult.Error)
+        assertTrue(res is AppResult.Success)
 
         val appts = db.appointmentDao().forPatientOnce("clinic-A", "PAT_W_STALE")
-        assertTrue(appts.isEmpty())
+        assertEquals(1, appts.size)
+        assertEquals("ARRIVED", appts[0].contactStatus)
+
+        val visits = db.visitDao().getByPatientIdOnce("PAT_W_STALE")
+        assertEquals(1, visits.size) // stale visit already existed in DB for patient
+
+        val apptId = appts[0].id
+        vm.markSeated(apptId)
+        pumpEvents()
+
+        assertNotNull(vm.staleOpenVisitPrompt.value)
     }
 
     @Test
-    fun test4_ArrivalOpensTheVisit() = runBlocking {
+    fun test4_MarkArrivedCreatesZeroVisitsAndSeatingOpensVisit() = runBlocking {
         val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
         val appt = AppointmentEntity(
             id = "APT_ARRIVE",
@@ -298,9 +309,7 @@ class AppointmentsBoardLifecycleTest {
         pumpEvents()
 
         val visits1 = db.visitDao().getByPatientIdOnce("PAT_ARRIVE")
-        assertEquals(1, visits1.size)
-        assertFalse(visits1[0].isClosed)
-        assertEquals(appt.id, visits1[0].objectiveId)
+        assertEquals(0, visits1.size)
 
         vm.markSeated(appt.id)
         pumpEvents()
@@ -311,22 +320,19 @@ class AppointmentsBoardLifecycleTest {
     }
 
     @Test
-    fun test5_WalkinSuccess() = runBlocking {
+    fun test5_WalkinCreatesZeroVisits() = runBlocking {
         val res1 = createWalkinUseCase("PAT_WALKIN", "John Walkin")
         assertTrue(res1 is AppResult.Success)
-        val visit1 = (res1 as AppResult.Success).data
-        assertNotNull(visit1.objectiveId)
+        val appt1 = (res1 as AppResult.Success).data
+        assertNotNull(appt1.id)
 
         val appts = db.appointmentDao().forPatientOnce("clinic-A", "PAT_WALKIN")
         assertEquals(1, appts.size)
         assertEquals("ARRIVED", appts[0].contactStatus)
-        assertEquals(visit1.objectiveId, appts[0].id)
-
-        val res2 = createWalkinUseCase("PAT_WALKIN", "John Walkin")
-        assertTrue(res2 is AppResult.Success)
+        assertEquals(appt1.id, appts[0].id)
 
         val visits = db.visitDao().getByPatientIdOnce("PAT_WALKIN")
-        assertEquals(1, visits.size)
+        assertEquals(0, visits.size)
     }
 
     @Test

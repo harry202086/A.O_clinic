@@ -61,15 +61,7 @@ class ProcedureSaveSeatingTest {
             runBlocking {
                 appointmentRepo.upsertAppointment(appt)
             }
-            AppResult.Success(
-                VisitEntity(
-                    id = "VISIT_WALKIN",
-                    clinicId = "CLINIC_A",
-                    patientId = pId,
-                    objectiveId = "APPT_WALKIN",
-                    visitDate = System.currentTimeMillis()
-                )
-            )
+            AppResult.Success(appt)
         }
     }
 
@@ -83,6 +75,7 @@ class ProcedureSaveSeatingTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
     }
 
     @After
@@ -351,7 +344,7 @@ class ProcedureSaveSeatingTest {
 
     @Test
     fun testStaleOpenVisitRendersOlderVisitOpenSentenceInBothLanguages() = runBlocking {
-        val reason: SeatFailureReason = SeatFailureReason.StaleOpenVisit(0L)
+        val reason: SeatFailureReason = SeatFailureReason.StaleOpenVisit("", 0L)
         val context = ApplicationProvider.getApplicationContext<Context>()
         val uiPrefs = UiPrefs(context)
 

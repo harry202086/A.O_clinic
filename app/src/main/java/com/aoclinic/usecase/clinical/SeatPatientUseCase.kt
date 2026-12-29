@@ -16,7 +16,7 @@ sealed interface SeatFailureReason {
     object MultipleOpenVisits : SeatFailureReason
     object AmbiguousArrivedAppointments : SeatFailureReason
     object PermissionDenied : SeatFailureReason
-    data class StaleOpenVisit(val dateMillis: Long = 0L) : SeatFailureReason
+    data class StaleOpenVisit(val visitId: String = "", val dateMillis: Long = 0L) : SeatFailureReason
     object Other : SeatFailureReason
 }
 
@@ -27,8 +27,9 @@ private fun mapErrorToReason(msg: String?): SeatFailureReason {
         m.contains("AMBIGUOUS_ARRIVED_APPOINTMENTS") -> SeatFailureReason.AmbiguousArrivedAppointments
         m.startsWith("STALE_OPEN_VISIT|") -> {
             val parts = m.split("|")
+            val visitId = parts.getOrNull(1).orEmpty()
             val dateMillis = parts.getOrNull(2)?.toLongOrNull() ?: 0L
-            SeatFailureReason.StaleOpenVisit(dateMillis)
+            SeatFailureReason.StaleOpenVisit(visitId, dateMillis)
         }
         m.contains("PERMISSION_DENIED") -> SeatFailureReason.PermissionDenied
         else -> SeatFailureReason.SeatFailed
@@ -114,6 +115,10 @@ class SeatPatientUseCase @Inject constructor(
             val apptDayStart = AppointmentsBoardLogic.dayStartOf(appt.date)
             if (appt.isDeleted || appt.contactStatus == "CANCELLED" || appt.contactStatus == "NO_SHOW" || apptDayStart != todayStart) {
                 return SeatResult.Error(SeatFailureReason.SeatFailed)
+            }
+            val staleRes = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
+            if (staleRes is AppResult.Error) {
+                return SeatResult.Error(mapErrorToReason(staleRes.error.message))
             }
             val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
                 AppointmentSchedule.floorToMinute(now)
@@ -241,20 +246,7 @@ class SeatPatientUseCase @Inject constructor(
             val patient = patientRepo.getPatientByIdOnce(patientId)
             val patientName = patient?.name.orEmpty()
             when (val walkinRes = createWalkinAppointmentUseCase(patientId, patientName)) {
-                is AppResult.Success -> {
-                    val todayStart = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis())
-                    val todayEnd = todayStart + 86_400_000L
-                    val allAppts = appointmentRepo.getAllAppointmentsOnce()
-                    val validAppt = allAppts.filter {
-                        it.patientId == patientId &&
-                        !it.isDeleted &&
-                        it.contactStatus != "CANCELLED" &&
-                        it.contactStatus != "NO_SHOW" &&
-                        it.date >= todayStart && it.date < todayEnd
-                    }.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
-
-                    validAppt?.id ?: return SeatResult.Error(SeatFailureReason.SeatFailed)
-                }
+                is AppResult.Success -> walkinRes.data.id
                 is AppResult.Error -> return SeatResult.Error(mapErrorToReason(walkinRes.error.message))
             }
         }
@@ -279,6 +271,10 @@ class SeatPatientUseCase @Inject constructor(
             val apptDayStart = AppointmentsBoardLogic.dayStartOf(appt.date)
             if (appt.isDeleted || appt.contactStatus == "CANCELLED" || appt.contactStatus == "NO_SHOW" || apptDayStart != todayStart) {
                 return SeatResult.Error(SeatFailureReason.SeatFailed)
+            }
+            val staleRes = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
+            if (staleRes is AppResult.Error) {
+                return SeatResult.Error(mapErrorToReason(staleRes.error.message))
             }
             val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
                 AppointmentSchedule.floorToMinute(now)
