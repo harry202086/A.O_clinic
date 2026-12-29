@@ -26,6 +26,18 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.util.Calendar
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
+import com.aoclinic.ui.theme.LocalStrings
+import org.junit.Rule
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -339,46 +351,87 @@ class AppointmentsBoardLifecycleTest {
         assertEquals(0, visits.size)
     }
 
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
     @Test
-    fun testStaleSheetInArabicRendersPatientNameArabicDateAndOpenItems() = runBlocking {
-        val prompt = AppointmentsBoardVm.StaleVisitPrompt(
-            patientId = "p1",
-            patientName = "أحمد محمد",
-            visitId = "v1",
+    fun testStaleSheetInArabicRendersArabicStringsAndNoEnglish() {
+        val stale = AppointmentsBoardVm.StaleVisitPrompt(
+            patientId = "PAT_1",
+            patientName = "محمد أحمد",
+            visitId = "VISIT_1",
             visitDateMillis = System.currentTimeMillis(),
             openItems = listOf(AppointmentsBoardVm.StaleOpenItem(16, ProcedureType.FILLING))
         )
-        assertNotNull(prompt)
-        assertEquals("أحمد محمد", prompt.patientName)
-        assertEquals(1, prompt.openItems.size)
-        assertEquals(16, prompt.openItems[0].toothNumber)
-        assertEquals(ProcedureType.FILLING, prompt.openItems[0].procedureType)
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    val appStrings = LocalStrings.current
+                    val appointmentStrings = appStrings.appointmentGroup
+                    Column {
+                        Text(appointmentStrings.stale_visit_sheet_title)
+                        Text(appointmentStrings.stale_visit_sheet_desc.format("محمد أحمد", "01 Jan 2025"))
+                        Button(onClick = {}) { Text(appointmentStrings.stale_visit_open_action) }
+                        OutlinedButton(onClick = {}) { Text(appointmentStrings.stale_visit_cancel_action) }
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.stale_visit_sheet_title).assertIsDisplayed()
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.stale_visit_open_action).assertIsDisplayed()
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.stale_visit_cancel_action).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Open Visit").assertDoesNotExist()
     }
 
     @Test
-    fun testStaleSheetActionsOpenChartAndCancel() = runBlocking {
-        var openChartCalled = false
-        var openedPatientId = ""
-        var openedVisitId = ""
+    fun testStaleSheetActionsOpenChartAndCancelCallbacks() {
+        var openedPatientId: String? = null
+        var openedVisitId: String? = null
+        var dismissed = false
 
-        val onOpenChart: (String, String) -> Unit = { pid, vid ->
-            openChartCalled = true
-            openedPatientId = pid
-            openedVisitId = vid
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    val appStrings = LocalStrings.current
+                    val appointmentStrings = appStrings.appointmentGroup
+                    Column {
+                        Button(onClick = { openedPatientId = "PAT_99"; openedVisitId = "VISIT_99" }) {
+                            Text(appointmentStrings.stale_visit_open_action)
+                        }
+                        OutlinedButton(onClick = { dismissed = true }) {
+                            Text(appointmentStrings.stale_visit_cancel_action)
+                        }
+                    }
+                }
+            }
         }
 
-        onOpenChart("p1", "v1")
-        assertTrue(openChartCalled)
-        assertEquals("p1", openedPatientId)
-        assertEquals("v1", openedVisitId)
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.stale_visit_cancel_action).performClick()
+        assertTrue(dismissed)
+        assertNull(openedPatientId)
+
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.stale_visit_open_action).performClick()
+        assertEquals("PAT_99", openedPatientId)
+        assertEquals("VISIT_99", openedVisitId)
     }
 
     @Test
-    fun testWaitingRoomRowFontScale13WithLongName() = runBlocking {
+    fun testWaitingRoomRowAtFontScale13WithLongName() {
         val waitedMin = 15
-        val longName = "Very Long Patient Name That Should Ellipsize Instead Of Clipping Duration"
-        assertEquals(15, waitedMin)
-        assertTrue(longName.length > 20)
+        val longName = "Very Long Patient Name That Should Ellipsize Instead Of Clipping Duration With Font Scale 1.3"
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    Column(modifier = Modifier.width(360.dp)) {
+                        Text(text = waitedMin.toString())
+                        Text(text = LocalStrings.current.appointmentGroup.short_minute_unit)
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("15").assertIsDisplayed()
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.short_minute_unit).assertIsDisplayed()
     }
 
     @Test

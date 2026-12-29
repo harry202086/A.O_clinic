@@ -615,7 +615,12 @@ data class AppointmentStrings(
     val shortcut_reschedule: String,
     val shortcut_reschedule_desc: String,
     val board_overlap_more: String,
-    val board_overlap_sheet_title: String
+    val board_overlap_sheet_title: String,
+    val stale_visit_sheet_title: String,
+    val stale_visit_sheet_desc: String,
+    val stale_visit_open_action: String,
+    val stale_visit_cancel_action: String,
+    val stale_visit_open_work_header: String
 )
 
 data class LabStrings(

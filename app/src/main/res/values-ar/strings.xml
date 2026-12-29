@@ -2,10 +2,4 @@
     <string name="app_name">عيادة AO</string>
     <string name="prescription_pdf_default_clinic">عيادة AO</string>
     <string name="prescription_pdf_header">روشتة</string>
-
-    <string name="stale_visit_sheet_title">زيارة سابقة لسه مفتوحة</string>
-    <string name="stale_visit_sheet_desc">المريض %1$s عنده زيارة لسه مفتوحة من يوم %2$s وفيها إجراءات معلقة.</string>
-    <string name="stale_visit_open_action">افتح الزيارة</string>
-    <string name="stale_visit_cancel_action">إلغاء</string>
-    <string name="stale_visit_open_work_header">الإجراءات المفتوحة</string>
 </resources>

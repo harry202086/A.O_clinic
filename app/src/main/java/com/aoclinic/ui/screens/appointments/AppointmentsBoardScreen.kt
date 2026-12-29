@@ -2031,7 +2031,7 @@ fun AppointmentsBoardScreen(
     }
 
     stalePrompt?.let { stale ->
-        val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+        val locale = if (isArabic) Locale("ar", "EG") else Locale.ENGLISH
         val formattedVisitDate = remember(stale.visitDateMillis, isArabic) {
             SimpleDateFormat("dd MMM yyyy · HH:mm", locale).format(Date(stale.visitDateMillis))
         }
@@ -2047,7 +2047,7 @@ fun AppointmentsBoardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stringResource(com.aoclinic.R.string.stale_visit_sheet_title),
+                    text = appointmentStrings.stale_visit_sheet_title,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = colors.text
@@ -2059,13 +2059,13 @@ fun AppointmentsBoardScreen(
                     color = colors.text
                 )
                 Text(
-                    text = String.format(locale, stringResource(com.aoclinic.R.string.stale_visit_sheet_desc), stale.patientName, formattedVisitDate),
+                    text = String.format(locale, appointmentStrings.stale_visit_sheet_desc, stale.patientName, formattedVisitDate),
                     fontSize = 14.sp,
                     color = colors.text
                 )
                 if (stale.openItems.isNotEmpty()) {
                     Text(
-                        text = stringResource(com.aoclinic.R.string.stale_visit_open_work_header),
+                        text = appointmentStrings.stale_visit_open_work_header,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                         color = colors.textMuted
@@ -2075,7 +2075,7 @@ fun AppointmentsBoardScreen(
                     ) {
                         stale.openItems.forEach { item ->
                             val procName = getLocalizedProcedureName(item.procedureType, strings)
-                            val toothPart = if (item.toothNumber > 0) "#${item.toothNumber}" else appointmentStrings.tooth_general
+                            val toothPart = if (item.toothNumber > 0) "${strings.procedureGroup.tooth_number} ${item.toothNumber}" else appointmentStrings.tooth_general
                             Text(
                                 text = "• $toothPart: $procName",
                                 fontSize = 13.sp,
@@ -2094,7 +2094,7 @@ fun AppointmentsBoardScreen(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(stringResource(com.aoclinic.R.string.stale_visit_open_action), fontWeight = FontWeight.Bold, color = colors.onPrimary)
+                    Text(appointmentStrings.stale_visit_open_action, fontWeight = FontWeight.Bold, color = colors.onPrimary)
                 }
                 OutlinedButton(
                     onClick = { vm.dismissStaleOpenVisitPrompt() },
@@ -2102,7 +2102,7 @@ fun AppointmentsBoardScreen(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, colors.outline)
                 ) {
-                    Text(stringResource(com.aoclinic.R.string.stale_visit_cancel_action), fontWeight = FontWeight.Bold, color = colors.text)
+                    Text(appointmentStrings.stale_visit_cancel_action, fontWeight = FontWeight.Bold, color = colors.text)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }

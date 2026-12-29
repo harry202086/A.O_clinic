@@ -365,7 +365,7 @@ class CloseVisitUseCaseTest {
                 id = apptId,
                 clinicId = "clinic-A",
                 patientId = patId,
-                date = now - 10 * 60_000L,
+                date = now,
                 durationMinutes = 30,
                 contactStatus = "ARRIVED",
                 isCompleted = false
@@ -398,7 +398,7 @@ class CloseVisitUseCaseTest {
                 id = apptId,
                 clinicId = "clinic-A",
                 patientId = patId,
-                date = now - 15 * 60_000L,
+                date = now,
                 durationMinutes = 45,
                 contactStatus = "SEATED",
                 isCompleted = false

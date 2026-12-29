@@ -3,7 +3,6 @@ package com.aoclinic.ui.screens
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PatientEntity
 import com.aoclinic.data.repo.AppointmentRepository
-import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.PatientRepository
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -49,9 +48,6 @@ class PatientsVmWalkinTest {
         val profile = UserProfile(uid = "doc1", clinicId = "clinic1", role = UserRole.OWNER, name = "Dr. Test", email = "test@clinic.com")
         every { authManager.userProfile } returns (MutableStateFlow(profile) as StateFlow<UserProfile?>)
 
-        val encounterRepo = mockk<EncounterRepository>(relaxed = true)
-        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns com.aoclinic.domain.AppResult.Success(Unit)
-        coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns com.aoclinic.domain.AppResult.Success(mockk(relaxed = true))
         createWalkinAppointmentUseCase = CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)
 
         vm = PatientsVm(

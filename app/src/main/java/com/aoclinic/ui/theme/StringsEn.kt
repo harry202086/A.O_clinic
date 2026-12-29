@@ -443,7 +443,12 @@ val EnglishStrings = AppStrings(
         shortcut_reschedule = "Reschedule",
         shortcut_reschedule_desc = "Pick a new time slot",
         board_overlap_more = "%1\$d more",
-        board_overlap_sheet_title = "%1\$s · %2\$d cases"
+        board_overlap_sheet_title = "%1\$s · %2\$d cases",
+        stale_visit_sheet_title = "Open Visit Exists",
+        stale_visit_sheet_desc = "Patient %1\$s has an open visit from %2\$s with pending work.",
+        stale_visit_open_action = "Open Visit",
+        stale_visit_cancel_action = "Cancel",
+        stale_visit_open_work_header = "Open Work Items"
     ),
     labGroup = LabStrings(
         lab = "Lab", total_lab_fees = "Total Lab Fees",

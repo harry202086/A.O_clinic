@@ -443,7 +443,12 @@ val ArabicStrings = AppStrings(
         shortcut_reschedule = "إعادة جدولة",
         shortcut_reschedule_desc = "اختر موعداً جديداً",
         board_overlap_more = "%1\$d أخرى",
-        board_overlap_sheet_title = "%1\$s · %2\$d حالات"
+        board_overlap_sheet_title = "%1\$s · %2\$d حالات",
+        stale_visit_sheet_title = "زيارة سابقة لسه مفتوحة",
+        stale_visit_sheet_desc = "المريض %1\$s عنده زيارة لسه مفتوحة من يوم %2\$s وفيها إجراءات معلقة.",
+        stale_visit_open_action = "افتح الزيارة",
+        stale_visit_cancel_action = "إلغاء",
+        stale_visit_open_work_header = "الإجراءات المفتوحة"
     ),
     labGroup = LabStrings(
         lab = "المعمل", total_lab_fees = "إجمالي المعمل",
