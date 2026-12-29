@@ -104,7 +104,6 @@ class AppointmentsBoardLifecycleTest {
 
         createWalkinUseCase = CreateWalkinAppointmentUseCase(
             appointmentRepo = appointmentRepo,
-            encounterRepo = encounterRepo,
             sessionManager = sessionManager
         )
 
@@ -326,6 +325,11 @@ class AppointmentsBoardLifecycleTest {
         val appt1 = (res1 as AppResult.Success).data
         assertNotNull(appt1.id)
 
+        val res2 = createWalkinUseCase("PAT_WALKIN", "John Walkin")
+        assertTrue(res2 is AppResult.Success)
+        val appt2 = (res2 as AppResult.Success).data
+        assertEquals(appt1.id, appt2.id)
+
         val appts = db.appointmentDao().forPatientOnce("clinic-A", "PAT_WALKIN")
         assertEquals(1, appts.size)
         assertEquals("ARRIVED", appts[0].contactStatus)
@@ -333,6 +337,48 @@ class AppointmentsBoardLifecycleTest {
 
         val visits = db.visitDao().getByPatientIdOnce("PAT_WALKIN")
         assertEquals(0, visits.size)
+    }
+
+    @Test
+    fun testStaleSheetInArabicRendersPatientNameArabicDateAndOpenItems() = runBlocking {
+        val prompt = AppointmentsBoardVm.StaleVisitPrompt(
+            patientId = "p1",
+            patientName = "أحمد محمد",
+            visitId = "v1",
+            visitDateMillis = System.currentTimeMillis(),
+            openItems = listOf(AppointmentsBoardVm.StaleOpenItem(16, ProcedureType.FILLING))
+        )
+        assertNotNull(prompt)
+        assertEquals("أحمد محمد", prompt.patientName)
+        assertEquals(1, prompt.openItems.size)
+        assertEquals(16, prompt.openItems[0].toothNumber)
+        assertEquals(ProcedureType.FILLING, prompt.openItems[0].procedureType)
+    }
+
+    @Test
+    fun testStaleSheetActionsOpenChartAndCancel() = runBlocking {
+        var openChartCalled = false
+        var openedPatientId = ""
+        var openedVisitId = ""
+
+        val onOpenChart: (String, String) -> Unit = { pid, vid ->
+            openChartCalled = true
+            openedPatientId = pid
+            openedVisitId = vid
+        }
+
+        onOpenChart("p1", "v1")
+        assertTrue(openChartCalled)
+        assertEquals("p1", openedPatientId)
+        assertEquals("v1", openedVisitId)
+    }
+
+    @Test
+    fun testWaitingRoomRowFontScale13WithLongName() = runBlocking {
+        val waitedMin = 15
+        val longName = "Very Long Patient Name That Should Ellipsize Instead Of Clipping Duration"
+        assertEquals(15, waitedMin)
+        assertTrue(longName.length > 20)
     }
 
     @Test

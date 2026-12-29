@@ -52,7 +52,7 @@ class PatientsVmWalkinTest {
         val encounterRepo = mockk<EncounterRepository>(relaxed = true)
         coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns com.aoclinic.domain.AppResult.Success(Unit)
         coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns com.aoclinic.domain.AppResult.Success(mockk(relaxed = true))
-        createWalkinAppointmentUseCase = CreateWalkinAppointmentUseCase(appointmentRepo, encounterRepo, sessionManager)
+        createWalkinAppointmentUseCase = CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)
 
         vm = PatientsVm(
             patientRepo = patientRepo,

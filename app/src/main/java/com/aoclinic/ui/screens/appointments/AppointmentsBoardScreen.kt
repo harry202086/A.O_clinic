@@ -2031,8 +2031,9 @@ fun AppointmentsBoardScreen(
     }
 
     stalePrompt?.let { stale ->
-        val formattedVisitDate = remember(stale.visitDateMillis) {
-            SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(stale.visitDateMillis))
+        val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+        val formattedVisitDate = remember(stale.visitDateMillis, isArabic) {
+            SimpleDateFormat("dd MMM yyyy · HH:mm", locale).format(Date(stale.visitDateMillis))
         }
         ModalBottomSheet(
             onDismissRequest = { vm.dismissStaleOpenVisitPrompt() },
@@ -2046,17 +2047,23 @@ fun AppointmentsBoardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stale.patientName.ifBlank { appointmentStrings.unknown_patient },
+                    text = stringResource(com.aoclinic.R.string.stale_visit_sheet_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = colors.text
                 )
                 Text(
-                    text = String.format(Locale.getDefault(), stringResource(com.aoclinic.R.string.stale_visit_sheet_desc), stale.patientName, formattedVisitDate),
+                    text = stale.patientName.ifBlank { appointmentStrings.unknown_patient },
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    color = colors.text
+                )
+                Text(
+                    text = String.format(locale, stringResource(com.aoclinic.R.string.stale_visit_sheet_desc), stale.patientName, formattedVisitDate),
                     fontSize = 14.sp,
                     color = colors.text
                 )
-                if (stale.openWorkItems.isNotEmpty()) {
+                if (stale.openItems.isNotEmpty()) {
                     Text(
                         text = stringResource(com.aoclinic.R.string.stale_visit_open_work_header),
                         fontWeight = FontWeight.SemiBold,
@@ -2066,9 +2073,11 @@ fun AppointmentsBoardScreen(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        stale.openWorkItems.forEach { item ->
+                        stale.openItems.forEach { item ->
+                            val procName = getLocalizedProcedureName(item.procedureType, strings)
+                            val toothPart = if (item.toothNumber > 0) "#${item.toothNumber}" else appointmentStrings.tooth_general
                             Text(
-                                text = "• $item",
+                                text = "• $toothPart: $procName",
                                 fontSize = 13.sp,
                                 color = colors.text
                             )

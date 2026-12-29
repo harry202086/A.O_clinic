@@ -404,12 +404,17 @@ class AppointmentsBoardVm @Inject constructor(
         _closePreviousVisitPrompt.value = null
     }
 
+    data class StaleOpenItem(
+        val toothNumber: Int,
+        val procedureType: ProcedureType
+    )
+
     data class StaleVisitPrompt(
         val patientId: String,
         val patientName: String,
         val visitId: String,
         val visitDateMillis: Long,
-        val openWorkItems: List<String>
+        val openItems: List<StaleOpenItem>
     )
 
     private val _staleOpenVisitPrompt = MutableStateFlow<StaleVisitPrompt?>(null)
@@ -428,15 +433,11 @@ class AppointmentsBoardVm @Inject constructor(
         val visitDate = if (dateMillis > 0L) dateMillis else (visit?.visitDate ?: System.currentTimeMillis())
 
         val records = toothRecordRepo.getAllToothRecordsOnce().filter { it.visitId == visitId && !it.isDeleted }
-        val openWorkItems = records.map { record ->
-            val procName = record.procedureType.name
-            if (record.toothNumber > 0) {
-                "Tooth ${record.toothNumber}: $procName"
-            } else {
-                procName
-            }
-        }.ifEmpty {
-            listOf("Open Visit")
+        val openItems = records.map { record ->
+            StaleOpenItem(
+                toothNumber = record.toothNumber,
+                procedureType = record.procedureType
+            )
         }
 
         _staleOpenVisitPrompt.value = StaleVisitPrompt(
@@ -444,7 +445,7 @@ class AppointmentsBoardVm @Inject constructor(
             patientName = patientName,
             visitId = visitId,
             visitDateMillis = visitDate,
-            openWorkItems = openWorkItems
+            openItems = openItems
         )
     }
 

@@ -2,7 +2,6 @@ package com.aoclinic.usecase.appointment
 
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.repo.AppointmentRepository
-import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.domain.AppResult
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.system.IdGenerator
@@ -14,7 +13,6 @@ import javax.inject.Singleton
 @Singleton
 class CreateWalkinAppointmentUseCase @Inject constructor(
     private val appointmentRepo: AppointmentRepository,
-    private val encounterRepo: EncounterRepository,
     private val sessionManager: SessionManager
 ) {
     suspend operator fun invoke(patientId: String, patientName: String): AppResult<AppointmentEntity> {

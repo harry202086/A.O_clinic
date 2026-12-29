@@ -393,4 +393,35 @@ class ProcedureSaveSeatingTest {
         val localized = resolveSeatErrorMessage(reason, enStrings)
         assertEquals("Could not seat the patient", localized)
     }
+
+    @Test
+    fun testRealStaleOpenVisitCheckCarriesVisitId() = runBlocking {
+        val now = System.currentTimeMillis()
+        val yesterday = now - 86400_000L * 2
+        val staleVisit = VisitEntity(
+            id = "VISIT_REAL_STALE",
+            clinicId = "CLINIC_A",
+            patientId = "PAT_1",
+            visitDate = yesterday,
+            isClosed = false,
+            status = EncounterStatus.OPEN
+        )
+        coEvery { encounterRepo.checkNoStaleOpenVisit("PAT_1") } returns AppResult.Error(com.aoclinic.domain.AppError.ConflictError("STALE_OPEN_VISIT|VISIT_REAL_STALE|$yesterday"))
+
+        val appt = AppointmentEntity(
+            id = "APPT_1",
+            clinicId = "CLINIC_A",
+            patientId = "PAT_1",
+            date = now,
+            contactStatus = "ARRIVED"
+        )
+        coEvery { appointmentRepo.getAppointmentByIdOnce("APPT_1") } returns appt
+
+        val res = seatPatientUseCase.seatInternal("APPT_1")
+        assertTrue(res is SeatResult.Error)
+        val reason = (res as SeatResult.Error).reason
+        assertTrue(reason is SeatFailureReason.StaleOpenVisit)
+        assertEquals("VISIT_REAL_STALE", (reason as SeatFailureReason.StaleOpenVisit).visitId)
+        assertEquals(yesterday, reason.dateMillis)
+    }
 }
