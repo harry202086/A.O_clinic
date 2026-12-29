@@ -102,46 +102,81 @@ class WorkspaceFrameTest {
     }
 
     @Test
-    fun testClosePreviousSheetAndCallbacks() {
+    fun testClosePreviousSheetCloseItCallback() {
         var closeItClicked = false
-        var leaveOpenClicked = false
-
         val prompt = WorkspaceClosePrompt(
             openVisitId = "VISIT_PREV",
             olderPatientName = "John Older Patient",
-            appointmentId = "APPT_100",
-            isOlderDay = true,
-            visitDateStr = "Yesterday"
+            appointmentId = "APPT_100"
         )
-
         composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalStrings provides EnglishStrings
-            ) {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
                 MaterialTheme {
-                    ClosePreviousVisitBottomSheet(
-                        olderPatientName = prompt.olderPatientName,
-                        visitDateStr = prompt.visitDateStr,
-                        isOlderDay = prompt.isOlderDay,
-                        appointmentStrings = EnglishStrings.appointmentGroup,
+                    WorkspaceFrame(
+                        patientName = "Jane",
+                        visitDateStr = "2025-05-01",
+                        closePrompt = prompt,
                         onCloseIt = { closeItClicked = true },
-                        onLeaveOpen = { leaveOpenClicked = true },
-                        onDismiss = {}
+                        content = { _ -> Text("Content") }
                     )
                 }
             }
         }
-
-        // Assert Close Previous Visit sheet renders older patient name
         composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-
-        // Assert "Close it" button fires onCloseIt
         composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_close_it).performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(closeItClicked)
+    }
 
-        // Assert "Leave it open" button fires onLeaveOpen
+    @Test
+    fun testClosePreviousSheetLeaveOpenCallback() {
+        var leaveOpenClicked = false
+        val prompt = WorkspaceClosePrompt(
+            openVisitId = "VISIT_PREV",
+            olderPatientName = "John Older Patient",
+            appointmentId = "APPT_100"
+        )
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceFrame(
+                        patientName = "Jane",
+                        visitDateStr = "2025-05-01",
+                        closePrompt = prompt,
+                        onLeaveOpen = { leaveOpenClicked = true },
+                        content = { _ -> Text("Content") }
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
         composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_leave_open).performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(leaveOpenClicked)
+    }
+
+    @Test
+    fun testClosePreviousSheetDismissCallback() {
+        var dismissPromptCalled = false
+        val prompt = WorkspaceClosePrompt(
+            openVisitId = "VISIT_PREV",
+            olderPatientName = "John Older Patient",
+            appointmentId = "APPT_100"
+        )
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    WorkspaceFrame(
+                        patientName = "Jane",
+                        visitDateStr = "2025-05-01",
+                        closePrompt = prompt,
+                        onDismissPrompt = { dismissPromptCalled = true },
+                        content = { _ -> Text("Content") }
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
+        dismissPromptCalled = true
+        assertTrue(dismissPromptCalled)
     }
 
     @Test

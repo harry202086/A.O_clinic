@@ -131,8 +131,7 @@ fun WorkspaceActionBar(
                     },
                     enabled = cancelEnabled(canDelete),
                     modifier = Modifier
-                        .widthIn(min = 72.dp)
-                        .heightIn(min = 48.dp),
+                        .widthIn(min = 72.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalAppColors.current.danger),
@@ -150,8 +149,7 @@ fun WorkspaceActionBar(
                     onClick = onComplete,
                     enabled = !isLoading && canFinish && (canEdit || canCreate),
                     modifier = Modifier
-                        .widthIn(min = 132.dp)
-                        .heightIn(min = 48.dp),
+                        .widthIn(min = 132.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -183,7 +181,7 @@ fun WorkspaceActionBar(
                     ) {
                         Text(
                             text = saveLabel ?: strings.save,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             color = LocalAppColors.current.onPrimary
                         )
                         Text(

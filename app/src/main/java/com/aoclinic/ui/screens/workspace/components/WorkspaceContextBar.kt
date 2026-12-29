@@ -146,7 +146,7 @@ fun WorkspaceContextBar(
                         )
                     }
                     TextButton(onClick = onDismissNextAppointment) {
-                        Text("Dismiss")
+                        Text(LocalStrings.current.general.close)
                     }
                 }
             }
