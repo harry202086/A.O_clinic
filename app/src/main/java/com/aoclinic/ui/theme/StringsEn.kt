@@ -479,7 +479,9 @@ val EnglishStrings = AppStrings(
         review_rejected = "Rejected",
         review_unset = "Not Reviewed Yet",
         accept_review = "Accept Review",
-        reject_review = "Reject Review"
+        reject_review = "Reject Review",
+        sent_date_label = "Sent Date:",
+        review_status_label = "Review Status:"
     ),
     financeGroup = FinanceStrings(
         statistics = "Statistics", settlement = "Settlement", expenses = "Expenses",

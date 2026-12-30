@@ -479,7 +479,9 @@ val ArabicStrings = AppStrings(
         review_rejected = "مرفوض",
         review_unset = "ولسه ما اتراجعش",
         accept_review = "قبول المراجعة",
-        reject_review = "رفض المراجعة"
+        reject_review = "رفض المراجعة",
+        sent_date_label = "تاريخ الإرسال:",
+        review_status_label = "حالة المراجعة:"
     ),
     financeGroup = FinanceStrings(
         statistics = "الإحصائيات", settlement = "التسوية", expenses = "المصروفات",

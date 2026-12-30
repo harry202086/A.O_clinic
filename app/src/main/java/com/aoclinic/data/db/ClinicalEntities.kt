@@ -269,7 +269,9 @@ data class LabOrderEntity(
     val sourceLegacyId: String? = null,
     val reconstructionBatchId: String? = null,
     val reconstructedAt: Long? = null,
-    val prescriptionSnapshotJson: String? = null
+    val prescriptionSnapshotJson: String? = null,
+    val material: String? = null,
+    val notes: String? = null
 )
 
 @Serializable

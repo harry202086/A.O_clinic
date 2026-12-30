@@ -663,7 +663,7 @@ class ProcedureWorkspaceContractTest {
             cost = 0.0,
             remakeCount = 0
         )
-        coEvery { labOrderRepository.createLabOrder(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns AppResult.Success(createdOrder)
+        coEvery { labOrderRepository.createLabOrder(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns AppResult.Success(createdOrder)
         coEvery { labOrderRepository.updateLabFee("lab-1", 120.0, any()) } returns AppResult.Success(Unit)
         coEvery { labOrderRepository.resendRemake("lab-1", any(), any()) } returns AppResult.Success(createdOrder.copy(remakeCount = 1, status = "SENT"))
         coEvery { labOrderRepository.labOrdersForPatient("clinic-A", patientId) } returns flowOf(listOf(createdOrder))
@@ -702,7 +702,7 @@ class ProcedureWorkspaceContractTest {
         vm.createLabOrderFromWorkspace(workType = "Crown", initialCost = 0.0)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify { labOrderRepository.createLabOrder(eq(patientId), eq(recordId), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify { labOrderRepository.createLabOrder(eq(patientId), eq(recordId), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
 
         vm.updateLabOrderCost("lab-1", 120.0)
         testDispatcher.scheduler.advanceUntilIdle()

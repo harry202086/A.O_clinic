@@ -610,11 +610,11 @@ fun LabOrderDetailsSheet(
                             }
 
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("تاريخ الإرسال:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(L.sent_date_label, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                 Text(if (order.sentDate <= 0L) L.not_sent_yet else dfShort.format(Date(order.sentDate)), color = LocalAppColors.current.text, fontSize = 13.sp)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("حالة المراجعة:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(L.review_status_label, color = LocalAppColors.current.textMuted, fontSize = 12.sp)
                                 Text(
                                     when (order.doctorReviewStatus) {
                                         "ACCEPTED" -> L.review_accepted

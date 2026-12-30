@@ -137,7 +137,7 @@ class ClinicalAnalyticsVm @Inject constructor(
                 val periodLabs = labOrders.filter { !it.isDeleted && it.sentDate >= since && it.sentDate < until }
                 val labSent = periodLabs.size
                 val labDelivered = periodLabs.count { it.status.equals("DELIVERED", ignoreCase = true) }
-                val labReturned = periodLabs.count { it.status.equals("RETURNED", ignoreCase = true) }
+                val labReturned = periodLabs.count { it.status.equals("RETURNED_TO_LAB", ignoreCase = true) }
 
                 // Dynamic Date Bucket Formatting
                 val dfBucket = when(rangeVal) {

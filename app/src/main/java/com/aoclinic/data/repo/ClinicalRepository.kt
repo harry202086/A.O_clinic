@@ -1512,7 +1512,7 @@ class ClinicalRepository @Inject constructor(
             if (validateAutoCloseTransition(order.status, "DELIVERED") is AppResult.Success) {
                 val updatedOrder = order.copy(
                     status = "DELIVERED",
-                    receivedDate = if (order.receivedDate == null || order.receivedDate <= 0L) now else order.receivedDate,
+                    receivedDate = order.receivedDate,
                     deliveredDate = now,
                     deliveredToPatientAt = now,
                     updatedAt = now,
@@ -1525,6 +1525,33 @@ class ClinicalRepository @Inject constructor(
                         id = updatedOrder.id,
                         collection = "lab_orders",
                         documentId = updatedOrder.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
+
+                val history = LabOrderHistoryEntity(
+                    id = IdGenerator.generate("LOH_"),
+                    labOrderId = updatedOrder.id,
+                    clinicId = clinicId,
+                    eventType = "DELIVERED",
+                    cycleNumber = updatedOrder.remakeCount,
+                    fieldChanged = "status",
+                    oldValue = order.status,
+                    newValue = "DELIVERED",
+                    actorId = "system",
+                    actorName = "System",
+                    timestamp = now,
+                    notes = "Automatically closed upon procedure completion"
+                )
+                db.labOrderHistoryDao().insert(history)
+                db.pendingPushDao().insert(
+                    PendingPushEntity(
+                        id = history.id,
+                        collection = "lab_order_history",
+                        documentId = history.id,
                         clinicId = clinicId,
                         dataJson = "",
                         createdAt = now,

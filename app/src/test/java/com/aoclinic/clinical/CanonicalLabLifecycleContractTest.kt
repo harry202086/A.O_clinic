@@ -290,7 +290,7 @@ class CanonicalLabLifecycleContractTest {
         val updatedDraft = labRepo.getLabOrderByIdOnce(orderDraft.id)!!
         assertEquals("DELIVERED", updatedDraft.status)
         assertEquals(1500L, updatedDraft.deliveredToPatientAt)
-        assertEquals(1500L, updatedDraft.receivedDate)
+        assertNull(updatedDraft.receivedDate)
         assertEquals(0L, updatedDraft.sentDate)
 
         // Case 2: SENT order
@@ -472,6 +472,97 @@ class CanonicalLabLifecycleContractTest {
         assertTrue(labs.values.contains("Gamma Lab"))
         assertNotNull(labIds["ORD_1"])
         assertEquals(labIds["ORD_1"], labIds["ORD_2"])
+        db2.close()
+    }
+
+    @Test
+    fun testNewOrderStoresLabIdMaterialAndNote() = runBlocking {
+        val labEntity = LabEntity(id = "LAB_123", name = "Test Lab", repPhone = "555")
+        db.labDao().upsert(labEntity)
+
+        val res = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "LAB_123",
+            workType = "Crown",
+            units = 1,
+            toothNumbers = "14",
+            shade = "A2",
+            expectedDate = 2000L,
+            material = "Zirconia",
+            notes = "Test note"
+        )
+        assertTrue(res is AppResult.Success)
+        val order = (res as AppResult.Success).data
+        assertEquals("LAB_123", order.labId)
+        assertEquals("Zirconia", order.material)
+        assertEquals("Test note", order.notes)
+    }
+
+    @Test
+    fun testBlankLabIdRejectedWithLabRequired() = runBlocking {
+        val res = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "",
+            workType = "Crown"
+        )
+        assertTrue(res is AppResult.Error)
+        val err = (res as AppResult.Error).error
+        assertTrue(err.message!!.contains("LAB_REQUIRED"))
+    }
+
+    @Test
+    fun testDoctorAcceptDoesNotChangeDeliveredDate() = runBlocking {
+        val labEntity = LabEntity(id = "LAB_123", name = "Test Lab", repPhone = "555")
+        db.labDao().upsert(labEntity)
+
+        val createRes = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "LAB_123",
+            workType = "Crown"
+        )
+        val order = (createRes as AppResult.Success).data
+        labRepo.sendLabOrder(order.id)
+        labRepo.updateOrderStatus(order.id, "RECEIVED")
+
+        val initialOrder = labRepo.getLabOrderByIdOnce(order.id)!!
+        assertNull(initialOrder.deliveredDate)
+
+        val acceptRes = labRepo.doctorReviewAccept(order.id)
+        assertTrue(acceptRes is AppResult.Success)
+        val acceptedOrder = (acceptRes as AppResult.Success).data
+        assertNull(acceptedOrder.deliveredDate)
+        assertEquals("ACCEPTED", acceptedOrder.doctorReviewStatus)
+    }
+
+    @Test
+    fun testMigration148To149AddsMaterialAndNotesColumns() {
+        val helper = androidx.room.testing.MigrationTestHelper(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+            AppDatabase::class.java,
+            emptyList(),
+            androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        )
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbFile = context.getDatabasePath("migration-148-149-test.db")
+        dbFile.parentFile?.mkdirs()
+        if (dbFile.exists()) dbFile.delete()
+        val testDbName = dbFile.absolutePath
+
+        val db1 = helper.createDatabase(testDbName, 148)
+        val cols = "id, clinicId, patientId, patientName, labName, labPhone, workType, units, wasDeductedFromWallet, toothNumbers, shade, category, sentDate, expectedDate, status, remakeCount, doctorReviewStatus, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId"
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_OLD', 'clinic-A', 'P1', 'Patient 1', 'Lab', '555', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'DRAFT', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.close()
+
+        val db2 = helper.runMigrationsAndValidate(testDbName, 149, true, AppDatabase.MIGRATION_148_149)
+        val cursor = db2.query("SELECT id, material, notes FROM lab_orders WHERE id = 'ORD_OLD'")
+        assertTrue(cursor.moveToFirst())
+        assertEquals("ORD_OLD", cursor.getString(0))
+        assertTrue(cursor.isNull(1))
+        assertTrue(cursor.isNull(2))
+        cursor.close()
         db2.close()
     }
 }

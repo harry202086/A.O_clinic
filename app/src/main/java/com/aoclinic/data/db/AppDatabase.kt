@@ -112,7 +112,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
-        const val CURRENT_VERSION = 148
+        const val CURRENT_VERSION = 149
+
+        val MIGRATION_148_149 = object : Migration(148, 149) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 148->149: Add material and notes columns to lab_orders")
+                database.execSQL("ALTER TABLE `lab_orders` ADD COLUMN `material` TEXT DEFAULT NULL")
+                database.execSQL("ALTER TABLE `lab_orders` ADD COLUMN `notes` TEXT DEFAULT NULL")
+            }
+        }
 
         val MIGRATION_147_148 = object : Migration(147, 148) {
             override fun migrate(database: SupportSQLiteDatabase) {
@@ -1801,7 +1809,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_144_145,
             MIGRATION_145_146,
             MIGRATION_146_147,
-            MIGRATION_147_148
+            MIGRATION_147_148,
+            MIGRATION_148_149
         )
     }
 }

@@ -657,7 +657,9 @@ data class LabStrings(
     val review_rejected: String,
     val review_unset: String,
     val accept_review: String,
-    val reject_review: String
+    val reject_review: String,
+    val sent_date_label: String,
+    val review_status_label: String
 )
 
 data class FinanceStrings(
@@ -2034,6 +2036,8 @@ class AppStrings(
     val review_unset: String get() = labGroup.review_unset
     val accept_review: String get() = labGroup.accept_review
     val reject_review: String get() = labGroup.reject_review
+    val sent_date_label: String get() = labGroup.sent_date_label
+    val review_status_label: String get() = labGroup.review_status_label
 
     // Finance screens
     val statistics: String get() = financeGroup.statistics

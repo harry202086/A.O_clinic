@@ -710,7 +710,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                 viewModelScope.launch {
                     val labOrder = labOrderRepository.getLabOrderByIdOnce(oldLabOrderId)
                     if (labOrder != null) {
-                        if (labOrder.status != "CREATED") {
+                        if (labOrder.status != "DRAFT") {
                             _uiState.update { it.copy(validationError = "CANNOT_UNLINK_SENT_ORDER: Sent lab orders cannot be unlinked.") }
                             return@launch
                         }
@@ -891,7 +891,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                         if (clinicId.isNotBlank()) {
                             try {
                                 val activeOrders = labOrderRepository.getLabOrdersForProcedureOnce(clinicId, savedRecord.id)
-                                val createdOrder = activeOrders.find { it.status == "CREATED" } ?: labOrderId?.let { id -> labOrderRepository.getLabOrderByIdOnce(id)?.takeIf { it.status == "CREATED" } }
+                                val createdOrder = activeOrders.find { it.status == "DRAFT" } ?: labOrderId?.let { id -> labOrderRepository.getLabOrderByIdOnce(id)?.takeIf { it.status == "DRAFT" } }
                                 if (createdOrder != null) {
                                     val newSnapshot = LabPrescriptionSerializer.fromProcedureDetails(savedRecord.procedureType, parsedDetails, createdOrder.workType, createdOrder.toothNumbers, createdOrder.units, createdOrder.shade)
                                     val newSnapshotJson = LabPrescriptionSerializer.encode(newSnapshot)
@@ -1163,6 +1163,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                 val res = labOrderRepository.createLabOrder(
                     patientId = patientId,
                     procedureId = procedureId,
+                    labId = labName.ifBlank { "LAB_DEFAULT" },
                     labName = labName,
                     labPhone = "",
                     workType = resolvedWorkType,

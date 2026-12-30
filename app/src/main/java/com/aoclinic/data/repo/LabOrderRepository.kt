@@ -272,14 +272,17 @@ class LabOrderRepository @Inject constructor(
     suspend fun createLabOrder(
         patientId: String,
         procedureId: String,
-        labName: String,
-        labPhone: String,
-        workType: String,
-        units: Int,
-        toothNumbers: String,
-        shade: String,
-        expectedDate: Long,
-        confirmedExistingOrderIds: Set<String>? = null
+        labName: String = "",
+        labPhone: String = "",
+        workType: String = "",
+        units: Int = 1,
+        toothNumbers: String = "",
+        shade: String = "",
+        expectedDate: Long = 0L,
+        material: String? = null,
+        notes: String? = null,
+        confirmedExistingOrderIds: Set<String>? = null,
+        labId: String = ""
     ): AppResult<LabOrderEntity> {
         return try {
             val session = sessionManager.session.value
@@ -298,9 +301,38 @@ class LabOrderRepository @Inject constructor(
             if (procedureId.isBlank()) {
                 return AppResult.Error(AppError.ValidationError("PROCEDURE_REQUIRED: NEW Lab Order must be linked to an existing Procedure."))
             }
+            val effectiveLabInput = labId.ifBlank { labName }
+            if (effectiveLabInput.isBlank()) {
+                return AppResult.Error(AppError.ValidationError("LAB_REQUIRED: NEW Lab Order must specify a labId."))
+            }
 
             val clinicId = session.activeClinicId
             val patientObj = db.patientDao().getByIdOnce(clinicId, patientId)
+            var labObj = db.labDao().getByIdOnce(effectiveLabInput)
+            val finalLabId: String
+            if (labObj == null) {
+                val allLabs = db.labDao().labsForClinicOnce(clinicId)
+                labObj = allLabs.find { it.name.equals(effectiveLabInput, ignoreCase = true) || it.id.equals(effectiveLabInput, ignoreCase = true) }
+                if (labObj != null) {
+                    finalLabId = labObj.id
+                } else {
+                    finalLabId = IdGenerator.generate("LAB_")
+                    val newLab = LabEntity(
+                        id = finalLabId,
+                        clinicId = clinicId,
+                        name = effectiveLabInput,
+                        repPhone = labPhone,
+                        updatedAt = clock.now()
+                    )
+                    db.labDao().upsert(newLab)
+                    labObj = newLab
+                }
+            } else {
+                finalLabId = labObj.id
+            }
+
+            val finalLabName = labObj.name.ifBlank { null } ?: labName.ifBlank { "Default Lab" }
+            val finalLabPhone = labObj.repPhone.ifBlank { null } ?: labPhone
             val toothRecord = db.toothRecordDao().getByIdOnce(procedureId)
             val procType = toothRecord?.procedureType ?: ProcedureType.CROWN
             val details = if (toothRecord != null) ProcedureSerializer.parse(toothRecord.detailsJson, procType) else null
@@ -314,8 +346,9 @@ class LabOrderRepository @Inject constructor(
                 patientName = patientObj?.name ?: "Patient",
                 clinicId = clinicId,
                 procedureId = procedureId,
-                labName = labName.ifBlank { "Default Lab" },
-                labPhone = labPhone,
+                labId = labId,
+                labName = finalLabName,
+                labPhone = finalLabPhone,
                 workType = workType,
                 units = units.coerceAtLeast(1),
                 cost = null,
@@ -325,6 +358,8 @@ class LabOrderRepository @Inject constructor(
                 expectedDate = if (expectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else expectedDate,
                 status = "DRAFT",
                 prescriptionSnapshotJson = snapshotJson,
+                material = material,
+                notes = notes,
                 lastModifiedBy = syncManager.deviceId,
                 updatedAt = now
             )
@@ -601,7 +636,6 @@ class LabOrderRepository @Inject constructor(
             val updated = existing.copy(
                 status = mappedStatus,
                 doctorReviewStatus = "ACCEPTED",
-                deliveredDate = now,
                 updatedAt = now,
                 version = existing.version + 1
             )
