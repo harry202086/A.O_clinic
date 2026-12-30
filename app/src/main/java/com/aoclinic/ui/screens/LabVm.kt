@@ -21,12 +21,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class LabStats(
-    val pendingCount: Int = 0,
+    val allCount: Int = 0,
+    val sentCount: Int = 0,
     val receivedCount: Int = 0,
-    val remakeCount: Int = 0,
-    val acceptedCount: Int = 0,
-    val returnedCount: Int = remakeCount,
-    val completedCount: Int = acceptedCount
+    val deliveredCount: Int = 0,
+    val returnedCount: Int = 0
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,6 +45,10 @@ class LabVm @Inject constructor(
     val session: StateFlow<ClinicSession> = sessionManager.session
 
     val isDoctor: StateFlow<Boolean> = session.map {
+        it.role == UserRole.OWNER || it.role == UserRole.SPECIALIST
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val canSeeCost: StateFlow<Boolean> = session.map {
         it.role == UserRole.OWNER || it.role == UserRole.SPECIALIST
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
@@ -71,17 +74,19 @@ class LabVm @Inject constructor(
         .flatMapLatest { cid -> if (cid.isBlank()) flowOf(emptyList()) else patientRepository.patientsFlow(cid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val stats: StateFlow<LabStats> = orders.map { list ->
-        val pending = list.count { it.status == "SENT" }
+    val stats: StateFlow<LabStats> = orders.map { list: List<LabOrderEntity> ->
+        val all = list.size
+        val sent = list.count { it.status == "SENT" || it.status == "DRAFT" }
         val received = list.count { it.status == "RECEIVED" }
-        val remake = list.count { it.status == "REMAKE_REQUIRED" }
-        val accepted = list.count { it.status == "ACCEPTED" }
+        val delivered = list.count { it.status == "DELIVERED" }
+        val returned = list.count { it.status == "RETURNED_TO_LAB" }
 
         LabStats(
-            pendingCount = pending,
+            allCount = all,
+            sentCount = sent,
             receivedCount = received,
-            remakeCount = remake,
-            acceptedCount = accepted
+            deliveredCount = delivered,
+            returnedCount = returned
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LabStats())
 

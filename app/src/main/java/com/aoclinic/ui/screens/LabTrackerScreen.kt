@@ -66,6 +66,7 @@ fun LabTrackerScreen(
     val patients by vm.patients.collectAsState()
     val stats by vm.stats.collectAsState()
     val isDoctor by vm.isDoctor.collectAsState()
+    val canSeeCost by vm.canSeeCost.collectAsState()
     val canCreateOrder by vm.canCreateOrder.collectAsState()
     val canEditOrder by vm.canEditOrder.collectAsState()
 
@@ -114,12 +115,21 @@ fun LabTrackerScreen(
     }
 
     val filteredOrders = remember(orders, searchQuery, statusFilter) {
-        orders.filter {
-            (statusFilter == "ALL" || it.status == statusFilter) &&
-            (it.patientName.contains(searchQuery, ignoreCase = true) ||
-             it.labName.contains(searchQuery, ignoreCase = true) ||
-             it.workType.contains(searchQuery, ignoreCase = true) ||
-             it.toothNumbers.contains(searchQuery, ignoreCase = true))
+        orders.filter { order ->
+            val matchesStatus = when (statusFilter) {
+                "ALL" -> true
+                "SENT" -> order.status == "SENT" || order.status == "DRAFT"
+                "RECEIVED" -> order.status == "RECEIVED"
+                "DELIVERED" -> order.status == "DELIVERED"
+                "RETURNED_TO_LAB" -> order.status == "RETURNED_TO_LAB"
+                else -> true
+            }
+            matchesStatus && (
+                order.patientName.contains(searchQuery, ignoreCase = true) ||
+                order.labName.contains(searchQuery, ignoreCase = true) ||
+                order.workType.contains(searchQuery, ignoreCase = true) ||
+                order.toothNumbers.contains(searchQuery, ignoreCase = true)
+            )
         }
     }
 
@@ -194,7 +204,6 @@ fun LabTrackerScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            // 2. STATS STRIP (OPERATIONAL ONLY - NO FINANCIAL COST)
             if (patientId == null) {
                 Row(
                     modifier = Modifier
@@ -202,14 +211,13 @@ fun LabTrackerScreen(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StatBox(label = "Sent", value = stats.pendingCount.toString(), color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
-                    StatBox(label = "Received", value = stats.receivedCount.toString(), color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
-                    StatBox(label = "Remake", value = stats.remakeCount.toString(), color = LocalAppColors.current.danger, modifier = Modifier.weight(1f))
-                    StatBox(label = "Accepted", value = stats.acceptedCount.toString(), color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
+                    StatBox(label = L.tab_sent, value = stats.sentCount.toString(), color = LocalAppColors.current.warning, modifier = Modifier.weight(1f))
+                    StatBox(label = L.tab_received, value = stats.receivedCount.toString(), color = LocalAppColors.current.primary, modifier = Modifier.weight(1f))
+                    StatBox(label = L.tab_delivered, value = stats.deliveredCount.toString(), color = LocalAppColors.current.success, modifier = Modifier.weight(1f))
+                    StatBox(label = L.tab_returned, value = stats.returnedCount.toString(), color = LocalAppColors.current.danger, modifier = Modifier.weight(1f))
                 }
             }
 
-            // 3. FILTER CHIPS & SEARCH
             Column(modifier = Modifier.padding(bottom = 8.dp)) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     SmartTextField(
@@ -224,7 +232,7 @@ fun LabTrackerScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val filters = listOf("ALL", "SENT", "RECEIVED", "REMAKE_REQUIRED", "ACCEPTED")
+                    val filters = listOf("ALL", "SENT", "RECEIVED", "DELIVERED", "RETURNED_TO_LAB")
                     items(filters) { f ->
                         val isSelected = statusFilter == f
                         Surface(
@@ -235,11 +243,11 @@ fun LabTrackerScreen(
                         ) {
                             Text(
                                 text = when (f) {
-                                    "ALL" -> "All"
-                                    "SENT" -> "Sent to Lab"
-                                    "RECEIVED" -> "Received at Clinic"
-                                    "REMAKE_REQUIRED" -> "Remake Required"
-                                    "ACCEPTED" -> "Accepted"
+                                    "ALL" -> L.tab_all
+                                    "SENT" -> L.tab_sent
+                                    "RECEIVED" -> L.tab_received
+                                    "DELIVERED" -> L.tab_delivered
+                                    "RETURNED_TO_LAB" -> L.tab_returned
                                     else -> f
                                 },
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -252,21 +260,55 @@ fun LabTrackerScreen(
                 }
             }
 
-            // 4. LAB ORDERS LIST
             if (filteredOrders.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(emoji = "🧪", title = "No lab orders found")
                 }
             } else {
+                val now = System.currentTimeMillis()
+                val overdueOrders = filteredOrders.filter { it.status == "SENT" && it.expectedDate > 0 && it.expectedDate < now }
+                val regularOrders = filteredOrders.filter { !overdueOrders.contains(it) }
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(filteredOrders) { order ->
+                    if (overdueOrders.isNotEmpty()) {
+                        item {
+                            Surface(
+                                color = LocalAppColors.current.danger.copy(0.1f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, LocalAppColors.current.danger.copy(0.3f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "⚠️ ${L.overdue_header} (${overdueOrders.size})",
+                                    modifier = Modifier.padding(12.dp),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = LocalAppColors.current.danger,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        items(overdueOrders) { order ->
+                            val daysLate = ((now - order.expectedDate) / (24 * 60 * 60 * 1000L)).coerceAtLeast(1L)
+                            LabOrderRow(
+                                order = order,
+                                showPatientName = patientId == null,
+                                canSeeCost = canSeeCost,
+                                overdueDays = daysLate,
+                                onClick = { selectedOrderForDetails = order }
+                            )
+                        }
+                    }
+
+                    items(regularOrders) { order ->
                         LabOrderRow(
                             order = order,
                             showPatientName = patientId == null,
+                            canSeeCost = canSeeCost,
+                            overdueDays = null,
                             onClick = { selectedOrderForDetails = order }
                         )
                     }
@@ -275,7 +317,6 @@ fun LabTrackerScreen(
         }
     }
 
-    // CREATE SHEET
     if (showCreateSheet) {
         LabOrderCreateSheet(
             patients = patients,
@@ -315,7 +356,6 @@ fun LabTrackerScreen(
         )
     }
 
-    // DETAILS SHEET
     selectedOrderForDetails?.let { order ->
         val history by vm.historyForOrder(order.id).collectAsState(initial = emptyList())
 
@@ -324,8 +364,14 @@ fun LabTrackerScreen(
             history = history,
             isDoctor = isDoctor,
             canEditOrder = canEditOrder,
+            canSeeCost = canSeeCost,
             onMarkReceived = {
                 vm.markReceivedAtClinic(order.id) { res ->
+                    if (res is AppResult.Success) selectedOrderForDetails = res.data
+                }
+            },
+            onMarkDelivered = {
+                vm.updateStatus(order.id, "DELIVERED") { res ->
                     if (res is AppResult.Success) selectedOrderForDetails = res.data
                 }
             },
@@ -401,24 +447,24 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
 }
 
 @Composable
-fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> Unit) {
+fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, canSeeCost: Boolean, overdueDays: Long?, onClick: () -> Unit) {
+    val L = LocalStrings.current
     val statusColor = when (order.status) {
+        "DRAFT" -> LocalAppColors.current.primary
         "SENT" -> LocalAppColors.current.warning
+        "RECEIVED" -> LocalAppColors.current.primary
         "DELIVERED" -> LocalAppColors.current.success
-        "RETURNED" -> LocalAppColors.current.danger
+        "RETURNED_TO_LAB" -> LocalAppColors.current.danger
         else -> LocalAppColors.current.primary
     }
 
     val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH) }
 
-    AOClinicCard(
-        onClick = onClick
-    ) {
+    AOClinicCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Lab Icon in colored box
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -439,7 +485,7 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> 
                     color = LocalAppColors.current.text
                 )
                 Text(
-                    text = "Lab: ${order.labName} • Teeth: ${order.toothNumbers.ifBlank { "-" }}",
+                    text = "${order.labName} • Teeth: ${order.toothNumbers.ifBlank { "-" }}",
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalAppColors.current.textMuted
                 )
@@ -451,6 +497,14 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> 
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+                if (overdueDays != null) {
+                    Text(
+                        text = String.format(L.days_late_format, overdueDays),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalAppColors.current.danger,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Column(horizontalAlignment = Alignment.End) {
@@ -458,16 +512,23 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, onClick: () -> 
                     style = when (order.status) {
                         "SENT" -> BadgeStyle.UPCOMING
                         "DELIVERED" -> BadgeStyle.DONE
-                        "RETURNED" -> BadgeStyle.IN_PROGRESS
+                        "RETURNED_TO_LAB" -> BadgeStyle.IN_PROGRESS
                         else -> BadgeStyle.PLANNED
                     },
-                    label = order.status
+                    label = when (order.status) {
+                        "DRAFT" -> L.status_draft
+                        "SENT" -> L.status_sent
+                        "RECEIVED" -> L.status_received
+                        "DELIVERED" -> L.status_delivered
+                        "RETURNED_TO_LAB" -> L.status_returned
+                        else -> order.status
+                    }
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Due: ${df.format(Date(order.expectedDate))}",
+                    text = "${L.due_date}: ${df.format(Date(order.expectedDate))}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = LocalAppColors.current.warning,
+                    color = if (overdueDays != null) LocalAppColors.current.danger else LocalAppColors.current.warning,
                     fontSize = 11.sp
                 )
             }

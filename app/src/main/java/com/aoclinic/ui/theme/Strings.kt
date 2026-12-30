@@ -635,7 +635,23 @@ data class LabStrings(
     val due_date: String,
     val lab_material: String,
     val shade: String,
-    val remake_cycle: String
+    val remake_cycle: String,
+    val status_draft: String,
+    val status_sent: String,
+    val status_received: String,
+    val status_delivered: String,
+    val status_returned: String,
+    val tab_all: String,
+    val tab_sent: String,
+    val tab_received: String,
+    val tab_delivered: String,
+    val tab_returned: String,
+    val action_send: String,
+    val action_receive: String,
+    val action_deliver: String,
+    val action_return: String,
+    val overdue_header: String,
+    val days_late_format: String
 )
 
 data class FinanceStrings(
@@ -1990,6 +2006,22 @@ class AppStrings(
     val lab_material: String get() = labGroup.lab_material
     val shade: String get() = labGroup.shade
     val remake_cycle: String get() = labGroup.remake_cycle
+    val status_draft: String get() = labGroup.status_draft
+    val status_sent: String get() = labGroup.status_sent
+    val status_received: String get() = labGroup.status_received
+    val status_delivered: String get() = labGroup.status_delivered
+    val status_returned: String get() = labGroup.status_returned
+    val tab_all: String get() = labGroup.tab_all
+    val tab_sent: String get() = labGroup.tab_sent
+    val tab_received: String get() = labGroup.tab_received
+    val tab_delivered: String get() = labGroup.tab_delivered
+    val tab_returned: String get() = labGroup.tab_returned
+    val action_send: String get() = labGroup.action_send
+    val action_receive: String get() = labGroup.action_receive
+    val action_deliver: String get() = labGroup.action_deliver
+    val action_return: String get() = labGroup.action_return
+    val overdue_header: String get() = labGroup.overdue_header
+    val days_late_format: String get() = labGroup.days_late_format
 
     // Finance screens
     val statistics: String get() = financeGroup.statistics

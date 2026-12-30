@@ -39,8 +39,8 @@ class LabOrderRepository @Inject constructor(
             "DRAFT" -> n == "SENT"
             "SENT" -> n == "RECEIVED"
             "RECEIVED" -> n == "DELIVERED" || n == "RETURNED_TO_LAB"
-            "RETURNED_TO_LAB" -> n == "SENT"
-            "DELIVERED" -> n == "RETURNED_TO_LAB"
+            "RETURNED_TO_LAB" -> n == "SENT" || n == "DRAFT"
+            "DELIVERED" -> n == "RETURNED_TO_LAB" || n == "DRAFT"
             else -> false
         }
         return if (valid) AppResult.Success(n)
@@ -583,8 +583,8 @@ class LabOrderRepository @Inject constructor(
             }
             val existing = labDao.getByIdOnce(labOrderId) ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
             val validation = validateStatusTransition(existing.status, "RECEIVED", isSameStatusAllowed = true)
-            if (validation is AppResult.Error) return validation
-            val mappedStatus = (validation as AppResult.Success).data
+            if (validation is AppResult.Error) return validation as AppResult.Error
+            val mappedStatus = (validation as AppResult.Success<String>).data
             val now = clock.now()
             val updated = existing.copy(
                 status = mappedStatus,
@@ -688,6 +688,10 @@ class LabOrderRepository @Inject constructor(
                     } else {
                         val original = labDao.getByIdOnce(labOrderId)
                             ?: throw IllegalStateException("Lab order $labOrderId not found.")
+                        val validation = validateStatusTransition(original.status, "DRAFT")
+                        if (validation is AppResult.Error) {
+                            throw IllegalStateException((validation.error as? AppError.ValidationError)?.message ?: "Invalid transition to DRAFT")
+                        }
                         if (original.version != expectedVersion) {
                             throw IllegalStateException("Stale Remake request for Lab order $labOrderId (expected version $expectedVersion, current ${original.version}).")
                         }
@@ -1447,4 +1451,11 @@ class LabOrderRepository @Inject constructor(
             AppResult.Error(AppError.DatabaseError("Update lab order operational fields failed", e))
         }
     }
+}
+
+internal fun validateAutoCloseTransition(current: String, next: String): AppResult<String> {
+    val c = current.uppercase()
+    val n = next.uppercase()
+    return if (c != "DELIVERED" && n == "DELIVERED") AppResult.Success(n)
+    else AppResult.Error(AppError.ValidationError("AUTO_CLOSE_SKIPPED: Already DELIVERED or invalid status."))
 }

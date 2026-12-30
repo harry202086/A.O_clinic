@@ -360,7 +360,9 @@ fun LabOrderDetailsSheet(
     history: List<LabOrderHistoryEntity>,
     isDoctor: Boolean,
     canEditOrder: Boolean,
+    canSeeCost: Boolean,
     onMarkReceived: () -> Unit,
+    onMarkDelivered: () -> Unit,
     onDoctorAccept: () -> Unit,
     onDoctorReject: (reason: String) -> Unit,
     onResendRemake: (expectedDate: Long) -> Unit,
@@ -427,15 +429,16 @@ fun LabOrderDetailsSheet(
                     style = when (order.status) {
                         "SENT" -> BadgeStyle.UPCOMING
                         "RECEIVED" -> BadgeStyle.IN_PROGRESS
-                        "ACCEPTED" -> BadgeStyle.DONE
-                        "REMAKE_REQUIRED" -> BadgeStyle.WARNING
+                        "DELIVERED" -> BadgeStyle.DONE
+                        "RETURNED_TO_LAB" -> BadgeStyle.WARNING
                         else -> BadgeStyle.PLANNED
                     },
                     label = when (order.status) {
-                        "SENT" -> "Sent to Lab"
-                        "RECEIVED" -> "Received at Clinic"
-                        "ACCEPTED" -> "Accepted"
-                        "REMAKE_REQUIRED" -> "Remake Required"
+                        "DRAFT" -> L.status_draft
+                        "SENT" -> L.status_sent
+                        "RECEIVED" -> L.status_received
+                        "DELIVERED" -> L.status_delivered
+                        "RETURNED_TO_LAB" -> L.status_returned
                         else -> order.status
                     }
                 )
@@ -606,22 +609,20 @@ fun LabOrderDetailsSheet(
                                 }
                             }
 
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("تاريخ الإرسال:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                Text(if (order.sentDate <= 0L) "Not sent yet" else dfShort.format(Date(order.sentDate)), color = LocalAppColors.current.text, fontSize = 13.sp)
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("التكلفة الفعلية (Actual Cost):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
-                                Text(
-                                    when (val c = order.cost) {
-                                        null -> "Actual cost not entered"
-                                        0.0 -> "Actual cost: 0"
-                                        else -> "Actual cost: $c"
-                                    },
-                                    color = LocalAppColors.current.warning,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
+                            if (canSeeCost) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("التكلفة الفعلية (Actual Cost):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                    Text(
+                                        when (val c = order.cost) {
+                                            null -> "Actual cost not entered"
+                                            0.0 -> "Actual cost: 0"
+                                            else -> "Actual cost: $c"
+                                        },
+                                        color = LocalAppColors.current.warning,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("تاريخ الاستلام المتوقع:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
@@ -643,7 +644,7 @@ fun LabOrderDetailsSheet(
                 }
 
                 // LAB FEE SECTION (DOCTOR ONLY)
-                if (isDoctor) {
+                if (isDoctor && canSeeCost) {
                     item {
                         Surface(
                             color = LocalAppColors.current.success.copy(alpha = 0.07f),
@@ -722,81 +723,103 @@ fun LabOrderDetailsSheet(
 
             // ACTIONS BAR
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (order.status == "CREATED") {
-                    Button(
-                        onClick = onSendToLab,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.warning, contentColor = LocalAppColors.current.background)
-                    ) {
-                        Icon(Icons.Rounded.Send, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("إرسال للمعمل (Send to Lab)", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (order.status == "SENT") {
-                    Button(
-                        onClick = onMarkReceived,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
-                    ) {
-                        Icon(Icons.Rounded.DownloadDone, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("وصول الشغل للعيادة (Received at Clinic)", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (order.status == "RECEIVED") {
-                    OutlinedButton(
-                        onClick = { showReturnDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, LocalAppColors.current.warning)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, null, tint = LocalAppColors.current.warning)
-                        Spacer(Modifier.width(8.dp))
-                        Text("إرجاع للمعمل (Return to Lab)", color = LocalAppColors.current.warning, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (order.status == "RECEIVED" && isDoctor) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (order.status) {
+                    "DRAFT" -> {
                         Button(
-                            onClick = onDoctorAccept,
-                            modifier = Modifier.weight(1f),
+                            onClick = onSendToLab,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.warning, contentColor = LocalAppColors.current.background)
+                        ) {
+                            Icon(Icons.Rounded.Send, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(L.action_send, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    "SENT" -> {
+                        Button(
+                            onClick = onMarkReceived,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color.Black)
+                        ) {
+                            Icon(Icons.Rounded.DownloadDone, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(L.action_receive, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { showReturnDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.danger)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, null, tint = LocalAppColors.current.danger)
+                            Spacer(Modifier.width(8.dp))
+                            Text(L.action_return, color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    "RECEIVED" -> {
+                        Button(
+                            onClick = onMarkDelivered,
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success, contentColor = LocalAppColors.current.background)
                         ) {
-                            Icon(Icons.Rounded.Check, null)
+                            Icon(Icons.Rounded.DoneAll, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("موافقة الطبيب (Accept)")
+                            Text(L.action_deliver, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { showReturnDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, LocalAppColors.current.danger)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, null, tint = LocalAppColors.current.danger)
+                            Spacer(Modifier.width(8.dp))
+                            Text(L.action_return, color = LocalAppColors.current.danger, fontWeight = FontWeight.Bold)
                         }
 
-                        Button(
-                            onClick = { showRejectDialog = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background)
-                        ) {
-                            Icon(Icons.Rounded.Close, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("رفض الطبيب (Reject)")
+                        if (isDoctor) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = onDoctorAccept,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.success, contentColor = LocalAppColors.current.background)
+                                ) {
+                                    Icon(Icons.Rounded.Check, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Accept Review")
+                                }
+
+                                Button(
+                                    onClick = { showRejectDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.danger, contentColor = LocalAppColors.current.background)
+                                ) {
+                                    Icon(Icons.Rounded.Close, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Reject Review")
+                                }
+                            }
                         }
                     }
-                }
-
-                if (order.status == "REMAKE_REQUIRED") {
-                    Button(
-                        onClick = { onResendRemake(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000L) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.warning, contentColor = LocalAppColors.current.background)
-                    ) {
-                        Icon(Icons.Rounded.Send, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("إعادة الإرسال للمعمل (Start Remake Cycle #${order.remakeCount + 1})", fontWeight = FontWeight.Bold)
+                    "RETURNED_TO_LAB" -> {
+                        Button(
+                            onClick = { onResendRemake(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000L) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalAppColors.current.warning, contentColor = LocalAppColors.current.background)
+                        ) {
+                            Icon(Icons.Rounded.Send, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(L.action_send, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    "DELIVERED" -> {
+                        // Shows nothing
                     }
                 }
 
