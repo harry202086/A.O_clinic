@@ -52,7 +52,7 @@ class LedgerEngine @Inject constructor(
     private suspend fun push(entry: LedgerEntry) {
         try {
             syncManager.pushLedgerEntry(entry, entry.clinicId)
-            db.pendingPushDao().delete(entry.id)
+            db.pendingPushDao().updateStatus(entry.id, PendingPushStatus.SYNCED)
         } catch (_: Exception) {
         }
     }
@@ -519,7 +519,10 @@ class LedgerEngine @Inject constructor(
                 }
                 expIdToPush?.let { expId ->
                     db.expenseDao().getAnyByIdOnce(targetClinicId, expId)?.let { exp ->
-                        try { syncManager.pushExpense(exp) } catch (_: Exception) {}
+                        try { 
+                            syncManager.pushExpense(exp) 
+                            db.pendingPushDao().updateStatus(exp.id, PendingPushStatus.SYNCED)
+                        } catch (_: Exception) {}
                     }
                 }
             } catch (e: Exception) {

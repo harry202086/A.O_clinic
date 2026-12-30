@@ -90,7 +90,7 @@ interface PendingPushDao {
     @Query("UPDATE pending_pushes SET status = 'PENDING', retryCount = 0, attempts = 0 WHERE status = 'AUTHORIZATION_BLOCKED' AND uid = :uid AND clinicId = :clinicId")
     suspend fun requeueBlockedForSession(uid: String, clinicId: String): Int
 
-    @Query("SELECT COUNT(*) FROM pending_pushes")
+    @Query("SELECT COUNT(*) FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE')")
     fun countFlow(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM pending_pushes WHERE clinicId = :clinicId AND isDelete = 0")

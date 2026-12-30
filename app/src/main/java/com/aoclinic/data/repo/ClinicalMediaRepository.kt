@@ -87,10 +87,8 @@ class ClinicalMediaRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                syncManager.pushMedia(updated, null)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushMedia(updated, null)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             CoroutineScope(Dispatchers.IO).launch {
                 mediaManager.uploadToCloud(updated.clinicId, updated.visitId, updated.fileName)
             }
@@ -144,13 +142,8 @@ class ClinicalMediaRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                try {
-                syncManager.pushMedia(updated, null)
-                db.pendingPushDao().delete(media.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushMedia(updated, null)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             CoroutineScope(Dispatchers.IO).launch {
                 mediaManager.deleteFromCloud(updated.clinicId, updated.visitId, updated.fileName)
             }

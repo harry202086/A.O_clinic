@@ -157,9 +157,11 @@ class AuditSyncAndPatientCreationTest {
         assertEquals("PAT_NEW_1", auditLogs[0].patientId)
         assertEquals("DOC_AUDIT_1", auditLogs[0].doctorId)
 
-        // Verify successful immediate push leaves no pending push row for that audit log
+        // Verify successful immediate push leaves the pending push row with status SYNCED
         val pendingPushes = db.pendingPushDao().getForClinic("clinic-AUDIT")
-        assertTrue(pendingPushes.none { it.collection == "audit_logs" && it.documentId == auditLogs[0].id })
+        val auditPush = pendingPushes.find { it.collection == "audit_logs" && it.documentId == auditLogs[0].id }
+        assertNotNull(auditPush)
+        assertEquals(PendingPushStatus.SYNCED, auditPush!!.status)
 
         // 2. Edit existing patient
         val editedPatient = newPatient.copy(name = "Edited Patient Name")

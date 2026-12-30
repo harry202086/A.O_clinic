@@ -33,7 +33,7 @@ class PatientRiskRepository @Inject constructor(
         shouldReevaluate: Boolean,
         entityPush: suspend () -> Unit,
         auditLogToPush: AuditLogEntity?,
-        entityId: String? = null
+        entityId: String
     ) {
         if (shouldReevaluate) {
             try {
@@ -45,9 +45,7 @@ class PatientRiskRepository @Inject constructor(
         }
         try {
             entityPush()
-            if (entityId != null) {
-                db.pendingPushDao().delete(entityId)
-            }
+            db.pendingPushDao().updateStatus(entityId, PendingPushStatus.SYNCED)
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientRiskRepository", "Push risk failed: ${e.message}", e)
@@ -55,7 +53,7 @@ class PatientRiskRepository @Inject constructor(
         if (auditLogToPush != null) {
             try {
                 syncManager.pushAuditLog(auditLogToPush)
-                db.pendingPushDao().delete(auditLogToPush.id)
+                db.pendingPushDao().updateStatus(auditLogToPush.id, PendingPushStatus.SYNCED)
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 Log.e("PatientRiskRepository", "Push audit log failed: ${e.message}", e)
@@ -161,7 +159,8 @@ class PatientRiskRepository @Inject constructor(
                         patientId = finalUpdated.patientId,
                         shouldReevaluate = finalUpdated.actorId != "SYSTEM_EVALUATOR",
                         entityPush = { syncManager.pushPatientRisk(finalUpdated) },
-                        auditLogToPush = auditLog
+                        auditLogToPush = auditLog,
+                        entityId = finalUpdated.id
                     )
                 } catch (syncEx: Exception) {
                     if (syncEx is kotlin.coroutines.cancellation.CancellationException) throw syncEx
@@ -305,7 +304,8 @@ class PatientRiskRepository @Inject constructor(
                     patientId = patientId,
                     shouldReevaluate = entity.actorId != "SYSTEM_EVALUATOR",
                     entityPush = { syncManager.pushPatientRisk(entity) },
-                    auditLogToPush = auditLogToPush
+                    auditLogToPush = auditLogToPush,
+                    entityId = entity.id
                 )
             }
 
@@ -467,7 +467,7 @@ class PatientRiskRepository @Inject constructor(
                 }
                 try {
                     syncManager.pushPatientRisk(entity)
-                    db.pendingPushDao().delete(entity.id)
+                    db.pendingPushDao().updateStatus(entity.id, PendingPushStatus.SYNCED)
                 } catch (_: Exception) {}
                 AppResult.Success(entity)
             }

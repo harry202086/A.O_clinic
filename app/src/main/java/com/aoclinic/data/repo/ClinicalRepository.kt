@@ -107,10 +107,8 @@ class ClinicalRepository @Inject constructor(
             }
         }
         if (updated.id.isNotBlank()) {
-            try {
-                syncManager.pushVisit(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushVisit(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
         }
         AppResult.Success(Unit)
         } catch (e: Exception) {

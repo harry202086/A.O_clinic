@@ -140,7 +140,7 @@ class LabOrderRepository @Inject constructor(
             }
             try {
                 syncManager.pushToCloud("labs", lab.id, lab)
-                db.pendingPushDao().delete(lab.id)
+                db.pendingPushDao().updateStatus(lab.id, PendingPushStatus.SYNCED)
             } catch (_: Exception) {}
             return AppResult.Success(lab)
         } catch (e: Exception) {
@@ -225,7 +225,7 @@ class LabOrderRepository @Inject constructor(
             }
             try {
                 syncManager.pushToCloud("labs", labId, Any(), isDelete = true)
-                db.pendingPushDao().delete(labId)
+                db.pendingPushDao().updateStatus(labId, PendingPushStatus.SYNCED)
             } catch (_: Exception) {}
             return AppResult.Success(Unit)
         } catch (e: Exception) {

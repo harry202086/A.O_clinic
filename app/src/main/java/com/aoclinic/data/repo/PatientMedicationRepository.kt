@@ -42,7 +42,7 @@ class PatientMedicationRepository @Inject constructor(
         try {
             entityPush()
             if (entityId != null) {
-                db.pendingPushDao().delete(entityId)
+                db.pendingPushDao().updateStatus(entityId, PendingPushStatus.SYNCED)
             }
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
@@ -51,7 +51,7 @@ class PatientMedicationRepository @Inject constructor(
         if (auditLogToPush != null) {
             try {
                 syncManager.pushAuditLog(auditLogToPush)
-                db.pendingPushDao().delete(auditLogToPush.id)
+                db.pendingPushDao().updateStatus(auditLogToPush.id, PendingPushStatus.SYNCED)
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 Log.e("PatientMedicationRepository", "Push audit log failed: ${e.message}", e)

@@ -199,7 +199,7 @@ class PatientRepository @Inject constructor(
             if (updated.id.isNotBlank()) {
                 try {
                     syncManager.pushPatient(updated)
-                    db.pendingPushDao().delete(updated.id)
+                    db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
                 } catch (_: Exception) {}
             }
             AppResult.Success(Unit)
@@ -349,17 +349,17 @@ class PatientRepository @Inject constructor(
                 ledgerEntries.forEach { entry ->
                     val updated = entry.copy(isDeleted = true, deletedAt = now, updatedAt = now, version = entry.version + 1)
                     syncManager.pushLedgerEntry(updated)
-                    db.pendingPushDao().delete(entry.id)
+                    db.pendingPushDao().updateStatus(entry.id, PendingPushStatus.SYNCED)
                 }
                 appointments.forEach { appt ->
                     val updated = appt.copy(isDeleted = true, updatedAt = now, version = appt.version + 1)
                     syncManager.pushAppointment(updated)
-                    db.pendingPushDao().delete(appt.id)
+                    db.pendingPushDao().updateStatus(appt.id, PendingPushStatus.SYNCED)
                 }
                 labOrders.forEach { lab ->
                     val updated = lab.copy(isDeleted = true, updatedAt = now, version = lab.version + 1)
                     syncManager.pushLabOrder(updated, null)
-                    db.pendingPushDao().delete(lab.id)
+                    db.pendingPushDao().updateStatus(lab.id, PendingPushStatus.SYNCED)
                 }
                 val updatedPatient = patient.copy(
                     isDeleted = true,
@@ -369,7 +369,7 @@ class PatientRepository @Inject constructor(
                     version = patient.version + 1
                 )
                 syncManager.pushPatient(updatedPatient, null)
-                db.pendingPushDao().delete(updatedPatient.id)
+                db.pendingPushDao().updateStatus(updatedPatient.id, PendingPushStatus.SYNCED)
                 syncManager.pushAuditLog(AuditLogEntity(
                     doctorId = userId,
                     patientId = id,
@@ -601,19 +601,19 @@ class PatientRepository @Inject constructor(
             try {
                 restoredLedger.forEach {
                     syncManager.pushLedgerEntry(it)
-                    db.pendingPushDao().delete(it.id)
+                    db.pendingPushDao().updateStatus(it.id, PendingPushStatus.SYNCED)
                 }
                 restoredAppts.forEach {
                     syncManager.pushAppointment(it)
-                    db.pendingPushDao().delete(it.id)
+                    db.pendingPushDao().updateStatus(it.id, PendingPushStatus.SYNCED)
                 }
                 restoredLabs.forEach {
                     syncManager.pushLabOrder(it, null)
-                    db.pendingPushDao().delete(it.id)
+                    db.pendingPushDao().updateStatus(it.id, PendingPushStatus.SYNCED)
                 }
                 restoredPatientObj?.let {
                     syncManager.pushPatient(it, null)
-                    db.pendingPushDao().delete(it.id)
+                    db.pendingPushDao().updateStatus(it.id, PendingPushStatus.SYNCED)
                 }
                 syncManager.pushAuditLog(
                     AuditLogEntity(
@@ -673,10 +673,8 @@ class PatientRepository @Inject constructor(
                     isDelete = false
                 )
             )
-            try {
-                syncManager.pushMedicalReport(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushMedicalReport(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Upsert medical report failed", e))
@@ -705,10 +703,8 @@ class PatientRepository @Inject constructor(
                     isDelete = true
                 )
             )
-            try {
-                syncManager.pushMedicalReport(updated, null)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushMedicalReport(updated, null)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete medical report failed", e))

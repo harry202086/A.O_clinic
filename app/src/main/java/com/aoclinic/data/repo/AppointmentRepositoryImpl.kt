@@ -5,6 +5,7 @@ import com.aoclinic.data.db.AppDatabase
 import com.aoclinic.data.db.AppointmentDao
 import com.aoclinic.data.db.AppointmentEntity
 import com.aoclinic.data.db.PendingPushEntity
+import com.aoclinic.data.db.PendingPushStatus
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.withEffectiveDuration
 import com.aoclinic.domain.withMinuteAlignedDate
@@ -137,7 +138,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
         try {
             syncManager.pushAppointment(normalized)
-            db.pendingPushDao().delete(normalized.id)
+            db.pendingPushDao().updateStatus(normalized.id, PendingPushStatus.SYNCED)
         } catch (_: Exception) {}
     }
 
@@ -185,7 +186,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
         try {
             syncManager.pushAppointment(updated)
-            db.pendingPushDao().delete(id)
+            db.pendingPushDao().updateStatus(id, PendingPushStatus.SYNCED)
         } catch (_: Exception) {}
     }
 

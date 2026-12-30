@@ -72,7 +72,7 @@ class AuditRepositoryValidationTest {
 
         repository.logAction(AuditActions.PATIENT_VIEWED, "TYPE", "ID")
 
-        coVerify { pendingPushDao.delete(any()) }
+        coVerify { pendingPushDao.updateStatus(any(), com.aoclinic.data.db.PendingPushStatus.SYNCED) }
     }
 
     @Test

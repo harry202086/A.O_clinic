@@ -32,7 +32,8 @@ enum class PendingPushStatus {
     PENDING,
     RETRYABLE,
     AUTHORIZATION_BLOCKED,
-    PERMANENT_FAILURE
+    PERMANENT_FAILURE,
+    SYNCED
 }
 
 @Serializable

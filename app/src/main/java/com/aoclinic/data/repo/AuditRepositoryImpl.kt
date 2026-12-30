@@ -4,6 +4,7 @@ import com.aoclinic.data.db.AuditLogDao
 import com.aoclinic.data.db.AuditLogEntity
 import com.aoclinic.data.db.PendingPushDao
 import com.aoclinic.data.db.PendingPushEntity
+import com.aoclinic.data.db.PendingPushStatus
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.ClinicSession
 import com.aoclinic.system.SessionManager
@@ -72,7 +73,7 @@ class AuditRepositoryImpl @Inject constructor(
         )
         try { 
             syncManager.pushAuditLog(log) 
-            pendingPushDao.delete(log.id)
+            pendingPushDao.updateStatus(log.id, PendingPushStatus.SYNCED)
         } catch (_: Exception) {}
     }
 
