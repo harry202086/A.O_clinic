@@ -93,7 +93,7 @@ interface PendingPushDao {
     @Query("SELECT COUNT(*) FROM pending_pushes WHERE status IN ('PENDING', 'RETRYABLE')")
     fun countFlow(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM pending_pushes WHERE clinicId = :clinicId AND isDelete = 0")
+    @Query("SELECT COUNT(*) FROM pending_pushes WHERE clinicId = :clinicId AND isDelete = 0 AND status IN ('PENDING', 'RETRYABLE')")
     suspend fun countNonDeleteForClinic(clinicId: String): Int
 
     @Query("DELETE FROM pending_pushes WHERE retryCount >= :maxRetries")

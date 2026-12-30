@@ -31,7 +31,7 @@ class PatientAllergyRepository @Inject constructor(
         patientId: String,
         entityPush: suspend () -> Unit,
         auditLogToPush: AuditLogEntity?,
-        entityId: String? = null
+        entityId: String
     ) {
         try {
             reevaluatePatientRisks?.invoke(patientId)
@@ -41,9 +41,7 @@ class PatientAllergyRepository @Inject constructor(
         }
         try {
             entityPush()
-            if (entityId != null) {
-                db.pendingPushDao().updateStatus(entityId, PendingPushStatus.SYNCED)
-            }
+            db.pendingPushDao().updateStatus(entityId, PendingPushStatus.SYNCED)
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientAllergyRepository", "Push allergy failed: ${e.message}", e)
