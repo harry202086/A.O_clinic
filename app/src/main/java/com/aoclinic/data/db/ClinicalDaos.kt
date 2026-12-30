@@ -468,6 +468,9 @@ interface LabDao {
     @Query("SELECT * FROM labs WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(id: String): LabEntity?
 
+    @Query("SELECT * FROM labs WHERE id = :id LIMIT 1")
+    suspend fun getByIdAnyOnce(id: String): LabEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(lab: LabEntity): Long
 

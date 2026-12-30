@@ -305,7 +305,8 @@ class SyncManager @Inject constructor(
         "clinical_procedures" to ::applyRemoteClinicalProcedures,
         "treatment_sessions" to ::applyRemoteTreatmentSessions,
         "canals" to ::applyRemoteCanals,
-        "audit_logs" to ::applyRemoteAuditLogs
+        "audit_logs" to ::applyRemoteAuditLogs,
+        "labs" to ::applyRemoteLabs
     )
 
     private fun setupClinicListeners(clinicId: String, role: UserRole) {
@@ -550,6 +551,14 @@ class SyncManager @Inject constructor(
         val local = dbInstance.labOrderDao().getByIdOnce(docId)
         if (local == null || normalized.version >= local.version) {
             dbInstance.labOrderDao().upsert(normalized)
+        }
+    }
+
+    suspend fun applyRemoteLabs(doc: DocumentSnapshot, docId: String, clinicId: String) {
+        val remote = doc.toObject(LabEntity::class.java)!!.copy(id = docId)
+        val local = dbInstance.labDao().getByIdOnce(docId)
+        if (local == null || remote.version >= local.version) {
+            dbInstance.labDao().upsert(remote)
         }
     }
 

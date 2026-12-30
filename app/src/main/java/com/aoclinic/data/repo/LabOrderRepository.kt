@@ -27,9 +27,14 @@ class LabOrderRepository @Inject constructor(
     var testFailureHook: (() -> Unit)? = null
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
-    private fun validateStatusTransition(current: String, next: String): AppResult<String> {
+    fun validateStatusTransition(current: String, next: String, isSameStatusAllowed: Boolean = false, isAutoClose: Boolean = false): AppResult<String> {
         val c = current.uppercase()
         val n = next.uppercase()
+        if (isSameStatusAllowed && c == n && c == "RECEIVED") return AppResult.Success(n)
+        if (isAutoClose) {
+            return if (c != "DELIVERED" && n == "DELIVERED") AppResult.Success(n)
+            else AppResult.Error(AppError.ValidationError("AUTO_CLOSE_SKIPPED: Already DELIVERED or invalid status."))
+        }
         val valid = when (c) {
             "DRAFT" -> n == "SENT"
             "SENT" -> n == "RECEIVED"
@@ -91,6 +96,9 @@ class LabOrderRepository @Inject constructor(
         if (!session.isAuthorized || session.activeClinicId.isBlank()) {
             return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
         }
+        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can insert labs."))
+        }
         val clinicId = session.activeClinicId
         val now = clock.now()
         val lab = LabEntity(
@@ -129,6 +137,9 @@ class LabOrderRepository @Inject constructor(
         val session = sessionManager.session.value
         if (!session.isAuthorized || session.activeClinicId.isBlank()) {
             return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
+        }
+        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can update labs."))
         }
         val existing = db.labDao().getByIdOnce(labId)
             ?: return AppResult.Error(AppError.DatabaseError("Lab not found."))
@@ -170,25 +181,31 @@ class LabOrderRepository @Inject constructor(
         if (!session.isAuthorized || session.activeClinicId.isBlank()) {
             return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
         }
+        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
+            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can delete labs."))
+        }
         val now = clock.now()
         try {
-            db.withTransaction {
-                db.labDao().softDelete(labId, now)
-                val deletedLab = db.labDao().getByIdOnce(labId)
-                if (deletedLab != null) {
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = deletedLab.id,
-                            collection = "labs",
-                            documentId = deletedLab.id,
-                            clinicId = deletedLab.clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = true
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    db.labDao().softDelete(labId, now)
+                    val deletedLab = db.labDao().getByIdAnyOnce(labId)
+                    if (deletedLab != null) {
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = deletedLab.id,
+                                collection = "labs",
+                                documentId = deletedLab.id,
+                                clinicId = deletedLab.clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = true
+                            )
                         )
-                    )
+                    }
                 }
             }
+            try { syncManager.pushToCloud("labs", labId, Any(), isDelete = true) } catch (_: Exception) {}
             return AppResult.Success(Unit)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Soft delete Lab failed", e))
@@ -413,7 +430,7 @@ class LabOrderRepository @Inject constructor(
             val existing = labDao.getByIdOnce(labOrderId)
                 ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
 
-            if (existing.status != "CREATED") {
+            if (existing.status != "DRAFT") {
                 if (existing.workType != workType || existing.units != units || existing.toothNumbers != toothNumbers || existing.shade != shade) {
                     return AppResult.Error(AppError.ValidationError("PRESCRIPTION_LOCKED: Sent lab orders cannot be edited"))
                 }
@@ -421,7 +438,7 @@ class LabOrderRepository @Inject constructor(
                 return updateLabOrderOperationalFields(labOrderId, labName, labPhone, expectedDate)
             }
 
-            val snapshotJson = if (existing.status == "CREATED" && existing.prescriptionSnapshotJson != null) {
+            val snapshotJson = if (existing.status == "DRAFT" && existing.prescriptionSnapshotJson != null) {
                 val parsed = LabPrescriptionSerializer.parse(existing.prescriptionSnapshotJson)
                 if (parsed != null) {
                     val updatedSnap = when (parsed) {
@@ -523,7 +540,7 @@ class LabOrderRepository @Inject constructor(
                             notes = "Laboratory identity changed: $oldValues -> $newValues"
                         )
                         insertLabHistoryAndOutbox(labChangeHistory)
-                    } else if (existing.status != "CREATED") {
+                    } else if (existing.status != "DRAFT") {
                         val rev = LabOrderHistoryEntity(
                             id = "LOH_REV_${updated.id}_v${updated.version}",
                             labOrderId = updated.id,
@@ -565,9 +582,12 @@ class LabOrderRepository @Inject constructor(
                 return AppResult.Error(AppError.DatabaseError("RBAC_VIOLATION: Only Doctors can perform Doctor Review."))
             }
             val existing = labDao.getByIdOnce(labOrderId) ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
+            val validation = validateStatusTransition(existing.status, "RECEIVED", isSameStatusAllowed = true)
+            if (validation is AppResult.Error) return validation
+            val mappedStatus = (validation as AppResult.Success).data
             val now = clock.now()
             val updated = existing.copy(
-                status = "ACCEPTED",
+                status = mappedStatus,
                 doctorReviewStatus = "ACCEPTED",
                 deliveredDate = now,
                 updatedAt = now,
@@ -611,9 +631,12 @@ class LabOrderRepository @Inject constructor(
                 return AppResult.Error(AppError.ValidationError("Rejection reason is required."))
             }
             val existing = labDao.getByIdOnce(labOrderId) ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
+            val validation = validateStatusTransition(existing.status, "RETURNED_TO_LAB")
+            if (validation is AppResult.Error) return validation
+            val mappedStatus = (validation as AppResult.Success).data
             val now = clock.now()
             val updated = existing.copy(
-                status = "REMAKE_REQUIRED",
+                status = mappedStatus,
                 doctorReviewStatus = "REJECTED",
                 rejectionReason = rejectionReason,
                 updatedAt = now,
@@ -671,7 +694,7 @@ class LabOrderRepository @Inject constructor(
                         val now = clock.now()
                         val newRemakeCount = original.remakeCount + 1
                         val updatedOrder = original.copy(
-                            status = "CREATED",
+                            status = "DRAFT",
                             cost = null,
                             sentDate = 0L,
                             receivedDate = null,
@@ -692,7 +715,7 @@ class LabOrderRepository @Inject constructor(
                             cycleNumber = updatedOrder.remakeCount,
                             fieldChanged = "remakeCount",
                             oldValue = "Cycle ${original.remakeCount} (${original.status})",
-                            newValue = "Cycle ${updatedOrder.remakeCount} (CREATED)",
+                            newValue = "Cycle ${updatedOrder.remakeCount} (DRAFT)",
                             actorId = session.uid,
                             actorName = session.actorName,
                             timestamp = now,
@@ -1253,8 +1276,8 @@ class LabOrderRepository @Inject constructor(
             val existing = labDao.getByIdOnce(labOrderId)
                 ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
 
-            if (existing.status != "CREATED") {
-                return AppResult.Error(AppError.ValidationError("UNLINK_REJECTED: Only CREATED lab orders can be unlinked."))
+            if (existing.status != "DRAFT") {
+                return AppResult.Error(AppError.ValidationError("UNLINK_REJECTED: Only DRAFT lab orders can be unlinked."))
             }
 
             val procedureId = existing.procedureId
@@ -1343,7 +1366,7 @@ class LabOrderRepository @Inject constructor(
         return try {
             val existing = labDao.getByIdOnce(labOrderId)
                 ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
-            if (existing.status != "CREATED") {
+            if (existing.status != "DRAFT") {
                 return AppResult.Error(AppError.ValidationError("PRESCRIPTION_LOCKED: Sent lab orders cannot be edited"))
             }
 

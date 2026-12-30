@@ -1079,37 +1079,39 @@ class ClinicalRepository @Inject constructor(
                         updatedAt = now,
                         version = sequenced.version + 1
                     )
-                    toothDao.upsert(updated)
-                    val visitObj = visitDao.getByIdOnce(r.visitId)
-                    val clinicId = visitObj?.clinicId ?: sessionManager.session.value.activeClinicId
-                    if (updated.status == RecordStatus.COMPLETED) {
-                        closeLinkedLabOrdersForProcedure(clinicId, updated.id, now, session.uid)
-                    }
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "tooth_records",
-                            documentId = updated.id,
-                            clinicId = clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                    
-                    if (visitObj != null) {
-                        if (updated.status != RecordStatus.PROPOSED && updated.status != RecordStatus.EXISTING) {
-                            ledgerEngine.chargeForProcedure(
-                                recordId = updated.id,
-                                patientId = visitObj.patientId,
-                                visitId = updated.visitId,
-                                cost = updated.cost,
-                                discount = updated.discount,
-                                doctorId = updated.doctorId,
-                                labFee = 0.0,
-                                date = if (updated.creationTimestamp > 0) updated.creationTimestamp
-                                       else System.currentTimeMillis()
+                    val rowId = toothDao.upsert(updated)
+                    if (rowId != -1L) {
+                        val visitObj = visitDao.getByIdOnce(r.visitId)
+                        val clinicId = visitObj?.clinicId ?: sessionManager.session.value.activeClinicId
+                        if (updated.status == RecordStatus.COMPLETED) {
+                            closeLinkedLabOrdersForProcedure(clinicId, updated.id, now, session.uid)
+                        }
+                        db.pendingPushDao().insert(
+                            PendingPushEntity(
+                                id = updated.id,
+                                collection = "tooth_records",
+                                documentId = updated.id,
+                                clinicId = clinicId,
+                                dataJson = "",
+                                createdAt = now,
+                                isDelete = false
                             )
+                        )
+                        
+                        if (visitObj != null) {
+                            if (updated.status != RecordStatus.PROPOSED && updated.status != RecordStatus.EXISTING) {
+                                ledgerEngine.chargeForProcedure(
+                                    recordId = updated.id,
+                                    patientId = visitObj.patientId,
+                                    visitId = updated.visitId,
+                                    cost = updated.cost,
+                                    discount = updated.discount,
+                                    doctorId = updated.doctorId,
+                                    labFee = 0.0,
+                                    date = if (updated.creationTimestamp > 0) updated.creationTimestamp
+                                           else System.currentTimeMillis()
+                                )
+                            }
                         }
                     }
                 }
@@ -1504,10 +1506,26 @@ class ClinicalRepository @Inject constructor(
         }
     }
 
+    private fun validateStatusTransition(current: String, next: String, isAutoClose: Boolean = false): Boolean {
+        val c = current.uppercase()
+        val n = next.uppercase()
+        if (isAutoClose) {
+            return c != "DELIVERED" && n == "DELIVERED"
+        }
+        return when (c) {
+            "DRAFT" -> n == "SENT"
+            "SENT" -> n == "RECEIVED"
+            "RECEIVED" -> n == "DELIVERED" || n == "RETURNED_TO_LAB"
+            "RETURNED_TO_LAB" -> n == "SENT"
+            "DELIVERED" -> n == "RETURNED_TO_LAB"
+            else -> false
+        }
+    }
+
     private suspend fun closeLinkedLabOrdersForProcedure(clinicId: String, procedureId: String, now: Long, actorUid: String) {
         val linkedOrders = db.labOrderDao().labOrdersForProcedureOnce(clinicId, procedureId)
         for (order in linkedOrders) {
-            if (order.status != "DELIVERED") {
+            if (validateStatusTransition(order.status, "DELIVERED", isAutoClose = true)) {
                 val updatedOrder = order.copy(
                     status = "DELIVERED",
                     receivedDate = if (order.receivedDate == null || order.receivedDate <= 0L) now else order.receivedDate,

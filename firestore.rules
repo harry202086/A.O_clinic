@@ -199,24 +199,16 @@ service cloud.firestore {
     match /clinics/{clinicId}/lab_orders/{documentId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
-      allow update: if isOwnerOrSpecialist(clinicId) &&
-                       request.resource.data.clinicId == resource.data.clinicId &&
-                       request.resource.data.clinicId == clinicId &&
-                       !(
-                         resource.data.keys().hasAll(['status']) &&
-                         resource.data.status == 'SENT' &&
-                         (
-                           (request.resource.data.keys().hasAll(['status']) && request.resource.data.status == 'CREATED') ||
-                           (
-                             request.resource.data.keys().hasAll(['prescriptionSnapshotJson']) &&
-                             (
-                               !resource.data.keys().hasAll(['prescriptionSnapshotJson']) ||
-                               resource.data.prescriptionSnapshotJson == null ||
-                               request.resource.data.prescriptionSnapshotJson != resource.data.prescriptionSnapshotJson
-                             )
-                           )
-                         )
-                       );
+      allow update: if (
+                        isOwnerOrSpecialist(clinicId) &&
+                        request.resource.data.clinicId == resource.data.clinicId &&
+                        request.resource.data.clinicId == clinicId
+                      ) || (
+                        isClinicMember(clinicId) &&
+                        request.resource.data.clinicId == resource.data.clinicId &&
+                        request.resource.data.clinicId == clinicId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'receivedDate', 'deliveredToPatientAt', 'deliveredDate', 'returnReason', 'updatedAt', 'version', 'lastModifiedBy'])
+                      );
       allow delete: if isClinicOwner(clinicId);
     }
 
