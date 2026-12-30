@@ -609,6 +609,28 @@ fun LabOrderDetailsSheet(
                                 }
                             }
 
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("تاريخ الإرسال:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(if (order.sentDate <= 0L) L.not_sent_yet else dfShort.format(Date(order.sentDate)), color = LocalAppColors.current.text, fontSize = 13.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("حالة المراجعة:", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
+                                Text(
+                                    when (order.doctorReviewStatus) {
+                                        "ACCEPTED" -> L.review_accepted
+                                        "REJECTED" -> L.review_rejected
+                                        else -> L.review_unset
+                                    },
+                                    color = when (order.doctorReviewStatus) {
+                                        "ACCEPTED" -> LocalAppColors.current.success
+                                        "REJECTED" -> LocalAppColors.current.danger
+                                        else -> LocalAppColors.current.textMuted
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+
                             if (canSeeCost) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("التكلفة الفعلية (Actual Cost):", color = LocalAppColors.current.textMuted, fontSize = 12.sp)
@@ -790,7 +812,7 @@ fun LabOrderDetailsSheet(
                                 ) {
                                     Icon(Icons.Rounded.Check, null)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Accept Review")
+                                    Text(L.accept_review)
                                 }
 
                                 Button(
@@ -801,7 +823,7 @@ fun LabOrderDetailsSheet(
                                 ) {
                                     Icon(Icons.Rounded.Close, null)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Reject Review")
+                                    Text(L.reject_review)
                                 }
                             }
                         }

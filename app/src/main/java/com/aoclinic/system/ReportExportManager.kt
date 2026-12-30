@@ -95,7 +95,10 @@ class ReportExportManager @Inject constructor(
             .sortedBy { it.visitDate }
         val procedures = db.toothRecordDao().allRecordsForPatient(patientId).first()
         val treatmentCases = db.treatmentCaseDao().casesForPatientFlow(cid, patientId).first()
-        val labOrders = db.labOrderDao().allFlowForClinic(cid).first().filter { it.patientId == patientId && it.sentDate in start..end }
+        val session = sessionManager.session.value
+        val canSeeCost = session.role == com.aoclinic.system.UserRole.OWNER || session.role == com.aoclinic.system.UserRole.SPECIALIST
+        val rawLabOrders = db.labOrderDao().allFlowForClinic(cid).first().filter { it.patientId == patientId && it.sentDate in start..end }
+        val labOrders = if (canSeeCost) rawLabOrders else rawLabOrders.map { it.copy(cost = null, costPiastres = null, paidAt = null) }
         val ledgerEntries = db.ledgerDao().forPatientOnce(cid, patientId).filter { it.date in start..end && !it.isDeleted }
         val allLedgerForDebt = db.ledgerDao().forPatientOnce(cid, patientId).filter { !it.isDeleted }
         val periodFinance = ledgerEngine.calculate(patientId, ledgerEntries)

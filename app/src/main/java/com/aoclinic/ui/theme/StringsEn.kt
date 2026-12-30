@@ -473,7 +473,13 @@ val EnglishStrings = AppStrings(
         action_deliver = "Deliver to Patient",
         action_return = "Return to Lab",
         overdue_header = "Overdue Orders",
-        days_late_format = "%1\$d days late"
+        days_late_format = "%1\$d days late",
+        not_sent_yet = "Not sent yet",
+        review_accepted = "Accepted",
+        review_rejected = "Rejected",
+        review_unset = "Not Reviewed Yet",
+        accept_review = "Accept Review",
+        reject_review = "Reject Review"
     ),
     financeGroup = FinanceStrings(
         statistics = "Statistics", settlement = "Settlement", expenses = "Expenses",

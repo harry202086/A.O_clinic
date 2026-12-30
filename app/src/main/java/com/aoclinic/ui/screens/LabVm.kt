@@ -76,7 +76,7 @@ class LabVm @Inject constructor(
 
     val stats: StateFlow<LabStats> = orders.map { list: List<LabOrderEntity> ->
         val all = list.size
-        val sent = list.count { it.status == "SENT" || it.status == "DRAFT" }
+        val sent = list.count { it.status == "SENT" }
         val received = list.count { it.status == "RECEIVED" }
         val delivered = list.count { it.status == "DELIVERED" }
         val returned = list.count { it.status == "RETURNED_TO_LAB" }

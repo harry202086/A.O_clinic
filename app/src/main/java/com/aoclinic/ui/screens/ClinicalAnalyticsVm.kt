@@ -8,6 +8,7 @@ import com.aoclinic.system.AccessPolicy
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.Capability
 import com.aoclinic.system.SessionManager
+import com.aoclinic.system.UserRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,7 +66,10 @@ class ClinicalAnalyticsVm @Inject constructor(
             .combine(db.toothRecordDao().getProceduresForPeriodFlow(cid, since, until)) { pair, periodProcedures -> Pair(pair, periodProcedures) }
             .combine(db.treatmentCaseDao().getCasesForPeriodFlow(cid, since, until)) { pair, periodCases -> Pair(pair, periodCases) }
             .combine(db.treatmentRecommendationDao().getRecommendationsForPeriodFlow(cid, since, until)) { pair, periodRecs -> Pair(pair, periodRecs) }
-            .combine(db.labOrderDao().allFlowForClinic(cid)) { pair, labOrders ->
+            .combine(db.labOrderDao().allFlowForClinic(cid)) { pair, rawLabOrders: List<LabOrderEntity> ->
+                val session = sessionManager.session.value
+                val canSeeCost = session.role == UserRole.OWNER || session.role == UserRole.SPECIALIST
+                val labOrders = if (canSeeCost) rawLabOrders else rawLabOrders.map { it.copy(cost = null, costPiastres = null, paidAt = null) }
                 val periodRecs = pair.second
                 val periodCases = pair.first.second
                 val periodProcedures = pair.first.first.second

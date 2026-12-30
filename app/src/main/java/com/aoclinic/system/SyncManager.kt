@@ -545,16 +545,20 @@ class SyncManager @Inject constructor(
 
     private suspend fun applyRemoteLabOrders(doc: DocumentSnapshot, docId: String, clinicId: String) {
         val remote = doc.toObject(LabOrderEntity::class.java)!!.copy(id = docId)
-        val normalizedStatus = when (remote.status?.uppercase()) {
-            "CREATED" -> "DRAFT"
-            "SENT" -> "SENT"
-            "RECEIVED" -> "RECEIVED"
-            "ACCEPTED" -> "RECEIVED"
-            "REMAKE_REQUIRED" -> "RETURNED_TO_LAB"
-            "RETURNED_TO_LAB" -> "RETURNED_TO_LAB"
-            "DELIVERED" -> "DELIVERED"
-            "DRAFT" -> "DRAFT"
-            else -> "DRAFT"
+        val rawStatus = remote.status?.uppercase()?.trim()
+        val normalizedStatus = if (rawStatus.isNullOrBlank() || rawStatus == "CREATED") {
+            "DRAFT"
+        } else {
+            when (rawStatus) {
+                "SENT" -> "SENT"
+                "RECEIVED" -> "RECEIVED"
+                "ACCEPTED" -> "RECEIVED"
+                "REMAKE_REQUIRED" -> "RETURNED_TO_LAB"
+                "RETURNED_TO_LAB" -> "RETURNED_TO_LAB"
+                "DELIVERED" -> "DELIVERED"
+                "DRAFT" -> "DRAFT"
+                else -> "DRAFT"
+            }
         }
         val normalized = remote.copy(
             status = normalizedStatus,

@@ -651,7 +651,13 @@ data class LabStrings(
     val action_deliver: String,
     val action_return: String,
     val overdue_header: String,
-    val days_late_format: String
+    val days_late_format: String,
+    val not_sent_yet: String,
+    val review_accepted: String,
+    val review_rejected: String,
+    val review_unset: String,
+    val accept_review: String,
+    val reject_review: String
 )
 
 data class FinanceStrings(
@@ -2022,6 +2028,12 @@ class AppStrings(
     val action_return: String get() = labGroup.action_return
     val overdue_header: String get() = labGroup.overdue_header
     val days_late_format: String get() = labGroup.days_late_format
+    val not_sent_yet: String get() = labGroup.not_sent_yet
+    val review_accepted: String get() = labGroup.review_accepted
+    val review_rejected: String get() = labGroup.review_rejected
+    val review_unset: String get() = labGroup.review_unset
+    val accept_review: String get() = labGroup.accept_review
+    val reject_review: String get() = labGroup.reject_review
 
     // Finance screens
     val statistics: String get() = financeGroup.statistics

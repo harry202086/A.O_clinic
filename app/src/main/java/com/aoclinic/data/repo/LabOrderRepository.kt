@@ -27,7 +27,19 @@ class LabOrderRepository @Inject constructor(
     var testFailureHook: (() -> Unit)? = null
     private val syncManager: SyncManager get() = syncManagerLazy.get()
 
-    fun validateStatusTransition(current: String, next: String, isSameStatusAllowed: Boolean = false, isAutoClose: Boolean = false): AppResult<String> {
+    fun validateStatusTransition(current: String, next: String): AppResult<String> {
+        return validateTransitionInternal(current, next, isSameStatusAllowed = false, isAutoClose = false)
+    }
+
+    private fun validateSameStatusTransition(current: String, next: String): AppResult<String> {
+        return validateTransitionInternal(current, next, isSameStatusAllowed = true, isAutoClose = false)
+    }
+
+    private fun validateAutoCloseTransition(current: String, next: String): AppResult<String> {
+        return validateTransitionInternal(current, next, isSameStatusAllowed = false, isAutoClose = true)
+    }
+
+    private fun validateTransitionInternal(current: String, next: String, isSameStatusAllowed: Boolean, isAutoClose: Boolean): AppResult<String> {
         val c = current.uppercase()
         val n = next.uppercase()
         if (isSameStatusAllowed && c == n && c == "RECEIVED") return AppResult.Success(n)
@@ -582,7 +594,7 @@ class LabOrderRepository @Inject constructor(
                 return AppResult.Error(AppError.DatabaseError("RBAC_VIOLATION: Only Doctors can perform Doctor Review."))
             }
             val existing = labDao.getByIdOnce(labOrderId) ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
-            val validation = validateStatusTransition(existing.status, "RECEIVED", isSameStatusAllowed = true)
+            val validation = validateSameStatusTransition(existing.status, "RECEIVED")
             if (validation is AppResult.Error) return validation as AppResult.Error
             val mappedStatus = (validation as AppResult.Success<String>).data
             val now = clock.now()
@@ -777,7 +789,77 @@ class LabOrderRepository @Inject constructor(
     }
 
     suspend fun resendRemake(labOrderId: String, newExpectedDate: Long, expectedVersion: Long): AppResult<LabOrderEntity> {
-        return createRemakeLabOrder(labOrderId, newExpectedDate, expectedVersion)
+        return try {
+            val session = sessionManager.session.value
+            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
+                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
+            }
+            if (!accessPolicy.can(Capability.LAB_ORDER_EDIT, session)) {
+                return AppResult.Error(AppError.DatabaseError("RBAC_VIOLATION: User lacks capability to update Lab Orders."))
+            }
+            var updatedOrder: LabOrderEntity? = null
+            withContext(NonCancellable) {
+                db.withTransaction {
+                    val original = labDao.getByIdOnce(labOrderId)
+                        ?: throw IllegalStateException("Lab order $labOrderId not found.")
+                    val validation = validateStatusTransition(original.status, "SENT")
+                    if (validation is AppResult.Error) {
+                        throw IllegalStateException((validation.error as? AppError.ValidationError)?.message ?: "Invalid transition to SENT")
+                    }
+                    if (original.version != expectedVersion) {
+                        throw IllegalStateException("Stale Remake Resend request for Lab order $labOrderId (expected version $expectedVersion, current ${original.version}).")
+                    }
+                    val now = clock.now()
+                    val newRemakeCount = original.remakeCount + 1
+                    val updated = original.copy(
+                        status = "SENT",
+                        sentDate = now,
+                        receivedDate = null,
+                        deliveredDate = null,
+                        remakeCount = newRemakeCount,
+                        doctorReviewStatus = "PENDING",
+                        rejectionReason = null,
+                        expectedDate = if (newExpectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else newExpectedDate,
+                        lastModifiedBy = syncManager.deviceId,
+                        updatedAt = now,
+                        version = original.version + 1
+                    )
+                    val history = LabOrderHistoryEntity(
+                        id = IdGenerator.generate("LOH_"),
+                        labOrderId = updated.id,
+                        clinicId = updated.clinicId,
+                        eventType = "REMADE_AND_SENT",
+                        cycleNumber = updated.remakeCount,
+                        fieldChanged = "status",
+                        oldValue = original.status,
+                        newValue = "SENT",
+                        actorId = session.uid,
+                        actorName = session.actorName,
+                        timestamp = now,
+                        notes = "Remade and sent for cycle #${updated.remakeCount}"
+                    )
+                    insertLabHistoryAndOutbox(history)
+                    labDao.upsert(updated)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "lab_orders",
+                            documentId = updated.id,
+                            clinicId = updated.clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    updatedOrder = updated
+                }
+            }
+            val resultOrder = updatedOrder ?: return AppResult.Error(AppError.DatabaseError("Resend remake failed."))
+            syncManager.pushLabOrder(resultOrder)
+            AppResult.Success(resultOrder)
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Resend Remake Lab Order failed", e))
+        }
     }
 
     /**

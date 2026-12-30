@@ -118,7 +118,7 @@ fun LabTrackerScreen(
         orders.filter { order ->
             val matchesStatus = when (statusFilter) {
                 "ALL" -> true
-                "SENT" -> order.status == "SENT" || order.status == "DRAFT"
+                "SENT" -> order.status == "SENT"
                 "RECEIVED" -> order.status == "RECEIVED"
                 "DELIVERED" -> order.status == "DELIVERED"
                 "RETURNED_TO_LAB" -> order.status == "RETURNED_TO_LAB"
@@ -502,6 +502,23 @@ fun LabOrderRow(order: LabOrderEntity, showPatientName: Boolean, canSeeCost: Boo
                         text = String.format(L.days_late_format, overdueDays),
                         style = MaterialTheme.typography.labelSmall,
                         color = LocalAppColors.current.danger,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (order.status == "RECEIVED") {
+                    val reviewText = when (order.doctorReviewStatus?.uppercase()) {
+                        "ACCEPTED" -> L.review_accepted
+                        "REJECTED" -> L.review_rejected
+                        else -> L.review_unset
+                    }
+                    Text(
+                        text = reviewText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when (order.doctorReviewStatus?.uppercase()) {
+                            "ACCEPTED" -> LocalAppColors.current.success
+                            "REJECTED" -> LocalAppColors.current.danger
+                            else -> LocalAppColors.current.textMuted
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 }
