@@ -456,3 +456,27 @@ interface ClinicalProcedureDao {
     @Query("DELETE FROM clinical_procedures")
     suspend fun deleteAll()
 }
+
+@Dao
+interface LabDao {
+    @Query("SELECT * FROM labs WHERE clinicId = :clinicId AND isDeleted = 0 ORDER BY name ASC")
+    fun labsForClinic(clinicId: String): Flow<List<LabEntity>>
+
+    @Query("SELECT * FROM labs WHERE clinicId = :clinicId AND isDeleted = 0 ORDER BY name ASC")
+    suspend fun labsForClinicOnce(clinicId: String): List<LabEntity>
+
+    @Query("SELECT * FROM labs WHERE id = :id AND isDeleted = 0 LIMIT 1")
+    suspend fun getByIdOnce(id: String): LabEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(lab: LabEntity): Long
+
+    @Query("UPDATE labs SET isDeleted = 1, updatedAt = :updatedAt, syncStatus = 'PENDING' WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+
+    @Query("DELETE FROM labs WHERE clinicId = :clinicId")
+    suspend fun deleteAllForClinic(clinicId: String)
+
+    @Query("DELETE FROM labs")
+    suspend fun deleteAll()
+}

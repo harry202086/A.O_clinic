@@ -190,6 +190,12 @@ service cloud.firestore {
       allow delete: if isClinicOwner(clinicId);
     }
 
+    match /clinics/{clinicId}/labs/{documentId} {
+      allow read: if isClinicMember(clinicId);
+      allow create, update: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;
+      allow delete: if isClinicOwner(clinicId);
+    }
+
     match /clinics/{clinicId}/lab_orders/{documentId} {
       allow read: if isClinicMember(clinicId);
       allow create: if isOwnerOrSpecialist(clinicId) && request.resource.data.clinicId == clinicId;

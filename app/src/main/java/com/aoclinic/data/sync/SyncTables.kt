@@ -23,10 +23,10 @@ object SyncTables {
         "patient_risks", "patient_risk_history",
         "patient_surgical_history", "patient_surgical_history_history",
         "tooth_diagnoses", "clinic_diagnosis_catalog", "diagnosis_procedure_links",
-        "clinical_procedures", "treatment_sessions", "canals", "audit_logs"
+        "clinical_procedures", "treatment_sessions", "canals", "audit_logs", "labs"
     )
 
-    val ASSISTANT_READABLE: Set<String> = setOf("patients","appointments","visits","lab_orders","media","memos","ledger_entries")
+    val ASSISTANT_READABLE: Set<String> = setOf("patients","appointments","visits","lab_orders","media","memos","ledger_entries","labs")
 
     fun collectionsFor(role: UserRole): List<String> = when (role) {
         UserRole.OWNER, UserRole.SPECIALIST -> COLLECTIONS

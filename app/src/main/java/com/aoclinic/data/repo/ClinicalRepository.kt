@@ -650,6 +650,7 @@ class ClinicalRepository @Inject constructor(
                     resolvedToothRecord = toothRecord
 
                     if (status == RecordStatus.COMPLETED) {
+                        closeLinkedLabOrdersForProcedure(clinicId, recordId, now, session.uid)
                         val factId = "FACT_$recordId"
                         val existingFact = db.clinicalFactDao().getFactByIdOnce(clinicId, factId)
                         if (existingFact == null) {
@@ -1078,36 +1079,37 @@ class ClinicalRepository @Inject constructor(
                         updatedAt = now,
                         version = sequenced.version + 1
                     )
-                    val rowId = toothDao.upsert(updated)
-                    if (rowId != -1L) {
-                        val visitObj = visitDao.getByIdOnce(r.visitId)
-                        val clinicId = visitObj?.clinicId ?: sessionManager.session.value.activeClinicId
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = updated.id,
-                                collection = "tooth_records",
-                                documentId = updated.id,
-                                clinicId = clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = false
-                            )
+                    toothDao.upsert(updated)
+                    val visitObj = visitDao.getByIdOnce(r.visitId)
+                    val clinicId = visitObj?.clinicId ?: sessionManager.session.value.activeClinicId
+                    if (updated.status == RecordStatus.COMPLETED) {
+                        closeLinkedLabOrdersForProcedure(clinicId, updated.id, now, session.uid)
+                    }
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = updated.id,
+                            collection = "tooth_records",
+                            documentId = updated.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
                         )
-                        
-                        if (visitObj != null) {
-                            if (updated.status != RecordStatus.PROPOSED && updated.status != RecordStatus.EXISTING) {
-                                ledgerEngine.chargeForProcedure(
-                                    recordId = updated.id,
-                                    patientId = visitObj.patientId,
-                                    visitId = updated.visitId,
-                                    cost = updated.cost,
-                                    discount = updated.discount,
-                                    doctorId = updated.doctorId,
-                                    labFee = 0.0,
-                                    date = if (updated.creationTimestamp > 0) updated.creationTimestamp
-                                           else System.currentTimeMillis()
-                                )
-                            }
+                    )
+                    
+                    if (visitObj != null) {
+                        if (updated.status != RecordStatus.PROPOSED && updated.status != RecordStatus.EXISTING) {
+                            ledgerEngine.chargeForProcedure(
+                                recordId = updated.id,
+                                patientId = visitObj.patientId,
+                                visitId = updated.visitId,
+                                cost = updated.cost,
+                                discount = updated.discount,
+                                doctorId = updated.doctorId,
+                                labFee = 0.0,
+                                date = if (updated.creationTimestamp > 0) updated.creationTimestamp
+                                       else System.currentTimeMillis()
+                            )
                         }
                     }
                 }
@@ -1499,6 +1501,35 @@ class ClinicalRepository @Inject constructor(
             ProcedureType.FOLLOW_UP -> SpecialtyType.REFERRAL
 
             else -> SpecialtyType.GENERAL
+        }
+    }
+
+    private suspend fun closeLinkedLabOrdersForProcedure(clinicId: String, procedureId: String, now: Long, actorUid: String) {
+        val linkedOrders = db.labOrderDao().labOrdersForProcedureOnce(clinicId, procedureId)
+        for (order in linkedOrders) {
+            if (order.status != "DELIVERED") {
+                val updatedOrder = order.copy(
+                    status = "DELIVERED",
+                    receivedDate = if (order.receivedDate == null || order.receivedDate <= 0L) now else order.receivedDate,
+                    deliveredDate = now,
+                    deliveredToPatientAt = now,
+                    updatedAt = now,
+                    version = order.version + 1,
+                    lastModifiedBy = actorUid
+                )
+                db.labOrderDao().upsert(updatedOrder)
+                db.pendingPushDao().insert(
+                    PendingPushEntity(
+                        id = updatedOrder.id,
+                        collection = "lab_orders",
+                        documentId = updatedOrder.id,
+                        clinicId = clinicId,
+                        dataJson = "",
+                        createdAt = now,
+                        isDelete = false
+                    )
+                )
+            }
         }
     }
 }

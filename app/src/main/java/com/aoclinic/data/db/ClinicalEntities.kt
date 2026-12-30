@@ -178,8 +178,38 @@ data class MediaEntity(
 
 @Serializable
 @Entity(
+    tableName = "labs",
+    indices = [Index("clinicId")]
+)
+data class LabEntity(
+    @PrimaryKey val id: String = IdGenerator.generate("LAB_"),
+    val clinicId: String = "",
+    val name: String = "",
+    val repName: String = "",
+    val repPhone: String = "",
+    val notes: String = "",
+    val isActive: Boolean = true,
+    var syncStatus: String = "SYNCED",
+    var lastModifiedBy: String = "",
+    var generation: Int = 0,
+    var updatedAt: Long = 0,
+    var version: Long = 0,
+    var isDeleted: Boolean = false,
+    var deletedAt: Long? = null,
+    var deletedBy: String? = null,
+    val replaySequence: Long = 0,
+    val ingestionSequence: Long = 0,
+    val logicalClock: Long = 0,
+    val sourceDeviceId: String = "",
+    val sourceLegacyId: String? = null,
+    val reconstructionBatchId: String? = null,
+    val reconstructedAt: Long? = null
+)
+
+@Serializable
+@Entity(
     tableName = "lab_orders",
-    indices = [Index("clinicId"), Index("patientId"), Index("procedureId"), Index("caseId"), Index("visitId")]
+    indices = [Index("clinicId"), Index("patientId"), Index("procedureId"), Index("caseId"), Index("visitId"), Index("labId")]
 )
 data class LabOrderEntity(
     @PrimaryKey val id: String = IdGenerator.lab(),
@@ -189,6 +219,7 @@ data class LabOrderEntity(
     val procedureId: String? = null,
     val caseId: String? = null,
     val visitId: String? = null,
+    val labId: String? = null,
     val labName: String = "",
     val labPhone: String = "",
     val workType: String = "",
@@ -196,6 +227,8 @@ data class LabOrderEntity(
     val cost: Double? = null,
     @ColumnInfo(name = "costPiastres")
     val costPiastres: Long? = null,
+    val paidAt: Long? = null,
+    val deliveredToPatientAt: Long? = null,
 
     @get:PropertyName("wasDeductedFromWallet")
     @set:PropertyName("wasDeductedFromWallet")

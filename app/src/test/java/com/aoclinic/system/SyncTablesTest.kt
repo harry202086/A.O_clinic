@@ -9,7 +9,7 @@ class SyncTablesTest {
 
     @Test
     fun testCollectionsCountAndNoDuplicates() {
-        assertEquals(36, SyncTables.COLLECTIONS.size)
+        assertEquals(37, SyncTables.COLLECTIONS.size)
         assertEquals(SyncTables.COLLECTIONS.size, SyncTables.COLLECTIONS.toSet().size)
     }
 
@@ -30,7 +30,7 @@ class SyncTablesTest {
             "patient_risks", "patient_risk_history",
             "patient_surgical_history", "patient_surgical_history_history",
             "tooth_diagnoses", "clinic_diagnosis_catalog", "diagnosis_procedure_links",
-            "clinical_procedures", "treatment_sessions", "canals", "audit_logs"
+            "clinical_procedures", "treatment_sessions", "canals", "audit_logs", "labs"
         )
         assertEquals(expected, SyncTables.COLLECTIONS.toSet())
     }
@@ -66,11 +66,11 @@ class SyncTablesTest {
         assertEquals(SyncTables.COLLECTIONS, SyncTables.collectionsFor(UserRole.OWNER))
         assertEquals(SyncTables.COLLECTIONS, SyncTables.collectionsFor(UserRole.SPECIALIST))
 
-        // (b) ASSISTANT and RECEPTION return exactly the 7 names, all contained in COLLECTIONS
+        // (b) ASSISTANT and RECEPTION return exactly the 8 names, all contained in COLLECTIONS
         val assistantCols = SyncTables.collectionsFor(UserRole.ASSISTANT)
         val receptionCols = SyncTables.collectionsFor(UserRole.RECEPTION)
-        assertEquals(7, assistantCols.size)
-        assertEquals(7, receptionCols.size)
+        assertEquals(8, assistantCols.size)
+        assertEquals(8, receptionCols.size)
         assertEquals(SyncTables.ASSISTANT_READABLE, assistantCols.toSet())
         assertEquals(SyncTables.ASSISTANT_READABLE, receptionCols.toSet())
         assertTrue(SyncTables.COLLECTIONS.containsAll(assistantCols))

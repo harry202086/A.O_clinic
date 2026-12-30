@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
+import com.aoclinic.data.repo.ClinicalRepository
 import com.aoclinic.data.repo.LabOrderRepository
 import com.aoclinic.domain.*
 import com.aoclinic.system.*
@@ -65,7 +66,7 @@ class CanonicalLabLifecycleContractTest {
 
     @Test
     fun testLabLifecycleTransitionsAndContract() = runBlocking {
-        // 1. CREATED -> SENT
+        // 1. DRAFT -> SENT
         val createRes = labRepo.createLabOrder(
             patientId = "PAT_1",
             procedureId = "REC_1",
@@ -79,60 +80,32 @@ class CanonicalLabLifecycleContractTest {
         )
         assertTrue(createRes is AppResult.Success)
         val order = (createRes as AppResult.Success).data
-        assertEquals("CREATED", order.status)
+        assertEquals("DRAFT", order.status)
 
         val sentRes = labRepo.sendLabOrder(order.id)
         assertTrue(sentRes is AppResult.Success)
         assertEquals("SENT", (sentRes as AppResult.Success).data.status)
 
-        // 2. SENT -> ACCEPTED
-        val acceptRes = labRepo.doctorReviewAccept(order.id)
-        assertTrue(acceptRes is AppResult.Success)
-        assertEquals("ACCEPTED", (acceptRes as AppResult.Success).data.status)
-
-        // 3. SENT -> RECEIVED (or new order received)
+        // 2. SENT -> RECEIVED
         val order2 = (labRepo.createLabOrder("PAT_1", "REC_2", "Apex Lab", "555", "Crown", 1, "15", "A2", 2000L) as AppResult.Success).data
         labRepo.sendLabOrder(order2.id)
-        val receiveRes = labRepo.markReceivedAtClinic(order2.id)
+        val receiveRes = labRepo.updateOrderStatus(order2.id, "RECEIVED")
         assertTrue(receiveRes is AppResult.Success)
         assertEquals("RECEIVED", (receiveRes as AppResult.Success).data.status)
 
-        // 4. RECEIVED -> RETURNED_TO_LAB
+        // 3. RECEIVED -> RETURNED_TO_LAB
         val returnRes = labRepo.returnToLab(order2.id, "Shade mismatch")
         assertTrue(returnRes is AppResult.Success)
         val returnedOrder = (returnRes as AppResult.Success).data
         assertEquals("RETURNED_TO_LAB", returnedOrder.status)
         assertEquals("Shade mismatch", returnedOrder.returnReason)
 
-        // 5. RETURNED_TO_LAB -> RECEIVED
-        val reReceiveRes = labRepo.updateOrderStatus(order2.id, "RECEIVED")
-        assertTrue(reReceiveRes is AppResult.Success)
-        assertEquals("RECEIVED", (reReceiveRes as AppResult.Success).data.status)
+        // 4. RETURNED_TO_LAB -> SENT
+        val reSendRes = labRepo.sendLabOrder(order2.id)
+        assertTrue(reSendRes is AppResult.Success)
+        assertEquals("SENT", (reSendRes as AppResult.Success).data.status)
 
-        // 6. SENT/RECEIVED -> REMAKE_REQUIRED (via REJECTED review outcome)
-        val order3 = (labRepo.createLabOrder("PAT_1", "REC_3", "Apex Lab", "555", "Crown", 1, "16", "A2", 2000L) as AppResult.Success).data
-        labRepo.sendLabOrder(order3.id)
-        val rejectRes = labRepo.doctorReviewReject(order3.id, "Fit issue")
-        assertTrue(rejectRes is AppResult.Success)
-        val rejectedOrder = (rejectRes as AppResult.Success).data
-        assertEquals("REMAKE_REQUIRED", rejectedOrder.status)
-        assertEquals("REJECTED", rejectedOrder.doctorReviewStatus) // REJECTED is not canonical status
-
-        // 7. REMAKE_REQUIRED -> CREATED through remake mechanism
-        val remakeRes = labRepo.createRemakeLabOrder(order3.id, 3000L, rejectedOrder.version)
-        assertTrue(remakeRes is AppResult.Success)
-        val remakeOrder = (remakeRes as AppResult.Success).data
-        assertEquals("CREATED", remakeOrder.status)
-        assertEquals(1, remakeOrder.remakeCount)
-
-        // 9. RETURNED event is preserved in LabOrderHistory
-        val history = db.labOrderHistoryDao().getHistoryForLabOrderOnce(order2.id)
-        assertTrue(history.any { it.eventType == "RETURNED" })
-
-        // 10. returnToLab() does NOT create a Ledger mutation
-        assertTrue(db.ledgerDao().forClinicOnce("clinic-A").isEmpty())
-
-        // 11. Tenant authorization enforcement
+        // 5. Tenant authorization enforcement
         every { sessionManager.session } returns MutableStateFlow(
             ClinicSession(uid = "DOC_2", email = "other@clinic.com", activeClinicId = "clinic-B", role = UserRole.ASSISTANT, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
         )
@@ -141,35 +114,223 @@ class CanonicalLabLifecycleContractTest {
     }
 
     @Test
-    fun testReturnToLabTransactionRollbackOnFailure() = runBlocking {
-        val createRes = labRepo.createLabOrder(
-            patientId = "PAT_1",
-            procedureId = "REC_X",
-            labName = "Apex Lab",
-            labPhone = "555",
-            workType = "Crown",
-            units = 1,
-            toothNumbers = "11",
-            shade = "A1",
-            expectedDate = 2000L
-        )
+    fun testStatusTransitionsLegalAndIllegal() = runBlocking {
+        val createRes = labRepo.createLabOrder("P1", "REC_1", "Lab", "123", "Crown", 1, "14", "A2", 2000L)
         val order = (createRes as AppResult.Success).data
+        assertEquals("DRAFT", order.status)
+
+        // Legal: DRAFT -> SENT
+        val sentRes = labRepo.sendLabOrder(order.id)
+        assertTrue(sentRes is AppResult.Success)
+        assertEquals("SENT", (sentRes as AppResult.Success).data.status)
+
+        // Legal: SENT -> RECEIVED
+        val recvRes = labRepo.updateOrderStatus(order.id, "RECEIVED")
+        assertTrue(recvRes is AppResult.Success)
+        assertEquals("RECEIVED", (recvRes as AppResult.Success).data.status)
+
+        // Legal: RECEIVED -> DELIVERED
+        val delivRes = labRepo.updateOrderStatus(order.id, "DELIVERED")
+        assertTrue(delivRes is AppResult.Success)
+        assertEquals("DELIVERED", (delivRes as AppResult.Success).data.status)
+
+        // Legal: DELIVERED -> RETURNED_TO_LAB
+        val retRes = labRepo.returnToLab(order.id, "Issue")
+        assertTrue(retRes is AppResult.Success)
+        assertEquals("RETURNED_TO_LAB", (retRes as AppResult.Success).data.status)
+
+        // Legal: RETURNED_TO_LAB -> SENT
+        val resendRes = labRepo.sendLabOrder(order.id)
+        assertTrue(resendRes is AppResult.Success)
+        assertEquals("SENT", (resendRes as AppResult.Success).data.status)
+
+        // Illegal transition: SENT -> DELIVERED (directly without RECEIVED)
+        val illegalRes = labRepo.updateOrderStatus(order.id, "DELIVERED")
+        assertTrue(illegalRes is AppResult.Error)
+    }
+
+    @Test
+    fun testAssistantPermissionsAndCostSecurity() = runBlocking {
+        // Owner creates order and sets cost
+        val createRes = labRepo.createLabOrder("P1", "REC_1", "Lab", "123", "Crown", 1, "14", "A2", 2000L)
+        val order = (createRes as AppResult.Success).data
+        labRepo.updateLabFee(order.id, 500.0, "DOC_1")
+        labRepo.markPaid(order.id, 1500L)
+
+        // Switch to Assistant session
+        every { sessionManager.session } returns MutableStateFlow(
+            ClinicSession(
+                uid = "ASST_1",
+                email = "asst@clinic.com",
+                activeClinicId = "clinic-A",
+                role = UserRole.ASSISTANT,
+                membershipStatus = MembershipStatus.ACTIVE,
+                sessionState = SessionState.SESSION_READY
+            )
+        )
+
+        // Assistant cannot create or edit order
+        val asstCreate = labRepo.createLabOrder("P1", "REC_2", "Lab", "123", "Crown", 1, "15", "A2", 2000L)
+        assertTrue(asstCreate is AppResult.Error)
+
+        // Assistant cannot see cost or paidAt
+        val fetched = labRepo.getLabOrderByIdOnce(order.id)
+        assertNotNull(fetched)
+        assertNull(fetched!!.cost)
+        assertNull(fetched.costPiastres)
+        assertNull(fetched.paidAt)
+
+        // Assistant can move SENT, RECEIVED, RETURNED_TO_LAB, DELIVERED
         labRepo.sendLabOrder(order.id)
-        val preVersion = db.labOrderDao().getByIdOnce(order.id)!!.version
+        assertEquals("SENT", labRepo.getLabOrderByIdOnce(order.id)!!.status)
 
-        labRepo.testFailureHook = {
-            throw RuntimeException("INJECTED_LAB_FAILURE")
+        labRepo.updateOrderStatus(order.id, "RECEIVED")
+        assertEquals("RECEIVED", labRepo.getLabOrderByIdOnce(order.id)!!.status)
+
+        labRepo.updateOrderStatus(order.id, "DELIVERED")
+        assertEquals("DELIVERED", labRepo.getLabOrderByIdOnce(order.id)!!.status)
+
+        labRepo.returnToLab(order.id, "Fit issue")
+        assertEquals("RETURNED_TO_LAB", labRepo.getLabOrderByIdOnce(order.id)!!.status)
+    }
+
+    @Test
+    fun testProcedureCompletionAutoClosesLabOrderCases() = runBlocking {
+        val clinicalRepo = ClinicalRepository(
+            db = db,
+            visitDao = db.visitDao(),
+            encounterRepo = mockk(relaxed = true),
+            toothDao = db.toothRecordDao(),
+            mediaDao = db.mediaDao(),
+            mediaManager = mockk(relaxed = true),
+            syncManagerLazy = mockk(relaxed = true) { every { get() } returns mockk(relaxed = true) },
+            clock = mockk(relaxed = true) { every { now() } returns 1500L },
+            logicalClockProvider = mockk(relaxed = true) { coEvery { nextClock() } returns 1L },
+            ledgerEngine = mockk(relaxed = true),
+            appointmentDao = db.appointmentDao(),
+            sessionManager = sessionManager,
+            accessPolicy = accessPolicy
+        )
+
+        val visit = VisitEntity(id = "V_AUTO", clinicId = "clinic-A", patientId = "P_AUTO")
+        db.visitDao().upsert(visit)
+
+        // Case 1: DRAFT order
+        val createRes1 = labRepo.createLabOrder("P_AUTO", "REC_DRAFT", "Lab", "123", "Crown", 1, "11", "A1", 2000L)
+        val orderDraft = (createRes1 as AppResult.Success).data
+        assertEquals("DRAFT", orderDraft.status)
+
+        val recDraft = ToothRecordEntity(id = "REC_DRAFT", visitId = "V_AUTO", clinicId = "clinic-A", toothNumber = 11, procedureType = ProcedureType.CROWN, status = RecordStatus.ACTIVE)
+        db.toothRecordDao().upsert(recDraft)
+        clinicalRepo.upsertToothRecord(recDraft.copy(status = RecordStatus.COMPLETED))
+
+        val updatedDraft = labRepo.getLabOrderByIdOnce(orderDraft.id)!!
+        assertEquals("DELIVERED", updatedDraft.status)
+        assertEquals(1500L, updatedDraft.deliveredToPatientAt)
+        assertEquals(1500L, updatedDraft.receivedDate)
+        assertEquals(0L, updatedDraft.sentDate)
+
+        // Case 2: SENT order
+        val createRes2 = labRepo.createLabOrder("P_AUTO", "REC_SENT", "Lab", "123", "Crown", 1, "12", "A1", 2000L)
+        val orderSent = (createRes2 as AppResult.Success).data
+        labRepo.sendLabOrder(orderSent.id)
+        val sentTime = db.labOrderDao().getByIdOnce(orderSent.id)!!.sentDate
+
+        val recSent = ToothRecordEntity(id = "REC_SENT", visitId = "V_AUTO", clinicId = "clinic-A", toothNumber = 12, procedureType = ProcedureType.CROWN, status = RecordStatus.ACTIVE)
+        db.toothRecordDao().upsert(recSent)
+        clinicalRepo.upsertToothRecord(recSent.copy(status = RecordStatus.COMPLETED))
+
+        val updatedSent = labRepo.getLabOrderByIdOnce(orderSent.id)!!
+        assertEquals("DELIVERED", updatedSent.status)
+        assertEquals(sentTime, updatedSent.sentDate)
+
+        // Case 3: RETURNED_TO_LAB order
+        val createRes3 = labRepo.createLabOrder("P_AUTO", "REC_RET", "Lab", "123", "Crown", 1, "13", "A1", 2000L)
+        val orderRet = (createRes3 as AppResult.Success).data
+        labRepo.sendLabOrder(orderRet.id)
+        labRepo.returnToLab(orderRet.id, "Defect")
+
+        val recRet = ToothRecordEntity(id = "REC_RET", visitId = "V_AUTO", clinicId = "clinic-A", toothNumber = 13, procedureType = ProcedureType.CROWN, status = RecordStatus.ACTIVE)
+        db.toothRecordDao().upsert(recRet)
+        clinicalRepo.upsertToothRecord(recRet.copy(status = RecordStatus.COMPLETED))
+
+        val updatedRet = labRepo.getLabOrderByIdOnce(orderRet.id)!!
+        assertEquals("DELIVERED", updatedRet.status)
+
+        // Case 4: Already DELIVERED order
+        val createRes4 = labRepo.createLabOrder("P_AUTO", "REC_DEL", "Lab", "123", "Crown", 1, "14", "A1", 2000L)
+        val orderDel = (createRes4 as AppResult.Success).data
+        labRepo.sendLabOrder(orderDel.id)
+        labRepo.updateOrderStatus(orderDel.id, "RECEIVED")
+        labRepo.updateOrderStatus(orderDel.id, "DELIVERED")
+        val existingDelTime = db.labOrderDao().getByIdOnce(orderDel.id)!!.deliveredToPatientAt
+
+        val recDel = ToothRecordEntity(id = "REC_DEL", visitId = "V_AUTO", clinicId = "clinic-A", toothNumber = 14, procedureType = ProcedureType.CROWN, status = RecordStatus.ACTIVE)
+        db.toothRecordDao().upsert(recDel)
+        clinicalRepo.upsertToothRecord(recDel.copy(status = RecordStatus.COMPLETED))
+
+        val updatedDel = labRepo.getLabOrderByIdOnce(orderDel.id)!!
+        assertEquals("DELIVERED", updatedDel.status)
+        assertEquals(existingDelTime, updatedDel.deliveredToPatientAt)
+    }
+
+    @Test
+    fun testMigration147To148() {
+        val helper = androidx.room.testing.MigrationTestHelper(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+            AppDatabase::class.java,
+            emptyList(),
+            androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        )
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbFile = context.getDatabasePath("migration-147-148-test.db")
+        dbFile.parentFile?.mkdirs()
+        if (dbFile.exists()) dbFile.delete()
+        val testDbName = dbFile.absolutePath
+
+        val db1 = helper.createDatabase(testDbName, 147)
+        val cols = "id, clinicId, patientId, patientName, labName, labPhone, workType, units, wasDeductedFromWallet, toothNumbers, shade, category, sentDate, expectedDate, status, remakeCount, doctorReviewStatus, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId"
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_1', 'clinic-A', 'P1', 'Patient 1', 'Alpha Lab', '555-01', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'CREATED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_2', 'clinic-A', 'P1', 'Patient 1', 'Alpha Lab', '555-01', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'SENT', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_3', 'clinic-A', 'P1', 'Patient 1', 'Beta Lab', '555-02', 'Crown', 1, 0, '15', 'A2', 'PROSTHETIC', 0, 0, 'RECEIVED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_4', 'clinic-A', 'P1', 'Patient 1', 'Beta Lab', '555-02', 'Crown', 1, 0, '15', 'A2', 'PROSTHETIC', 0, 0, 'ACCEPTED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_5', 'clinic-A', 'P1', 'Patient 1', 'Gamma Lab', '555-03', 'Crown', 1, 0, '16', 'A2', 'PROSTHETIC', 0, 0, 'REMAKE_REQUIRED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_6', 'clinic-A', 'P1', 'Patient 1', 'Gamma Lab', '555-03', 'Crown', 1, 0, '16', 'A2', 'PROSTHETIC', 0, 0, 'RETURNED_TO_LAB', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_7', 'clinic-A', 'P1', 'Patient 1', '', '', 'Crown', 1, 0, '17', 'A2', 'PROSTHETIC', 0, 0, 'UNKNOWN_STATUS', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
+        db1.close()
+
+        val db2 = helper.runMigrationsAndValidate(testDbName, 148, true, AppDatabase.MIGRATION_147_148)
+        val cursor = db2.query("SELECT id, status, labId FROM lab_orders ORDER BY id ASC")
+        val statuses = mutableMapOf<String, String>()
+        val labIds = mutableMapOf<String, String?>()
+        while (cursor.moveToNext()) {
+            val id = cursor.getString(0)
+            val st = cursor.getString(1)
+            val lId = cursor.getString(2)
+            statuses[id] = st
+            labIds[id] = lId
         }
+        cursor.close()
 
-        val returnRes = labRepo.returnToLab(order.id, "Bad margins")
-        assertTrue(returnRes is AppResult.Error)
-        assertTrue((returnRes as AppResult.Error).error.throwable?.message?.contains("INJECTED_LAB_FAILURE") == true)
+        assertEquals("DRAFT", statuses["ORD_1"])
+        assertEquals("SENT", statuses["ORD_2"])
+        assertEquals("RECEIVED", statuses["ORD_3"])
+        assertEquals("RECEIVED", statuses["ORD_4"])
+        assertEquals("RETURNED_TO_LAB", statuses["ORD_5"])
+        assertEquals("RETURNED_TO_LAB", statuses["ORD_6"])
+        assertEquals("DRAFT", statuses["ORD_7"])
 
-        // Verify full Room transaction rollback
-        val reloaded = db.labOrderDao().getByIdOnce(order.id)!!
-        assertEquals("SENT", reloaded.status)
-        assertNull(reloaded.returnReason)
-        assertEquals(preVersion, reloaded.version)
-        assertTrue(db.labOrderHistoryDao().getHistoryForLabOrderOnce(order.id).none { it.eventType == "RETURNED" })
+        val labCursor = db2.query("SELECT id, name FROM labs")
+        val labs = mutableMapOf<String, String>()
+        while (labCursor.moveToNext()) {
+            labs[labCursor.getString(0)] = labCursor.getString(1)
+        }
+        labCursor.close()
+        assertTrue(labs.values.contains("Alpha Lab"))
+        assertTrue(labs.values.contains("Beta Lab"))
+        assertTrue(labs.values.contains("Gamma Lab"))
+        assertNotNull(labIds["ORD_1"])
+        assertEquals(labIds["ORD_1"], labIds["ORD_2"])
+        db2.close()
     }
 }

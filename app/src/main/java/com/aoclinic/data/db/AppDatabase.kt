@@ -64,7 +64,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncConflictEntity::class,
         ClinicDiagnosisCatalogEntity::class,
         ToothDiagnosisEntity::class,
-        DiagnosisProcedureLinkEntity::class
+        DiagnosisProcedureLinkEntity::class,
+        LabEntity::class
     ],
     version = AppDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -78,6 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun visitDao(): VisitDao
     abstract fun toothRecordDao(): ToothRecordDao
     abstract fun mediaDao(): MediaDao
+    abstract fun labDao(): LabDao
     abstract fun labOrderDao(): LabOrderDao
     abstract fun medicalReportDao(): MedicalReportDao
     abstract fun expenseDao(): ExpenseDao
@@ -110,7 +112,84 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
-        const val CURRENT_VERSION = 147
+        const val CURRENT_VERSION = 148
+
+        val MIGRATION_147_148 = object : Migration(147, 148) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                Log.i("AppDatabase", "MIGRATION 147->148: Add labs table, update lab_orders columns and map statuses")
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `labs` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `clinicId` TEXT NOT NULL DEFAULT '',
+                        `name` TEXT NOT NULL DEFAULT '',
+                        `repName` TEXT NOT NULL DEFAULT '',
+                        `repPhone` TEXT NOT NULL DEFAULT '',
+                        `notes` TEXT NOT NULL DEFAULT '',
+                        `isActive` INTEGER NOT NULL DEFAULT 1,
+                        `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED',
+                        `lastModifiedBy` TEXT NOT NULL DEFAULT '',
+                        `generation` INTEGER NOT NULL DEFAULT 0,
+                        `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                        `version` INTEGER NOT NULL DEFAULT 0,
+                        `isDeleted` INTEGER NOT NULL DEFAULT 0,
+                        `deletedAt` INTEGER,
+                        `deletedBy` TEXT,
+                        `replaySequence` INTEGER NOT NULL DEFAULT 0,
+                        `ingestionSequence` INTEGER NOT NULL DEFAULT 0,
+                        `logicalClock` INTEGER NOT NULL DEFAULT 0,
+                        `sourceDeviceId` TEXT NOT NULL DEFAULT '',
+                        `sourceLegacyId` TEXT,
+                        `reconstructionBatchId` TEXT,
+                        `reconstructedAt` INTEGER
+                    )
+                """)
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_labs_clinicId` ON `labs` (`clinicId`)")
+
+                database.execSQL("ALTER TABLE `lab_orders` ADD COLUMN `labId` TEXT")
+                database.execSQL("ALTER TABLE `lab_orders` ADD COLUMN `paidAt` INTEGER")
+                database.execSQL("ALTER TABLE `lab_orders` ADD COLUMN `deliveredToPatientAt` INTEGER")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_orders_labId` ON `lab_orders` (`labId`)")
+
+                val cursor = database.query("SELECT DISTINCT clinicId, labName FROM lab_orders WHERE labName IS NOT NULL AND labName != ''")
+                val labMap = mutableMapOf<Pair<String, String>, String>()
+                while (cursor.moveToNext()) {
+                    val clinicId = cursor.getString(0) ?: ""
+                    val labName = cursor.getString(1) ?: ""
+                    if (clinicId.isNotBlank() && labName.isNotBlank()) {
+                        val key = Pair(clinicId, labName)
+                        if (!labMap.containsKey(key)) {
+                            val labId = "LAB_MIG_" + java.util.UUID.randomUUID().toString()
+                            labMap[key] = labId
+                            val now = System.currentTimeMillis()
+                            database.execSQL(
+                                "INSERT INTO labs (id, clinicId, name, updatedAt) VALUES (?, ?, ?, ?)",
+                                arrayOf(labId, clinicId, labName, now)
+                            )
+                        }
+                    }
+                }
+                cursor.close()
+
+                for ((key, labId) in labMap) {
+                    database.execSQL(
+                        "UPDATE lab_orders SET labId = ? WHERE clinicId = ? AND labName = ?",
+                        arrayOf(labId, key.first, key.second)
+                    )
+                }
+
+                database.execSQL("""
+                    UPDATE lab_orders SET status = CASE 
+                        WHEN status = 'CREATED' THEN 'DRAFT'
+                        WHEN status = 'SENT' THEN 'SENT'
+                        WHEN status = 'RECEIVED' THEN 'RECEIVED'
+                        WHEN status = 'ACCEPTED' THEN 'RECEIVED'
+                        WHEN status = 'REMAKE_REQUIRED' THEN 'RETURNED_TO_LAB'
+                        WHEN status = 'RETURNED_TO_LAB' THEN 'RETURNED_TO_LAB'
+                        ELSE 'DRAFT'
+                    END
+                """)
+            }
+        }
 
         val MIGRATION_136_137 = object : Migration(136, 137) {
             override fun migrate(database: SupportSQLiteDatabase) {
@@ -1721,7 +1800,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_143_144,
             MIGRATION_144_145,
             MIGRATION_145_146,
-            MIGRATION_146_147
+            MIGRATION_146_147,
+            MIGRATION_147_148
         )
     }
 }
