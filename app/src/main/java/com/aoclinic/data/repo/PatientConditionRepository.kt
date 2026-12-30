@@ -30,7 +30,8 @@ class PatientConditionRepository @Inject constructor(
     private suspend fun executePostCommitSync(
         patientId: String,
         entityPush: suspend () -> Unit,
-        auditLogToPush: AuditLogEntity?
+        auditLogToPush: AuditLogEntity?,
+        entityId: String? = null
     ) {
         try {
             reevaluatePatientRisks?.invoke(patientId)
@@ -40,6 +41,9 @@ class PatientConditionRepository @Inject constructor(
         }
         try {
             entityPush()
+            if (entityId != null) {
+                db.pendingPushDao().delete(entityId)
+            }
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientConditionRepository", "Push condition failed: ${e.message}", e)
@@ -47,6 +51,7 @@ class PatientConditionRepository @Inject constructor(
         if (auditLogToPush != null) {
             try {
                 syncManager.pushAuditLog(auditLogToPush)
+                db.pendingPushDao().delete(auditLogToPush.id)
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 Log.e("PatientConditionRepository", "Push audit log failed: ${e.message}", e)
@@ -192,7 +197,8 @@ class PatientConditionRepository @Inject constructor(
                 executePostCommitSync(
                     patientId = patientId,
                     entityPush = { syncManager.pushPatientCondition(entity) },
-                    auditLogToPush = auditLogToPush
+                    auditLogToPush = auditLogToPush,
+                    entityId = entity.id
                 )
             }
 
@@ -395,7 +401,8 @@ class PatientConditionRepository @Inject constructor(
                 executePostCommitSync(
                     patientId = existing.patientId,
                     entityPush = { syncManager.pushPatientCondition(updated) },
-                    auditLogToPush = auditLog
+                    auditLogToPush = auditLog,
+                    entityId = updated.id
                 )
             }
             return AppResult.Success(updated)
@@ -526,7 +533,8 @@ class PatientConditionRepository @Inject constructor(
                 executePostCommitSync(
                     patientId = existing.patientId,
                     entityPush = { syncManager.pushPatientCondition(updated) },
-                    auditLogToPush = auditLog
+                    auditLogToPush = auditLog,
+                    entityId = updated.id
                 )
             }
             return AppResult.Success(updated)
@@ -659,7 +667,8 @@ class PatientConditionRepository @Inject constructor(
                 executePostCommitSync(
                     patientId = existing.patientId,
                     entityPush = { syncManager.pushPatientCondition(updated) },
-                    auditLogToPush = auditLog
+                    auditLogToPush = auditLog,
+                    entityId = updated.id
                 )
             }
             return AppResult.Success(updated)
@@ -785,7 +794,8 @@ class PatientConditionRepository @Inject constructor(
                 executePostCommitSync(
                     patientId = updated.patientId,
                     entityPush = { syncManager.pushPatientCondition(updated) },
-                    auditLogToPush = auditLog
+                    auditLogToPush = auditLog,
+                    entityId = updated.id
                 )
             }
             return AppResult.Success(updated)

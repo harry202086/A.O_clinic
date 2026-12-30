@@ -197,7 +197,10 @@ class PatientRepository @Inject constructor(
                 }
             }
             if (updated.id.isNotBlank()) {
-                syncManager.pushPatient(updated)
+                try {
+                    syncManager.pushPatient(updated)
+                    db.pendingPushDao().delete(updated.id)
+                } catch (_: Exception) {}
             }
             AppResult.Success(Unit)
         } catch (e: Exception) {
@@ -346,14 +349,17 @@ class PatientRepository @Inject constructor(
                 ledgerEntries.forEach { entry ->
                     val updated = entry.copy(isDeleted = true, deletedAt = now, updatedAt = now, version = entry.version + 1)
                     syncManager.pushLedgerEntry(updated)
+                    db.pendingPushDao().delete(entry.id)
                 }
                 appointments.forEach { appt ->
                     val updated = appt.copy(isDeleted = true, updatedAt = now, version = appt.version + 1)
                     syncManager.pushAppointment(updated)
+                    db.pendingPushDao().delete(appt.id)
                 }
                 labOrders.forEach { lab ->
                     val updated = lab.copy(isDeleted = true, updatedAt = now, version = lab.version + 1)
                     syncManager.pushLabOrder(updated, null)
+                    db.pendingPushDao().delete(lab.id)
                 }
                 val updatedPatient = patient.copy(
                     isDeleted = true,
@@ -363,6 +369,7 @@ class PatientRepository @Inject constructor(
                     version = patient.version + 1
                 )
                 syncManager.pushPatient(updatedPatient, null)
+                db.pendingPushDao().delete(updatedPatient.id)
                 syncManager.pushAuditLog(AuditLogEntity(
                     doctorId = userId,
                     patientId = id,
@@ -592,10 +599,22 @@ class PatientRepository @Inject constructor(
             }
 
             try {
-                restoredLedger.forEach { syncManager.pushLedgerEntry(it) }
-                restoredAppts.forEach { syncManager.pushAppointment(it) }
-                restoredLabs.forEach { syncManager.pushLabOrder(it, null) }
-                restoredPatientObj?.let { syncManager.pushPatient(it, null) }
+                restoredLedger.forEach {
+                    syncManager.pushLedgerEntry(it)
+                    db.pendingPushDao().delete(it.id)
+                }
+                restoredAppts.forEach {
+                    syncManager.pushAppointment(it)
+                    db.pendingPushDao().delete(it.id)
+                }
+                restoredLabs.forEach {
+                    syncManager.pushLabOrder(it, null)
+                    db.pendingPushDao().delete(it.id)
+                }
+                restoredPatientObj?.let {
+                    syncManager.pushPatient(it, null)
+                    db.pendingPushDao().delete(it.id)
+                }
                 syncManager.pushAuditLog(
                     AuditLogEntity(
                         doctorId = userId,
@@ -654,7 +673,10 @@ class PatientRepository @Inject constructor(
                     isDelete = false
                 )
             )
-            try { syncManager.pushMedicalReport(updated) } catch (_: Exception) {}
+            try {
+                syncManager.pushMedicalReport(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Upsert medical report failed", e))
@@ -683,7 +705,10 @@ class PatientRepository @Inject constructor(
                     isDelete = true
                 )
             )
-            try { syncManager.pushMedicalReport(updated, null) } catch (_: Exception) {}
+            try {
+                syncManager.pushMedicalReport(updated, null)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete medical report failed", e))

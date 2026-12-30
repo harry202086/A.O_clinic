@@ -528,7 +528,7 @@ class CanonicalLabLifecycleContractTest {
     }
 
     @Test
-    fun testLabCreationDuringOrderCreationLeavesPendingPushRow() = runBlocking {
+    fun testLabCreationDuringOrderCreationLeavesNoPendingPushRow() = runBlocking {
         val res = labRepo.createLabOrder(
             patientId = "PAT_1",
             procedureId = "REC_1",
@@ -542,7 +542,7 @@ class CanonicalLabLifecycleContractTest {
         assertEquals("Brand New Lab", order.labName)
 
         val pendingPushes = db.pendingPushDao().getAll()
-        assertTrue(pendingPushes.any { it.collection == "labs" && it.documentId == order.labId })
+        assertFalse(pendingPushes.any { it.collection == "labs" && it.documentId == order.labId })
     }
 
     @Test

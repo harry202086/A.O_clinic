@@ -32,7 +32,8 @@ class PatientRiskRepository @Inject constructor(
         patientId: String,
         shouldReevaluate: Boolean,
         entityPush: suspend () -> Unit,
-        auditLogToPush: AuditLogEntity?
+        auditLogToPush: AuditLogEntity?,
+        entityId: String? = null
     ) {
         if (shouldReevaluate) {
             try {
@@ -44,6 +45,9 @@ class PatientRiskRepository @Inject constructor(
         }
         try {
             entityPush()
+            if (entityId != null) {
+                db.pendingPushDao().delete(entityId)
+            }
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientRiskRepository", "Push risk failed: ${e.message}", e)
@@ -51,6 +55,7 @@ class PatientRiskRepository @Inject constructor(
         if (auditLogToPush != null) {
             try {
                 syncManager.pushAuditLog(auditLogToPush)
+                db.pendingPushDao().delete(auditLogToPush.id)
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 Log.e("PatientRiskRepository", "Push audit log failed: ${e.message}", e)
@@ -460,7 +465,10 @@ class PatientRiskRepository @Inject constructor(
                     db.pendingPushDao().insert(PendingPushEntity(id = entity.id, collection = "patient_risks", documentId = entity.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                     db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_risk_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
                 }
-                syncManager.pushPatientRisk(entity)
+                try {
+                    syncManager.pushPatientRisk(entity)
+                    db.pendingPushDao().delete(entity.id)
+                } catch (_: Exception) {}
                 AppResult.Success(entity)
             }
         } catch (e: Exception) {

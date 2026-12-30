@@ -138,7 +138,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 )
             }
-            try { syncManager.pushToCloud("labs", lab.id, lab) } catch (_: Exception) {}
+            try {
+                syncManager.pushToCloud("labs", lab.id, lab)
+                db.pendingPushDao().delete(lab.id)
+            } catch (_: Exception) {}
             return AppResult.Success(lab)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Insert Lab failed", e))
@@ -181,7 +184,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 )
             }
-            try { syncManager.pushToCloud("labs", updated.id, updated) } catch (_: Exception) {}
+            try {
+                syncManager.pushToCloud("labs", updated.id, updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             return AppResult.Success(updated)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Update Lab failed", e))
@@ -217,7 +223,10 @@ class LabOrderRepository @Inject constructor(
                     }
                 }
             }
-            try { syncManager.pushToCloud("labs", labId, Any(), isDelete = true) } catch (_: Exception) {}
+            try {
+                syncManager.pushToCloud("labs", labId, Any(), isDelete = true)
+                db.pendingPushDao().delete(labId)
+            } catch (_: Exception) {}
             return AppResult.Success(Unit)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Soft delete Lab failed", e))
@@ -258,7 +267,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try { syncManager.pushLabOrder(updated) } catch (_: Exception) {}
+            try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             return AppResult.Success(sanitizeForSession(updated))
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Mark paid failed", e))
@@ -338,7 +350,10 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    try { syncManager.pushToCloud("labs", newLab.id, newLab) } catch (_: Exception) {}
+                    try { 
+                        syncManager.pushToCloud("labs", newLab.id, newLab) 
+                        db.pendingPushDao().delete(newLab.id)
+                    } catch (_: Exception) {}
                     labObj = newLab
                 }
             } else {
@@ -452,6 +467,7 @@ class LabOrderRepository @Inject constructor(
 
         try {
             syncManager.pushLabOrder(order)
+            db.pendingPushDao().delete(order.id)
             val visitIdToPush = db.toothRecordDao().getByIdOnce(procedureId)?.visitId
             if (!visitIdToPush.isNullOrBlank()) {
                 syncManager.pushLabOrderVisit(LabOrderVisitEntity(labOrderId = order.id, visitId = visitIdToPush))
@@ -620,7 +636,10 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updated)
+            try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -670,7 +689,13 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Accept lab order failed", e))
@@ -719,7 +744,16 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Reject lab order failed", e))
@@ -827,7 +861,10 @@ class LabOrderRepository @Inject constructor(
 
             val resultOrder = remakeOrder ?: return AppResult.Error(AppError.DatabaseError("Remake request failed."))
 
-            syncManager.pushLabOrder(resultOrder)
+            try {
+                syncManager.pushLabOrder(resultOrder)
+                db.pendingPushDao().delete(resultOrder.id)
+            } catch (_: Exception) {}
 
             AppResult.Success(resultOrder)
         } catch (e: Exception) {
@@ -902,7 +939,13 @@ class LabOrderRepository @Inject constructor(
                 }
             }
             val resultOrder = updatedOrder ?: return AppResult.Error(AppError.DatabaseError("Resend remake failed."))
-            syncManager.pushLabOrder(resultOrder)
+            try {
+                try {
+                syncManager.pushLabOrder(resultOrder)
+                db.pendingPushDao().delete(resultOrder.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(resultOrder.id)
+            } catch (_: Exception) {}
             AppResult.Success(resultOrder)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Resend Remake Lab Order failed", e))
@@ -998,7 +1041,19 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1085,7 +1140,22 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                try {
+                try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1175,7 +1245,25 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                try {
+                try {
+                try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1278,7 +1366,10 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updatedLabOrder)
+            try {
+                syncManager.pushLabOrder(updatedLabOrder)
+                db.pendingPushDao().delete(updatedLabOrder.id)
+            } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update Lab Fee failed", e))
@@ -1322,7 +1413,28 @@ class LabOrderRepository @Inject constructor(
                     }
                 }
             }
-            syncManager.pushLabOrder(updated)
+            try {
+                try {
+                try {
+                try {
+                try {
+                try {
+                try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Upsert lab order failed", e))
@@ -1368,7 +1480,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            syncManager.pushLabOrder(updated, null)
+            try {
+                syncManager.pushLabOrder(updated, null)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete lab order failed", e))
@@ -1475,7 +1590,10 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            syncManager.pushLabOrder(updatedLabOrder)
+            try {
+                syncManager.pushLabOrder(updatedLabOrder)
+                db.pendingPushDao().delete(updatedLabOrder.id)
+            } catch (_: Exception) {}
             if (updatedToothRecord != null) {
                 try {
                     syncManager.pushToothRecord(updatedToothRecord)
@@ -1531,7 +1649,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            syncManager.pushLabOrder(updated)
+            try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update lab order prescription from workspace failed", e))
@@ -1574,7 +1695,10 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            syncManager.pushLabOrder(updated)
+            try {
+                syncManager.pushLabOrder(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update lab order operational fields failed", e))

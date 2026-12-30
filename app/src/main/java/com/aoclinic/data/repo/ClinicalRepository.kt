@@ -107,7 +107,10 @@ class ClinicalRepository @Inject constructor(
             }
         }
         if (updated.id.isNotBlank()) {
-            syncManager.pushVisit(updated)
+            try {
+                syncManager.pushVisit(updated)
+                db.pendingPushDao().delete(updated.id)
+            } catch (_: Exception) {}
         }
         AppResult.Success(Unit)
         } catch (e: Exception) {

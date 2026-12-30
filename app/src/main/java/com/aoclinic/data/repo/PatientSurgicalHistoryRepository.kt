@@ -29,7 +29,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
 
     private suspend fun executePostCommitSync(
         patientId: String,
-        entityPush: suspend () -> Unit
+        entityPush: suspend () -> Unit,
+        entityId: String? = null
     ) {
         try {
             reevaluatePatientRisks?.invoke(patientId)
@@ -39,6 +40,9 @@ class PatientSurgicalHistoryRepository @Inject constructor(
         }
         try {
             entityPush()
+            if (entityId != null) {
+                db.pendingPushDao().delete(entityId)
+            }
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             Log.e("PatientSurgicalHistoryRepository", "Push surgical history failed: ${e.message}", e)
@@ -212,7 +216,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
                 }
                 executePostCommitSync(
                     patientId = patientId,
-                    entityPush = { syncManager.pushPatientSurgicalHistory(entity) }
+                    entityPush = { syncManager.pushPatientSurgicalHistory(entity) },
+                    entityId = entity.id
                 )
             }
 
@@ -433,7 +438,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             }
             executePostCommitSync(
                 patientId = existing.patientId,
-                entityPush = { syncManager.pushPatientSurgicalHistory(updated) }
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
+                entityId = updated.id
             )
         }
 
@@ -530,7 +536,8 @@ class PatientSurgicalHistoryRepository @Inject constructor(
             }
             executePostCommitSync(
                 patientId = updated.patientId,
-                entityPush = { syncManager.pushPatientSurgicalHistory(updated) }
+                entityPush = { syncManager.pushPatientSurgicalHistory(updated) },
+                entityId = updated.id
             )
         }
 

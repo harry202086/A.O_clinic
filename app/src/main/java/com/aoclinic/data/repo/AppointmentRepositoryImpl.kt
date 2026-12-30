@@ -135,7 +135,10 @@ class AppointmentRepositoryImpl @Inject constructor(
                 )
             }
         }
-        syncManager.pushAppointment(normalized)
+        try {
+            syncManager.pushAppointment(normalized)
+            db.pendingPushDao().delete(normalized.id)
+        } catch (_: Exception) {}
     }
 
     override suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity) {
@@ -180,7 +183,10 @@ class AppointmentRepositoryImpl @Inject constructor(
                 )
             )
         }
-        syncManager.pushAppointment(updated)
+        try {
+            syncManager.pushAppointment(updated)
+            db.pendingPushDao().delete(id)
+        } catch (_: Exception) {}
     }
 
     override suspend fun deleteAppointmentLocallyOnly(id: String) {

@@ -48,7 +48,10 @@ class ExpenseRepository @Inject constructor(
                 )
             }
         }
-        syncManager.pushExpense(updated)
+        try {
+            syncManager.pushExpense(updated)
+            db.pendingPushDao().delete(updated.id)
+        } catch (_: Exception) {}
         AppResult.Success(Unit)
     } catch (e: Exception) {
         AppResult.Error(AppError.DatabaseError("Upsert expense failed", e))
@@ -79,7 +82,10 @@ class ExpenseRepository @Inject constructor(
                 )
             )
         }
-        syncManager.deleteExpense(id)
+        try {
+            syncManager.deleteExpense(id)
+            db.pendingPushDao().delete(id)
+        } catch (_: Exception) {}
         AppResult.Success(Unit)
     } catch (e: Exception) {
         AppResult.Error(AppError.DatabaseError("Delete expense failed", e))

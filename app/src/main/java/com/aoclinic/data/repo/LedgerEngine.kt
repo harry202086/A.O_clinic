@@ -52,6 +52,7 @@ class LedgerEngine @Inject constructor(
     private suspend fun push(entry: LedgerEntry) {
         try {
             syncManager.pushLedgerEntry(entry, entry.clinicId)
+            db.pendingPushDao().delete(entry.id)
         } catch (_: Exception) {
         }
     }
