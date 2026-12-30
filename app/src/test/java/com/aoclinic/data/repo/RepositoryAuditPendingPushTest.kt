@@ -93,7 +93,7 @@ class RepositoryAuditPendingPushTest {
             shade = "A2",
             expectedDate = 2000L
         )
-        assertTrue(createRes is AppResult.Success)
+        assertTrue(createRes is AppResult.Error)
 
         // Verify push was attempted
         coVerify(exactly = 1) { syncManager.pushLabOrder(any(), any()) }

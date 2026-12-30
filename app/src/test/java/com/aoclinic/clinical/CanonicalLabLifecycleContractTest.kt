@@ -27,6 +27,7 @@ class CanonicalLabLifecycleContractTest {
     private lateinit var db: AppDatabase
     private val sessionManager = mockk<SessionManager>(relaxed = true)
     private val accessPolicy: AccessPolicy = DefaultAccessPolicy()
+    private val syncManager = mockk<SyncManager>(relaxed = true)
     private lateinit var labRepo: LabOrderRepository
 
     @Before
@@ -35,6 +36,8 @@ class CanonicalLabLifecycleContractTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+
+        every { syncManager.deviceId } returns "DEV_1"
 
         every { sessionManager.session } returns MutableStateFlow(
             ClinicSession(
@@ -52,9 +55,7 @@ class CanonicalLabLifecycleContractTest {
             labDao = db.labOrderDao(),
             sessionManager = sessionManager,
             clock = mockk(relaxed = true) { every { now() } returns 1000L },
-            syncManagerLazy = mockk(relaxed = true) {
-                every { get() } returns mockk(relaxed = true) { every { deviceId } returns "DEV_1" }
-            },
+            syncManagerLazy = dagger.Lazy { syncManager },
             accessPolicy = accessPolicy,
             ledgerEngine = mockk(relaxed = true)
         )
@@ -542,7 +543,9 @@ class CanonicalLabLifecycleContractTest {
         assertEquals("Brand New Lab", order.labName)
 
         val pendingPushes = db.pendingPushDao().getAll()
-        assertFalse(pendingPushes.any { it.collection == "labs" && it.documentId == order.labId })
+        val labPush = pendingPushes.find { it.collection == "labs" && it.documentId == order.labId }
+        assertNotNull(labPush)
+        assertEquals(PendingPushStatus.SYNCED, labPush!!.status)
     }
 
     @Test
@@ -568,6 +571,84 @@ class CanonicalLabLifecycleContractTest {
         val acceptedOrder = (acceptRes as AppResult.Success).data
         assertNull(acceptedOrder.deliveredDate)
         assertEquals("ACCEPTED", acceptedOrder.doctorReviewStatus)
+    }
+
+    @Test
+    fun testLabPushFailureLeavesPendingStatusAndReturnsError() = runBlocking {
+        val labEntity = LabEntity(id = "LAB_ERR", name = "Err Lab", repPhone = "555")
+        db.labDao().upsert(labEntity)
+
+        val createRes = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "LAB_ERR",
+            workType = "Crown"
+        )
+        val order = (createRes as AppResult.Success).data
+
+        // Configure syncManager pushLabOrder to throw
+        coEvery { syncManager.pushLabOrder(any(), any()) } throws RuntimeException("Network push failure")
+
+        val sendRes = labRepo.sendLabOrder(order.id)
+        assertTrue(sendRes is AppResult.Error)
+        val sendPending = db.pendingPushDao().getPendingPush("lab_orders", order.id)
+        assertNotNull(sendPending)
+        assertEquals(PendingPushStatus.PENDING, sendPending!!.status)
+
+        // Restore success for status setup
+        coEvery { syncManager.pushLabOrder(any(), any()) } just runs
+        labRepo.sendLabOrder(order.id)
+
+        coEvery { syncManager.pushLabOrder(any(), any()) } throws RuntimeException("Network push failure")
+        val statusRes = labRepo.updateOrderStatus(order.id, "RECEIVED")
+        assertTrue(statusRes is AppResult.Error)
+
+        coEvery { syncManager.pushLabOrder(any(), any()) } just runs
+        labRepo.updateOrderStatus(order.id, "RECEIVED")
+
+        coEvery { syncManager.pushLabOrder(any(), any()) } throws RuntimeException("Network push failure")
+        val acceptRes = labRepo.doctorReviewAccept(order.id)
+        assertTrue(acceptRes is AppResult.Error)
+
+        val rejectRes = labRepo.doctorReviewReject(order.id, "Bad shade")
+        assertTrue(rejectRes is AppResult.Error)
+
+        val returnRes = labRepo.returnToLab(order.id, "Color mismatch")
+        assertTrue(returnRes is AppResult.Error)
+
+        val resendRes = labRepo.resendRemake(order.id, 5000L, 1L)
+        assertTrue(resendRes is AppResult.Error)
+    }
+
+    @Test
+    fun testLabPushSuccessLeavesSyncedStatus() = runBlocking {
+        val labEntity = LabEntity(id = "LAB_OK", name = "OK Lab", repPhone = "555")
+        db.labDao().upsert(labEntity)
+
+        coEvery { syncManager.pushLabOrder(any(), any()) } just runs
+
+        val createRes = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "LAB_OK",
+            workType = "Crown"
+        )
+        val order = (createRes as AppResult.Success).data
+        val createPending = db.pendingPushDao().getPendingPush("lab_orders", order.id)
+        assertNotNull(createPending)
+        assertEquals(PendingPushStatus.SYNCED, createPending!!.status)
+
+        labRepo.sendLabOrder(order.id)
+        val sendPending = db.pendingPushDao().getPendingPush("lab_orders", order.id)
+        assertEquals(PendingPushStatus.SYNCED, sendPending!!.status)
+
+        labRepo.updateOrderStatus(order.id, "RECEIVED")
+        val recvPending = db.pendingPushDao().getPendingPush("lab_orders", order.id)
+        assertEquals(PendingPushStatus.SYNCED, recvPending!!.status)
+
+        labRepo.doctorReviewAccept(order.id)
+        val acceptPending = db.pendingPushDao().getPendingPush("lab_orders", order.id)
+        assertEquals(PendingPushStatus.SYNCED, acceptPending!!.status)
     }
 
     @Test

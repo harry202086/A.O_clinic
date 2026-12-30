@@ -138,10 +138,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 )
             }
-            try {
-                syncManager.pushToCloud("labs", lab.id, lab)
-                db.pendingPushDao().updateStatus(lab.id, PendingPushStatus.SYNCED)
-            } catch (_: Exception) {}
+            syncManager.pushToCloud("labs", lab.id, lab)
+            db.pendingPushDao().updateStatus(lab.id, PendingPushStatus.SYNCED)
             return AppResult.Success(lab)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Insert Lab failed", e))
@@ -184,10 +182,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 )
             }
-            try {
-                syncManager.pushToCloud("labs", updated.id, updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushToCloud("labs", updated.id, updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             return AppResult.Success(updated)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Update Lab failed", e))
@@ -223,10 +219,8 @@ class LabOrderRepository @Inject constructor(
                     }
                 }
             }
-            try {
-                syncManager.pushToCloud("labs", labId, Any(), isDelete = true)
-                db.pendingPushDao().updateStatus(labId, PendingPushStatus.SYNCED)
-            } catch (_: Exception) {}
+            syncManager.pushToCloud("labs", labId, Any(), isDelete = true)
+            db.pendingPushDao().updateStatus(labId, PendingPushStatus.SYNCED)
             return AppResult.Success(Unit)
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Soft delete Lab failed", e))
@@ -267,10 +261,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             return AppResult.Success(sanitizeForSession(updated))
         } catch (e: Exception) {
             return AppResult.Error(AppError.DatabaseError("Mark paid failed", e))
@@ -350,10 +342,8 @@ class LabOrderRepository @Inject constructor(
                             isDelete = false
                         )
                     )
-                    try { 
-                        syncManager.pushToCloud("labs", newLab.id, newLab) 
-                        db.pendingPushDao().delete(newLab.id)
-                    } catch (_: Exception) {}
+                    syncManager.pushToCloud("labs", newLab.id, newLab)
+                    db.pendingPushDao().updateStatus(newLab.id, PendingPushStatus.SYNCED)
                     labObj = newLab
                 }
             } else {
@@ -392,7 +382,6 @@ class LabOrderRepository @Inject constructor(
                 updatedAt = now
             )
 
-            try {
             withContext(NonCancellable) {
                 db.withTransaction {
                     val existingLinkedIds = labDao.labOrdersForProcedureOnce(clinicId, procedureId)
@@ -459,26 +448,21 @@ class LabOrderRepository @Inject constructor(
                     insertLabHistoryAndOutbox(initHistory)
                 }
             }
-        } catch (_: LabOrderConfirmationRequired) {
-            return AppResult.Error(AppError.ValidationError(LAB_ORDER_CONFIRMATION_REQUIRED))
-        } catch (e: Exception) {
-            return AppResult.Error(AppError.DatabaseError("Create Lab Order failed", e))
-        }
 
-        try {
             syncManager.pushLabOrder(order)
-            db.pendingPushDao().delete(order.id)
+            db.pendingPushDao().updateStatus(order.id, PendingPushStatus.SYNCED)
             val visitIdToPush = db.toothRecordDao().getByIdOnce(procedureId)?.visitId
             if (!visitIdToPush.isNullOrBlank()) {
                 syncManager.pushLabOrderVisit(LabOrderVisitEntity(labOrderId = order.id, visitId = visitIdToPush))
             }
-        } catch (_: Exception) {}
 
-        AppResult.Success(order)
-    } catch (e: Exception) {
-        AppResult.Error(AppError.DatabaseError("Create Lab Order failed", e))
+            AppResult.Success(order)
+        } catch (_: LabOrderConfirmationRequired) {
+            AppResult.Error(AppError.ValidationError(LAB_ORDER_CONFIRMATION_REQUIRED))
+        } catch (e: Exception) {
+            AppResult.Error(AppError.DatabaseError("Create Lab Order failed: ${e.message}", e))
+        }
     }
-}
 
     /**
      * Updates Doctor-owned fields for a Lab Order.
@@ -547,7 +531,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     db.pendingPushDao().insert(
@@ -636,10 +620,8 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -689,13 +671,11 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Accept lab order failed", e))
@@ -744,16 +724,13 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Reject lab order failed", e))
@@ -772,7 +749,7 @@ class LabOrderRepository @Inject constructor(
 
             val requestHistoryId = "LOH_REM_${labOrderId}_v$expectedVersion"
             var remakeOrder: LabOrderEntity? = null
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     val existingRequest = db.labOrderHistoryDao().getByIdOnce(requestHistoryId)
                     if (existingRequest != null) {
@@ -854,17 +831,15 @@ class LabOrderRepository @Inject constructor(
                                 isDelete = false
                             )
                         )
-                            remakeOrder = updatedOrder
+                        remakeOrder = updatedOrder
                     }
                 }
             }
 
             val resultOrder = remakeOrder ?: return AppResult.Error(AppError.DatabaseError("Remake request failed."))
 
-            try {
-                syncManager.pushLabOrder(resultOrder)
-                db.pendingPushDao().delete(resultOrder.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(resultOrder)
+            db.pendingPushDao().updateStatus(resultOrder.id, PendingPushStatus.SYNCED)
 
             AppResult.Success(resultOrder)
         } catch (e: Exception) {
@@ -939,13 +914,8 @@ class LabOrderRepository @Inject constructor(
                 }
             }
             val resultOrder = updatedOrder ?: return AppResult.Error(AppError.DatabaseError("Resend remake failed."))
-            try {
-                try {
-                syncManager.pushLabOrder(resultOrder)
-                db.pendingPushDao().delete(resultOrder.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(resultOrder.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(resultOrder)
+            db.pendingPushDao().updateStatus(resultOrder.id, PendingPushStatus.SYNCED)
             AppResult.Success(resultOrder)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Resend Remake Lab Order failed", e))
@@ -985,7 +955,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -1041,19 +1011,9 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                try {
-                try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1084,7 +1044,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -1140,22 +1100,11 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                try {
-                try {
-                try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1188,7 +1137,7 @@ class LabOrderRepository @Inject constructor(
                 version = existing.version + 1
             )
 
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     labDao.upsert(updated)
                     insertLabHistoryAndOutbox(
@@ -1245,25 +1194,12 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                try {
-                try {
-                try {
-                try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
 
             AppResult.Success(updated)
         } catch (e: Exception) {
@@ -1317,7 +1253,7 @@ class LabOrderRepository @Inject constructor(
                 version = labOrder.version + 1
             )
 
-                    withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     // LedgerEngine performs the existing expense/ledger mutation; defer all cloud work
                     // until this outer transaction commits so both local projections are atomic.
@@ -1366,10 +1302,8 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                syncManager.pushLabOrder(updatedLabOrder)
-                db.pendingPushDao().delete(updatedLabOrder.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updatedLabOrder)
+            db.pendingPushDao().updateStatus(updatedLabOrder.id, PendingPushStatus.SYNCED)
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update Lab Fee failed", e))
@@ -1413,28 +1347,11 @@ class LabOrderRepository @Inject constructor(
                     }
                 }
             }
-            try {
-                try {
-                try {
-                try {
-                try {
-                try {
-                try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Upsert lab order failed", e))
@@ -1480,10 +1397,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                syncManager.pushLabOrder(updated, null)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated, null)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete lab order failed", e))
@@ -1590,14 +1505,11 @@ class LabOrderRepository @Inject constructor(
                 }
             }
 
-            try {
-                syncManager.pushLabOrder(updatedLabOrder)
-                db.pendingPushDao().delete(updatedLabOrder.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updatedLabOrder)
+            db.pendingPushDao().updateStatus(updatedLabOrder.id, PendingPushStatus.SYNCED)
             if (updatedToothRecord != null) {
-                try {
-                    syncManager.pushToothRecord(updatedToothRecord)
-                } catch (_: Exception) {}
+                syncManager.pushToothRecord(updatedToothRecord)
+                db.pendingPushDao().updateStatus(updatedToothRecord.id, PendingPushStatus.SYNCED)
             }
 
             AppResult.Success(Unit)
@@ -1649,10 +1561,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update lab order prescription from workspace failed", e))
@@ -1695,10 +1605,8 @@ class LabOrderRepository @Inject constructor(
                     )
                 }
             }
-            try {
-                syncManager.pushLabOrder(updated)
-                db.pendingPushDao().delete(updated.id)
-            } catch (_: Exception) {}
+            syncManager.pushLabOrder(updated)
+            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
             AppResult.Success(updated)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Update lab order operational fields failed", e))
