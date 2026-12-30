@@ -500,7 +500,7 @@ class CanonicalLabLifecycleContractTest {
     }
 
     @Test
-    fun testBlankLabIdRejectedWithLabRequired() = runBlocking {
+    fun testOrderCreatedWithNoLabIsRefusedWithLabRequired() = runBlocking {
         val res = labRepo.createLabOrder(
             patientId = "PAT_1",
             procedureId = "REC_1",
@@ -510,6 +510,39 @@ class CanonicalLabLifecycleContractTest {
         assertTrue(res is AppResult.Error)
         val err = (res as AppResult.Error).error
         assertTrue(err.message!!.contains("LAB_REQUIRED"))
+    }
+
+    @Test
+    fun testOrderCreatedByPassingLabNameStoresResolvedId() = runBlocking {
+        val res = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "Some Lab Name",
+            workType = "Crown"
+        )
+        assertTrue(res is AppResult.Success)
+        val order = (res as AppResult.Success).data
+        assertNotNull(order.labId)
+        assertTrue(order.labId!!.startsWith("LAB_"))
+        assertEquals("Some Lab Name", order.labName)
+    }
+
+    @Test
+    fun testLabCreationDuringOrderCreationLeavesPendingPushRow() = runBlocking {
+        val res = labRepo.createLabOrder(
+            patientId = "PAT_1",
+            procedureId = "REC_1",
+            labId = "Brand New Lab",
+            workType = "Crown"
+        )
+        assertTrue(res is AppResult.Success)
+        val order = (res as AppResult.Success).data
+        assertNotNull(order.labId)
+        assertTrue(order.labId!!.startsWith("LAB_"))
+        assertEquals("Brand New Lab", order.labName)
+
+        val pendingPushes = db.pendingPushDao().getAll()
+        assertTrue(pendingPushes.any { it.collection == "labs" && it.documentId == order.labId })
     }
 
     @Test

@@ -70,7 +70,10 @@ class AuditRepositoryImpl @Inject constructor(
                 isDelete = false
             )
         )
-        try { syncManager.pushAuditLog(log) } catch (_: Exception) {}
+        try { 
+            syncManager.pushAuditLog(log) 
+            pendingPushDao.delete(log.id)
+        } catch (_: Exception) {}
     }
 
     override suspend fun getAuditLogByIdOnce(id: String): AuditLogEntity? = auditLogDao.getByIdOnce(getActiveClinicId(), id)

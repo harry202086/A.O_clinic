@@ -162,7 +162,7 @@ class LabVm @Inject constructor(
             val res = labOrderRepository.createLabOrder(
                 patientId = patientId,
                 procedureId = procedureId,
-                labId = labId.ifBlank { labName },
+                labId = labId,
                 labName = labName,
                 labPhone = labPhone,
                 workType = workType,

@@ -306,6 +306,7 @@ class LabOrderRepository @Inject constructor(
                 return AppResult.Error(AppError.ValidationError("LAB_REQUIRED: NEW Lab Order must specify a labId."))
             }
 
+            val now = clock.now()
             val clinicId = session.activeClinicId
             val patientObj = db.patientDao().getByIdOnce(clinicId, patientId)
             var labObj = db.labDao().getByIdOnce(effectiveLabInput)
@@ -322,9 +323,22 @@ class LabOrderRepository @Inject constructor(
                         clinicId = clinicId,
                         name = effectiveLabInput,
                         repPhone = labPhone,
-                        updatedAt = clock.now()
+                        updatedAt = now,
+                        lastModifiedBy = syncManager.deviceId
                     )
                     db.labDao().upsert(newLab)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = newLab.id,
+                            collection = "labs",
+                            documentId = newLab.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
+                    )
+                    try { syncManager.pushToCloud("labs", newLab.id, newLab) } catch (_: Exception) {}
                     labObj = newLab
                 }
             } else {
@@ -339,14 +353,13 @@ class LabOrderRepository @Inject constructor(
             val snapshot = LabPrescriptionSerializer.fromProcedureDetails(procType, details, workType, toothNumbers, units, shade)
             val snapshotJson = LabPrescriptionSerializer.encode(snapshot)
 
-            val now = clock.now()
             val order = LabOrderEntity(
                 id = IdGenerator.lab(),
                 patientId = patientId,
                 patientName = patientObj?.name ?: "Patient",
                 clinicId = clinicId,
                 procedureId = procedureId,
-                labId = labId,
+                labId = finalLabId,
                 labName = finalLabName,
                 labPhone = finalLabPhone,
                 workType = workType,
@@ -1369,7 +1382,7 @@ class LabOrderRepository @Inject constructor(
         AppResult.Error(AppError.DatabaseError("Local delete lab order failed", e))
     }
 
-    private suspend fun insertLabHistoryAndOutbox(history: LabOrderHistoryEntity) {
+    internal suspend fun insertLabHistoryAndOutbox(history: LabOrderHistoryEntity) {
         db.labOrderHistoryDao().insert(history)
         db.pendingPushDao().insert(
             PendingPushEntity(

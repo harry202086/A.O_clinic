@@ -711,7 +711,7 @@ class ProcedureWorkspaceVm @Inject constructor(
                     val labOrder = labOrderRepository.getLabOrderByIdOnce(oldLabOrderId)
                     if (labOrder != null) {
                         if (labOrder.status != "DRAFT") {
-                            _uiState.update { it.copy(validationError = "CANNOT_UNLINK_SENT_ORDER: Sent lab orders cannot be unlinked.") }
+                            _uiState.update { it.copy(validationError = "CANNOT_UNLINK_NON_DRAFT_ORDER: Only DRAFT lab orders can be unlinked.") }
                             return@launch
                         }
                         val res = labOrderRepository.unlinkLabOrder(oldLabOrderId)
@@ -1054,12 +1054,13 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun createLabOrderFromWorkspace(
         workType: String = "",
-        labName: String = "Default Lab",
+        labName: String = "",
         expectedDate: Long = 0L,
         initialCost: Double = 0.0
     ) {
         if (labOrderCreateInFlight || _uiState.value.isLoading || _uiState.value.labOrderCreateConfirmation != null) return
-        runLabOrderCreation(workType, labName, expectedDate, initialCost, confirmedExistingOrderIds = null)
+        val effectiveLabId = labName.ifBlank { _uiState.value.selectedLabOrderId ?: "" }
+        runLabOrderCreation(workType, effectiveLabId, expectedDate, initialCost, confirmedExistingOrderIds = null)
     }
 
     fun confirmCreateNewLabOrder(confirmedExistingOrderIds: Set<String>) {
@@ -1160,10 +1161,11 @@ class ProcedureWorkspaceVm @Inject constructor(
                     else -> ""
                 }
                 val resolvedWorkType = workType.ifBlank { procType.name }
+                val effectiveLabId = labName.ifBlank { state.selectedLabOrderId ?: "" }
                 val res = labOrderRepository.createLabOrder(
                     patientId = patientId,
                     procedureId = procedureId,
-                    labId = labName.ifBlank { "LAB_DEFAULT" },
+                    labId = effectiveLabId,
                     labName = labName,
                     labPhone = "",
                     workType = resolvedWorkType,

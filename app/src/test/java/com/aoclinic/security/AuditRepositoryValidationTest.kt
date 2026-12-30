@@ -56,4 +56,41 @@ class AuditRepositoryValidationTest {
         repository.logAction(AuditActions.PATIENT_VIEWED, "TYPE", "ID")
         assertTrue(true)
     }
+
+    @Test
+    fun testSuccessfulImmediatePushLeavesNoPendingPushRow() = runBlocking {
+        val session = mockk<ClinicSession> {
+            every { isAuthorized } returns true
+            every { activeClinicId } returns "CLINIC_A"
+            every { uid } returns "doc-1"
+        }
+        every { sessionManager.session } returns MutableStateFlow(session)
+        every { authManager.userProfile } returns MutableStateFlow(null)
+        val syncMgr = mockk<SyncManager>(relaxed = true)
+        every { syncManagerLazy.get() } returns syncMgr
+        coEvery { syncMgr.pushAuditLog(any()) } just runs
+
+        repository.logAction(AuditActions.PATIENT_VIEWED, "TYPE", "ID")
+
+        coVerify { pendingPushDao.delete(any()) }
+    }
+
+    @Test
+    fun testFailedImmediatePushLeavesPendingPushRow() = runBlocking {
+        val session = mockk<ClinicSession> {
+            every { isAuthorized } returns true
+            every { activeClinicId } returns "CLINIC_A"
+            every { uid } returns "doc-1"
+        }
+        every { sessionManager.session } returns MutableStateFlow(session)
+        every { authManager.userProfile } returns MutableStateFlow(null)
+        val syncMgr = mockk<SyncManager>(relaxed = true)
+        every { syncManagerLazy.get() } returns syncMgr
+        coEvery { syncMgr.pushAuditLog(any()) } throws RuntimeException("Network error")
+
+        repository.logAction(AuditActions.PATIENT_VIEWED, "TYPE", "ID")
+
+        coVerify(exactly = 0) { pendingPushDao.delete(any()) }
+        coVerify { pendingPushDao.insert(any()) }
+    }
 }

@@ -43,7 +43,8 @@ class ClinicalRepository @Inject constructor(
     private val ledgerEngine: LedgerEngine,
     private val appointmentDao: AppointmentDao,
     private val sessionManager: SessionManager,
-    private val accessPolicy: AccessPolicy
+    private val accessPolicy: AccessPolicy,
+    private val labOrderRepository: LabOrderRepository? = null
 ) {
     var testFailureHook: (() -> Unit)? = null
 
@@ -1546,18 +1547,22 @@ class ClinicalRepository @Inject constructor(
                     timestamp = now,
                     notes = "Automatically closed upon procedure completion"
                 )
-                db.labOrderHistoryDao().insert(history)
-                db.pendingPushDao().insert(
-                    PendingPushEntity(
-                        id = history.id,
-                        collection = "lab_order_history",
-                        documentId = history.id,
-                        clinicId = clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
+                if (labOrderRepository != null) {
+                    labOrderRepository.insertLabHistoryAndOutbox(history)
+                } else {
+                    db.labOrderHistoryDao().insert(history)
+                    db.pendingPushDao().insert(
+                        PendingPushEntity(
+                            id = "PUSH_LAB_HISTORY_${history.id}",
+                            collection = "lab_order_history",
+                            documentId = history.id,
+                            clinicId = clinicId,
+                            dataJson = "",
+                            createdAt = now,
+                            isDelete = false
+                        )
                     )
-                )
+                }
             }
         }
     }
