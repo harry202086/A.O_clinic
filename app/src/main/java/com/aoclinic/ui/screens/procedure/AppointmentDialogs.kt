@@ -31,18 +31,19 @@ fun NextAppointmentPromptDialog(
     onConfirm: () -> Unit,
     onBack: () -> Unit
 ) {
+    val strings = LocalStrings.current.appointmentGroup
     AlertDialog(
         onDismissRequest = { 
             onDismiss()
             if (isSaveSuccess) onBack() 
         },
         containerColor = LocalAppColors.current.surface,
-        title = { AOClinicText("تذكير بالموعد", isTitle = true) },
-        text = { AOClinicText("هل تريد تسجيل موعد الجلسة القادمة لهذا المريض الآن؟") },
+        title = { AOClinicText(strings.next_appointment_reminder_title, isTitle = true) },
+        text = { AOClinicText(strings.schedule_next_prompt_message) },
         confirmButton = {
             AOClinicButton(
                 onClick = onConfirm,
-                text = "نعم، حجز موعد"
+                text = strings.schedule_next_confirm_btn
             )
         },
         dismissButton = {
@@ -50,7 +51,7 @@ fun NextAppointmentPromptDialog(
                 onDismiss()
                 onBack() 
             }) {
-                Text("ليس الآن", color = LocalAppColors.current.textMuted)
+                Text(strings.not_now, color = LocalAppColors.current.textMuted)
             }
         }
     )
@@ -68,6 +69,9 @@ fun ScheduleNextAppointmentDialog(
     onConfirm: () -> Unit
 ) {
     val localContext = LocalContext.current
+    val strings = LocalStrings.current
+    val appointmentStrings = strings.appointmentGroup
+    val generalStrings = strings.general
     
     Dialog(onDismissRequest = { 
         onDismiss()
@@ -76,7 +80,7 @@ fun ScheduleNextAppointmentDialog(
         AOClinicCard {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    "حجز الجلسة القادمة",
+                    appointmentStrings.schedule_next_session_title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = LocalAppColors.current.text
@@ -100,7 +104,6 @@ fun ScheduleNextAppointmentDialog(
                 }
 
                 if (busySlots.isNotEmpty()) {
-                    val appointmentStrings = LocalStrings.current.appointmentGroup
                     Column(
                         modifier = Modifier.fillMaxWidth().background(LocalAppColors.current.surfaceAlt, RoundedCornerShape(8.dp)).padding(8.dp)
                     ) {
@@ -115,7 +118,7 @@ fun ScheduleNextAppointmentDialog(
                 AOClinicTextField(
                     value = nextAppointmentNote,
                     onValueChange = onNoteChange,
-                    label = "ملاحظات الموعد القادم"
+                    label = appointmentStrings.next_appointment_notes_label
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,13 +127,13 @@ fun ScheduleNextAppointmentDialog(
                             onDismiss()
                             onBack()
                         },
-                        text = "إلغاء",
+                        text = generalStrings.cancel,
                         variant = ButtonVariant.GHOST,
                         modifier = Modifier.weight(1f)
                     )
                     AOClinicButton(
                         onClick = onConfirm,
-                        text = "تأكيد الموعد",
+                        text = appointmentStrings.confirm_appointment_btn,
                         variant = ButtonVariant.PRIMARY,
                         modifier = Modifier.weight(1f)
                     )

@@ -583,7 +583,6 @@ private @Composable fun NowOnChairCard(
 fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
-    onOpenProcedureWorkspace: (record: ToothRecordEntity, appointmentId: String?) -> Unit,
     onOpenChart: (patientId: String, visitId: String) -> Unit,
     vm: AppointmentsBoardVm = hiltViewModel()
 ) {
@@ -744,7 +743,7 @@ fun AppointmentsBoardScreen(
                                 color = if (isSelected) colors.onPrimary else colors.text
                             )
                             Text(
-                                text = AppointmentsBoardLogic.dayCountText(count, appointmentStrings, isArabic),
+                                text = count.toString(),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelected) colors.onPrimary else colors.textMuted
@@ -796,10 +795,11 @@ fun AppointmentsBoardScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = AppointmentsBoardLogic.dayCountText(count, appointmentStrings, isArabic),
+                                text = count.toString(),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.text
+                                color = colors.text,
+                                maxLines = 1
                             )
                             Text(
                                 text = label,
@@ -1877,6 +1877,7 @@ fun AppointmentsBoardScreen(
     rescheduleDraft?.let { draft ->
         val closeRescheduleStep: (Boolean) -> Unit = { offerUndo ->
             rescheduleError = null
+            vm.clearErrorMessage()
             val undoData = if (offerUndo) pendingUndo else null
             rescheduleDraft = null
             if (undoData != null) {
@@ -2029,51 +2030,6 @@ fun AppointmentsBoardScreen(
                             Text(text = timeStr, fontSize = 12.sp, color = colors.textMuted)
                         }
                         Text(text = statLabel, fontSize = 12.sp, color = colors.primary)
-                    }
-                }
-            }
-        }
-    }
-
-    procedurePickerList?.let { openProcs ->
-        val appt = procedurePickerAppt
-        ModalBottomSheet(
-            onDismissRequest = {
-                procedurePickerList = null
-                procedurePickerAppt = null
-            },
-            containerColor = colors.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = appointmentStrings.select_procedure,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = colors.text
-                )
-                openProcs.forEach { record ->
-                    val procName = getLocalizedProcedureName(record.procedureType, strings)
-                    val lineText = AppointmentsBoardLogic.formatSessionLine(record, null, procName, appointmentStrings)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                procedurePickerList = null
-                                procedurePickerAppt = null
-                                activeApptForSheet = null
-                                onOpenProcedureWorkspace(record, appt?.id)
-                            }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = lineText, fontWeight = FontWeight.Bold, color = colors.text, fontSize = 14.sp)
-                        Text(text = appointmentStrings.action_open_procedure, fontSize = 12.sp, color = colors.primary)
                     }
                 }
             }

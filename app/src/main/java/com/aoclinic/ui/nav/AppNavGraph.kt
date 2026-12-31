@@ -441,18 +441,6 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 },
-                onOpenProcedureWorkspace = { record, appointmentId ->
-                    navController.navigate(
-                        Routes.resolveProcedureNavigation(
-                            visitId = record.visitId,
-                            tooth = record.toothNumber,
-                            typeStr = record.procedureType.name,
-                            patientId = "",
-                            appointmentId = appointmentId,
-                            recordId = record.id
-                        )
-                    )
-                },
                 onOpenChart = { patientId, visitId ->
                     navController.navigate(Routes.chart(patientId, visitId))
                 }

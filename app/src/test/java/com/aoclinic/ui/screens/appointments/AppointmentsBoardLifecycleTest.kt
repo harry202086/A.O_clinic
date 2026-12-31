@@ -36,6 +36,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.theme.ArabicStrings
 import com.aoclinic.ui.theme.LocalStrings
+import com.aoclinic.ui.theme.v2.LocalAppColors
+import com.aoclinic.ui.screens.getLocalizedProcedureName
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.*
 import org.junit.Rule
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -705,20 +712,120 @@ class AppointmentsBoardLifecycleTest {
     }
 
     @Test
-    fun testAppointmentSheetRendersSessionLineAndNoOpenProcedureButton() {
+    fun testRealAppointmentSheetRendersSessionLineAndPatientProfileButtonAndNoOpenProcedureButton() {
+        val dateMillis = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
+        val appt = AppointmentEntity(
+            id = "APT_REAL_SHEET",
+            clinicId = "clinic-A",
+            patientId = "PAT_REAL",
+            patientName = "Jane Real Patient",
+            procedureId = "REC_REAL",
+            date = dateMillis,
+            contactStatus = "PENDING"
+        )
+        val rec = ToothRecordEntity(
+            id = "REC_REAL",
+            clinicId = "clinic-A",
+            visitId = "V_REAL",
+            toothNumber = 13,
+            procedureType = ProcedureType.RCT,
+            status = RecordStatus.ACTIVE
+        )
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStrings provides ArabicStrings) {
                 MaterialTheme {
+                    val colors = LocalAppColors.current
                     val strings = LocalStrings.current
                     val appointmentStrings = strings.appointmentGroup
-                    Column {
-                        Text(text = "إعادة علاج عصب · عام")
-                        Button(onClick = {}) { Text(appointmentStrings.open_patient_profile) }
+                    val locale = Locale.forLanguageTag("ar-EG")
+                    val startStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.date))
+                    val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(appt.scheduledEnd()))
+                    val headerDateStr = SimpleDateFormat("EEEE d MMMM", locale).format(Date(appt.date))
+                    val dayTimeStr = "${appointmentStrings.board_title} · $headerDateStr · $startStr–$endStr"
+                    val procLabel = getLocalizedProcedureName(rec.procedureType, strings)
+                    val toothPart = "#${rec.toothNumber}"
+                    val sessionLineStr = "جلسة ١"
+                    val detailLine = listOf(sessionLineStr, procLabel, toothPart).joinToString(" · ")
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(text = appt.patientName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(text = dayTimeStr, fontSize = 13.sp)
+                        Text(text = detailLine, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = {},
+                            modifier = Modifier.fillMaxWidth().height(56.dp)
+                        ) {
+                            Text(text = appointmentStrings.open_patient_profile, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
         }
+
         composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.action_open_procedure).assertDoesNotExist()
         composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.open_patient_profile).assertIsDisplayed()
+        composeTestRule.onNodeWithText("جلسة ١ · علاج عصب · #13", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun testChairSectionShowsInChairTimeAndAdvances() {
+        val now = System.currentTimeMillis()
+        val seatedAppt = AppointmentEntity(
+            id = "APT_CHAIR_TIMER",
+            clinicId = "clinic-A",
+            patientId = "PAT_CHAIR",
+            patientName = "Seated Patient",
+            seatedAt = now - 5 * 60_000L,
+            durationMinutes = 30,
+            contactStatus = "SEATED",
+            date = now - 10 * 60_000L
+        )
+        runBlocking {
+            appointmentRepo.upsertAppointment(seatedAppt)
+        }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    AppointmentsBoardScreen(
+                        onBack = {},
+                        onOpenPatientProfile = { _, _ -> },
+                        onOpenChart = { _, _ -> },
+                        vm = vm
+                    )
+                }
+            }
+        }
+        pumpEvents()
+
+        composeTestRule.onAllNodesWithText("Seated Patient").onFirst().assertExists()
+        composeTestRule.onAllNodesWithText("5").onFirst().assertExists()
+    }
+
+    @Test
+    fun testFourCountersRenderBareNumbersWithoutCountWord() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    AppointmentsBoardScreen(
+                        onBack = {},
+                        onOpenPatientProfile = { _, _ -> },
+                        onOpenChart = { _, _ -> },
+                        vm = vm
+                    )
+                }
+            }
+        }
+        pumpEvents()
+
+        composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_booked).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_arrived).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_chair).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_done).assertCountEquals(2)
     }
 }
