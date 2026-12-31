@@ -678,12 +678,12 @@ fun AppointmentsBoardScreen(
         }
     }
 
-    val planItems = remember(planItemRecords, allApps, now) {
-        AppointmentsBoardLogic.planItems(planItemRecords, allApps, now)
+    val planItems = remember(planItemRecords, allApps, visitById, caseById, now) {
+        AppointmentsBoardLogic.planItems(planItemRecords, allApps, now, visitById, caseById)
     }
 
-    val needsBookingEntries = remember(allApps, planItemRecords, visitById, caseById, now) {
-        AppointmentsBoardLogic.needsBooking(allApps, planItemRecords, now, visitById, caseById)
+    val needsBookingEntries = remember(allApps, planItems, visitById, caseById, now) {
+        AppointmentsBoardLogic.needsBooking(allApps, planItems, now, visitById, caseById)
     }
 
     val openVisitApptIds = remember(visitById) {
@@ -1593,7 +1593,7 @@ fun AppointmentsBoardScreen(
                                             activeApptForSheet = null
                                             onOpenProcedureWorkspace(linkedRec, appt.id)
                                         } else {
-                                            sheetErrorMessage = "الإجراء المرتبط لم يعد موجوداً"
+                                            sheetErrorMessage = appointmentStrings.procedure_no_longer_exists
                                         }
                                     } else {
                                         val pRecords = AppointmentsBoardLogic.patientRecords(appt.patientId, toothRecords, visitById, caseById)
@@ -1976,6 +1976,51 @@ fun AppointmentsBoardScreen(
                             Text(text = timeStr, fontSize = 12.sp, color = colors.textMuted)
                         }
                         Text(text = statLabel, fontSize = 12.sp, color = colors.primary)
+                    }
+                }
+            }
+        }
+    }
+
+    procedurePickerList?.let { openProcs ->
+        val appt = procedurePickerAppt
+        ModalBottomSheet(
+            onDismissRequest = {
+                procedurePickerList = null
+                procedurePickerAppt = null
+            },
+            containerColor = colors.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = appointmentStrings.select_procedure,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = colors.text
+                )
+                openProcs.forEach { record ->
+                    val procName = getLocalizedProcedureName(record.procedureType, strings)
+                    val lineText = AppointmentsBoardLogic.formatSessionLine(record, null, procName, appointmentStrings)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                procedurePickerList = null
+                                procedurePickerAppt = null
+                                activeApptForSheet = null
+                                onOpenProcedureWorkspace(record, appt?.id)
+                            }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = lineText, fontWeight = FontWeight.Bold, color = colors.text, fontSize = 14.sp)
+                        Text(text = appointmentStrings.action_open_procedure, fontSize = 12.sp, color = colors.primary)
                     }
                 }
             }

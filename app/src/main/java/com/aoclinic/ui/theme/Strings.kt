@@ -593,6 +593,8 @@ data class AppointmentStrings(
     val defer_to_needs_booking: String,
     val cancel_tag_patient: String,
     val cancel_tag_doctor: String,
+    val procedure_no_longer_exists: String,
+    val select_procedure: String,
     val was_at_format: String,
     val visit_open: String,
     val booking_day_over: String,

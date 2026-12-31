@@ -665,5 +665,17 @@ class AppointmentsBoardLifecycleTest {
         entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, cancelledAppt2), listOf(planItem), now, visitById)
         assertEquals(1, entries.size)
         assertEquals(2000L, entries[0].lastDate)
+
+        // A PROPOSED record whose visit is closed produces no needs-booking row
+        val closedVisit = VisitEntity(
+            id = "v1",
+            clinicId = "clinic-A",
+            patientId = "p1",
+            patientName = "Patient One",
+            isClosed = true
+        )
+        val closedVisitMap = mapOf("v1" to closedVisit)
+        val entriesClosedVisit = AppointmentsBoardLogic.needsBooking(emptyList(), listOf(planItem), now, closedVisitMap)
+        assertEquals(0, entriesClosedVisit.size)
     }
 }

@@ -487,6 +487,9 @@ object AppointmentsBoardLogic {
         val map = mutableMapOf<Pair<String, String?>, NeedsBookingEntry>()
 
         for (record in planItems) {
+            if (record.status != RecordStatus.PROPOSED || record.isDeleted) continue
+            if (visitById[record.visitId]?.isClosed == true) continue
+
             val (pid, pName) = planItemPatient(record, visitById, caseById, emptyList(), activeAppts, "")
             if (pid.isBlank()) continue
 
