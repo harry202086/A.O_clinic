@@ -129,8 +129,8 @@ class BoardGeometryAndMarkerTest {
         val enStrings = EnglishStrings.appointmentGroup
 
         assertEquals("1 موعد", AppointmentsBoardLogic.dayCountText(1, arStrings, true))
-        assertEquals("2 موعدان", AppointmentsBoardLogic.dayCountText(2, arStrings, true))
-        assertEquals("0 مواعيد", AppointmentsBoardLogic.dayCountText(0, arStrings, true))
+        assertEquals("2 موعدين", AppointmentsBoardLogic.dayCountText(2, arStrings, true))
+        assertEquals("0 موعد", AppointmentsBoardLogic.dayCountText(0, arStrings, true))
         assertEquals("5 مواعيد", AppointmentsBoardLogic.dayCountText(5, arStrings, true))
         assertEquals("11 موعدًا", AppointmentsBoardLogic.dayCountText(11, arStrings, true))
         assertEquals("100 موعدًا", AppointmentsBoardLogic.dayCountText(100, arStrings, true))

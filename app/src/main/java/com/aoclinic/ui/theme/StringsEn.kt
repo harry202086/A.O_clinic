@@ -434,6 +434,7 @@ val EnglishStrings = AppStrings(
         empty_chair_label = "No cases on chair",
         empty_waiting_label = "Nobody waiting",
         empty_needs_booking_label = "No pending bookings",
+        busy_slots_today = "Busy slots today:",
         now_on_chair_label = "NOW ON THE CHAIR",
         in_chair_since_format = "In chair since %1\$s · booked %2\$d min",
         chair_free_label = "Chair is free",

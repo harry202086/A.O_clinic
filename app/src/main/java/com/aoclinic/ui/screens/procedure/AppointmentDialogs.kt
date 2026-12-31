@@ -100,10 +100,11 @@ fun ScheduleNextAppointmentDialog(
                 }
 
                 if (busySlots.isNotEmpty()) {
+                    val appointmentStrings = LocalStrings.current.appointmentGroup
                     Column(
                         modifier = Modifier.fillMaxWidth().background(LocalAppColors.current.surfaceAlt, RoundedCornerShape(8.dp)).padding(8.dp)
                     ) {
-                        Text("مواعيد محجوزة اليوم:", style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.warning)
+                        Text(appointmentStrings.busy_slots_today, style = MaterialTheme.typography.labelMedium, color = LocalAppColors.current.warning)
                         busySlots.sortedBy { it.date }.forEach { slot ->
                             Text("• ${SimpleDateFormat("hh:mm a", Locale("ar")).format(Date(slot.date))} (${slot.patientName})", 
                                 style = MaterialTheme.typography.bodySmall, color = LocalAppColors.current.textMuted)

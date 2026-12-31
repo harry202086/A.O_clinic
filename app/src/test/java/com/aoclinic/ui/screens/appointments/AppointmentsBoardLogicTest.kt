@@ -732,6 +732,16 @@ class AppointmentsBoardLogicTest {
     }
 
     @Test
+    fun testArabicDayCountTextPlurals() {
+        val arGroup = ArabicStrings.appointmentGroup
+        assertEquals("0 موعد", AppointmentsBoardLogic.dayCountText(0, arGroup, true))
+        assertEquals("1 موعد", AppointmentsBoardLogic.dayCountText(1, arGroup, true))
+        assertEquals("2 موعدين", AppointmentsBoardLogic.dayCountText(2, arGroup, true))
+        assertEquals("3 مواعيد", AppointmentsBoardLogic.dayCountText(3, arGroup, true))
+        assertEquals("11 موعدًا", AppointmentsBoardLogic.dayCountText(11, arGroup, true))
+    }
+
+    @Test
     fun testSingularMinuteRemainderOpenAge() {
         val now = 1000000000000L
         val enGroup = EnglishStrings.receptionHomeGroup

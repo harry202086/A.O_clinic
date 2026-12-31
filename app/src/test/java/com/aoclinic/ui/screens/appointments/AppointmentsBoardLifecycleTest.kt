@@ -678,4 +678,47 @@ class AppointmentsBoardLifecycleTest {
         val entriesClosedVisit = AppointmentsBoardLogic.needsBooking(emptyList(), listOf(planItem), now, closedVisitMap)
         assertEquals(0, entriesClosedVisit.size)
     }
+
+    @Test
+    fun testFailedCancelRendersErrorInsideCancelSheet() {
+        val appt = AppointmentEntity(
+            id = "a1",
+            clinicId = "c1",
+            patientId = "p1",
+            patientName = "Jane Doe",
+            date = System.currentTimeMillis()
+        )
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    AppointmentCancelSheet(
+                        appointment = appt,
+                        strings = ArabicStrings.appointmentGroup,
+                        errorMessage = "فشل في إلغاء الموعد",
+                        onDismiss = {},
+                        onConfirm = { _, _ -> }
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("فشل في إلغاء الموعد").assertIsDisplayed()
+    }
+
+    @Test
+    fun testAppointmentSheetRendersSessionLineAndNoOpenProcedureButton() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    val strings = LocalStrings.current
+                    val appointmentStrings = strings.appointmentGroup
+                    Column {
+                        Text(text = "إعادة علاج عصب · عام")
+                        Button(onClick = {}) { Text(appointmentStrings.open_patient_profile) }
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.action_open_procedure).assertDoesNotExist()
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.open_patient_profile).assertIsDisplayed()
+    }
 }

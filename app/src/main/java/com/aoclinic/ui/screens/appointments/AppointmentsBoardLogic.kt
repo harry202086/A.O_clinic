@@ -78,9 +78,8 @@ object AppointmentsBoardLogic {
 
     fun dayCountText(count: Int, strings: AppointmentStrings, isArabic: Boolean): String {
         val template = when (count) {
-            1 -> strings.day_count_one
+            0, 1 -> strings.day_count_one
             2 -> strings.day_count_two
-            0 -> strings.day_count_few
             in 3..10 -> strings.day_count_few
             else -> strings.day_count_many
         }

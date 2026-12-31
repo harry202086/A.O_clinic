@@ -320,75 +320,73 @@ fun AppointmentBookingSheet(
                 )
             }
 
-            // Time Selection (if draft carried no fixed startAt)
-            if (draft.startAt == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Day Row (7 chips)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        days.forEach { dayStart ->
-                            val isSelected = dayStart == selectedDayStart
-                            val isToday = dayStart == todayStart
+            // Time & Day Selection
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Day Row (7 chips) - drawn unconditionally
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    days.forEach { dayStart ->
+                        val isSelected = dayStart == selectedDayStart
+                        val isToday = dayStart == todayStart
 
-                            AppointmentDayChip(
-                                dayStart = dayStart,
-                                isSelected = isSelected,
-                                isToday = isToday,
-                                todayLabel = appointmentStrings.today,
-                                locale = locale,
-                                onClick = {
-                                    selectedDayStart = dayStart
-                                    selectedStartAt = null
-                                    onClearError()
-                                }
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = appointmentStrings.time_label,
-                        fontSize = 11.sp,
-                        color = colors.textMuted
-                    )
-
-                    if (freeSlotStarts.isEmpty()) {
-                        val emptyMsg = when (dayState) {
-                            AppointmentsBoardLogic.BookingDayState.OVER -> appointmentStrings.booking_day_over
-                            AppointmentsBoardLogic.BookingDayState.FULL -> appointmentStrings.booking_day_full
-                            AppointmentsBoardLogic.BookingDayState.OPEN -> appointmentStrings.no_free_slots
-                        }
-                        val emptyColor = when (dayState) {
-                            AppointmentsBoardLogic.BookingDayState.OVER -> colors.textMuted
-                            AppointmentsBoardLogic.BookingDayState.FULL -> colors.warning
-                            AppointmentsBoardLogic.BookingDayState.OPEN -> colors.textMuted
-                        }
-                        Text(
-                            text = emptyMsg,
-                            fontSize = 12.sp,
-                            color = emptyColor
-                        )
-                    } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            freeSlotStarts.forEach { slotTime ->
-                                val isSelected = selectedStartAt == slotTime
-                                val timeLabel = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotTime))
-
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = {
-                                        selectedStartAt = slotTime
-                                        onClearError()
-                                    },
-                                    label = { Text(timeLabel, fontSize = 12.sp) }
-                                )
+                        AppointmentDayChip(
+                            dayStart = dayStart,
+                            isSelected = isSelected,
+                            isToday = isToday,
+                            todayLabel = appointmentStrings.today,
+                            locale = locale,
+                            onClick = {
+                                selectedDayStart = dayStart
+                                selectedStartAt = null
+                                onClearError()
                             }
+                        )
+                    }
+                }
+
+                Text(
+                    text = appointmentStrings.time_label,
+                    fontSize = 11.sp,
+                    color = colors.textMuted
+                )
+
+                if (freeSlotStarts.isEmpty()) {
+                    val emptyMsg = when (dayState) {
+                        AppointmentsBoardLogic.BookingDayState.OVER -> appointmentStrings.booking_day_over
+                        AppointmentsBoardLogic.BookingDayState.FULL -> appointmentStrings.booking_day_full
+                        AppointmentsBoardLogic.BookingDayState.OPEN -> appointmentStrings.no_free_slots
+                    }
+                    val emptyColor = when (dayState) {
+                        AppointmentsBoardLogic.BookingDayState.OVER -> colors.textMuted
+                        AppointmentsBoardLogic.BookingDayState.FULL -> colors.warning
+                        AppointmentsBoardLogic.BookingDayState.OPEN -> colors.textMuted
+                    }
+                    Text(
+                        text = emptyMsg,
+                        fontSize = 12.sp,
+                        color = emptyColor
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        freeSlotStarts.forEach { slotTime ->
+                            val isSelected = selectedStartAt == slotTime
+                            val timeLabel = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotTime))
+
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedStartAt = slotTime
+                                    onClearError()
+                                },
+                                label = { Text(timeLabel, fontSize = 12.sp) }
+                            )
                         }
                     }
                 }

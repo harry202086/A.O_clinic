@@ -24,6 +24,8 @@ import java.util.*
 fun AppointmentCancelSheet(
     appointment: AppointmentEntity,
     strings: AppointmentStrings,
+    errorMessage: String? = null,
+    onClearError: () -> Unit = {},
     onDismiss: () -> Unit,
     onConfirm: (CancelReason, String) -> Unit
 ) {
@@ -54,6 +56,21 @@ fun AppointmentCancelSheet(
                 color = colors.text
             )
 
+            if (errorMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.danger.copy(alpha = 0.08f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMessage,
+                        fontSize = 12.sp,
+                        color = colors.danger,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             Text(
                 text = "${appointment.patientName} · $timeStr",
                 fontSize = 12.sp,
@@ -67,7 +84,7 @@ fun AppointmentCancelSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .clickable { selectedReason = CancelReason.PATIENT },
+                    .clickable { selectedReason = CancelReason.PATIENT; onClearError() },
                 shape = RoundedCornerShape(12.dp),
                 color = if (isPatientSelected) colors.danger.copy(alpha = 0.06f) else colors.surface,
                 border = BorderStroke(1.dp, if (isPatientSelected) colors.danger else colors.outline)
@@ -99,7 +116,7 @@ fun AppointmentCancelSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .clickable { selectedReason = CancelReason.DOCTOR },
+                    .clickable { selectedReason = CancelReason.DOCTOR; onClearError() },
                 shape = RoundedCornerShape(12.dp),
                 color = if (isDoctorSelected) colors.danger.copy(alpha = 0.06f) else colors.surface,
                 border = BorderStroke(1.dp, if (isDoctorSelected) colors.danger else colors.outline)
@@ -128,7 +145,7 @@ fun AppointmentCancelSheet(
             // Note field
             OutlinedTextField(
                 value = noteText,
-                onValueChange = { noteText = it },
+                onValueChange = { noteText = it; onClearError() },
                 label = { Text(strings.cancel_note_label, fontSize = 13.sp) },
                 modifier = Modifier
                     .fillMaxWidth()

@@ -619,6 +619,7 @@ data class AppointmentStrings(
     val empty_chair_label: String,
     val empty_waiting_label: String,
     val empty_needs_booking_label: String,
+    val busy_slots_today: String,
     val shortcut_cancel_desc: String,
     val shortcut_reschedule: String,
     val shortcut_reschedule_desc: String,
