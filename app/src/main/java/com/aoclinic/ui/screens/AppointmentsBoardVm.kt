@@ -389,21 +389,6 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    data class CloseVisitPrompt(
-        val openVisit: VisitEntity,
-        val olderPatientName: String,
-        val appointmentId: String,
-        val isOlderDay: Boolean = false,
-        val visitDateStr: String? = null
-    )
-
-    private val _closePreviousVisitPrompt = MutableStateFlow<CloseVisitPrompt?>(null)
-    val closePreviousVisitPrompt: StateFlow<CloseVisitPrompt?> = _closePreviousVisitPrompt
-
-    fun dismissClosePreviousVisitPrompt() {
-        _closePreviousVisitPrompt.value = null
-    }
-
     data class StaleOpenItem(
         val toothNumber: Int,
         val procedureType: ProcedureType
@@ -452,52 +437,17 @@ class AppointmentsBoardVm @Inject constructor(
     fun markSeated(appointmentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val res = seatPatientUseCase.checkAndSeat(appointmentId)
-            if (res is SeatResult.PromptClosePrevious) {
-                _closePreviousVisitPrompt.value = CloseVisitPrompt(
-                    openVisit = res.openVisit,
-                    olderPatientName = res.olderPatientName,
-                    appointmentId = res.appointmentId,
-                    isOlderDay = res.isOlderDay,
-                    visitDateStr = res.visitDateStr
-                )
-            } else if (res is SeatResult.Error) {
-                val reason = res.reason
-                if (reason is SeatFailureReason.StaleOpenVisit) {
-                    handleStaleOpenVisit(appointmentId, reason.visitId, reason.dateMillis)
-                } else {
-                    _errorMessage.value = mapErrorMessage(reason)
-                }
-            } else if (res is SeatResult.Success) {
-                _closePreviousVisitPrompt.value = null
-            }
-        }
-    }
-
-    fun markSeatedInternal(appointmentId: String) {
-        _closePreviousVisitPrompt.value = null
-        viewModelScope.launch(Dispatchers.IO) {
-            val res = seatPatientUseCase.seatInternal(appointmentId)
             if (res is SeatResult.Error) {
                 val reason = res.reason
                 if (reason is SeatFailureReason.StaleOpenVisit) {
                     handleStaleOpenVisit(appointmentId, reason.visitId, reason.dateMillis)
                 } else {
-                    _errorMessage.value = mapErrorMessage(reason)
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = mapErrorMessage(reason)
+                    }
                 }
             }
         }
-    }
-
-    fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
-        closeVisit(prompt.openVisit.id) { success ->
-            if (success) {
-                markSeatedInternal(prompt.appointmentId)
-            }
-        }
-    }
-
-    fun leavePreviousVisitOpenAndSeat(prompt: CloseVisitPrompt) {
-        markSeatedInternal(prompt.appointmentId)
     }
 
     fun createWalkinAppointment(patientId: String, patientName: String) {
@@ -505,18 +455,43 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val res = createWalkinAppointmentUseCase(patientId, patientName)
                 if (res is AppResult.Error) {
-                    _errorMessage.value = mapErrorMessage(res.error.message)
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = mapErrorMessage(res.error.message)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to create walkin: ${e.message}", e)
-                _errorMessage.value = e.message
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message
+                }
             }
         }
     }
 
     fun deleteAppointment(id: String) {
-        viewModelScope.launch {
-            appointmentRepo.deleteAppointment(id)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val appt = appointmentRepo.getAppointmentByIdOnce(id) ?: return@launch
+                if (appt.contactStatus == "SEATED" || appt.contactStatus == "COMPLETED" || appt.isCompleted) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_status_blocked
+                    }
+                    return@launch
+                }
+                val openVisit = encounterRepo.getAllVisitsOnce().find { (it.objectiveId == id || it.patientId == appt.patientId) && !it.isClosed }
+                if (openVisit != null) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_status_blocked
+                    }
+                    return@launch
+                }
+                appointmentRepo.deleteAppointment(id)
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to delete appointment: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+                }
+            }
         }
     }
 
@@ -527,7 +502,9 @@ class AppointmentsBoardVm @Inject constructor(
                 AppointmentSchedule.floorToMinute(endAt),
                 excludeId
             )
-            onResult(list)
+            withContext(Dispatchers.Main) {
+                onResult(list)
+            }
         }
     }
 
@@ -544,8 +521,10 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val clinicId = sessionManager.session.value.activeClinicId
                 if (clinicId.isBlank()) {
-                    _errorMessage.value = currentAppointmentStrings.error_session_not_ready
-                    onResult(false)
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_session_not_ready
+                        onResult(false)
+                    }
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
@@ -562,11 +541,15 @@ class AppointmentsBoardVm @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(newAppt)
-                onResult(true)
+                withContext(Dispatchers.Main) {
+                    onResult(true)
+                }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to book appointment: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_book_failed
-                onResult(false)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_book_failed
+                    onResult(false)
+                }
             }
         }
     }
@@ -581,7 +564,9 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
                 if (appt == null) {
-                    onResult(null)
+                    withContext(Dispatchers.Main) {
+                        onResult(null)
+                    }
                     return@launch
                 }
                 val now = System.currentTimeMillis()
@@ -607,11 +592,15 @@ class AppointmentsBoardVm @Inject constructor(
                     durationMinutes = appt.durationMinutes,
                     cancelReasonCode = reason.code
                 )
-                onResult(com.aoclinic.ui.screens.appointments.CancelOutcome(draft))
+                withContext(Dispatchers.Main) {
+                    onResult(com.aoclinic.ui.screens.appointments.CancelOutcome(draft))
+                }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to cancel appointment: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
-                onResult(null)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+                    onResult(null)
+                }
             }
         }
     }
@@ -628,7 +617,9 @@ class AppointmentsBoardVm @Inject constructor(
                 appointmentRepo.upsertAppointment(restored)
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to undo cancel: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
+                }
             }
         }
     }
@@ -643,7 +634,9 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(id)
                 if (appt == null) {
-                    onResult(false)
+                    withContext(Dispatchers.Main) {
+                        onResult(false)
+                    }
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
@@ -656,11 +649,20 @@ class AppointmentsBoardVm @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(updated)
-                onResult(true)
+                // Fix 8: Move open visit to new day when rescheduling across days
+                val openVisit = encounterRepo.getAllVisitsOnce().find { it.objectiveId == id && !it.isClosed }
+                if (openVisit != null) {
+                    encounterRepo.upsertVisit(openVisit.copy(visitDate = startAt, updatedAt = System.currentTimeMillis()))
+                }
+                withContext(Dispatchers.Main) {
+                    onResult(true)
+                }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to reschedule appointment: ${e.message}", e)
-                _errorMessage.value = e.message ?: currentAppointmentStrings.error_reschedule_failed
-                onResult(false)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_reschedule_failed
+                    onResult(false)
+                }
             }
         }
     }

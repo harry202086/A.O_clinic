@@ -606,7 +606,6 @@ fun AppointmentsBoardScreen(
     }
     var overflowClusterSheetAppts by remember { mutableStateOf<Pair<List<AppointmentEntity>, Int>?>(null) }
     var longPressedAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
-    val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
     val stalePrompt by vm.staleOpenVisitPrompt.collectAsState()
     var bookingDraft by remember { mutableStateOf<BookingDraft?>(null) }
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
@@ -2036,17 +2035,7 @@ fun AppointmentsBoardScreen(
         }
     }
 
-    closePrompt?.let { prompt ->
-        ClosePreviousVisitBottomSheet(
-            olderPatientName = prompt.olderPatientName,
-            visitDateStr = prompt.visitDateStr,
-            isOlderDay = prompt.isOlderDay,
-            appointmentStrings = appointmentStrings,
-            onCloseIt = { vm.closePreviousVisitAndSeat(prompt) },
-            onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
-            onDismiss = { vm.dismissClosePreviousVisitPrompt() }
-        )
-    }
+
 
     stalePrompt?.let { stale ->
         StaleVisitSheet(

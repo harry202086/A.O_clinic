@@ -27,6 +27,7 @@ import com.aoclinic.system.SyncManager
 import com.aoclinic.system.UserProfile
 import com.aoclinic.system.UserRole
 import com.aoclinic.usecase.clinical.SeatPatientUseCase
+import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import com.aoclinic.ui.screens.AppointmentsBoardVm
 import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.v2.AppLanguage
@@ -257,9 +258,11 @@ class AppointmentsBoardActionsTest {
         ) { res ->
             successResult = res
         }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
         var allApps = emptyList<AppointmentEntity>()
         for (i in 0 until 50) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             allApps = appointmentRepo.getAllAppointmentsOnce()
             if (allApps.isNotEmpty()) break
             kotlinx.coroutines.delay(20)
@@ -299,9 +302,11 @@ class AppointmentsBoardActionsTest {
         ) { res ->
             successResult = res
         }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
         var allApps = emptyList<AppointmentEntity>()
         for (i in 0 until 50) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             allApps = appointmentRepo.getAllAppointmentsOnce()
             if (allApps.isNotEmpty()) break
             kotlinx.coroutines.delay(20)
@@ -346,8 +351,8 @@ class AppointmentsBoardActionsTest {
         ) { res ->
             successResult = res
         }
-
         kotlinx.coroutines.delay(100)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(successResult)
 
         val allApps = appointmentRepo.getAllAppointmentsOnce()
@@ -400,8 +405,8 @@ class AppointmentsBoardActionsTest {
         vm.rescheduleAppointment("MOVE_1", targetStart, 30) { res ->
             successResult = res
         }
-
         kotlinx.coroutines.delay(100)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(successResult)
 
         val moveStored = appointmentRepo.getAppointmentByIdOnce("MOVE_1")!!
@@ -493,14 +498,16 @@ class AppointmentsBoardActionsTest {
 
         var res1 = false
         vm.rescheduleAppointment("R45", t1200, 45) { success -> res1 = success }
-        kotlinx.coroutines.delay(100)
+        kotlinx.coroutines.delay(50)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(res1)
         assertEquals(45, appointmentRepo.getAppointmentByIdOnce("R45")!!.durationMinutes)
 
         val t1400 = t1200 + 120 * 60_000L
         var res2 = false
         vm.rescheduleAppointment("R45", t1400, 45) { success -> res2 = success }
-        kotlinx.coroutines.delay(100)
+        kotlinx.coroutines.delay(50)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(res2)
         val updated = appointmentRepo.getAppointmentByIdOnce("R45")!!
         assertEquals(t1400, updated.date)
@@ -603,6 +610,7 @@ class AppointmentsBoardActionsTest {
         var success = true
         vm.bookAppointment("P1", "Test", 0L, 30, null, "Reason") { res -> success = res }
         for (i in 0 until 50) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             if (vm.errorMessage.value != null) break
             kotlinx.coroutines.delay(20)
         }
@@ -614,6 +622,9 @@ class AppointmentsBoardActionsTest {
     }
 
     private fun createTestVm(): AppointmentsBoardVm {
+        val walkinUcase = CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)
+        val closeUcase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo)
+        val seatUcase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, walkinUcase)
         return AppointmentsBoardVm(
             authManager = authManager,
             sessionManager = sessionManager,
@@ -627,273 +638,10 @@ class AppointmentsBoardActionsTest {
             encounterRepo = encounterRepo,
             toothRecordRepo = toothRecordRepo,
             treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager),
-            closeVisitUseCase = CloseVisitUseCase(mockk(relaxed = true), appointmentRepo),
-            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)),
+            createWalkinAppointmentUseCase = walkinUcase,
+            closeVisitUseCase = closeUcase,
+            seatPatientUseCase = seatUcase,
             appContext = ApplicationProvider.getApplicationContext()
         )
-    }
-
-    @Test
-    fun testMarkSeatedWithOpenVisitTriggersPromptAndDoesNotSeat() = runBlocking {
-        val olderVisit = VisitEntity(
-            id = "VISIT_OLD",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_OLD",
-            visitDate = System.currentTimeMillis() - 3600_000L,
-            isClosed = false
-        )
-        every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
-        val testVm = createTestVm()
-        val job = testVm.visitById.onEach {}.launchIn(this)
-
-        val appt = AppointmentEntity(
-            id = "APPT_NEW",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_NEW",
-            patientName = "New Patient",
-            date = System.currentTimeMillis(),
-            durationMinutes = 30,
-            contactStatus = "ARRIVED"
-        )
-        appointmentRepo.upsertAppointment(appt)
-
-        testVm.markSeated("APPT_NEW")
-        for (i in 0 until 50) {
-            if (testVm.closePreviousVisitPrompt.value != null) break
-            kotlinx.coroutines.delay(20)
-        }
-
-        assertNotNull(testVm.closePreviousVisitPrompt.value)
-        assertEquals("VISIT_OLD", testVm.closePreviousVisitPrompt.value?.openVisit?.id)
-
-        val currentAppt = appointmentRepo.getAppointmentByIdOnce("APPT_NEW")
-        assertEquals("ARRIVED", currentAppt?.contactStatus)
-        job.cancel()
-    }
-
-    @Test
-    fun testLeaveOpenSeatsNewPatientAndClosesNothing() = runBlocking {
-        val olderVisit = VisitEntity(
-            id = "VISIT_OLD",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_OLD",
-            visitDate = System.currentTimeMillis() - 3600_000L,
-            isClosed = false
-        )
-        every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
-        val testVm = createTestVm()
-        val job = testVm.visitById.onEach {}.launchIn(this)
-
-        val appt = AppointmentEntity(
-            id = "APPT_NEW",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_NEW",
-            patientName = "New Patient",
-            date = System.currentTimeMillis(),
-            durationMinutes = 30,
-            contactStatus = "ARRIVED"
-        )
-        appointmentRepo.upsertAppointment(appt)
-
-        testVm.markSeated("APPT_NEW")
-        for (i in 0 until 50) {
-            if (testVm.closePreviousVisitPrompt.value != null) break
-            kotlinx.coroutines.delay(20)
-        }
-
-        val prompt = testVm.closePreviousVisitPrompt.value!!
-        testVm.leavePreviousVisitOpenAndSeat(prompt)
-        for (i in 0 until 50) {
-            if (appointmentRepo.getAppointmentByIdOnce("APPT_NEW")?.contactStatus == "SEATED") break
-            kotlinx.coroutines.delay(20)
-        }
-
-        val seatedAppt = appointmentRepo.getAppointmentByIdOnce("APPT_NEW")
-        assertEquals("SEATED", seatedAppt?.contactStatus)
-        assertNull(testVm.closePreviousVisitPrompt.value)
-        job.cancel()
-    }
-
-    @Test
-    fun testClosePreviousVisitAndSeatClosesAndSeats() = runBlocking {
-        val olderVisit = VisitEntity(
-            id = "VISIT_OLD",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_OLD",
-            visitDate = System.currentTimeMillis() - 3600_000L,
-            isClosed = false
-        )
-        val mockClinicalRepo = mockk<com.aoclinic.data.repo.ClinicalRepository>(relaxed = true)
-        coEvery { mockClinicalRepo.getVisitById("VISIT_OLD") } returns olderVisit
-        coEvery { mockClinicalRepo.upsertVisit(any()) } returns AppResult.Success(Unit)
-        every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
-
-        val closeUseCase = CloseVisitUseCase(mockClinicalRepo, appointmentRepo)
-        val testVm = AppointmentsBoardVm(
-            authManager = authManager,
-            sessionManager = sessionManager,
-            syncManager = syncManager,
-            appointmentRepo = appointmentRepo,
-            patientRepo = patientRepo,
-            memoRepo = memoRepo,
-            ledgerEngine = ledgerEngine,
-            communicationManager = communicationManager,
-            recordPaymentUseCase = recordPaymentUseCase,
-            encounterRepo = encounterRepo,
-            toothRecordRepo = toothRecordRepo,
-            treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager),
-            closeVisitUseCase = closeUseCase,
-            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)),
-            appContext = ApplicationProvider.getApplicationContext()
-        )
-        val job = testVm.visitById.onEach {}.launchIn(this)
-
-        val appt = AppointmentEntity(
-            id = "APPT_NEW",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_NEW",
-            patientName = "New Patient",
-            date = System.currentTimeMillis(),
-            durationMinutes = 30,
-            contactStatus = "ARRIVED"
-        )
-        appointmentRepo.upsertAppointment(appt)
-
-        testVm.markSeated("APPT_NEW")
-        for (i in 0 until 50) {
-            if (testVm.closePreviousVisitPrompt.value != null) break
-            kotlinx.coroutines.delay(20)
-        }
-
-        val prompt = testVm.closePreviousVisitPrompt.value!!
-        testVm.closePreviousVisitAndSeat(prompt)
-        for (i in 0 until 50) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (appointmentRepo.getAppointmentByIdOnce("APPT_NEW")?.contactStatus == "SEATED") break
-            kotlinx.coroutines.delay(20)
-        }
-
-        val seatedAppt = appointmentRepo.getAppointmentByIdOnce("APPT_NEW")
-        assertEquals("SEATED", seatedAppt?.contactStatus)
-        job.cancel()
-    }
-
-    @Test
-    fun testClosePreviousVisitFailureDoesNotSeat() = runBlocking {
-        val olderVisit = VisitEntity(
-            id = "VISIT_OLD",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_OLD",
-            visitDate = System.currentTimeMillis() - 3600_000L,
-            isClosed = false
-        )
-        val mockClinicalRepo = mockk<com.aoclinic.data.repo.ClinicalRepository>(relaxed = true)
-        coEvery { mockClinicalRepo.getVisitById("VISIT_OLD") } returns olderVisit
-        coEvery { mockClinicalRepo.upsertVisit(any()) } returns AppResult.Error(com.aoclinic.domain.AppError.DatabaseError("Close failed"))
-        every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(olderVisit))
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(olderVisit)
-
-        val closeUseCase = CloseVisitUseCase(mockClinicalRepo, appointmentRepo)
-        val testVm = AppointmentsBoardVm(
-            authManager = authManager,
-            sessionManager = sessionManager,
-            syncManager = syncManager,
-            appointmentRepo = appointmentRepo,
-            patientRepo = patientRepo,
-            memoRepo = memoRepo,
-            ledgerEngine = ledgerEngine,
-            communicationManager = communicationManager,
-            recordPaymentUseCase = recordPaymentUseCase,
-            encounterRepo = encounterRepo,
-            toothRecordRepo = toothRecordRepo,
-            treatmentCaseRepo = treatmentCaseRepo,
-            createWalkinAppointmentUseCase = com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager),
-            closeVisitUseCase = closeUseCase,
-            seatPatientUseCase = SeatPatientUseCase(appointmentRepo, encounterRepo, patientRepo, com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase(appointmentRepo, sessionManager)),
-            appContext = ApplicationProvider.getApplicationContext()
-        )
-        val job = testVm.visitById.onEach {}.launchIn(this)
-
-        val appt = AppointmentEntity(
-            id = "APPT_NEW",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_NEW",
-            patientName = "New Patient",
-            date = System.currentTimeMillis(),
-            durationMinutes = 30,
-            contactStatus = "ARRIVED"
-        )
-        appointmentRepo.upsertAppointment(appt)
-
-        testVm.markSeated("APPT_NEW")
-        for (i in 0 until 50) {
-            if (testVm.closePreviousVisitPrompt.value != null) break
-            kotlinx.coroutines.delay(20)
-        }
-
-        val prompt = testVm.closePreviousVisitPrompt.value!!
-        testVm.closePreviousVisitAndSeat(prompt)
-        kotlinx.coroutines.delay(50)
-
-        val currentAppt = appointmentRepo.getAppointmentByIdOnce("APPT_NEW")
-        assertEquals("ARRIVED", currentAppt?.contactStatus)
-        job.cancel()
-    }
-
-    @Test
-    fun testOfferedVisitPrefersSeatedPatient() = runBlocking {
-        val now = System.currentTimeMillis()
-        val dayStart = AppointmentsBoardLogic.dayStartOf(now)
-
-        val oldestVisit = VisitEntity(
-            id = "VISIT_OLDEST",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_OLD_1",
-            visitDate = now - 7_200_000L,
-            isClosed = false
-        )
-        val seatedPatientVisit = VisitEntity(
-            id = "VISIT_SEATED",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_SEATED",
-            visitDate = now - 3_600_000L,
-            isClosed = false
-        )
-        every { encounterRepo.allVisitsFlow() } returns flowOf(listOf(oldestVisit, seatedPatientVisit))
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(oldestVisit, seatedPatientVisit)
-        val testVm = createTestVm()
-        val job = testVm.visitById.onEach {}.launchIn(this)
-
-        val seatedAppt = AppointmentEntity(
-            id = "APPT_SEATED",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_SEATED",
-            date = dayStart + 10 * 3600_000L,
-            contactStatus = "SEATED"
-        )
-        val newAppt = AppointmentEntity(
-            id = "APPT_NEW",
-            clinicId = "DEFAULT_CLINIC",
-            patientId = "PAT_NEW",
-            date = dayStart + 11 * 3600_000L,
-            contactStatus = "ARRIVED"
-        )
-        appointmentRepo.upsertAppointment(seatedAppt)
-        appointmentRepo.upsertAppointment(newAppt)
-
-        testVm.markSeated("APPT_NEW")
-        for (i in 0 until 50) {
-            if (testVm.closePreviousVisitPrompt.value != null) break
-            kotlinx.coroutines.delay(20)
-        }
-
-        assertNotNull(testVm.closePreviousVisitPrompt.value)
-        assertEquals("VISIT_SEATED", testVm.closePreviousVisitPrompt.value?.openVisit?.id)
-        job.cancel()
     }
 }
