@@ -376,12 +376,27 @@ object AppointmentsBoardLogic {
         return if (mins <= 0) 1 else mins
     }
 
-    fun planItems(records: List<ToothRecordEntity>, appointments: List<AppointmentEntity>, now: Long): List<ToothRecordEntity> {
+    fun planItems(
+        records: List<ToothRecordEntity>,
+        appointments: List<AppointmentEntity>,
+        now: Long,
+        visitById: Map<String, VisitEntity> = emptyMap(),
+        caseById: Map<String, TreatmentCaseEntity> = emptyMap()
+    ): List<ToothRecordEntity> {
+        val activeAppts = appointments.filter { !it.isDeleted }
         return records.filter { record ->
-            record.status == RecordStatus.PROPOSED && !record.isDeleted && appointments.none { appt ->
-                !appt.isDeleted && appt.procedureId == record.id && appt.date >= now &&
-                        appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW"
+            if (record.status != RecordStatus.PROPOSED || record.isDeleted) return@filter false
+            if (visitById[record.visitId]?.isClosed == true) return@filter false
+
+            val (pid, _) = planItemPatient(record, visitById, caseById, emptyList(), activeAppts, "")
+
+            val isBooked = activeAppts.any { appt ->
+                appt.date >= now &&
+                appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
+                (appt.procedureId == record.id || (appt.procedureId.isNullOrBlank() && pid.isNotBlank() && appt.patientId == pid))
             }
+
+            !isBooked
         }
     }
 
@@ -436,13 +451,10 @@ object AppointmentsBoardLogic {
     }
 
     fun lateMinutes(appointment: AppointmentEntity, now: Long): Int {
-        val isBooked = appointment.contactStatus != "ARRIVED" &&
-                appointment.contactStatus != "SEATED" &&
-                appointment.contactStatus != "COMPLETED" &&
-                appointment.contactStatus != "CANCELLED" &&
-                appointment.contactStatus != "NO_SHOW"
-        if (!isBooked || now <= appointment.date) return 0
-        val mins = ((now - appointment.date) / 60_000L).toInt()
+        if (appointment.contactStatus == "CANCELLED" || appointment.contactStatus == "NO_SHOW") return 0
+        val evalTime = appointment.arrivedAt ?: now
+        if (evalTime <= appointment.date) return 0
+        val mins = ((evalTime - appointment.date) / 60_000L).toInt()
         return if (mins <= 0) 1 else mins
     }
 
@@ -474,62 +486,26 @@ object AppointmentsBoardLogic {
         val activeAppts = appointments.filter { !it.isDeleted }
         val map = mutableMapOf<Pair<String, String?>, NeedsBookingEntry>()
 
-        val apptGroups = activeAppts.groupBy { Pair(it.patientId, it.procedureId) }
-
-        for ((pair, group) in apptGroups) {
-            val (pid, procId) = pair
-            if (pid.isBlank()) continue
-            val cancelledAppts = group.filter { it.contactStatus == "CANCELLED" }
-            if (cancelledAppts.isNotEmpty()) {
-                val hasFutureBooking = group.any {
-                    it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" && it.date >= now
-                }
-                if (!hasFutureBooking) {
-                    val newestCancelled = cancelledAppts.maxByOrNull { it.date }!!
-                    val pName = group.firstOrNull { it.patientName.isNotBlank() }?.patientName ?: ""
-                    map[pair] = NeedsBookingEntry(
-                        patientId = pid,
-                        patientName = pName,
-                        procedureId = procId,
-                        lastDate = newestCancelled.date,
-                        cancelReasonCode = newestCancelled.cancelReason,
-                        originalDate = newestCancelled.date
-                    )
-                }
-            }
-        }
-
         for (record in planItems) {
-            val linkedAppt = activeAppts.find { it.procedureId == record.id }
-            val visit = visitById[record.visitId]
-            val caseEntity = caseById[record.caseId]
-
-            val pid = when {
-                !linkedAppt?.patientId.isNullOrBlank() -> linkedAppt!!.patientId
-                !visit?.patientId.isNullOrBlank() -> visit!!.patientId
-                !caseEntity?.patientId.isNullOrBlank() -> caseEntity!!.patientId
-                else -> ""
-            }
-
+            val (pid, pName) = planItemPatient(record, visitById, caseById, emptyList(), activeAppts, "")
             if (pid.isBlank()) continue
 
-            val pName = when {
-                !linkedAppt?.patientName.isNullOrBlank() -> linkedAppt!!.patientName
-                !visit?.patientName.isNullOrBlank() -> visit!!.patientName
-                else -> ""
-            }
+            val activeLinkedAppt = activeAppts.find { it.procedureId == record.id && it.date >= now && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" }
+            if (activeLinkedAppt != null) continue
 
             val pair = Pair(pid, record.id)
+            val linkedAppt = activeAppts.find { it.procedureId == record.id && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" }
+            val cancelledAppts = activeAppts.filter { it.patientId == pid && it.procedureId == record.id && it.contactStatus == "CANCELLED" }
+            val newestCancelled = cancelledAppts.maxByOrNull { it.date }
 
             if (!map.containsKey(pair)) {
-                val lastDate = linkedAppt?.date ?: 0L
                 map[pair] = NeedsBookingEntry(
                     patientId = pid,
                     patientName = pName,
                     procedureId = record.id,
-                    lastDate = lastDate,
-                    cancelReasonCode = null,
-                    originalDate = null
+                    lastDate = linkedAppt?.date ?: newestCancelled?.date ?: 0L,
+                    cancelReasonCode = newestCancelled?.cancelReason,
+                    originalDate = newestCancelled?.date
                 )
             }
         }

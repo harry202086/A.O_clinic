@@ -48,6 +48,7 @@ import com.aoclinic.data.db.TreatmentCaseEntity
 import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.ProcedureType
+import com.aoclinic.domain.RecordStatus
 import com.aoclinic.domain.scheduledEnd
 import com.aoclinic.system.UserRole
 import com.aoclinic.ui.components.DetailTopBar
@@ -581,7 +582,7 @@ private @Composable fun NowOnChairCard(
 fun AppointmentsBoardScreen(
     onBack: () -> Unit,
     onOpenPatientProfile: (patientId: String, appointmentId: String?) -> Unit,
-    onOpenProcedure: (patientId: String, appointmentId: String?) -> Unit,
+    onOpenProcedureWorkspace: (record: ToothRecordEntity, appointmentId: String?) -> Unit,
     onOpenChart: (patientId: String, visitId: String) -> Unit,
     vm: AppointmentsBoardVm = hiltViewModel()
 ) {
@@ -596,6 +597,13 @@ fun AppointmentsBoardScreen(
     val errorMessage by vm.errorMessage.collectAsState()
 
     var activeApptForSheet by remember { mutableStateOf<AppointmentEntity?>(null) }
+    var sheetErrorMessage by remember { mutableStateOf<String?>(null) }
+    var procedurePickerList by remember { mutableStateOf<List<ToothRecordEntity>?>(null) }
+    var procedurePickerAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
+
+    LaunchedEffect(activeApptForSheet) {
+        sheetErrorMessage = null
+    }
     var overflowClusterSheetAppts by remember { mutableStateOf<Pair<List<AppointmentEntity>, Int>?>(null) }
     var longPressedAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
@@ -1244,9 +1252,9 @@ fun AppointmentsBoardScreen(
                                         val N = cluster.size
                                         val geometry = AppointmentsBoardLogic.clusterGeometry(N)
                                         if (geometry.hasRail) {
-                                            val minTop = cluster.minOf { AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window) }
+                                            val minTop = cluster.minOf { AppointmentsBoardLogic.topDp(it.date, selectedDayStart, window) }
                                             val maxBottom = cluster.maxOf {
-                                                val top = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window)
+                                                val top = AppointmentsBoardLogic.topDp(it.date, selectedDayStart, window)
                                                 val h = AppointmentsBoardLogic.heightDp(it.durationMinutes)
                                                 top + h
                                             }
@@ -1264,7 +1272,7 @@ fun AppointmentsBoardScreen(
                                             val sortedCluster = cluster.sortedWith(compareBy({ it.date }, { it.id }))
                                             val laneW = if (N == 1) totalWidth - 46.dp - 12.dp else 149.dp
                                             sortedCluster.forEachIndexed { i, appt ->
-                                                val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(appt), selectedDayStart, window)
+                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
                                                 val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
                                                 val xOffset = if (N == 1) 46.dp else 46.dp + (149.dp + 4.dp) * i
                                                 RenderAppointmentCard(
@@ -1319,7 +1327,7 @@ fun AppointmentsBoardScreen(
                                             val laneW = 127.dp
                                             for (i in 0 until 2) {
                                                 val appt = sortedCluster[i]
-                                                val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(appt), selectedDayStart, window)
+                                                val topDp = AppointmentsBoardLogic.topDp(appt.date, selectedDayStart, window)
                                                 val heightDp = AppointmentsBoardLogic.heightDp(appt.durationMinutes)
                                                 val xOffset = 46.dp + (127.dp + 4.dp) * i
                                                 RenderAppointmentCard(
@@ -1372,9 +1380,9 @@ fun AppointmentsBoardScreen(
 
                                             val overflowAppts = sortedCluster.subList(2, N)
                                             val firstAppt = overflowAppts.first()
-                                            val topDp = AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(firstAppt), selectedDayStart, window)
+                                            val topDp = AppointmentsBoardLogic.topDp(firstAppt.date, selectedDayStart, window)
                                             val maxBottom = sortedCluster.maxOf {
-                                                AppointmentsBoardLogic.topDp(AppointmentsBoardLogic.effectiveStart(it), selectedDayStart, window) +
+                                                AppointmentsBoardLogic.topDp(it.date, selectedDayStart, window) +
                                                         AppointmentsBoardLogic.heightDp(it.durationMinutes)
                                             }
                                             val heightDp = (maxBottom - topDp).coerceAtLeast(AppointmentsBoardLogic.SLOT_HEIGHT_DP.toFloat() - 4f)
@@ -1567,10 +1575,42 @@ fun AppointmentsBoardScreen(
                                     Text(appointmentStrings.action_seat, color = colors.onPrimary)
                                 }
                             }
+                            sheetErrorMessage?.let { errMsg ->
+                                Text(
+                                    text = errMsg,
+                                    color = colors.danger,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
                             Button(
                                 onClick = {
-                                    activeApptForSheet = null
-                                    onOpenProcedure(appt.patientId, appt.id)
+                                    val procId = appt.procedureId
+                                    if (!procId.isNullOrBlank()) {
+                                        val linkedRec = toothRecords.find { it.id == procId && !it.isDeleted }
+                                        if (linkedRec != null) {
+                                            activeApptForSheet = null
+                                            onOpenProcedureWorkspace(linkedRec, appt.id)
+                                        } else {
+                                            sheetErrorMessage = "الإجراء المرتبط لم يعد موجوداً"
+                                        }
+                                    } else {
+                                        val pRecords = AppointmentsBoardLogic.patientRecords(appt.patientId, toothRecords, visitById, caseById)
+                                        val openProcedures = AppointmentsBoardLogic.openProcedures(pRecords).filter { r ->
+                                            visitById[r.visitId]?.isClosed != true
+                                        }
+                                        if (openProcedures.size == 1) {
+                                            activeApptForSheet = null
+                                            onOpenProcedureWorkspace(openProcedures.first(), appt.id)
+                                        } else if (openProcedures.size > 1) {
+                                            procedurePickerAppt = appt
+                                            procedurePickerList = openProcedures
+                                        } else {
+                                            activeApptForSheet = null
+                                            onOpenChart(appt.patientId, "none")
+                                        }
+                                    }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                             ) {

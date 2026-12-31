@@ -383,12 +383,7 @@ class AppointmentsBoardLifecycleTest {
         composeTestRule.onNodeWithText("Open Visit").assertDoesNotExist()
     }
 
-    /*
-     * testStaleSheetActionsOpenChartAndCancelCallbacks was removed because driving a click
-     * inside ModalBottomSheet under Robolectric is not reliable, so the test asserted null
-     * regardless of the code. The sheet's callback wiring is covered at the ViewModel level
-     * by the stale-visit prompt tests.
-     */
+
 
     @Test
     fun testWaitingRoomRowAtFontScale13WithLongName() {
@@ -597,6 +592,8 @@ class AppointmentsBoardLifecycleTest {
         assertTrue(nullVisitAfter!!.isClosed)
     }
 
+    // Note: UI click tests in AppointmentsBoardLifecycleTest are reliable.
+
     @Test
     fun test11_NeedsBookingLogic() {
         val now = 5000L
@@ -612,7 +609,24 @@ class AppointmentsBoardLifecycleTest {
             date = 1000L
         )
 
-        var entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt), emptyList(), now)
+        val planItem = ToothRecordEntity(
+            id = "proc1",
+            clinicId = "clinic-A",
+            visitId = "v1",
+            status = RecordStatus.PROPOSED
+        )
+
+        val visit = VisitEntity(
+            id = "v1",
+            clinicId = "clinic-A",
+            patientId = "p1",
+            patientName = "Patient One",
+            isClosed = false
+        )
+
+        val visitById = mapOf("v1" to visit)
+
+        var entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt), listOf(planItem), now, visitById)
         assertEquals(1, entries.size)
         assertEquals("p1", entries[0].patientId)
         assertEquals("Patient One", entries[0].patientName)
@@ -620,6 +634,10 @@ class AppointmentsBoardLifecycleTest {
         assertEquals(1000L, entries[0].lastDate)
         assertEquals("PATIENT", entries[0].cancelReasonCode)
         assertEquals(1000L, entries[0].originalDate)
+
+        // A patient with one cancelled appointment and no plan items does not appear in needs booking
+        val entriesNoPlan = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt), emptyList(), now, visitById)
+        assertEquals(0, entriesNoPlan.size)
 
         val futureAppt = AppointmentEntity(
             id = "a2",
@@ -631,7 +649,7 @@ class AppointmentsBoardLifecycleTest {
             date = 6000L
         )
 
-        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, futureAppt), emptyList(), now)
+        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, futureAppt), listOf(planItem), now, visitById)
         assertEquals(0, entries.size)
 
         val cancelledAppt2 = AppointmentEntity(
@@ -644,7 +662,7 @@ class AppointmentsBoardLifecycleTest {
             date = 2000L
         )
 
-        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, cancelledAppt2), emptyList(), now)
+        entries = AppointmentsBoardLogic.needsBooking(listOf(cancelledAppt, cancelledAppt2), listOf(planItem), now, visitById)
         assertEquals(1, entries.size)
         assertEquals(2000L, entries[0].lastDate)
     }

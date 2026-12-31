@@ -1195,14 +1195,27 @@ class PatientProfileVm @Inject constructor(
                                 )
                             )
                         } else {
+                            val nowMs = System.currentTimeMillis()
+                            val actionablePlanItems = uiState.value.records.filter { record ->
+                                record.status == RecordStatus.PROPOSED && !record.isDeleted &&
+                                uiState.value.visitsWithFinance.find { it.visit.id == record.visitId }?.visit?.isClosed != true &&
+                                uiState.value.appointments.none { appt ->
+                                    !appt.isDeleted && appt.date >= nowMs &&
+                                    appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
+                                    (appt.procedureId == record.id || appt.procedureId.isNullOrBlank())
+                                }
+                            }
+                            val autoProcedureId = if (actionablePlanItems.size == 1) actionablePlanItems.first().id else null
+
                             val appt = AppointmentEntity(
                                 id = IdGenerator.appointment(),
                                 clinicId = cId,
                                 patientId = patientId,
                                 patientName = uiState.value.patient?.name ?: "",
                                 date = event.date,
+                                procedureId = autoProcedureId,
                                 notes = event.note,
-                                updatedAt = System.currentTimeMillis()
+                                updatedAt = nowMs
                             )
                             appointmentRepo.upsertAppointment(appt)
                         }

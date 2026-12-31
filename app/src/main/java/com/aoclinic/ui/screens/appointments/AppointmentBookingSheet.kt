@@ -141,10 +141,20 @@ fun AppointmentBookingSheet(
     }
 
     // Patient's plan items
-    val patientPlanItems = remember(selectedPatientId, planItemRecords) {
+    val patientPlanItems = remember(selectedPatientId, planItemRecords, allAppointments, visitById, caseById) {
         if (selectedPatientId.isBlank()) emptyList()
-        else planItemRecords.filter { record ->
+        else AppointmentsBoardLogic.planItems(planItemRecords, allAppointments, now, visitById, caseById).filter { record ->
             AppointmentsBoardLogic.planItemPatient(record, visitById, caseById, patients, allAppointments, appointmentStrings.unknown_patient).first == selectedPatientId
+        }
+    }
+
+    LaunchedEffect(selectedPatientId, patientPlanItems) {
+        if (selectedPatientId.isNotBlank() && draft.planItem == null) {
+            if (patientPlanItems.size == 1) {
+                selectedProcedureId = patientPlanItems.first().id
+            } else if (patientPlanItems.isEmpty()) {
+                selectedProcedureId = null
+            }
         }
     }
 
@@ -251,18 +261,37 @@ fun AppointmentBookingSheet(
             }
 
             // Plan Items Row (if patient selected)
-            if (selectedPatientId.isNotBlank() && patientPlanItems.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = appointmentStrings.plan_item,
-                        fontSize = 11.sp,
-                        color = colors.textMuted
-                    )
+            if (selectedPatientId.isNotBlank()) {
+                if (patientPlanItems.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = appointmentStrings.plan_item,
+                            fontSize = 11.sp,
+                            color = colors.textMuted
+                        )
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            patientPlanItems.forEach { item ->
+                                val isSelected = selectedProcedureId == item.id
+                                val procName = getLocalizedProcedureName(item.procedureType, strings)
+                                val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, procName, appointmentStrings)
+
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedProcedureId = item.id
+                                        onClearError()
+                                    },
+                                    label = { Text(lineText, fontSize = 12.sp) }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val isNoPlanSelected = selectedProcedureId == null
                         FilterChip(
                             selected = isNoPlanSelected,
@@ -272,27 +301,12 @@ fun AppointmentBookingSheet(
                             },
                             label = { Text(appointmentStrings.no_plan_item, fontSize = 12.sp) }
                         )
-
-                        patientPlanItems.forEach { item ->
-                            val isSelected = selectedProcedureId == item.id
-                            val procName = getLocalizedProcedureName(item.procedureType, strings)
-                            val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, procName, appointmentStrings)
-
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedProcedureId = item.id
-                                    onClearError()
-                                },
-                                label = { Text(lineText, fontSize = 12.sp) }
-                            )
-                        }
                     }
                 }
             }
 
-            // Reason Field (only when no plan item is chosen)
-            if (selectedProcedureId == null) {
+            // Reason Field (only when no plan item is chosen and patient has no plan items)
+            if (selectedProcedureId == null && patientPlanItems.isEmpty()) {
                 OutlinedTextField(
                     value = reasonText,
                     onValueChange = {

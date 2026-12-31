@@ -120,17 +120,11 @@ class SeatPatientUseCase @Inject constructor(
             if (staleRes is AppResult.Error) {
                 return SeatResult.Error(mapErrorToReason(staleRes.error.message))
             }
-            val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
-                AppointmentSchedule.floorToMinute(now)
-            } else {
-                appt.date
-            }
             appointmentRepo.upsertAppointment(
                 appt.copy(
                     contactStatus = "SEATED",
                     arrivedAt = appt.arrivedAt ?: now,
                     seatedAt = now,
-                    date = newDate,
                     updatedAt = now
                 )
             )
@@ -276,17 +270,11 @@ class SeatPatientUseCase @Inject constructor(
             if (staleRes is AppResult.Error) {
                 return SeatResult.Error(mapErrorToReason(staleRes.error.message))
             }
-            val newDate = if (appt.nextStep == "Walk-in" && appt.contactStatus == "ARRIVED") {
-                AppointmentSchedule.floorToMinute(now)
-            } else {
-                appt.date
-            }
             appointmentRepo.upsertAppointment(
                 appt.copy(
                     contactStatus = "SEATED",
                     arrivedAt = appt.arrivedAt ?: now,
                     seatedAt = now,
-                    date = newDate,
                     updatedAt = now
                 )
             )

@@ -44,9 +44,20 @@ class BoardGeometryAndMarkerTest {
             clinicId = "c1",
             patientId = "p1",
             date = now - 30 * 60_000L,
+            arrivedAt = now - 30 * 60_000L,
             contactStatus = "ARRIVED"
         )
         assertEquals(0, AppointmentsBoardLogic.lateMinutes(arrivedAppt, now))
+
+        val lateArrivedAppt = AppointmentEntity(
+            id = "a4",
+            clinicId = "c1",
+            patientId = "p1",
+            date = now - 30 * 60_000L,
+            arrivedAt = now - 10 * 60_000L,
+            contactStatus = "ARRIVED"
+        )
+        assertEquals(20, AppointmentsBoardLogic.lateMinutes(lateArrivedAppt, now))
     }
 
     @Test
