@@ -1,6 +1,7 @@
 package com.aoclinic
 
 import android.app.Application
+import android.content.Intent
 import android.provider.Settings
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -13,6 +14,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.aoclinic.system.AuthManager
 import com.aoclinic.system.SyncManager
 import com.aoclinic.system.MediaStoreManager
+import com.aoclinic.ui.screens.DatabaseErrorActivity
 import com.aoclinic.BuildConfig
 import javax.inject.Inject
 
@@ -36,7 +38,53 @@ class AOClinicApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        
+
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            var current: Throwable? = throwable
+            var foundMigrationError = false
+            var migrationMessage = ""
+            while (current != null) {
+                val msg = current.message ?: ""
+                val isMigration = current is IllegalStateException && (
+                    msg.contains("migration", ignoreCase = true) ||
+                    msg.contains("Room cannot verify the data integrity", ignoreCase = true) ||
+                    msg.contains("A migration from", ignoreCase = true)
+                )
+                if (isMigration) {
+                    foundMigrationError = true
+                    migrationMessage = msg
+                    break
+                }
+                current = current.cause
+            }
+
+            if (foundMigrationError) {
+                try {
+                    val versionRegex = Regex("from (\\d+)")
+                    val match = versionRegex.find(migrationMessage)
+                    val foundVersion = match?.groups?.get(1)?.value?.toIntOrNull()
+                    val errorMsg = if (foundVersion != null) {
+                        getString(R.string.db_below_baseline_error, foundVersion)
+                    } else {
+                        getString(R.string.db_read_error)
+                    }
+
+                    val intent = Intent(this, DatabaseErrorActivity::class.java).apply {
+                        putExtra("ERROR_MESSAGE", errorMsg)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    }
+                    startActivity(intent)
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    System.exit(1)
+                } catch (_: Exception) {
+                    defaultHandler?.uncaughtException(thread, throwable)
+                }
+            } else {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
+
         // Ensure Firebase is initialized before other components
         FirebaseApp.initializeApp(this)
 
