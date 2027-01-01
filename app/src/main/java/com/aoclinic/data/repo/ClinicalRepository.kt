@@ -90,11 +90,16 @@ class ClinicalRepository @Inject constructor(
         )
         withContext(NonCancellable) {
             db.withTransaction {
-                val existingOpen = visitDao.getByPatientIdOnce(updated.patientId).find {
-                    it.clinicId == updated.clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted && it.id != updated.id
-                }
-                if (existingOpen != null) {
-                    throw IllegalStateException("MULTIPLE_OPEN_VISITS: Patient ${updated.patientId} already has open visit ${existingOpen.id}")
+                if (!updated.isClosed && updated.status != EncounterStatus.COMPLETED) {
+                    val existingInDb = visitDao.getByIdOnce(updated.clinicId, updated.id)
+                    if (existingInDb == null) {
+                        val existingOpen = visitDao.getByPatientIdOnce(updated.patientId).find {
+                            it.clinicId == updated.clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted && it.id != updated.id
+                        }
+                        if (existingOpen != null) {
+                            throw IllegalStateException("MULTIPLE_OPEN_VISITS: Patient ${updated.patientId} already has open visit ${existingOpen.id}")
+                        }
+                    }
                 }
                 val rowId = visitDao.upsert(updated)
                 if (rowId != -1L) {
@@ -123,6 +128,17 @@ class ClinicalRepository @Inject constructor(
     }
 
     suspend fun upsertVisitLocallyOnly(v: VisitEntity): AppResult<Unit> = try {
+        if (!v.isClosed && v.status != EncounterStatus.COMPLETED) {
+            val existingInDb = visitDao.getByIdOnce(v.clinicId, v.id)
+            if (existingInDb == null) {
+                val existingOpen = visitDao.getByPatientIdOnce(v.patientId).find {
+                    it.clinicId == v.clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted && it.id != v.id
+                }
+                if (existingOpen != null) {
+                    throw IllegalStateException("MULTIPLE_OPEN_VISITS: Patient ${v.patientId} already has open visit ${existingOpen.id}")
+                }
+            }
+        }
         visitDao.upsert(v)
         AppResult.Success(Unit)
     } catch (e: Exception) {
@@ -349,6 +365,17 @@ class ClinicalRepository @Inject constructor(
                             }
                         }
 
+                        if (!visitObj.isClosed && visitObj.status != EncounterStatus.COMPLETED) {
+                            val existingInDb = visitDao.getByIdOnce(visitObj.clinicId, visitObj.id)
+                            if (existingInDb == null) {
+                                val existingOpen = visitDao.getByPatientIdOnce(visitObj.patientId).find {
+                                    it.clinicId == visitObj.clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted && it.id != visitObj.id
+                                }
+                                if (existingOpen != null) {
+                                    throw IllegalStateException("MULTIPLE_OPEN_VISITS: Patient ${visitObj.patientId} already has open visit ${existingOpen.id}")
+                                }
+                            }
+                        }
                         visitDao.upsert(visitObj)
                         Log.d("AO_FORENSIC_SAVE", "[elapsed=${SystemClock.elapsedRealtime()}, thread=${Thread.currentThread().name}] SAVE_TX_VISIT_END")
 

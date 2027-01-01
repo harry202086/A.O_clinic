@@ -546,6 +546,14 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val conflicts = appointmentRepo.checkAppointmentOverlap(clinicId, startAt, duration)
+                if (conflicts.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_slot_conflict
+                        onResult(false)
+                    }
+                    return@launch
+                }
                 val newAppt = AppointmentEntity(
                     id = IdGenerator.appointment(),
                     clinicId = clinicId,
@@ -674,6 +682,14 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val conflicts = appointmentRepo.checkAppointmentOverlap(appt.clinicId, startAt, duration, id)
+                if (conflicts.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_slot_conflict
+                        onResult(false)
+                    }
+                    return@launch
+                }
                 val isCancelled = appt.contactStatus == "CANCELLED"
                 val dateOrTimeChanged = appt.date != startAt
                 val wasSeatedOrArrived = appt.contactStatus == "SEATED" || appt.contactStatus == "ARRIVED"

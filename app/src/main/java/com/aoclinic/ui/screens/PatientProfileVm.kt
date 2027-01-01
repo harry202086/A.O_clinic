@@ -1179,8 +1179,7 @@ class PatientProfileVm @Inject constructor(
                     if (cId.isBlank()) return@launch
                     withContext(Dispatchers.IO) {
                         val startMs = com.aoclinic.domain.AppointmentSchedule.floorToMinute(event.date)
-                        val endMs = com.aoclinic.domain.AppointmentSchedule.endAt(startMs, 30)
-                        val clashes = appointmentRepo.conflictingAppointments(startMs, endMs, "")
+                        val clashes = appointmentRepo.checkAppointmentOverlap(cId, startMs, 30)
                         if (clashes.isNotEmpty()) {
                             val firstClash = clashes.first()
                             val clashTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(firstClash.date))

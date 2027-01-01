@@ -62,6 +62,7 @@ class AppointmentsBoardLifecycleTest {
     private lateinit var encounterRepo: EncounterRepository
     private lateinit var clinicalRepo: ClinicalRepository
     private lateinit var createWalkinUseCase: CreateWalkinAppointmentUseCase
+    private lateinit var closeVisitUseCase: CloseVisitUseCase
     private lateinit var vm: AppointmentsBoardVm
     private lateinit var patientProfileVm: PatientProfileVm
 
@@ -135,7 +136,7 @@ class AppointmentsBoardLifecycleTest {
             sessionManager = sessionManager
         )
 
-        val closeVisitUseCase = CloseVisitUseCase(clinicalRepo, appointmentRepo)
+        closeVisitUseCase = CloseVisitUseCase(clinicalRepo, appointmentRepo)
 
         vm = AppointmentsBoardVm(
             authManager = authManager,
@@ -543,8 +544,9 @@ class AppointmentsBoardLifecycleTest {
         )
         appointmentRepo.upsertAppointment(pendingAppt)
 
+        val newDate2 = newDate + 3600000L
         var success2 = false
-        vm.rescheduleAppointment("APT_RESCHED_P", newDate, 30) { success2 = it }
+        vm.rescheduleAppointment("APT_RESCHED_P", newDate2, 30) { success2 = it }
         pumpEvents()
         assertTrue(success2)
 
@@ -1311,7 +1313,7 @@ class AppointmentsBoardLifecycleTest {
 
     @Test
     fun testConflictBlocksWriteAcrossAllFiveWritePaths() = runBlocking {
-        val now = System.currentTimeMillis()
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 10 * 3600_000L
         val appt1 = AppointmentEntity(
             id = "APT_SLOT_1",
             clinicId = "clinic-A",
@@ -1322,24 +1324,19 @@ class AppointmentsBoardLifecycleTest {
         )
         appointmentRepo.upsertAppointment(appt1)
 
-        val appt2 = AppointmentEntity(
-            id = "APT_SLOT_2",
-            clinicId = "clinic-A",
-            patientId = "PAT_SLOT",
-            date = now,
+        var bookSuccess = true
+        vm.bookAppointment(
+            patientId = "PAT_SLOT_2",
+            patientName = "Slot Patient 2",
+            startAt = now,
             durationMinutes = 30,
-            contactStatus = "BOOKED"
-        )
+            procedureId = null,
+            reason = "Checkup"
+        ) { success -> bookSuccess = success }
+        pumpEvents()
 
-        var caughtConflict = false
-        try {
-            appointmentRepo.upsertAppointment(appt2)
-        } catch (e: Exception) {
-            if (e.message?.contains("APPOINTMENT_CONFLICT") == true) {
-                caughtConflict = true
-            }
-        }
-        assertTrue(caughtConflict)
+        assertFalse(bookSuccess)
+        assertEquals(EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
     }
 
     @Test
@@ -1361,5 +1358,95 @@ class AppointmentsBoardLifecycleTest {
 
         assertNotNull(vm.errorMessage.value)
         assertEquals(EnglishStrings.appointmentGroup.error_appointment_changed, vm.errorMessage.value)
+    }
+
+    @Test
+    fun testAssistantCloseWithNoObjectiveIdRefusedAndWritesNothing() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit = VisitEntity(
+            id = "VISIT_NO_OBJ",
+            clinicId = "clinic-A",
+            patientId = "PAT_NO_OBJ",
+            visitDate = now,
+            objectiveId = null,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        var successRes = true
+        vm.closeVisitFromAssistant("VISIT_NO_OBJ") { success ->
+            successRes = success
+        }
+        pumpEvents()
+
+        assertFalse(successRes)
+        val v = db.visitDao().getByIdOnce("clinic-A", "VISIT_NO_OBJ")
+        assertNotNull(v)
+        assertFalse(v!!.isClosed)
+        assertEquals(EnglishStrings.appointmentGroup.error_cannot_determine_patient_context, vm.errorMessage.value)
+    }
+
+    @Test
+    fun testPatientWithTwoExistingOpenVisitsCanCloseBoth() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit1 = VisitEntity(
+            id = "VISIT_LEGACY_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_TWO_OPEN",
+            visitDate = now - 10000L,
+            isClosed = false
+        )
+        val visit2 = VisitEntity(
+            id = "VISIT_LEGACY_2",
+            clinicId = "clinic-A",
+            patientId = "PAT_TWO_OPEN",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit1)
+        db.visitDao().upsert(visit2)
+
+        val res1 = closeVisitUseCase(visit1.id, "PAT_TWO_OPEN")
+        assertTrue(res1 is AppResult.Success)
+
+        val res2 = closeVisitUseCase(visit2.id, "PAT_TWO_OPEN")
+        assertTrue(res2 is AppResult.Success)
+
+        val v1After = db.visitDao().getByIdOnce("clinic-A", visit1.id)
+        val v2After = db.visitDao().getByIdOnce("clinic-A", visit2.id)
+        assertTrue(v1After!!.isClosed)
+        assertTrue(v2After!!.isClosed)
+    }
+
+    @Test
+    fun testSecondBookingForDifferentPatientInTakenSlotRefusedAndWalkInSucceeds() = runBlocking {
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 14 * 3600_000L
+        val appt1 = AppointmentEntity(
+            id = "APT_DIFF_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_TAKEN_1",
+            patientName = "Patient One",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+
+        var bookSuccess = true
+        vm.bookAppointment(
+            patientId = "PAT_TAKEN_2",
+            patientName = "Patient Two",
+            startAt = now,
+            durationMinutes = 30,
+            procedureId = null,
+            reason = "Checkup"
+        ) { success -> bookSuccess = success }
+        pumpEvents()
+
+        assertFalse(bookSuccess)
+        assertEquals(EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
+
+        val walkinRes = createWalkinUseCase("PAT_WALKIN", "Walkin Patient")
+        assertTrue(walkinRes is AppResult.Success)
     }
 }

@@ -15,4 +15,5 @@ interface AppointmentRepository {
     suspend fun deleteAppointment(id: String)
     suspend fun deleteAppointmentLocallyOnly(id: String)
     suspend fun conflictingAppointments(startAt: Long, endAt: Long, excludeId: String = ""): List<AppointmentEntity>
+    suspend fun checkAppointmentOverlap(clinicId: String, startAt: Long, durationMinutes: Int, excludeId: String = ""): List<AppointmentEntity>
 }

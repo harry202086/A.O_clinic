@@ -353,13 +353,8 @@ class AppointmentsBoardActionsTest {
         }
         kotlinx.coroutines.delay(100)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertTrue(successResult)
-
-        val allApps = appointmentRepo.getAllAppointmentsOnce()
-        assertEquals(2, allApps.size)
-        val existingStored = appointmentRepo.getAppointmentByIdOnce("EXISTING_1")!!
-        assertEquals(t1345, existingStored.date)
-        assertEquals(45, existingStored.durationMinutes)
+        assertFalse(successResult)
+        assertEquals(com.aoclinic.ui.theme.EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
     }
 
     @Test
@@ -407,14 +402,8 @@ class AppointmentsBoardActionsTest {
         }
         kotlinx.coroutines.delay(100)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertTrue(successResult)
-
-        val moveStored = appointmentRepo.getAppointmentByIdOnce("MOVE_1")!!
-        assertEquals(targetStart, moveStored.date)
-        assertEquals(30, moveStored.durationMinutes)
-
-        val allApps = appointmentRepo.getAllAppointmentsOnce()
-        assertEquals(2, allApps.size)
+        assertFalse(successResult)
+        assertEquals(com.aoclinic.ui.theme.EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
     }
 
     @Test
