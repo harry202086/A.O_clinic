@@ -1833,7 +1833,7 @@ fun AppointmentsBoardScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f).height(48.dp),
-                                enabled = true
+                                enabled = editClashes.isEmpty()
                             ) {
                                 Text(appointmentStrings.save_changes, color = colors.onPrimary, fontWeight = FontWeight.Bold)
                             }

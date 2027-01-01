@@ -17,8 +17,11 @@ class CloseVisitUseCase @Inject constructor(
     private val clinicalRepo: ClinicalRepository,
     private val appointmentRepo: AppointmentRepository
 ) {
-    suspend operator fun invoke(visitId: String): AppResult<Unit> {
+    suspend operator fun invoke(visitId: String, expectedPatientId: String? = null): AppResult<Unit> {
         val visit = clinicalRepo.getVisitById(visitId) ?: return AppResult.Error(AppError.DatabaseError("VISIT_NOT_FOUND"))
+        if (!expectedPatientId.isNullOrBlank() && visit.patientId != expectedPatientId) {
+            return AppResult.Error(AppError.DatabaseError("PATIENT_MISMATCH"))
+        }
         val now = System.currentTimeMillis()
 
         var apptToComplete: AppointmentEntity? = null

@@ -1,7 +1,6 @@
 package com.aoclinic.usecase.clinical
 
 import android.util.Log
-import com.aoclinic.data.db.VisitEntity
 import com.aoclinic.data.repo.AppointmentRepository
 import com.aoclinic.data.repo.EncounterRepository
 import com.aoclinic.data.repo.PatientRepository
@@ -38,13 +37,6 @@ private fun mapErrorToReason(msg: String?): SeatFailureReason {
 
 sealed interface SeatResult {
     object Success : SeatResult
-    data class PromptClosePrevious(
-        val openVisit: VisitEntity,
-        val olderPatientName: String,
-        val appointmentId: String,
-        val isOlderDay: Boolean = false,
-        val visitDateStr: String? = null
-    ) : SeatResult
     data class Error(val reason: SeatFailureReason) : SeatResult
 }
 
@@ -57,49 +49,10 @@ class SeatPatientUseCase @Inject constructor(
 ) {
     suspend fun checkAndSeat(appointmentId: String): SeatResult {
         return try {
-            val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
-                ?: return SeatResult.Error(SeatFailureReason.SeatFailed)
-
-            val allVisits = encounterRepo.getAllVisitsOnce()
-            val openVisits = AppointmentsBoardLogic.openVisits(allVisits)
-                .filter { it.patientId != appt.patientId }
-
-            if (openVisits.isNotEmpty()) {
-                val allApps = appointmentRepo.getAllAppointmentsOnce()
-                val dayStart = AppointmentsBoardLogic.dayStartOf(appt.date)
-                val dayEnd = dayStart + 86_400_000L
-                val seatedPatientIds = allApps.filter { it.date >= dayStart && it.date < dayEnd && it.contactStatus == "SEATED" }
-                    .map { it.patientId }
-                    .toSet()
-
-                val seatedOpenVisit = openVisits.find { it.patientId in seatedPatientIds }
-                val sameDayOpenVisit = openVisits.filter {
-                    AppointmentsBoardLogic.dayStartOf(it.visitDate) == dayStart
-                }.maxByOrNull { it.visitDate }
-
-                val targetVisit = seatedOpenVisit ?: sameDayOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
-
-                if (targetVisit != null) {
-                    val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
-                    val olderName = patientEntity?.name?.takeIf { it.isNotBlank() } ?: "unknown_patient"
-                    val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != dayStart
-                    val visitDateStr = if (isOlderDay) {
-                        AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, dayStart, java.util.Locale.getDefault())
-                    } else null
-
-                    SeatResult.PromptClosePrevious(
-                        openVisit = targetVisit,
-                        olderPatientName = olderName,
-                        appointmentId = appointmentId,
-                        isOlderDay = isOlderDay,
-                        visitDateStr = visitDateStr
-                    )
-                } else {
-                    seatInternal(appointmentId)
-                }
-            } else {
-                seatInternal(appointmentId)
+            if (appointmentId.isBlank()) {
+                return SeatResult.Error(SeatFailureReason.SeatFailed)
             }
+            seatInternal(appointmentId)
         } catch (e: Exception) {
             Log.e("SeatPatientUseCase", "Failed to mark seated check: ${e.message}", e)
             SeatResult.Error(mapErrorToReason(e.message))
@@ -108,6 +61,9 @@ class SeatPatientUseCase @Inject constructor(
 
     suspend fun seatInternal(appointmentId: String): SeatResult {
         return try {
+            if (appointmentId.isBlank()) {
+                return SeatResult.Error(SeatFailureReason.SeatFailed)
+            }
             val now = System.currentTimeMillis()
             val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId)
                 ?: return SeatResult.Error(SeatFailureReason.SeatFailed)
@@ -145,6 +101,9 @@ class SeatPatientUseCase @Inject constructor(
         visitId: String,
         explicitAppointmentId: String? = null
     ): SeatResult {
+        if (patientId.isBlank() || visitId.isBlank()) {
+            return SeatResult.Error(SeatFailureReason.SeatFailed)
+        }
         if (savedStatus == RecordStatus.PROPOSED) {
             return SeatResult.Success
         }
@@ -168,12 +127,6 @@ class SeatPatientUseCase @Inject constructor(
             it.contactStatus != "NO_SHOW" &&
             AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
         }
-        val alreadySeatedOrCompleted = todayAppts.any {
-            it.contactStatus == "SEATED" || it.contactStatus == "COMPLETED" || it.isCompleted
-        }
-        if (alreadySeatedOrCompleted) {
-            return SeatResult.Success
-        }
 
         val explicitAppt = if (!explicitAppointmentId.isNullOrBlank()) {
             allAppts.find {
@@ -186,40 +139,14 @@ class SeatPatientUseCase @Inject constructor(
             }
         } else null
 
-        val targetAppt = explicitAppt ?: todayAppts.minByOrNull { Math.abs(it.date - now) }
-
-        val allVisits = encounterRepo.getAllVisitsOnce()
-        val openVisits = AppointmentsBoardLogic.openVisits(allVisits)
-            .filter { it.patientId != patientId }
-
-        if (openVisits.isNotEmpty()) {
-            val seatedPatientIds = allAppts.filter { it.date >= todayStart && it.date < todayStart + 86_400_000L && it.contactStatus == "SEATED" }
-                .map { it.patientId }
-                .toSet()
-
-            val seatedOpenVisit = openVisits.find { it.patientId in seatedPatientIds }
-            val sameDayOpenVisit = openVisits.filter {
-                AppointmentsBoardLogic.dayStartOf(it.visitDate) == todayStart
-            }.maxByOrNull { it.visitDate }
-
-            val targetVisit = seatedOpenVisit ?: sameDayOpenVisit ?: openVisits.maxByOrNull { it.visitDate }
-
-            if (targetVisit != null) {
-                val patientEntity = patientRepo.getPatientByIdOnce(targetVisit.patientId)
-                val olderName = patientEntity?.name?.takeIf { it.isNotBlank() } ?: "unknown_patient"
-                val isOlderDay = AppointmentsBoardLogic.dayStartOf(targetVisit.visitDate) != todayStart
-                val visitDateStr = if (isOlderDay) {
-                    AppointmentsBoardLogic.visitOpenedLabel(targetVisit.visitDate, todayStart, java.util.Locale.getDefault())
-                } else null
-
-                return SeatResult.PromptClosePrevious(
-                    openVisit = targetVisit,
-                    olderPatientName = olderName,
-                    appointmentId = targetAppt?.id.orEmpty(),
-                    isOlderDay = isOlderDay,
-                    visitDateStr = visitDateStr
-                )
-            }
+        val targetAppt = if (explicitAppt != null) {
+            explicitAppt
+        } else if (todayAppts.size == 1) {
+            todayAppts.first()
+        } else if (todayAppts.size > 1) {
+            return SeatResult.Error(SeatFailureReason.AmbiguousArrivedAppointments)
+        } else {
+            null
         }
 
         return completeSeatingAfterPrompt(

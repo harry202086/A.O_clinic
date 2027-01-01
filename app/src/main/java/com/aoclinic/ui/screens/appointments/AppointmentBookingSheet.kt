@@ -447,7 +447,7 @@ fun AppointmentBookingSheet(
                 )
             }
 
-            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null
+            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
 
             // Silent Disabled Confirm Hint
             if (!canConfirm && clashes.isEmpty()) {

@@ -1178,6 +1178,20 @@ class PatientProfileVm @Inject constructor(
                     val cId = sessionManager.session.value.activeClinicId
                     if (cId.isBlank()) return@launch
                     withContext(Dispatchers.IO) {
+                        val startMs = com.aoclinic.domain.AppointmentSchedule.floorToMinute(event.date)
+                        val endMs = com.aoclinic.domain.AppointmentSchedule.endAt(startMs, 30)
+                        val clashes = appointmentRepo.conflictingAppointments(startMs, endMs, "")
+                        if (clashes.isNotEmpty()) {
+                            val firstClash = clashes.first()
+                            val clashTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(firstClash.date))
+                            val pName = firstClash.patientName
+                            val isArabic = java.util.Locale.getDefault().language == "ar"
+                            val currentAppointmentStrings = if (isArabic) com.aoclinic.ui.theme.ArabicStrings.appointmentGroup else com.aoclinic.ui.theme.EnglishStrings.appointmentGroup
+                            val msg = String.format(java.util.Locale.getDefault(), currentAppointmentStrings.clash_format, pName, clashTime)
+                            _error.value = AppError.DatabaseError(msg)
+                            return@withContext
+                        }
+
                         val existingAppts = appointmentRepo.getAllAppointmentsOnce()
                         val existing = existingAppts.find { appt ->
                             !appt.isDeleted &&

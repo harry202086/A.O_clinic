@@ -24,7 +24,11 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
         val end = start + 86400000L
 
         val candidates = allAppts.filter {
-            it.patientId == patientId && it.date in start until end && !it.isDeleted && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW"
+            it.patientId == patientId &&
+            it.date in start until end &&
+            !it.isDeleted &&
+            !it.isCompleted &&
+            (it.contactStatus == "PENDING" || it.contactStatus == "BOOKED" || it.contactStatus == "ARRIVED")
         }
         val existing = candidates.minByOrNull { Math.abs(it.date - System.currentTimeMillis()) }
         if (existing != null) {

@@ -144,16 +144,6 @@ class ProcedureWorkspaceVm @Inject constructor(
             explicitAppointmentId = _uiState.value.canonicalContext?.appointmentId
         )
         when (seatRes) {
-            is SeatResult.PromptClosePrevious -> {
-                pendingOnSuccess = onSuccess
-                _closePreviousVisitPrompt.value = CloseVisitPrompt(
-                    openVisitId = seatRes.openVisit.id,
-                    olderPatientName = seatRes.olderPatientName,
-                    appointmentId = seatRes.appointmentId,
-                    isOlderDay = seatRes.isOlderDay,
-                    visitDateStr = seatRes.visitDateStr
-                )
-            }
             is SeatResult.Error -> {
                 _uiState.update { it.copy(seatFailureReason = seatRes.reason, isLoading = false) }
             }

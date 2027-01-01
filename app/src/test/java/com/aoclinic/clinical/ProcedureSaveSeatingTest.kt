@@ -105,28 +105,39 @@ class ProcedureSaveSeatingTest {
     }
 
     @Test
-    fun testCompletedTodayAppointmentDoesNotSeat() = runBlocking {
+    fun testCompletedTodayAppointmentGetsSeatedForSecondProcedure() = runBlocking {
+        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
-        coEvery { encounterRepo.getVisitById("VISIT_1") } returns VisitEntity(
-            id = "VISIT_1",
+        val todayStart = AppointmentsBoardLogic.dayStartOf(now)
+        val visit = VisitEntity(
+            id = "VISIT_2",
             clinicId = "CLINIC_A",
             patientId = "PAT_1",
             isClosed = false,
             visitDate = now
         )
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } returns listOf(
+        coEvery { encounterRepo.getVisitById("VISIT_2") } returns visit
+        coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns AppResult.Success(visit)
+        val upsertedList = mutableListOf(
             AppointmentEntity(
-                id = "APPT_1",
+                id = "APPT_COMPLETED",
                 clinicId = "CLINIC_A",
                 patientId = "PAT_1",
-                date = now,
+                date = todayStart + 1000L,
                 contactStatus = "COMPLETED",
                 isCompleted = true
             )
         )
-        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
+        coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
+            val id = firstArg<String>()
+            upsertedList.find { it.id == id }
+        }
+
+        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_2")
         assertEquals(SeatResult.Success, res)
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(any()) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
 
     @Test
@@ -204,48 +215,6 @@ class ProcedureSaveSeatingTest {
                 it.id != "APPT_TOMORROW" && it.contactStatus == "SEATED" && it.date >= todayStart && it.date < todayEnd
             })
         }
-    }
-
-    @Test
-    fun testSaveWithAnotherOpenVisitPromptsSheetAndDoesNotSeatUntilAnswered() = runBlocking {
-        coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
-        val now = System.currentTimeMillis()
-        val visit = VisitEntity(
-            id = "VISIT_1",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_1",
-            isClosed = false,
-            visitDate = now
-        )
-        val olderOtherVisit = VisitEntity(
-            id = "VISIT_OTHER",
-            clinicId = "CLINIC_A",
-            patientId = "PAT_OTHER",
-            isClosed = false,
-            visitDate = now - 1800_000L
-        )
-        coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
-        coEvery { encounterRepo.getAllVisitsOnce() } returns listOf(visit, olderOtherVisit)
-        val upsertedList = mutableListOf<AppointmentEntity>()
-        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
-        coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
-        coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
-            val id = firstArg<String>()
-            upsertedList.find { it.id == id } ?: AppointmentEntity(id = id, clinicId = "CLINIC_A", patientId = "PAT_1", date = now, contactStatus = "ARRIVED")
-        }
-
-        val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
-        assertTrue(res is SeatResult.PromptClosePrevious)
-        val prompt = res as SeatResult.PromptClosePrevious
-        assertEquals("VISIT_OTHER", prompt.openVisit.id)
-
-        // Verify patient is NOT seated yet until prompt is answered
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
-
-        // Drive answering the prompt and verify seating executes
-        val answerRes = seatPatientUseCase.completeSeatingAfterPrompt(prompt.appointmentId, "PAT_1", "VISIT_1")
-        assertEquals(SeatResult.Success, answerRes)
-        coVerify { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
 
     @Test
