@@ -111,21 +111,6 @@ object AppointmentsBoardLogic {
         return BookingDayState.FULL
     }
 
-    fun firstBookableDay(
-        days: List<Long>,
-        appointments: List<AppointmentEntity>,
-        todayStart: Long,
-        now: Long
-    ): Long? {
-        for (dayStart in days) {
-            val dayApps = dayAppointments(appointments, dayStart)
-            if (dayState(dayApps, dayStart, todayStart, now) == BookingDayState.OPEN) {
-                return dayStart
-            }
-        }
-        return null
-    }
-
     fun initialBookingDay(
         preferredDay: Long,
         days: List<Long>,
@@ -265,13 +250,6 @@ object AppointmentsBoardLogic {
                     .thenBy { it.date }
                     .thenBy { it.id }
             )
-    }
-
-    fun nextCase(day: List<AppointmentEntity>, now: Long): AppointmentEntity? {
-        return day.filter {
-            val st = statusOf(it.contactStatus)
-            st == BoardStatus.BOOKED && it.date >= now
-        }.sortedBy { it.date }.firstOrNull()
     }
 
     fun isShortcutMenuAllowed(contactStatus: String): Boolean {
@@ -546,12 +524,6 @@ object AppointmentsBoardLogic {
         }
     }
 
-    fun sessionCount(record: ToothRecordEntity): Int {
-        return runCatching {
-            ProcedureDetails.parse(record.detailsJson, record.procedureType).sessions.size
-        }.getOrDefault(1).coerceAtLeast(1)
-    }
-
     fun sessionNumberForRecord(record: ToothRecordEntity, currentVisitId: String?): Int {
         val details = runCatching {
             ProcedureDetails.parse(record.detailsJson, record.procedureType)
@@ -627,14 +599,6 @@ object AppointmentsBoardLogic {
         val pattern = if (isToday) "HH:mm" else "d MMM HH:mm"
         val sdf = SimpleDateFormat(pattern, locale)
         return sdf.format(Date(visitDate))
-    }
-
-    fun dayStateText(state: BookingDayState, strings: AppointmentStrings): String? {
-        return when (state) {
-            BookingDayState.OVER -> strings.booking_day_over
-            BookingDayState.FULL -> strings.booking_day_full
-            BookingDayState.OPEN -> null
-        }
     }
 
     fun openDurationText(

@@ -536,14 +536,7 @@ class AppointmentsBoardLogicTest {
         val state = AppointmentsBoardLogic.dayState(apps, futureDayStart, todayStart, now)
         assertEquals(BookingDayState.FULL, state)
 
-        val enStrings = EnglishStrings.appointmentGroup
-        val arStrings = ArabicStrings.appointmentGroup
 
-        assertEquals(enStrings.booking_day_full, AppointmentsBoardLogic.dayStateText(BookingDayState.FULL, enStrings))
-        assertEquals(arStrings.booking_day_full, AppointmentsBoardLogic.dayStateText(BookingDayState.FULL, arStrings))
-
-        assertEquals(enStrings.booking_day_over, AppointmentsBoardLogic.dayStateText(BookingDayState.OVER, enStrings))
-        assertNull(AppointmentsBoardLogic.dayStateText(BookingDayState.OPEN, enStrings))
     }
 
     @Test
@@ -893,19 +886,7 @@ class AppointmentsBoardLogicTest {
     }
 
     @Test
-    fun testNextCaseAndShortcutMenuRules() {
-        val now = 1000000L
-        val apptArrived = AppointmentEntity(id = "1", patientId = "p1", date = now + 1000L, contactStatus = "ARRIVED")
-        val apptPastBooked = AppointmentEntity(id = "2", patientId = "p2", date = now - 5000L, contactStatus = "CONFIRMED")
-        val apptFutureBooked1 = AppointmentEntity(id = "3", patientId = "p3", date = now + 2000L, contactStatus = "CONFIRMED")
-        val apptFutureBooked2 = AppointmentEntity(id = "4", patientId = "p4", date = now + 5000L, contactStatus = "CONFIRMED")
-
-        val dayApps = listOf(apptArrived, apptPastBooked, apptFutureBooked1, apptFutureBooked2)
-
-        // Next case is earliest BOOKED at or after now, never ARRIVED or past
-        val next = AppointmentsBoardLogic.nextCase(dayApps, now)
-        assertEquals("3", next?.id)
-
+    fun testShortcutMenuRules() {
         // Shortcut menu allowed for BOOKED (CONFIRMED/PENDING) only
         assertTrue(AppointmentsBoardLogic.isShortcutMenuAllowed("CONFIRMED"))
         assertTrue(AppointmentsBoardLogic.isShortcutMenuAllowed("PENDING"))

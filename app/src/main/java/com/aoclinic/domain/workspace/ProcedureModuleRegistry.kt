@@ -26,8 +26,4 @@ object ProcedureModuleRegistry {
     fun parseDetails(detailsJson: String, type: ProcedureType): ProcedureDetails {
         return ProcedureDetails.parse(detailsJson, type)
     }
-
-    fun encodeDetails(details: ProcedureDetails): String {
-        return ProcedureDetails.encode(details)
-    }
 }

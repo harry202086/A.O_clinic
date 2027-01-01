@@ -389,24 +389,8 @@ class PatientMedicationRepository @Inject constructor(
         }
     }
 
-    suspend fun verifyMedication(medicationId: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationVerification(medicationId, newVerificationState = "VERIFIED", eventType = "VERIFIED", notes = "Medication clinically verified")
-    }
-
-    suspend fun refuteMedication(medicationId: String, reason: String): AppResult<PatientMedicationEntity> {
-        return transitionMedicationVerification(medicationId, newVerificationState = "REFUTED", eventType = "REFUTED", notes = "Medication refuted: $reason")
-    }
-
     suspend fun stopMedication(medicationId: String, reason: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
         return transitionMedicationStatus(medicationId, newStatus = "STOPPED", eventType = "STOPPED", notes = "Medication stopped: $reason", catalogKey = catalogKey)
-    }
-
-    suspend fun holdMedication(medicationId: String, reason: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "ON_HOLD", eventType = "ON_HOLD", notes = "Medication put on hold: $reason", catalogKey = catalogKey)
-    }
-
-    suspend fun completeMedication(medicationId: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
-        return transitionMedicationStatus(medicationId, newStatus = "COMPLETED", eventType = "COMPLETED", notes = "Medication course completed", catalogKey = catalogKey)
     }
 
     suspend fun resumeMedication(medicationId: String, catalogKey: String? = null): AppResult<PatientMedicationEntity> {
@@ -665,127 +649,6 @@ class PatientMedicationRepository @Inject constructor(
                 AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
             } else {
                 AppResult.Error(AppError.DatabaseError("Medication status transition failed: ${e.message}", e))
-            }
-        }
-    }
-
-    private suspend fun transitionMedicationVerification(
-        medicationId: String,
-        newVerificationState: String,
-        eventType: String,
-        notes: String
-    ): AppResult<PatientMedicationEntity> {
-        return try {
-            val session = sessionManager.session.value
-            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-            }
-            if (!accessPolicy.can(Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT, session)) {
-                return AppResult.Error(AppError.AuthError("RBAC_VIOLATION: User lacks Capability.PATIENT_LONGITUDINAL_CLINICAL_EDIT."))
-            }
-
-            val clinicId = session.activeClinicId
-            val existing = medicationDao.getByIdOnce(clinicId, medicationId)
-                ?: return AppResult.Error(AppError.DatabaseError("Medication $medicationId not found in clinic $clinicId"))
-
-            val now = clock.now()
-            val newRevId = IdGenerator.generate("REV_")
-            val newVersion = existing.version + 1
-            val updated = existing.copy(
-                verificationState = newVerificationState,
-                updatedAt = now,
-                version = newVersion,
-                revisionId = newRevId,
-                parentRevisionId = existing.revisionId,
-                sourceDeviceId = syncManager.deviceId
-            )
-
-            val historyId = "MED_HIST_${medicationId}_v${updated.version}_${newRevId.take(6)}"
-            val history = PatientMedicationHistoryEntity(
-                id = historyId,
-                medicationId = medicationId,
-                clinicId = clinicId,
-                patientId = existing.patientId,
-                eventType = eventType,
-                oldStatus = existing.status,
-                newStatus = existing.status,
-                oldVerificationState = existing.verificationState,
-                newVerificationState = newVerificationState,
-                provenanceSource = existing.provenanceSource,
-                oldValue = existing.verificationState,
-                newValue = newVerificationState,
-                actorId = session.uid,
-                actorName = session.actorName,
-                timestamp = now,
-                notes = notes,
-                revisionId = newRevId,
-                parentRevisionId = existing.revisionId,
-                sourceDeviceId = syncManager.deviceId
-            )
-
-            var auditLog: AuditLogEntity? = null
-            withContext(NonCancellable) {
-                db.withTransaction {
-                    val rowsUpdated = medicationDao.updateConditional(
-                        id = medicationId,
-                        clinicId = clinicId,
-                        expectedVersion = existing.version,
-                        medicationName = updated.medicationName,
-                        dose = updated.dose,
-                        unit = updated.unit,
-                        route = updated.route,
-                        frequency = updated.frequency,
-                        indication = updated.indication,
-                        startDate = updated.startDate,
-                        stopDate = updated.stopDate,
-                        status = updated.status,
-                        verificationState = updated.verificationState,
-                        notes = updated.notes,
-                        provenanceSource = updated.provenanceSource,
-                        updatedAt = updated.updatedAt,
-                        newVersion = newVersion,
-                        newRevisionId = newRevId,
-                        parentRevisionId = existing.revisionId,
-                        sourceDeviceId = updated.sourceDeviceId,
-                        catalogKey = updated.catalogKey
-                    )
-                    if (rowsUpdated == 0) {
-                        throw IllegalStateException("CONFLICT_STALE_UPDATE: Medication record has been modified concurrently.")
-                    }
-
-                    medicationDao.upsertHistory(history)
-                    db.pendingPushDao().insert(PendingPushEntity(id = updated.id, collection = "patient_medications", documentId = updated.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
-                    db.pendingPushDao().insert(PendingPushEntity(id = history.id, collection = "patient_medication_history", documentId = history.id, clinicId = clinicId, dataJson = "", createdAt = now, isDelete = false))
-
-                    auditLog = AuditLogEntity(
-                        id = IdGenerator.audit(),
-                        clinicId = clinicId,
-                        doctorId = session.uid,
-                        doctorName = session.actorName,
-                        patientId = existing.patientId,
-                        action = AuditActions.patientMedication(eventType),
-                        entityType = "PatientMedication",
-                        entityId = medicationId,
-                        newValue = "Verification changed to $newVerificationState",
-                        timestamp = now
-                    )
-                    db.auditLogDao().insert(auditLog!!)
-                }
-                executePostCommitSync(
-                    patientId = existing.patientId,
-                    entityPush = { syncManager.pushPatientMedication(updated) },
-                    auditLogToPush = auditLog,
-                    entityId = updated.id
-                )
-            }
-
-            AppResult.Success(updated)
-        } catch (e: Exception) {
-            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-            if (e.message?.contains("CONFLICT_STALE_UPDATE") == true) {
-                AppResult.Error(AppError.ConflictError(e.message ?: "Concurrent modification conflict"))
-            } else {
-                AppResult.Error(AppError.DatabaseError("Medication verification failed: ${e.message}", e))
             }
         }
     }

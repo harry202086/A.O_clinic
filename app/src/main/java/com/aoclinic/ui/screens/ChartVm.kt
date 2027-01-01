@@ -195,23 +195,6 @@ class ChartVm @Inject constructor(
         return clinicalContextRegistry.register(clinicId, patientId, semanticContext)
     }
 
-    fun addPhoto(visitId: String, sourceUri: Uri, isXRay: Boolean = false) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val fileName = media.saveImageToVisit(visitId, sourceUri)
-                upsertMediaUseCase(
-                    MediaEntity(
-                        id = UUID.randomUUID().toString(),
-                        visitId = visitId,
-                        fileName = fileName,
-                        isXRay = isXRay,
-                        createdAt = System.currentTimeMillis()
-                    )
-                )
-            } catch (e: Exception) {}
-        }
-    }
-
     fun photoFile(visitId: String, fileName: String) = media.fileForVisit(visitId, fileName)
 
     fun saveDiagnosis(toothNumber: Int, type: ProcedureType) {
@@ -247,9 +230,5 @@ class ChartVm @Inject constructor(
                 )
             )
         }
-    }
-
-    fun setManualChartType(type: ChartType?) {
-        _manualChartType.value = type
     }
 }

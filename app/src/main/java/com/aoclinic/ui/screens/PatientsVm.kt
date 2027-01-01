@@ -375,10 +375,6 @@ class PatientsVm @Inject constructor(
         }
     }
 
-    fun clearFormError() {
-        _formState.value = _formState.value.copy(error = null)
-    }
-
     fun selectRelative(relative: PatientEntity?) {
         _formState.value = _formState.value.copy(selectedRelative = relative)
     }
@@ -394,11 +390,6 @@ class PatientsVm @Inject constructor(
 
     suspend fun getActivePatients(): List<PatientEntity> {
         return patientRepo.getAllPatientsOnce().filter { !it.isDeleted }
-    }
-
-    fun searchRelatives(query: String): Flow<List<PatientEntity>> {
-        if (query.isBlank()) return flowOf(emptyList())
-        return patientRepo.searchPatientsFlow(query)
     }
 
     fun resetNavigation() {

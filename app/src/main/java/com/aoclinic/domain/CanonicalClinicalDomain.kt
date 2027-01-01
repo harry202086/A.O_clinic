@@ -70,27 +70,8 @@ enum class SessionPurpose {
 @Serializable
 sealed interface SpecializedSessionPayload {
     @Serializable
-    data class EndodonticSessionData(
-        val canals: List<CanalDomain> = emptyList()
-    ) : SpecializedSessionPayload
-    
-    @Serializable
-    data class ProsthodonticSessionData(
-        val shade: String? = null,
-        val material: String? = null
-    ) : SpecializedSessionPayload
-    
-    @Serializable
     data object DefaultSessionData : SpecializedSessionPayload
 }
-
-@Serializable
-data class CanalDomain(
-    val id: String,
-    val name: String,
-    val workingLengthMm: String?,
-    val obturated: Boolean
-)
 
 @Serializable
 data class TreatmentSessionDomain(
@@ -101,34 +82,6 @@ data class TreatmentSessionDomain(
     val timestamp: Long,
     val notes: String,
     val payload: SpecializedSessionPayload = SpecializedSessionPayload.DefaultSessionData
-)
-
-@Serializable
-data class ClinicalFinding(
-    val id: String,
-    val patientId: String,
-    val site: ProcedureSite,
-    val findingType: FindingType,
-    val description: String,
-    val timestamp: Long
-)
-
-@Serializable
-data class ToothState(
-    val id: String,
-    val patientId: String,
-    val toothNumber: Int,
-    val status: ToothStateStatus,
-    val updatedAt: Long
-)
-
-@Serializable
-data class AdministrativeArtifact(
-    val id: String,
-    val patientId: String,
-    val type: AdministrativeArtifactType,
-    val content: String,
-    val timestamp: Long
 )
 
 @Serializable
@@ -160,28 +113,6 @@ data class CrownPayload(
     val material: String = "ZIRCONIA",
     val units: List<CrownUnit> = emptyList()
 )
-
-@Serializable
-data class CanonicalCrownProcedure(
-    val id: String,
-    val patientId: String,
-    val encounterId: String? = null,
-    val caseId: String? = null,
-    val clinicalContext: ClinicalSemanticContext? = null,
-    val lifecycle: CanonicalClinicalLifecycle = CanonicalClinicalLifecycle.ACTIVE,
-    val payload: CrownPayload,
-    val version: Long = 1L,
-    val logicalClock: Long = 0L,
-    val sourceDeviceId: String = "",
-    val migrationLineageId: String? = null,
-    val createdAt: Long,
-    val updatedAt: Long
-) {
-    init {
-        require(patientId.isNotBlank()) { "Patient ID must not be blank" }
-        require(payload.units.isNotEmpty()) { "Crown procedure must have at least one unit" }
-    }
-}
 
 fun isValidTransition(current: String, target: String): Boolean {
     if (current == target) return true

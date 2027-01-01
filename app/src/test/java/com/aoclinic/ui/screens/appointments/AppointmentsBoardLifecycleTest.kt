@@ -1118,55 +1118,7 @@ class AppointmentsBoardLifecycleTest {
         assertEquals("ARRIVED", moved.contactStatus)
     }
 
-    @Test
-    fun testCloseVisitPatientMismatchReturnsErrorAndWritesNothing() = runBlocking {
-        val now = System.currentTimeMillis()
-        val visit = VisitEntity(
-            id = "VISIT_MISMATCH",
-            clinicId = "clinic-A",
-            patientId = "PAT_OWNER",
-            visitDate = now,
-            isClosed = false
-        )
-        db.visitDao().upsert(visit)
 
-        var resultSuccess = true
-        vm.closeVisit("VISIT_MISMATCH", "PAT_WRONG") { success ->
-            resultSuccess = success
-        }
-        pumpEvents()
-
-        assertFalse(resultSuccess)
-        val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_MISMATCH")
-        assertNotNull(visitAfter)
-        assertFalse(visitAfter!!.isClosed)
-        assertNotNull(vm.errorMessage.value)
-    }
-
-    @Test
-    fun testAssistantClosePathWithWrongPatientRefusedAndWritesNothing() = runBlocking {
-        val now = System.currentTimeMillis()
-        val visit = VisitEntity(
-            id = "VISIT_ASST_MISMATCH",
-            clinicId = "clinic-A",
-            patientId = "PAT_OWNER_1",
-            visitDate = now,
-            isClosed = false
-        )
-        db.visitDao().upsert(visit)
-
-        var successResult = true
-        vm.closeVisit("VISIT_ASST_MISMATCH", "PAT_WRONG_ASST") { success ->
-            successResult = success
-        }
-        pumpEvents()
-
-        assertFalse(successResult)
-        val v = db.visitDao().getByIdOnce("clinic-A", "VISIT_ASST_MISMATCH")
-        assertNotNull(v)
-        assertFalse(v!!.isClosed)
-        assertNotNull(vm.errorMessage.value)
-    }
 
     @Test
     fun testUndoCancelRefusesChangedAppointmentInTimeOrProcedure() = runBlocking {

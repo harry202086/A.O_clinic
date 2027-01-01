@@ -55,10 +55,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
 
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.Dispatchers
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
 class AppointmentsBoardActionsTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var db: AppDatabase
     private val authManager = mockk<AuthManager>(relaxed = true)
@@ -78,6 +85,7 @@ class AppointmentsBoardActionsTest {
 
     @Before
     fun setUp() {
+        Dispatchers.setMain(testDispatcher)
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .setQueryExecutor { it.run() }
@@ -129,6 +137,7 @@ class AppointmentsBoardActionsTest {
 
     @After
     fun tearDown() = runBlocking {
+        Dispatchers.resetMain()
         db.close()
         unmockkAll()
     }
@@ -285,7 +294,7 @@ class AppointmentsBoardActionsTest {
     @Test
     fun testBookAppointmentWithReasonOnly() = runBlocking {
         val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 10)
+            set(Calendar.HOUR_OF_DAY, 11)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
@@ -303,9 +312,11 @@ class AppointmentsBoardActionsTest {
         ) { res ->
             successResult = res
         }
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        kotlinx.coroutines.delay(100)
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        for (i in 0 until 50) {
+            if (successResult != null) break
+            kotlinx.coroutines.delay(20)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
 
         if (successResult != true) {
             val err = vm.errorMessage.value

@@ -212,20 +212,6 @@ class PatientRepository @Inject constructor(
         }
     }
 
-    suspend fun upsertPatientLocallyOnly(p: PatientEntity): AppResult<Unit> {
-        return try {
-            val activeClinicId = getActiveClinicId()
-            if (p.clinicId.isNotBlank() && p.clinicId != activeClinicId) {
-                return AppResult.Error(AppError.DatabaseError("Security violation: Local upsert clinic mismatch", IllegalStateException()))
-            }
-            val updated = p.copy(clinicId = activeClinicId)
-            patientDao.upsert(updated)
-            AppResult.Success(Unit)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Local upsert patient failed", e))
-        }
-    }
-
     suspend fun deletePatient(id: String): AppResult<Unit> {
         val session = sessionManager.session.value
         if (!accessPolicy.can(Capability.PATIENT_ARCHIVE, session)) {
@@ -389,15 +375,6 @@ class PatientRepository @Inject constructor(
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error(AppError.DatabaseError("Soft delete patient failed", e))
-        }
-    }
-
-    suspend fun deletePatientLocallyOnly(id: String): AppResult<Unit> {
-        return try {
-            patientDao.deleteById(getActiveClinicId(), id)
-            AppResult.Success(Unit)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Local delete patient failed", e))
         }
     }
 
@@ -641,15 +618,7 @@ class PatientRepository @Inject constructor(
 
     suspend fun getAllPatientsOnce(): List<PatientEntity> = patientDao.getAllOnce(getActiveClinicId())
 
-    suspend fun getPatientOnce(id: String): PatientEntity? = patientDao.getByIdOnce(getActiveClinicId(), id)
-
     suspend fun getPatientByIdOnce(id: String): PatientEntity? = patientDao.getByIdOnce(getActiveClinicId(), id)
-
-    fun medicalReportsFlow(patientId: String): Flow<List<MedicalReportEntity>> =
-        sessionManager.session.flatMapLatest { session ->
-            if (session.isAuthorized) medicalReportDao.forPatient(session.activeClinicId, patientId)
-            else flowOf(emptyList())
-        }
 
     suspend fun upsertMedicalReport(report: MedicalReportEntity): AppResult<Unit> {
         return try {
@@ -715,49 +684,11 @@ class PatientRepository @Inject constructor(
         }
     }
 
-    suspend fun upsertMedicalReportLocallyOnly(report: MedicalReportEntity): AppResult<Unit> {
-        return try {
-            val activeClinicId = getActiveClinicId()
-            if (report.clinicId.isNotBlank() && report.clinicId != activeClinicId) {
-                return AppResult.Error(AppError.DatabaseError("Security violation: Local upsert clinic mismatch", IllegalStateException()))
-            }
-            val updated = report.copy(clinicId = activeClinicId)
-            medicalReportDao.upsert(updated)
-            AppResult.Success(Unit)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Local upsert medical report failed", e))
-        }
-    }
-
-    suspend fun deleteMedicalReportLocallyOnly(id: String): AppResult<Unit> {
-        return try {
-            medicalReportDao.delete(getActiveClinicId(), id)
-            AppResult.Success(Unit)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Local delete medical report failed", e))
-        }
-    }
-
     suspend fun getMedicalReportByIdOnce(id: String): MedicalReportEntity? =
         medicalReportDao.getByIdOnce(getActiveClinicId(), id)
-
-    fun allMedicalHistoryFlow(): Flow<List<MedicalHistoryMemoryEntity>> = medicalHistoryDao.all()
-
-    suspend fun upsertMedicalHistory(history: MedicalHistoryMemoryEntity): AppResult<Unit> {
-        return try {
-            val updated = if (history.lastUsed == 0L) history.copy(lastUsed = clock.now()) else history
-            medicalHistoryDao.upsert(updated)
-            medicalHistoryDao.updateLastUsed(updated.condition, updated.lastUsed)
-            AppResult.Success(Unit)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Upsert medical history failed", e))
-        }
-    }
 
     fun allMediaForPatientFlow(patientId: String): Flow<List<MediaEntity>> =
         mediaRepoLazy.get().allMediaForPatientFlow(patientId)
 
     suspend fun getAllMediaOnce(): List<MediaEntity> = mediaRepoLazy.get().getAllMediaOnce()
-    suspend fun getAllMedicalReportsOnce(): List<MedicalReportEntity> =
-        medicalReportDao.getAllOnce(getActiveClinicId())
 }

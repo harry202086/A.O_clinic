@@ -121,27 +121,7 @@ class ProcedureWorkspaceFoundationTest {
         }
     }
 
-    @Test
-    fun testF_existingRecordIdPreservesCanonicalProtectedContext() {
-        val original = ToothRecordEntity(
-            id = "REC_123",
-            clinicId = "CLINIC_1",
-            visitId = "VIS_1",
-            toothNumber = 16,
-            procedureType = ProcedureType.FILLING,
-            creationTimestamp = 1000L
-        )
 
-        val proposedSame = original.copy(cost = 200.0)
-        val module = ProcedureModuleRegistry.resolve(ProcedureType.FILLING)
-        
-        module.validateProtectedFields(original, proposedSame)
-
-        val proposedMutatedId = original.copy(id = "REC_999")
-        assertThrows(IllegalArgumentException::class.java) {
-            module.validateProtectedFields(original, proposedMutatedId)
-        }
-    }
 
     @Test
     fun testG_groupIdCannotBeReassignedDuringOrdinaryEdit() {

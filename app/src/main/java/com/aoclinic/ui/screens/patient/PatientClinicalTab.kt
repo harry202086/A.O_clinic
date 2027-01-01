@@ -644,44 +644,7 @@ fun formatRecordDetailsSummary(record: ToothRecordEntity, isArabic: Boolean): St
     }
 }
 
-@Composable
-fun ToothActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = LocalAppColors.current.surfaceAlt,
-        border = BorderStroke(1.dp, LocalAppColors.current.outline)
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, color = LocalAppColors.current.text, fontSize = 14.sp)
-                Text(subtitle, color = LocalAppColors.current.textMuted, fontSize = 11.sp)
-            }
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = LocalAppColors.current.textMuted, modifier = Modifier.size(16.dp))
-        }
-    }
-}
+
 
 private fun encounterRows(records: List<ToothRecordEntity>, openVisitId: String): List<Pair<ToothRecordEntity, Boolean>> {
     val own = records.filter { it.visitId == openVisitId && !it.isDeleted }.map { it to false }

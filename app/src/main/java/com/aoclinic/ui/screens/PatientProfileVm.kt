@@ -863,7 +863,6 @@ class PatientProfileVm @Inject constructor(
         }
     }
 
-    fun getPriceForProcedure(type: ProcedureType) = priceForProc.value[type] ?: 0.0
     val clinicId: String get() = sessionManager.session.value.activeClinicId
 
     fun init(id: String, apptId: String? = null) {
@@ -934,17 +933,6 @@ class PatientProfileVm @Inject constructor(
                 createdAt = System.currentTimeMillis()
             )
             upsertMediaUseCase(media)
-        }
-    }
-
-    fun loadPricesForProcedures(types: List<ProcedureType>) {
-        viewModelScope.launch {
-            val map = mutableMapOf<ProcedureType, Double>()
-            types.forEach { type ->
-                val price = priceRepo.getDefaultPrice(sessionManager.session.value.activeClinicId, type, "DEFAULT")
-                map[type] = price
-            }
-            priceForProc.value = map
         }
     }
 

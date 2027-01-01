@@ -602,8 +602,6 @@ enum class ProcedureLifecycle {
     CANCELLED
 }
 
-enum class ToothType { INCISOR, CANINE, PREMOLAR, MOLAR }
-
 fun isPrimaryTooth(n: Int): Boolean = n in 51..85
 
 fun getToothDisplayName(n:Int, isPrimary: Boolean): String {
@@ -764,16 +762,6 @@ fun getChartTypeByAge(age: Int): ChartType {
 
 fun resolveChartType(patient: PatientEntity?, manualChartType: ChartType? = null): ChartType {
     return manualChartType ?: if (patient == null || patient.age <= 0) ChartType.PERMANENT else getChartTypeByAge(patient.age)
-}
-
-fun toothTypeUniversal(n: Int): ToothType {
-    val num = n % 10
-    return when {
-        num >= 6 -> ToothType.MOLAR
-        num >= 4 -> ToothType.PREMOLAR
-        num == 3 -> ToothType.CANINE
-        else -> ToothType.INCISOR
-    }
 }
 
 enum class ChartType { PRIMARY, MIXED, PERMANENT }

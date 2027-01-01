@@ -44,6 +44,10 @@ private data class LabOrderCreationArgs(
     val initialCost: Double
 )
 
+
+
+
+
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProcedureWorkspaceVm @Inject constructor(
@@ -598,19 +602,6 @@ class ProcedureWorkspaceVm @Inject constructor(
 
     fun updateRestorativeMaterial(material: FillingMaterial) {
         updateRestorativeMaterial(material.name)
-    }
-
-    fun updateProsthoMaterial(material: ProsthoMaterial) {
-        val current = _uiState.value.procedureDetails
-        val updatedDetails = if (current is ProcedureDetails.ProsthodonticDetails) {
-            current.copy(material = material)
-        } else current
-
-        updateProcedureDetails(updatedDetails)
-    }
-
-    fun selectPriceVariant(variant: PriceListEntity) {
-        _uiState.update { it.copy(selectedVariant = variant, manualCostOverride = null) }
     }
 
     fun overrideCost(cost: Double?) {

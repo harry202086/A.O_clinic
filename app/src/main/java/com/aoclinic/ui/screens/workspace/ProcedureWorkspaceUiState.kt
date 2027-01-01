@@ -9,11 +9,6 @@ data class ProcedureEncounterConflictState(
     val candidateAppointments: List<AppointmentEntity>
 )
 
-data class ProcedureWorkspaceConflictState(
-    val message: String,
-    val candidates: List<TreatmentCaseEntity>
-)
-
 data class ProcedureWorkspaceUiState(
     val patient: PatientEntity? = null,
     val visit: VisitEntity? = null,
@@ -39,8 +34,7 @@ data class ProcedureWorkspaceUiState(
 
     // Conflict States
     val encounterConflict: ProcedureEncounterConflictState? = null,
-    val caseConflict: ProcedureWorkspaceConflictState? = null,
-    
+
     // Lab & Media Context
     val patientLabOrders: List<LabOrderEntity> = emptyList(),
     val selectedLabOrderId: String? = null,

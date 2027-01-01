@@ -229,64 +229,6 @@ class AppointmentsBoardVm @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    private fun enrichAppointment(
-        appt: AppointmentEntity,
-        patients: List<PatientEntity>,
-        allRecords: List<ToothRecordEntity>,
-        allVisits: List<VisitEntity>
-    ): AppointmentWithPatient {
-        val patient = patients.find { it.id == appt.patientId }
-        val patientVisitIds = allVisits.filter { it.patientId == appt.patientId }.map { it.id }
-        val patientRecords = allRecords.filter { it.visitId in patientVisitIds }
-        
-        val finance = if (patientRecords.isNotEmpty()) {
-            var totalCost = 0.0
-            var totalPaid = 0.0
-            var totalDiscount = 0.0
-            
-            patientRecords.forEach { rec ->
-                val details = runCatching { ProcedureDetails.parse(rec.detailsJson, rec.procedureType) }.getOrNull() ?: return@forEach
-                totalCost += rec.cost
-                totalDiscount += rec.discount
-                totalPaid += details.sessions.sumOf { it.paidInSession }
-            }
-            
-            val netCost = totalCost - totalDiscount
-            ProcedureFinanceSummary(
-                totalCost = totalCost,
-                totalPaid = totalPaid,
-                remaining = netCost - totalPaid
-            )
-        } else null
-
-        return AppointmentWithPatient(appt, patient, true, finance)
-    }
-
-    private val isRecordingSession = AtomicBoolean(false)
-    fun recordSessionPayment(patientId: String, amount: Double) {
-        if (!isRecordingSession.compareAndSet(false, true)) return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val openVisit = encounterRepo.getAllVisitsOnce()
-                    .filter { it.patientId == patientId && !it.isClosed && it.status != EncounterStatus.COMPLETED }
-                    .sortedWith(compareByDescending<VisitEntity> { it.visitDate }.thenByDescending { it.id })
-                    .firstOrNull()
-                ledgerEngine.recordPayment(
-                    paymentId = IdGenerator.transaction(),
-                    patientId = patientId,
-                    visitId = openVisit?.id,
-                    amount = amount,
-                    discount = 0.0,
-                    doctorId = "",
-                    note = "Payment from Assistant Dashboard",
-                    source = TransactionSource.CASH
-                )
-            } finally {
-                isRecordingSession.set(false)
-            }
-        }
-    }
-
     private val isRecordingQuick = AtomicBoolean(false)
     fun recordQuickPayment(patientId: String, amount: Double, note: String = "Quick Payment", onSuccess: () -> Unit = {}) {
         if (!isRecordingQuick.compareAndSet(false, true)) return
@@ -325,12 +267,6 @@ class AppointmentsBoardVm @Inject constructor(
     // Memo methods
     val allMemos: StateFlow<List<MemoEntity>> = memoRepo.allMemosFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    fun addMemo(content: String) {
-        viewModelScope.launch {
-            memoRepo.upsertMemo(MemoEntity(content = content))
-        }
-    }
 
     fun deleteMemo(id: String) {
         viewModelScope.launch {
@@ -414,10 +350,6 @@ class AppointmentsBoardVm @Inject constructor(
 
     private val _staleOpenVisitPrompt = MutableStateFlow<StaleVisitPrompt?>(null)
     val staleOpenVisitPrompt: StateFlow<StaleVisitPrompt?> = _staleOpenVisitPrompt
-
-    fun dismissStaleOpenVisitPrompt() {
-        _staleOpenVisitPrompt.value = null
-    }
 
     fun dismissStaleOpenVisitPromptAndSeat(appointmentId: String) {
         _staleOpenVisitPrompt.value = null
@@ -722,40 +654,6 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun closeVisit(visitId: String, patientId: String, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (patientId.isBlank()) {
-                    withContext(Dispatchers.Main) {
-                        _errorMessage.value = currentAppointmentStrings.error_missing_patient_context
-                        onResult(false)
-                    }
-                    return@launch
-                }
-                when (val result = closeVisitUseCase(visitId, patientId)) {
-                    is AppResult.Success -> {
-                        withContext(Dispatchers.Main) {
-                            onResult(true)
-                        }
-                    }
-                    is AppResult.Error -> {
-                        val msg = result.error.message ?: currentAppointmentStrings.error_status_failed
-                        withContext(Dispatchers.Main) {
-                            _errorMessage.value = msg
-                            onResult(false)
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("AppointmentsBoardVm", "Failed to close visit: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
-                    onResult(false)
-                }
-            }
-        }
-    }
-
     fun closeVisitFromAssistant(visitId: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -817,8 +715,6 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun getPatientFlow(id: String) = patientRepo.patientFlow(id)
-    
     fun allAppointmentsFlow() = appointmentRepo.allAppointmentsFlow()
 
     fun markAppointmentStatus(appointmentId: String, status: String) {
@@ -843,34 +739,6 @@ class AppointmentsBoardVm @Inject constructor(
                 Log.e("AppointmentsBoardVm", "Failed to update appointment status: ${e.message}", e)
                 _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
             }
-        }
-    }
-
-    fun sendReminder(appt: AppointmentEntity) {
-        viewModelScope.launch {
-            val patient = patientRepo.patientFlow(appt.patientId).first()
-            patient?.let { p ->
-                val fullDateFormat = SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH)
-                val timeFormat = SimpleDateFormat("h:mm", Locale.ENGLISH)
-                val periodFormat = SimpleDateFormat("a", Locale.ENGLISH)
-                
-                communicationManager.sendAppointmentReminder(
-                    p.phone, p.name,
-                    fullDateFormat.format(Date(appt.date)),
-                    timeFormat.format(Date(appt.date)) + " " + periodFormat.format(Date(appt.date))
-                )
-            }
-        }
-    }
-
-    fun getAppointmentsForDay(dateMillis: Long): Flow<List<AppointmentEntity>> {
-        val start = Calendar.getInstance().apply {
-            timeInMillis = dateMillis
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val end = start + 86400000L
-        return appointmentRepo.allAppointmentsFlow().map { list ->
-            list.filter { it.date in start until end }
         }
     }
 }
