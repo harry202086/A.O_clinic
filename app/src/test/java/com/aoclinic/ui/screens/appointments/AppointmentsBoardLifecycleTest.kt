@@ -1111,8 +1111,8 @@ class AppointmentsBoardLifecycleTest {
         assertNotNull(moved)
         assertEquals(newDate, moved!!.date)
         assertNull(moved.seatedAt)
-        assertNull(moved.arrivedAt)
-        assertEquals("PENDING", moved.contactStatus)
+        assertNotNull(moved.arrivedAt)
+        assertEquals("ARRIVED", moved.contactStatus)
     }
 
     @Test
@@ -1138,5 +1138,111 @@ class AppointmentsBoardLifecycleTest {
         assertNotNull(visitAfter)
         assertFalse(visitAfter!!.isClosed)
         assertNotNull(vm.errorMessage.value)
+    }
+
+    @Test
+    fun testAssistantClosePathWithWrongPatientRefusedAndWritesNothing() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit = VisitEntity(
+            id = "VISIT_ASST_MISMATCH",
+            clinicId = "clinic-A",
+            patientId = "PAT_OWNER_1",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        var successResult = true
+        vm.closeVisit("VISIT_ASST_MISMATCH", "PAT_WRONG_ASST") { success ->
+            successResult = success
+        }
+        pumpEvents()
+
+        assertFalse(successResult)
+        val v = db.visitDao().getByIdOnce("clinic-A", "VISIT_ASST_MISMATCH")
+        assertNotNull(v)
+        assertFalse(v!!.isClosed)
+        assertNotNull(vm.errorMessage.value)
+    }
+
+    @Test
+    fun testUndoCancelRefusesChangedAppointmentInTimeOrProcedure() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt = AppointmentEntity(
+            id = "APT_CHANGED_UNDO",
+            clinicId = "clinic-A",
+            patientId = "PAT_UNDO",
+            date = now,
+            procedureId = "PROC_1",
+            durationMinutes = 30,
+            contactStatus = "CANCELLED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.undoCancel("APT_CHANGED_UNDO", "BOOKED", originalDate = now, originalProcedureId = "PROC_2", originalDurationMinutes = 30)
+        pumpEvents()
+
+        val after = appointmentRepo.getAppointmentByIdOnce("APT_CHANGED_UNDO")
+        assertNotNull(after)
+        assertEquals("CANCELLED", after!!.contactStatus)
+        assertNotNull(vm.errorMessage.value)
+    }
+
+    @Test
+    fun testReschedulingSeatedAppointmentKeepsArrivedAtAndShowsInWaitingRoom() = runBlocking {
+        val now = System.currentTimeMillis()
+        val oldDate = AppointmentsBoardLogic.dayStartOf(now) + 10 * 3600_000L
+        val newDate = oldDate + 2 * 3600_000L
+
+        val appt = AppointmentEntity(
+            id = "APT_SEATED_ARRIVED",
+            clinicId = "clinic-A",
+            patientId = "PAT_ARRIVED",
+            date = oldDate,
+            arrivedAt = oldDate - 10 * 60_000L,
+            seatedAt = oldDate + 5 * 60_000L,
+            contactStatus = "SEATED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.rescheduleAppointment("APT_SEATED_ARRIVED", newDate, 30) { }
+        pumpEvents()
+
+        val moved = appointmentRepo.getAppointmentByIdOnce("APT_SEATED_ARRIVED")
+        assertNotNull(moved)
+        assertEquals(newDate, moved!!.date)
+        assertNull(moved.seatedAt)
+        assertNotNull(moved.arrivedAt)
+        assertEquals("ARRIVED", moved.contactStatus)
+    }
+
+    @Test
+    fun testPaymentLinksToMostRecentOpenVisitDeterministically() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visitOld = VisitEntity(
+            id = "VISIT_OLD",
+            clinicId = "clinic-A",
+            patientId = "PAT_MULTI_VISIT",
+            visitDate = now - 10000L,
+            isClosed = false
+        )
+        val visitNew = VisitEntity(
+            id = "VISIT_NEW",
+            clinicId = "clinic-A",
+            patientId = "PAT_MULTI_VISIT",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visitOld)
+        db.visitDao().upsert(visitNew)
+
+        vm.recordQuickPayment("PAT_MULTI_VISIT", 200.0, "Deterministic Test") { }
+        pumpEvents()
+
+        val txs = db.ledgerDao().getAllOnce()
+        assertTrue(txs.isNotEmpty())
+        val tx = txs.find { it.patientId == "PAT_MULTI_VISIT" }
+        assertNotNull(tx)
+        assertEquals("VISIT_NEW", tx!!.visitId)
     }
 }

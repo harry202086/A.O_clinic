@@ -53,6 +53,14 @@ data class RescheduleDraft(
 
 data class CancelOutcome(val draft: RescheduleDraft)
 
+data class UndoState(
+    val appointmentId: String,
+    val previousStatus: String,
+    val date: Long,
+    val procedureId: String?,
+    val durationMinutes: Int
+)
+
 data class NeedsBookingEntry(
     val patientId: String,
     val patientName: String,

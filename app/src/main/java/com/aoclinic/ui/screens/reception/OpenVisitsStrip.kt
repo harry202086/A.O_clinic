@@ -87,7 +87,7 @@ fun OpenVisitsSheet(
     patients: List<PatientEntity>,
     canCloseVisits: Boolean,
     errorMessage: String?,
-    onCloseVisit: (String) -> Unit,
+    onCloseVisit: (visitId: String, patientId: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalAppColors.current
@@ -95,7 +95,7 @@ fun OpenVisitsSheet(
     val receptionL = L.receptionHomeGroup
     val generalL = L
 
-    var visitToClose by remember { mutableStateOf<String?>(null) }
+    var visitToClose by remember { mutableStateOf<Pair<String, String>?>(null) }
     val todayStart = remember { AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) }
     val locale = Locale.getDefault()
 
@@ -174,7 +174,7 @@ fun OpenVisitsSheet(
 
                         if (canCloseVisits) {
                             TextButton(
-                                onClick = { visitToClose = visit.id },
+                                onClick = { visitToClose = Pair(visit.id, visit.patientId) },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) {
@@ -192,7 +192,7 @@ fun OpenVisitsSheet(
         }
     }
 
-    visitToClose?.let { id ->
+    visitToClose?.let { (id, patientId) ->
         AlertDialog(
             onDismissRequest = { visitToClose = null },
             title = {
@@ -212,7 +212,7 @@ fun OpenVisitsSheet(
                 TextButton(
                     onClick = {
                         visitToClose = null
-                        onCloseVisit(id)
+                        onCloseVisit(id, patientId)
                     }
                 ) {
                     Text(

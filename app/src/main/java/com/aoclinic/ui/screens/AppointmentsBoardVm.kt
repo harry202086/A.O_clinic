@@ -267,7 +267,10 @@ class AppointmentsBoardVm @Inject constructor(
         if (!isRecordingSession.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val openVisit = encounterRepo.getAllVisitsOnce().find { it.patientId == patientId && !it.isClosed }
+                val openVisit = encounterRepo.getAllVisitsOnce()
+                    .filter { it.patientId == patientId && !it.isClosed && it.status != EncounterStatus.COMPLETED }
+                    .sortedWith(compareByDescending<VisitEntity> { it.visitDate }.thenByDescending { it.id })
+                    .firstOrNull()
                 ledgerEngine.recordPayment(
                     paymentId = IdGenerator.transaction(),
                     patientId = patientId,
@@ -289,7 +292,10 @@ class AppointmentsBoardVm @Inject constructor(
         if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val openVisit = encounterRepo.getAllVisitsOnce().find { it.patientId == patientId && !it.isClosed }
+                val openVisit = encounterRepo.getAllVisitsOnce()
+                    .filter { it.patientId == patientId && !it.isClosed && it.status != EncounterStatus.COMPLETED }
+                    .sortedWith(compareByDescending<VisitEntity> { it.visitDate }.thenByDescending { it.id })
+                    .firstOrNull()
                 recordPaymentUseCase(
                     patientId = patientId,
                     amount = amount,
@@ -617,13 +623,23 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun undoCancel(appointmentId: String, previousStatus: String, originalDate: Long = 0L) {
+    fun undoCancel(
+        appointmentId: String,
+        previousStatus: String,
+        originalDate: Long = 0L,
+        originalProcedureId: String? = null,
+        originalDurationMinutes: Int = 0
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
-                if (appt.contactStatus != "CANCELLED" || (originalDate > 0L && appt.date != originalDate)) {
+                val dateMatches = originalDate <= 0L || appt.date == originalDate
+                val procedureMatches = originalProcedureId == null || appt.procedureId == originalProcedureId
+                val durationMatches = originalDurationMinutes <= 0 || appt.durationMinutes == originalDurationMinutes
+
+                if (appt.contactStatus != "CANCELLED" || !dateMatches || !procedureMatches || !durationMatches) {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = currentAppointmentStrings.error_status_blocked
+                        _errorMessage.value = "Appointment has changed since cancellation"
                     }
                     return@launch
                 }
@@ -660,14 +676,19 @@ class AppointmentsBoardVm @Inject constructor(
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
                 val isCancelled = appt.contactStatus == "CANCELLED"
                 val dateOrTimeChanged = appt.date != startAt
-                val shouldResetSeatArrive = dateOrTimeChanged && (appt.contactStatus == "SEATED" || appt.contactStatus == "ARRIVED")
+                val wasSeatedOrArrived = appt.contactStatus == "SEATED" || appt.contactStatus == "ARRIVED"
+                val newStatus = when {
+                    isCancelled -> "PENDING"
+                    dateOrTimeChanged && wasSeatedOrArrived -> if (appt.arrivedAt != null) "ARRIVED" else "BOOKED"
+                    else -> appt.contactStatus
+                }
                 val updated = appt.copy(
                     date = startAt,
                     durationMinutes = duration,
-                    contactStatus = if (isCancelled || shouldResetSeatArrive) "PENDING" else appt.contactStatus,
+                    contactStatus = newStatus,
                     cancelReason = if (isCancelled) null else appt.cancelReason,
-                    arrivedAt = if (shouldResetSeatArrive) null else appt.arrivedAt,
-                    seatedAt = if (shouldResetSeatArrive) null else appt.seatedAt,
+                    arrivedAt = appt.arrivedAt,
+                    seatedAt = if (dateOrTimeChanged && wasSeatedOrArrived) null else appt.seatedAt,
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(updated)
@@ -690,10 +711,16 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun closeVisit(visitId: String, expectedPatientId: String? = null, onResult: (Boolean) -> Unit) {
+    fun closeVisit(visitId: String, patientId: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val patientId = expectedPatientId ?: encounterRepo.getVisitById(visitId)?.patientId
+                if (patientId.isBlank()) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = "Cannot close visit without patient context"
+                        onResult(false)
+                    }
+                    return@launch
+                }
                 when (val result = closeVisitUseCase(visitId, patientId)) {
                     is AppResult.Success -> {
                         withContext(Dispatchers.Main) {

@@ -611,7 +611,7 @@ fun AppointmentsBoardScreen(
     var cancelSheetAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
     var rescheduleDraft by remember { mutableStateOf<RescheduleDraft?>(null) }
     var rescheduleError by remember { mutableStateOf<String?>(null) }
-    var pendingUndo by remember { mutableStateOf<Triple<String, String, Long>?>(null) }
+    var pendingUndo by remember { mutableStateOf<UndoState?>(null) }
     var confirmDeleteDialogAppt by remember { mutableStateOf<AppointmentEntity?>(null) }
 
     LaunchedEffect(rescheduleDraft) {
@@ -1868,7 +1868,7 @@ fun AppointmentsBoardScreen(
                     if (outcome != null) {
                         cancelSheetAppt = null
                         rescheduleDraft = outcome.draft
-                        pendingUndo = Triple(appt.id, prevStatus, appt.date)
+                        pendingUndo = UndoState(appt.id, prevStatus, appt.date, appt.procedureId, appt.durationMinutes)
                     }
                 }
             }
@@ -1890,7 +1890,7 @@ fun AppointmentsBoardScreen(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        vm.undoCancel(undoData.first, undoData.second, undoData.third)
+                        vm.undoCancel(undoData.appointmentId, undoData.previousStatus, undoData.date, undoData.procedureId, undoData.durationMinutes)
                     }
                     pendingUndo = null
                 }
