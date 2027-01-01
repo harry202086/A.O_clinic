@@ -36,6 +36,37 @@ class AOClinicApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        val vaultResolver = com.aoclinic.data.DatabaseVaultResolver(this)
+        val dbName = vaultResolver.getDatabaseName()
+        val dbFile = getDatabasePath(dbName)
+        if (dbFile.exists()) {
+            try {
+                val passphrase = com.aoclinic.data.DatabaseKeyManager.getOrCreateKey(this)
+                val passphraseHex = "x'" + passphrase.joinToString("") { "%02x".format(it) } + "'"
+                val sqliteDb = net.sqlcipher.database.SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    passphraseHex,
+                    null,
+                    net.sqlcipher.database.SQLiteDatabase.OPEN_READONLY
+                )
+                val version = sqliteDb.version
+                sqliteDb.close()
+                val decision = com.aoclinic.data.db.DatabaseVersionCheck.decide(version, com.aoclinic.data.db.AppDatabase.CURRENT_VERSION)
+                if (decision != com.aoclinic.data.db.DatabaseVersionDecision.OK) {
+                    val errorMsg = getString(R.string.db_below_baseline_error, version)
+                    vaultResolver.setLastMigrationError(errorMsg)
+                    val intent = android.content.Intent(this, com.aoclinic.ui.screens.DatabaseErrorActivity::class.java).apply {
+                        putExtra("ERROR_MESSAGE", errorMsg)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    }
+                    startActivity(intent)
+                    return
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("AOClinicApplication", "Failed to check database version", e)
+            }
+        }
         
         // Ensure Firebase is initialized before other components
         FirebaseApp.initializeApp(this)
