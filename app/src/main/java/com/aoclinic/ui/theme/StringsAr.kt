@@ -390,6 +390,7 @@ val ArabicStrings = AppStrings(
         error_reschedule_failed = "تعذّر تعديل الموعد",
         error_status_blocked = "لا يمكن إنهاء الموعد الآن لأن هناك جلسة علاج مفتوحة. أغلق الجلسة أولًا ثم حاول مرة أخرى.",
         error_status_failed = "فشل في تحديث حالة الموعد",
+        error_appointment_changed = "لقد تغير الموعد منذ إلغائه",
         cancelled_snackbar = "تم إلغاء الحجز",
         undo_label = "رجّع",
         need_patient = "اختار المريض الأول",

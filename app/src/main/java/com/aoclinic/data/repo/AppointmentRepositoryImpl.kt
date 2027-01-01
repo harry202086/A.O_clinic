@@ -91,6 +91,24 @@ class AppointmentRepositoryImpl @Inject constructor(
         )
     }
 
+    private suspend fun checkOverlap(clinicId: String, normalized: AppointmentEntity) {
+        if (normalized.contactStatus != "CANCELLED" && normalized.contactStatus != "NO_SHOW" && !normalized.isDeleted) {
+            val duration = if (normalized.durationMinutes > 0) normalized.durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+            val endAt = normalized.date + duration * 60_000L
+            val overlaps = appointmentDao.overlapping(
+                clinicId,
+                AppointmentSchedule.floorToMinute(normalized.date),
+                AppointmentSchedule.floorToMinute(endAt),
+                normalized.id,
+                duration
+            )
+            val conflicting = overlaps.filter { it.patientId == normalized.patientId && it.id != normalized.id && !it.isDeleted && it.contactStatus != "CANCELLED" && it.contactStatus != "NO_SHOW" }
+            if (conflicting.isNotEmpty()) {
+                throw IllegalStateException("APPOINTMENT_CONFLICT: Slot already occupied")
+            }
+        }
+    }
+
     override suspend fun upsertAppointment(a: AppointmentEntity) {
         val clinicId = resolveActiveClinicId()
         val existing = appointmentDao.getByIdOnce(clinicId, a.id)
@@ -120,6 +138,8 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
 
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
+
+        checkOverlap(clinicId, normalized)
 
         db.withTransaction {
             val rowId = appointmentDao.upsert(normalized)
@@ -166,6 +186,7 @@ class AppointmentRepositoryImpl @Inject constructor(
             a.copy(arrivedAt = resolvedArrivedAt)
         }
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
+        checkOverlap(clinicId, normalized)
         appointmentDao.upsert(normalized)
     }
 

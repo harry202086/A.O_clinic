@@ -402,8 +402,8 @@ fun AssistantDashboardScreen(
             patients = patients,
             canCloseVisits = canCloseVisits,
             errorMessage = openVisitsErrorMessage,
-            onCloseVisit = { id, patientId ->
-                vm.closeVisit(id, patientId) { success ->
+            onCloseVisit = { id, _ ->
+                vm.closeVisitFromAssistant(id) { success ->
                     if (success) {
                         openVisitsErrorMessage = null
                         if (openVisitsList.size <= 1) {

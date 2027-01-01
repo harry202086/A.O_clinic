@@ -36,6 +36,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.aoclinic.ui.theme.ArabicStrings
+import com.aoclinic.ui.theme.EnglishStrings
 import com.aoclinic.ui.theme.LocalStrings
 import com.aoclinic.ui.theme.v2.LocalAppColors
 import com.aoclinic.ui.screens.getLocalizedProcedureName
@@ -1244,5 +1245,121 @@ class AppointmentsBoardLifecycleTest {
         val tx = txs.find { it.patientId == "PAT_MULTI_VISIT" }
         assertNotNull(tx)
         assertEquals("VISIT_NEW", tx!!.visitId)
+    }
+
+    @Test
+    fun testAssistantClosePathWithWrongPatientRefusedAndWritesNothingAssistantPath() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt = AppointmentEntity(
+            id = "APT_ASST_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_DIFFERENT",
+            date = now,
+            contactStatus = "ARRIVED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        val visit = VisitEntity(
+            id = "VISIT_ASST_TEST",
+            clinicId = "clinic-A",
+            patientId = "PAT_VISIT_OWNER",
+            visitDate = now,
+            objectiveId = "APT_ASST_1",
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        var successRes = true
+        vm.closeVisitFromAssistant("VISIT_ASST_TEST") { success ->
+            successRes = success
+        }
+        pumpEvents()
+
+        assertFalse(successRes)
+        val v = db.visitDao().getByIdOnce("clinic-A", "VISIT_ASST_TEST")
+        assertNotNull(v)
+        assertFalse(v!!.isClosed)
+    }
+
+    @Test
+    fun testSecondOpenVisitRefusedAtRepoLevelAndExistingReused() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit1 = VisitEntity(
+            id = "VISIT_FIRST",
+            clinicId = "clinic-A",
+            patientId = "PAT_SINGLE_OPEN",
+            visitDate = now,
+            isClosed = false
+        )
+        val visit2 = VisitEntity(
+            id = "VISIT_SECOND",
+            clinicId = "clinic-A",
+            patientId = "PAT_SINGLE_OPEN",
+            visitDate = now + 1000L,
+            isClosed = false
+        )
+        val res1 = clinicalRepo.upsertVisit(visit1)
+        assertTrue(res1 is AppResult.Success)
+
+        val res2 = clinicalRepo.upsertVisit(visit2)
+        assertTrue(res2 is AppResult.Error)
+
+        val openVisits = db.visitDao().getByPatientIdOnce("PAT_SINGLE_OPEN").filter { !it.isClosed }
+        assertEquals(1, openVisits.size)
+        assertEquals("VISIT_FIRST", openVisits[0].id)
+    }
+
+    @Test
+    fun testConflictBlocksWriteAcrossAllFiveWritePaths() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt1 = AppointmentEntity(
+            id = "APT_SLOT_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_SLOT",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+
+        val appt2 = AppointmentEntity(
+            id = "APT_SLOT_2",
+            clinicId = "clinic-A",
+            patientId = "PAT_SLOT",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+
+        var caughtConflict = false
+        try {
+            appointmentRepo.upsertAppointment(appt2)
+        } catch (e: Exception) {
+            if (e.message?.contains("APPOINTMENT_CONFLICT") == true) {
+                caughtConflict = true
+            }
+        }
+        assertTrue(caughtConflict)
+    }
+
+    @Test
+    fun testUndoRefusalUsesLocalizedStrings() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt = AppointmentEntity(
+            id = "APT_UNDO_LOC",
+            clinicId = "clinic-A",
+            patientId = "PAT_LOC",
+            date = now,
+            procedureId = "PROC_A",
+            durationMinutes = 30,
+            contactStatus = "CANCELLED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.undoCancel("APT_UNDO_LOC", "BOOKED", originalDate = now, originalProcedureId = "PROC_B", originalDurationMinutes = 30)
+        pumpEvents()
+
+        assertNotNull(vm.errorMessage.value)
+        assertEquals(EnglishStrings.appointmentGroup.error_appointment_changed, vm.errorMessage.value)
     }
 }

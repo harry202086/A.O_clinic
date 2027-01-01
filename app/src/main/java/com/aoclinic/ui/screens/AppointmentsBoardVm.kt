@@ -639,7 +639,7 @@ class AppointmentsBoardVm @Inject constructor(
 
                 if (appt.contactStatus != "CANCELLED" || !dateMatches || !procedureMatches || !durationMatches) {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "Appointment has changed since cancellation"
+                        _errorMessage.value = currentAppointmentStrings.error_appointment_changed
                     }
                     return@launch
                 }
@@ -737,6 +737,58 @@ class AppointmentsBoardVm @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to close visit: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = e.message ?: "Failed to close visit"
+                    onResult(false)
+                }
+            }
+        }
+    }
+
+    fun closeVisitFromAssistant(visitId: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val visit = encounterRepo.getVisitById(visitId)
+                if (visit == null) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = "Visit not found"
+                        onResult(false)
+                    }
+                    return@launch
+                }
+                val objectiveId = visit.objectiveId
+                val appt = if (!objectiveId.isNullOrBlank()) appointmentRepo.getAppointmentByIdOnce(objectiveId) else null
+                val independentPatientId = appt?.patientId ?: appointmentRepo.getAllAppointmentsOnce().find {
+                    it.clinicId == visit.clinicId &&
+                    AppointmentsBoardLogic.dayStartOf(it.date) == AppointmentsBoardLogic.dayStartOf(visit.visitDate) &&
+                    (it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED") &&
+                    it.patientId == visit.patientId
+                }?.patientId
+
+                if (independentPatientId.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = "Cannot determine independent patient context for visit"
+                        onResult(false)
+                    }
+                    return@launch
+                }
+
+                when (val result = closeVisitUseCase(visitId, independentPatientId)) {
+                    is AppResult.Success -> {
+                        withContext(Dispatchers.Main) {
+                            onResult(true)
+                        }
+                    }
+                    is AppResult.Error -> {
+                        val msg = result.error.message ?: "Failed to close visit"
+                        withContext(Dispatchers.Main) {
+                            _errorMessage.value = msg
+                            onResult(false)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("AppointmentsBoardVm", "Failed to close visit from assistant: ${e.message}", e)
                 withContext(Dispatchers.Main) {
                     _errorMessage.value = e.message ?: "Failed to close visit"
                     onResult(false)

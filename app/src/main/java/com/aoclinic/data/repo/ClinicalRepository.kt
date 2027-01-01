@@ -90,6 +90,12 @@ class ClinicalRepository @Inject constructor(
         )
         withContext(NonCancellable) {
             db.withTransaction {
+                val existingOpen = visitDao.getByPatientIdOnce(updated.patientId).find {
+                    it.clinicId == updated.clinicId && !it.isClosed && it.status != EncounterStatus.COMPLETED && it.status != EncounterStatus.UNKNOWN && !it.isDeleted && it.id != updated.id
+                }
+                if (existingOpen != null) {
+                    throw IllegalStateException("MULTIPLE_OPEN_VISITS: Patient ${updated.patientId} already has open visit ${existingOpen.id}")
+                }
                 val rowId = visitDao.upsert(updated)
                 if (rowId != -1L) {
                     db.pendingPushDao().insert(

@@ -570,6 +570,7 @@ data class AppointmentStrings(
     val error_reschedule_failed: String,
     val error_status_blocked: String,
     val error_status_failed: String,
+    val error_appointment_changed: String,
     val cancelled_snackbar: String,
     val undo_label: String,
     val need_patient: String,
