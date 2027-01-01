@@ -391,90 +391,7 @@ class CanonicalLabLifecycleContractTest {
         assertTrue(asstDelete is AppResult.Error)
     }
 
-    @Test
-    fun testMigration147To148() {
-        val helper = androidx.room.testing.MigrationTestHelper(
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
-            AppDatabase::class.java,
-            emptyList(),
-            androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
-        )
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val dbFile = context.getDatabasePath("migration-147-148-test.db")
-        dbFile.parentFile?.mkdirs()
-        if (dbFile.exists()) dbFile.delete()
-        val testDbName = dbFile.absolutePath
 
-        val db1 = helper.createDatabase(testDbName, 147)
-        val cols = "id, clinicId, patientId, patientName, labName, labPhone, workType, units, wasDeductedFromWallet, toothNumbers, shade, category, sentDate, expectedDate, status, remakeCount, doctorReviewStatus, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId"
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_1', 'clinic-A', 'P1', 'Patient 1', 'Alpha Lab', '555-01', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'CREATED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_2', 'clinic-A', 'P1', 'Patient 1', 'Alpha Lab', '555-01', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'SENT', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_3', 'clinic-A', 'P1', 'Patient 1', 'Beta Lab', '555-02', 'Crown', 1, 0, '15', 'A2', 'PROSTHETIC', 0, 0, 'RECEIVED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_4', 'clinic-A', 'P1', 'Patient 1', 'Beta Lab', '555-02', 'Crown', 1, 0, '15', 'A2', 'PROSTHETIC', 0, 0, 'ACCEPTED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_5', 'clinic-A', 'P1', 'Patient 1', 'Gamma Lab', '555-03', 'Crown', 1, 0, '16', 'A2', 'PROSTHETIC', 0, 0, 'REMAKE_REQUIRED', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_6', 'clinic-A', 'P1', 'Patient 1', 'Gamma Lab', '555-03', 'Crown', 1, 0, '16', 'A2', 'PROSTHETIC', 0, 0, 'RETURNED_TO_LAB', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_7', 'clinic-A', 'P1', 'Patient 1', '', '', 'Crown', 1, 0, '17', 'A2', 'PROSTHETIC', 0, 0, 'UNKNOWN_STATUS', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-
-        val countBeforeCursor = db1.query("SELECT COUNT(*) FROM lab_orders")
-        countBeforeCursor.moveToFirst()
-        val countBefore = countBeforeCursor.getInt(0)
-        countBeforeCursor.close()
-        assertEquals(7, countBefore)
-        db1.close()
-
-        val db2 = helper.runMigrationsAndValidate(testDbName, 148, true, AppDatabase.MIGRATION_147_148)
-        val cursor = db2.query("SELECT id, status, labId, labName, labPhone, paidAt, deliveredToPatientAt FROM lab_orders ORDER BY id ASC")
-        val statuses = mutableMapOf<String, String>()
-        val labIds = mutableMapOf<String, String?>()
-        var totalAfter = 0
-        while (cursor.moveToNext()) {
-            totalAfter++
-            val id = cursor.getString(0)
-            val st = cursor.getString(1)
-            val lId = cursor.getString(2)
-            val name = cursor.getString(3)
-            val phone = cursor.getString(4)
-            val paidAtVal = if (cursor.isNull(5)) null else cursor.getLong(5)
-            val delVal = if (cursor.isNull(6)) null else cursor.getLong(6)
-
-            statuses[id] = st
-            labIds[id] = lId
-
-            // Assert labName and labPhone survive on every row
-            assertNotNull(name)
-            assertNotNull(phone)
-            assertNull(paidAtVal)
-            assertNull(delVal)
-        }
-        cursor.close()
-
-        // Assert row count before and after is unchanged
-        assertEquals(7, totalAfter)
-
-        assertEquals("DRAFT", statuses["ORD_1"])
-        assertEquals("SENT", statuses["ORD_2"])
-        assertEquals("RECEIVED", statuses["ORD_3"])
-        assertEquals("RECEIVED", statuses["ORD_4"])
-        assertEquals("RETURNED_TO_LAB", statuses["ORD_5"])
-        assertEquals("RETURNED_TO_LAB", statuses["ORD_6"])
-        assertEquals("DRAFT", statuses["ORD_7"])
-
-        // Row with blank labName keeps a null labId
-        assertNull(labIds["ORD_7"])
-
-        val labCursor = db2.query("SELECT id, name FROM labs")
-        val labs = mutableMapOf<String, String>()
-        while (labCursor.moveToNext()) {
-            labs[labCursor.getString(0)] = labCursor.getString(1)
-        }
-        labCursor.close()
-        assertTrue(labs.values.contains("Alpha Lab"))
-        assertTrue(labs.values.contains("Beta Lab"))
-        assertTrue(labs.values.contains("Gamma Lab"))
-        assertNotNull(labIds["ORD_1"])
-        assertEquals(labIds["ORD_1"], labIds["ORD_2"])
-        db2.close()
-    }
 
     @Test
     fun testNewOrderStoresLabIdMaterialAndNote() = runBlocking {
@@ -651,32 +568,5 @@ class CanonicalLabLifecycleContractTest {
         assertEquals(PendingPushStatus.SYNCED, acceptPending!!.status)
     }
 
-    @Test
-    fun testMigration148To149AddsMaterialAndNotesColumns() {
-        val helper = androidx.room.testing.MigrationTestHelper(
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
-            AppDatabase::class.java,
-            emptyList(),
-            androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
-        )
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val dbFile = context.getDatabasePath("migration-148-149-test.db")
-        dbFile.parentFile?.mkdirs()
-        if (dbFile.exists()) dbFile.delete()
-        val testDbName = dbFile.absolutePath
 
-        val db1 = helper.createDatabase(testDbName, 148)
-        val cols = "id, clinicId, patientId, patientName, labName, labPhone, workType, units, wasDeductedFromWallet, toothNumbers, shade, category, sentDate, expectedDate, status, remakeCount, doctorReviewStatus, syncStatus, lastModifiedBy, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId"
-        db1.execSQL("INSERT INTO lab_orders ($cols) VALUES ('ORD_OLD', 'clinic-A', 'P1', 'Patient 1', 'Lab', '555', 'Crown', 1, 0, '14', 'A2', 'PROSTHETIC', 0, 0, 'DRAFT', 0, 'PENDING', 'SYNCED', 'DEV', 0, 0, 0, 0, 0, 0, 0, 'DEV')")
-        db1.close()
-
-        val db2 = helper.runMigrationsAndValidate(testDbName, 149, true, AppDatabase.MIGRATION_148_149)
-        val cursor = db2.query("SELECT id, material, notes FROM lab_orders WHERE id = 'ORD_OLD'")
-        assertTrue(cursor.moveToFirst())
-        assertEquals("ORD_OLD", cursor.getString(0))
-        assertTrue(cursor.isNull(1))
-        assertTrue(cursor.isNull(2))
-        cursor.close()
-        db2.close()
-    }
 }

@@ -113,6 +113,7 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var legacyMediaMigrator: LegacyMediaMigrator
     @Inject lateinit var backupSecretStore: BackupSecretStore
+    @Inject lateinit var vaultResolver: com.aoclinic.data.DatabaseVaultResolver
 
     private val isUnlocked = mutableStateOf(false)
     private val lastInteraction = mutableLongStateOf(System.currentTimeMillis())
@@ -283,8 +284,9 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
                             SessionState.SESSION_ERROR -> {
+                                val migrationError = vaultResolver.getLastMigrationError()
                                 SessionErrorState(
-                                    message = "Session resolution failed or membership unverified.",
+                                    message = migrationError ?: "Session resolution failed or membership unverified.",
                                     onRetry = {
                                         sessionManager.retryResolve()
                                     }

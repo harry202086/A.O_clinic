@@ -161,10 +161,4 @@ class SixTablesOutboxAndCanalsSyncTest {
         assertTrue(updated!!.obturated)
         assertEquals(2000L, updated.timestamp)
     }
-
-    @Test
-    fun testMigration141To142() {
-        helper.createDatabase(TEST_DB, 141).close()
-        helper.runMigrationsAndValidate(TEST_DB, 142, true, AppDatabase.MIGRATION_141_142).close()
-    }
 }

@@ -46,21 +46,26 @@ object DatabaseModule {
                 val currentVersion = sqliteDb.version
                 sqliteDb.close()
                 if (currentVersion < targetVersion) {
-                    val backupFile = java.io.File(dbFile.parentFile, "${dbFile.name}.pre-migration-$currentVersion")
-                    if (!backupFile.exists()) {
-                        dbFile.copyTo(backupFile, overwrite = true)
-                        val walFile = java.io.File(dbFile.parentFile, "${dbFile.name}-wal")
-                        if (walFile.exists()) {
-                            walFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-wal"), overwrite = true)
-                        }
-                        val shmFile = java.io.File(dbFile.parentFile, "${dbFile.name}-shm")
-                        if (shmFile.exists()) {
-                            shmFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-shm"), overwrite = true)
-                        }
-                        Log.i("DatabaseModule", "Backed up pre-migration database version $currentVersion to ${backupFile.name}")
+                    val errorMsg = context.getString(com.aoclinic.R.string.db_below_baseline_error, currentVersion)
+                    vaultResolver.setLastMigrationError(errorMsg)
+                    Log.e("DatabaseModule", errorMsg)
+                    throw IllegalStateException(errorMsg)
+                }
+                val backupFile = java.io.File(dbFile.parentFile, "${dbFile.name}.pre-migration-$currentVersion")
+                if (!backupFile.exists()) {
+                    dbFile.copyTo(backupFile, overwrite = true)
+                    val walFile = java.io.File(dbFile.parentFile, "${dbFile.name}-wal")
+                    if (walFile.exists()) {
+                        walFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-wal"), overwrite = true)
                     }
+                    val shmFile = java.io.File(dbFile.parentFile, "${dbFile.name}-shm")
+                    if (shmFile.exists()) {
+                        shmFile.copyTo(java.io.File(dbFile.parentFile, "${backupFile.name}-shm"), overwrite = true)
+                    }
+                    Log.i("DatabaseModule", "Backed up pre-migration database version $currentVersion to ${backupFile.name}")
                 }
             } catch (e: Exception) {
+                if (e is IllegalStateException) throw e
                 Log.w("DatabaseModule", "Could not check pre-migration version or backup db", e)
             }
         }
