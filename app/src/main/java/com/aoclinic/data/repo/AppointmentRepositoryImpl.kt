@@ -9,6 +9,7 @@ import com.aoclinic.data.db.PendingPushStatus
 import com.aoclinic.domain.AppointmentSchedule
 import com.aoclinic.domain.withEffectiveDuration
 import com.aoclinic.domain.withMinuteAlignedDate
+import com.aoclinic.ui.screens.appointments.AppointmentsBoardLogic
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.SyncManager
 import dagger.Lazy
@@ -122,6 +123,16 @@ class AppointmentRepositoryImpl @Inject constructor(
 
         db.withTransaction {
             val rowId = appointmentDao.upsert(normalized)
+            if (existing != null) {
+                val oldDay = AppointmentsBoardLogic.dayStartOf(existing.date)
+                val newDay = AppointmentsBoardLogic.dayStartOf(normalized.date)
+                if (oldDay != newDay) {
+                    val openVisit = db.visitDao().getOpenVisitForAppointmentOnce(clinicId, normalized.id)
+                    if (openVisit != null && !openVisit.isClosed) {
+                        db.visitDao().upsert(openVisit.copy(visitDate = normalized.date, updatedAt = now))
+                    }
+                }
+            }
             if (rowId != -1L) {
                 db.pendingPushDao().insert(
                     PendingPushEntity(

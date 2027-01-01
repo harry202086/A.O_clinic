@@ -7,16 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.aoclinic.LocalAppLanguage
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
-import com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet
 import com.aoclinic.ui.screens.workspace.components.WorkspaceActionBar
 import com.aoclinic.ui.screens.workspace.components.WorkspaceActionBarLayoutVariant
-import com.aoclinic.ui.screens.workspace.components.WorkspaceClosePrompt
 import com.aoclinic.ui.screens.workspace.components.WorkspaceContextBar
 import com.aoclinic.ui.screens.workspace.components.WorkspaceFrame
 import com.aoclinic.ui.theme.ArabicStrings
@@ -106,86 +103,6 @@ class WorkspaceFrameTest {
         composeTestRule.onNodeWithText(EnglishStrings.general.save).assertIsDisplayed()
         composeTestRule.onNodeWithText(EnglishStrings.general.save).performClick()
         assertTrue(saveClicked)
-    }
-
-    @Test
-    fun testClosePreviousSheetCloseItCallback() {
-        var closeItClicked = false
-        val prompt = WorkspaceClosePrompt(
-            openVisitId = "VISIT_PREV",
-            olderPatientName = "John Older Patient",
-            appointmentId = "APPT_100"
-        )
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
-                MaterialTheme {
-                    WorkspaceFrame(
-                        patientName = "Jane",
-                        visitDateStr = "2025-05-01",
-                        closePrompt = prompt,
-                        onCloseIt = { closeItClicked = true },
-                        content = { _ -> Text("Content") }
-                    )
-                }
-            }
-        }
-        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_close_it).performSemanticsAction(SemanticsActions.OnClick)
-        assertTrue(closeItClicked)
-    }
-
-    @Test
-    fun testClosePreviousSheetLeaveOpenCallback() {
-        var leaveOpenClicked = false
-        val prompt = WorkspaceClosePrompt(
-            openVisitId = "VISIT_PREV",
-            olderPatientName = "John Older Patient",
-            appointmentId = "APPT_100"
-        )
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
-                MaterialTheme {
-                    WorkspaceFrame(
-                        patientName = "Jane",
-                        visitDateStr = "2025-05-01",
-                        closePrompt = prompt,
-                        onLeaveOpen = { leaveOpenClicked = true },
-                        content = { _ -> Text("Content") }
-                    )
-                }
-            }
-        }
-        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-        composeTestRule.onNodeWithText(EnglishStrings.appointmentGroup.action_leave_open).performSemanticsAction(SemanticsActions.OnClick)
-        assertTrue(leaveOpenClicked)
-    }
-
-    @Test
-    fun testCloseSheetRealDismiss() {
-        var dismissPromptCalled = false
-        val prompt = WorkspaceClosePrompt(
-            openVisitId = "VISIT_PREV",
-            olderPatientName = "John Older Patient",
-            appointmentId = "APPT_100"
-        )
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
-                MaterialTheme {
-                    WorkspaceFrame(
-                        patientName = "Jane",
-                        visitDateStr = "2025-05-01",
-                        closePrompt = prompt,
-                        onDismissPrompt = { dismissPromptCalled = true },
-                        content = { _ -> Text("Content") }
-                    )
-                }
-            }
-        }
-        composeTestRule.onNodeWithText("John Older Patient").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Drag handle").performSemanticsAction(SemanticsActions.Dismiss)
-        composeTestRule.mainClock.advanceTimeBy(10000)
-        composeTestRule.waitForIdle()
-        assertTrue(dismissPromptCalled)
     }
 
     @Test

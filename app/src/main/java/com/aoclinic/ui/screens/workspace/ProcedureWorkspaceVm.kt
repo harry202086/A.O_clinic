@@ -74,64 +74,6 @@ class ProcedureWorkspaceVm @Inject constructor(
     private var labOrderCreateInFlight = false
     private var pendingLabOrderCreationArgs: LabOrderCreationArgs? = null
 
-    data class CloseVisitPrompt(
-        val openVisitId: String,
-        val olderPatientName: String,
-        val appointmentId: String,
-        val isOlderDay: Boolean = false,
-        val visitDateStr: String? = null
-    )
-
-    private val _closePreviousVisitPrompt = MutableStateFlow<CloseVisitPrompt?>(null)
-    val closePreviousVisitPrompt: StateFlow<CloseVisitPrompt?> = _closePreviousVisitPrompt.asStateFlow()
-
-    private var pendingOnSuccess: (() -> Unit)? = null
-
-    fun dismissClosePreviousVisitPrompt() {
-        _closePreviousVisitPrompt.value = null
-        val cb = pendingOnSuccess
-        pendingOnSuccess = null
-        cb?.invoke()
-    }
-
-    internal fun setClosePreviousVisitPromptForTesting(prompt: CloseVisitPrompt?, onSuccess: (() -> Unit)? = null) {
-        _closePreviousVisitPrompt.value = prompt
-        pendingOnSuccess = onSuccess
-    }
-
-    fun closePreviousVisitAndSeat(prompt: CloseVisitPrompt) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val closeRes = closeVisitUseCase?.invoke(prompt.openVisitId)
-            if (closeRes is AppResult.Error) {
-                _uiState.update { it.copy(validationError = closeRes.error.message, isLoading = false) }
-                return@launch
-            }
-            seatPatientUseCase?.completeSeatingAfterPrompt(
-                promptAppointmentId = prompt.appointmentId,
-                patientId = _uiState.value.patient?.id ?: "",
-                visitId = _uiState.value.visit?.id ?: ""
-            )
-            _closePreviousVisitPrompt.value = null
-            val cb = pendingOnSuccess
-            pendingOnSuccess = null
-            cb?.invoke()
-        }
-    }
-
-    fun leavePreviousVisitOpenAndSeat(prompt: CloseVisitPrompt) {
-        viewModelScope.launch(Dispatchers.IO) {
-            seatPatientUseCase?.completeSeatingAfterPrompt(
-                promptAppointmentId = prompt.appointmentId,
-                patientId = _uiState.value.patient?.id ?: "",
-                visitId = _uiState.value.visit?.id ?: ""
-            )
-            _closePreviousVisitPrompt.value = null
-            val cb = pendingOnSuccess
-            pendingOnSuccess = null
-            cb?.invoke()
-        }
-    }
-
     private suspend fun handleSaveSuccess(patientId: String, status: RecordStatus, visitId: String, onSuccess: () -> Unit) {
         val seatUseCase = seatPatientUseCase ?: run {
             onSuccess()

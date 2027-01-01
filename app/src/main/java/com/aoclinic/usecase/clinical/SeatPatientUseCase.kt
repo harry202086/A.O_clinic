@@ -123,6 +123,8 @@ class SeatPatientUseCase @Inject constructor(
             it.clinicId == visit.clinicId &&
             it.patientId == patientId &&
             !it.isDeleted &&
+            !it.isCompleted &&
+            it.contactStatus != "COMPLETED" &&
             it.contactStatus != "CANCELLED" &&
             it.contactStatus != "NO_SHOW" &&
             AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
@@ -133,6 +135,8 @@ class SeatPatientUseCase @Inject constructor(
                 it.id == explicitAppointmentId &&
                 it.patientId == patientId &&
                 !it.isDeleted &&
+                !it.isCompleted &&
+                it.contactStatus != "COMPLETED" &&
                 it.contactStatus != "CANCELLED" &&
                 it.contactStatus != "NO_SHOW" &&
                 AppointmentsBoardLogic.dayStartOf(it.date) == todayStart

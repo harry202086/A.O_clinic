@@ -1140,7 +1140,7 @@ class PatientProfileVm @Inject constructor(
                     auditRepo.logAction(AuditActions.DELETE_VISIT, "Visit", visitId, patientId)
                 }
                 is PatientProfileUiEvent.FinalizeVisit -> {
-                    closeVisitUseCase(event.id)
+                    closeVisitUseCase(event.id, patientId)
                 }
                 is PatientProfileUiEvent.SaveMediaAnnotations -> {
                     val m = mediaRepo.getAllMediaOnce().find { it.id == event.id } ?: return@launch

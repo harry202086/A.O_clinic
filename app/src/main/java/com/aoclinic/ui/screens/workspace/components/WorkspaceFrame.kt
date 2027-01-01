@@ -6,17 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.aoclinic.domain.ProcedureType
 import com.aoclinic.domain.RecordStatus
-import com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet
 import com.aoclinic.ui.screens.workspace.ProcedureEncounterConflictState
 import com.aoclinic.ui.theme.LocalStrings
-
-data class WorkspaceClosePrompt(
-    val openVisitId: String,
-    val olderPatientName: String,
-    val appointmentId: String,
-    val isOlderDay: Boolean = false,
-    val visitDateStr: String? = null
-)
 
 @Composable
 fun WorkspaceFrame(
@@ -52,10 +43,6 @@ fun WorkspaceFrame(
     onFinish: () -> Unit = {},
     onSave: () -> Unit = {},
     onReactivate: () -> Unit = {},
-    closePrompt: WorkspaceClosePrompt? = null,
-    onCloseIt: () -> Unit = {},
-    onLeaveOpen: () -> Unit = {},
-    onDismissPrompt: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -106,16 +93,5 @@ fun WorkspaceFrame(
             content(innerPadding)
         }
 
-        closePrompt?.let { prompt ->
-            ClosePreviousVisitBottomSheet(
-                olderPatientName = prompt.olderPatientName,
-                visitDateStr = prompt.visitDateStr,
-                isOlderDay = prompt.isOlderDay,
-                appointmentStrings = LocalStrings.current.appointmentGroup,
-                onCloseIt = onCloseIt,
-                onLeaveOpen = onLeaveOpen,
-                onDismiss = onDismissPrompt
-            )
-        }
     }
 }

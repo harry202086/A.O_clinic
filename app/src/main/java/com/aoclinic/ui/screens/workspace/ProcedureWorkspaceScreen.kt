@@ -57,19 +57,6 @@ fun ProcedureWorkspaceScreen(
             onOpenPrescription = onOpenPrescription,
             onBack = onBack
         )
-
-        val closePrompt by vm.closePreviousVisitPrompt.collectAsState()
-        closePrompt?.let { prompt ->
-            com.aoclinic.ui.screens.appointments.ClosePreviousVisitBottomSheet(
-                olderPatientName = prompt.olderPatientName,
-                visitDateStr = prompt.visitDateStr,
-                isOlderDay = prompt.isOlderDay,
-                appointmentStrings = LocalStrings.current.appointmentGroup,
-                onCloseIt = { vm.closePreviousVisitAndSeat(prompt) },
-                onLeaveOpen = { vm.leavePreviousVisitOpenAndSeat(prompt) },
-                onDismiss = { vm.dismissClosePreviousVisitPrompt() }
-            )
-        }
     }
 }
 

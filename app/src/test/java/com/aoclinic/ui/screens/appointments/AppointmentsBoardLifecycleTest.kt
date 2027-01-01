@@ -363,6 +363,7 @@ class AppointmentsBoardLifecycleTest {
     @Test
     fun testStaleSheetInArabicRendersArabicStringsAndNoEnglish() {
         val stale = AppointmentsBoardVm.StaleVisitPrompt(
+            appointmentId = "apt1",
             patientId = "PAT_1",
             patientName = "محمد أحمد",
             visitId = "VISIT_1",
@@ -583,7 +584,7 @@ class AppointmentsBoardLifecycleTest {
         val nullVisit = VisitEntity(
             id = "VISIT_NULL_OBJ",
             clinicId = "clinic-A",
-            patientId = "PAT_CLOSE_2",
+            patientId = "PAT_CLOSE",
             objectiveId = null,
             visitDate = System.currentTimeMillis(),
             isClosed = false,
@@ -827,5 +828,78 @@ class AppointmentsBoardLifecycleTest {
         composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_arrived).assertCountEquals(2)
         composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_chair).assertCountEquals(2)
         composeTestRule.onAllNodesWithText(ArabicStrings.appointmentGroup.stat_done).assertCountEquals(2)
+    }
+
+    @Test
+    fun testDismissingStaleSheetSeatsPatient() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt = AppointmentEntity(
+            id = "APT_STALE_DISMISS",
+            clinicId = "clinic-A",
+            patientId = "PAT_STALE",
+            date = now,
+            contactStatus = "ARRIVED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.dismissStaleOpenVisitPromptAndSeat("APT_STALE_DISMISS")
+        pumpEvents()
+
+        val apptAfter = appointmentRepo.getAppointmentByIdOnce("APT_STALE_DISMISS")
+        assertNotNull(apptAfter)
+        assertEquals("SEATED", apptAfter!!.contactStatus)
+        assertNotNull(apptAfter.seatedAt)
+    }
+
+    @Test
+    fun testAssistantWalkinWithStaleOpenVisitSucceeds() = runBlocking {
+        val staleVisit = VisitEntity(
+            id = "VISIT_STALE_OPEN",
+            clinicId = "clinic-A",
+            patientId = "PAT_WALKIN_STALE",
+            visitDate = System.currentTimeMillis() - 86400000L,
+            isClosed = false
+        )
+        db.visitDao().upsert(staleVisit)
+
+        val res = createWalkinUseCase("PAT_WALKIN_STALE", "Walkin Stale Patient")
+        assertTrue(res is AppResult.Success)
+        val walkinAppt = (res as AppResult.Success).data
+        assertEquals("ARRIVED", walkinAppt.contactStatus)
+        assertEquals("PAT_WALKIN_STALE", walkinAppt.patientId)
+    }
+
+    @Test
+    fun testDeleteNotOfferedOnSeatedOrCompletedAppointment() {
+        val seatedAppt = AppointmentEntity(
+            id = "APT_SEATED_NO_DELETE",
+            clinicId = "clinic-A",
+            patientId = "PAT_SEATED_NO_DEL",
+            patientName = "Seated No Delete",
+            date = System.currentTimeMillis(),
+            contactStatus = "SEATED"
+        )
+        runBlocking {
+            appointmentRepo.upsertAppointment(seatedAppt)
+        }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStrings provides ArabicStrings) {
+                MaterialTheme {
+                    AppointmentsBoardScreen(
+                        onBack = {},
+                        onOpenPatientProfile = { _, _ -> },
+                        onOpenChart = { _, _ -> },
+                        vm = vm
+                    )
+                }
+            }
+        }
+        pumpEvents()
+
+        composeTestRule.onAllNodesWithText("Seated No Delete").onFirst().performClick()
+        pumpEvents()
+
+        composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.delete_appointment).assertDoesNotExist()
     }
 }

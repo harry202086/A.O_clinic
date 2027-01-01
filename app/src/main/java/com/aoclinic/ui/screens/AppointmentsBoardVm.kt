@@ -395,6 +395,7 @@ class AppointmentsBoardVm @Inject constructor(
     )
 
     data class StaleVisitPrompt(
+        val appointmentId: String,
         val patientId: String,
         val patientName: String,
         val visitId: String,
@@ -407,6 +408,15 @@ class AppointmentsBoardVm @Inject constructor(
 
     fun dismissStaleOpenVisitPrompt() {
         _staleOpenVisitPrompt.value = null
+    }
+
+    fun dismissStaleOpenVisitPromptAndSeat(appointmentId: String) {
+        _staleOpenVisitPrompt.value = null
+        if (appointmentId.isNotBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                seatPatientUseCase.seatInternal(appointmentId)
+            }
+        }
     }
 
     private suspend fun handleStaleOpenVisit(appointmentId: String, visitId: String, dateMillis: Long) {
@@ -426,6 +436,7 @@ class AppointmentsBoardVm @Inject constructor(
         }
 
         _staleOpenVisitPrompt.value = StaleVisitPrompt(
+            appointmentId = appointmentId,
             patientId = patientId,
             patientName = patientName,
             visitId = visitId,

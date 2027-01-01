@@ -1714,21 +1714,23 @@ fun AppointmentsBoardScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clickable {
-                                confirmDeleteDialogAppt = appt
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = appointmentStrings.delete_appointment,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.danger
-                        )
+                    if (appt.contactStatus != "SEATED" && appt.contactStatus != "COMPLETED" && !appt.isCompleted) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clickable {
+                                    confirmDeleteDialogAppt = appt
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = appointmentStrings.delete_appointment,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.danger
+                            )
+                        }
                     }
                 } else {
                     // EDIT STATE
@@ -2045,7 +2047,7 @@ fun AppointmentsBoardScreen(
                 onOpenChart(patientId, visitId)
             },
             onDismiss = {
-                vm.dismissStaleOpenVisitPrompt()
+                vm.dismissStaleOpenVisitPromptAndSeat(stale.appointmentId)
             }
         )
     }

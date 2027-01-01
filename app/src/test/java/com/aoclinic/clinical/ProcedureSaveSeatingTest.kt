@@ -105,7 +105,7 @@ class ProcedureSaveSeatingTest {
     }
 
     @Test
-    fun testCompletedTodayAppointmentGetsSeatedForSecondProcedure() = runBlocking {
+    fun testCompletedTodayAppointmentStaysCompletedAndNewRowCreatedAndSeated() = runBlocking {
         coEvery { encounterRepo.checkNoStaleOpenVisit(any()) } returns AppResult.Success(Unit)
         val now = System.currentTimeMillis()
         val todayStart = AppointmentsBoardLogic.dayStartOf(now)
@@ -116,18 +116,17 @@ class ProcedureSaveSeatingTest {
             isClosed = false,
             visitDate = now
         )
+        val completedAppt = AppointmentEntity(
+            id = "APPT_COMPLETED",
+            clinicId = "CLINIC_A",
+            patientId = "PAT_1",
+            date = todayStart + 1000L,
+            contactStatus = "COMPLETED",
+            isCompleted = true
+        )
         coEvery { encounterRepo.getVisitById("VISIT_2") } returns visit
         coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns AppResult.Success(visit)
-        val upsertedList = mutableListOf(
-            AppointmentEntity(
-                id = "APPT_COMPLETED",
-                clinicId = "CLINIC_A",
-                patientId = "PAT_1",
-                date = todayStart + 1000L,
-                contactStatus = "COMPLETED",
-                isCompleted = true
-            )
-        )
+        val upsertedList = mutableListOf(completedAppt)
         coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
         coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
         coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
@@ -137,7 +136,14 @@ class ProcedureSaveSeatingTest {
 
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_2")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
+
+        val completedAfter = upsertedList.find { it.id == "APPT_COMPLETED" }
+        assertNotNull(completedAfter)
+        assertEquals("COMPLETED", completedAfter!!.contactStatus)
+        assertTrue(completedAfter.isCompleted)
+
+        val newSeatedRow = upsertedList.find { it.id != "APPT_COMPLETED" && it.contactStatus == "SEATED" }
+        assertNotNull(newSeatedRow)
     }
 
     @Test
@@ -267,52 +273,6 @@ class ProcedureSaveSeatingTest {
             appointmentRepo.upsertAppointment(match { it.contactStatus == "ARRIVED" })
             appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" })
         }
-    }
-
-    @Test
-    fun testDismissingSheetCreatesNoWalkin() = runBlocking {
-        val vm = ProcedureWorkspaceVm(
-            patientRepo = patientRepo,
-            clinicalRepo = mockk(relaxed = true),
-            toothRecordRepo = mockk(relaxed = true),
-            templateRepo = mockk(relaxed = true),
-            priceRepo = mockk(relaxed = true),
-            ledgerEngine = mockk(relaxed = true),
-            saveProcedureUseCase = mockk(relaxed = true),
-            deleteToothRecordUseCase = mockk(relaxed = true),
-            upsertLabOrderUseCase = mockk(relaxed = true),
-            upsertMediaUseCase = mockk(relaxed = true),
-            deleteMediaUseCase = mockk(relaxed = true),
-            labOrderRepository = mockk(relaxed = true),
-            encounterRepo = encounterRepo,
-            appointmentDao = mockk(relaxed = true),
-            sessionManager = mockk(relaxed = true),
-            accessPolicy = mockk(relaxed = true),
-            db = mockk(relaxed = true),
-            transactionCoordinator = mockk(relaxed = true),
-            diagnosisRepo = mockk(relaxed = true),
-            seatPatientUseCase = seatPatientUseCase,
-            closeVisitUseCase = mockk(relaxed = true)
-        )
-
-        var onSuccessInvoked = false
-        val prompt = ProcedureWorkspaceVm.CloseVisitPrompt(
-            openVisitId = "VISIT_OTHER",
-            olderPatientName = "Patient Other",
-            appointmentId = "APPT_1"
-        )
-        vm.setClosePreviousVisitPromptForTesting(prompt) {
-            onSuccessInvoked = true
-        }
-
-        assertNotNull(vm.closePreviousVisitPrompt.value)
-
-        vm.dismissClosePreviousVisitPrompt()
-
-        assertNull(vm.closePreviousVisitPrompt.value)
-        assertTrue(onSuccessInvoked)
-        coVerify(exactly = 0) { createWalkinAppointmentUseCase(any(), any()) }
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }) }
     }
 
     @Test
