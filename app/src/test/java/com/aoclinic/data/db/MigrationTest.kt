@@ -58,7 +58,6 @@ class MigrationTest {
     fun migrate_100_101() = mig(100, 101, AppDatabase.MIGRATION_100_101)
 
     @Test
-    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  audit_logs")
     fun migrate_101_103() = mig(101, 103, AppDatabase.MIGRATION_101_102, AppDatabase.MIGRATION_102_103)
 
     @Test
@@ -74,7 +73,6 @@ class MigrationTest {
     fun migrate_139_140() = mig(139, 140, AppDatabase.MIGRATION_139_140)
 
     @Test
-    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  pending_pushes")
     fun migrate_103_104() = mig(103, 104, AppDatabase.MIGRATION_103_104)
 
     @Test
@@ -93,7 +91,6 @@ class MigrationTest {
     fun migrate_108_109() = mig(108, 109, AppDatabase.MIGRATION_108_109)
 
     @Test
-    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  clinic_settings")
     fun migrate_109_110() = mig(109, 110, AppDatabase.MIGRATION_109_110)
 
     @Test
@@ -255,7 +252,6 @@ class MigrationTest {
     fun migrate_124_125() = mig(124, 125, AppDatabase.MIGRATION_124_125)
 
     @Test
-    @Ignore("real finding: java.lang.IllegalStateException: Migration didn't properly handle:  patient_allergies")
     fun migrate_125_126() = mig(125, 126, AppDatabase.MIGRATION_125_126)
 
     @Test
@@ -796,14 +792,12 @@ class MigrationTest {
     }
 
     @Test
-    @Ignore("real finding: chain gap, see docs")
     fun chain_100_to_121() {
         helper.createDatabase(TEST_DB, 100).close()
         helper.runMigrationsAndValidate(TEST_DB, 121, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 100 && it.endVersion <= 121 }.toTypedArray()).close()
     }
 
     @Test
-    @Ignore("real finding: chain gap, seeods")
     fun chain_122_to_133() {
         helper.createDatabase(TEST_DB, 122).close()
         helper.runMigrationsAndValidate(TEST_DB, 133, true, *AppDatabase.ALL_MIGRATIONS.filter { it.startVersion >= 122 && it.endVersion <= 133 }.toTypedArray()).close()
