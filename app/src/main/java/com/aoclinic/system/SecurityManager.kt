@@ -201,12 +201,7 @@ class SecurityManager(private val context: Context) {
         context.dataStore.edit { prefs -> prefs[LOCK_DURATION_KEY] = durationMs }
     }
 
-    suspend fun setDarkMode(enabled: Boolean?) {
-        context.dataStore.edit { prefs ->
-            if (enabled == null) prefs.remove(DARK_MODE_KEY)
-            else prefs[DARK_MODE_KEY] = enabled
-        }
-    }
+
 
     suspend fun setAutoBackupSettings(enabled: Boolean, uri: String?, password: String?, frequency: String = "Daily") {
         context.dataStore.edit { prefs ->

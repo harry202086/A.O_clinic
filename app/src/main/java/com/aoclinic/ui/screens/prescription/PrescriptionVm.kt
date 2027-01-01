@@ -364,9 +364,7 @@ class PrescriptionVm @Inject constructor(
         _uiState.update { it.copy(whatsappErrorKey = key) }
     }
 
-    fun setPdfErrorKey(key: String?) {
-        _uiState.update { it.copy(pdfErrorKey = key) }
-    }
+
 
     fun setPdfOpenErrorKey(key: String?) {
         _uiState.update { it.copy(pdfOpenErrorKey = key) }

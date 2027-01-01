@@ -415,14 +415,7 @@ class SyncConflictAndVersionTest {
         assertEquals(PushClass.PROCESS, SyncWorker.classifyPush(true, "u1", "c1", "u1", "c1"))
     }
 
-    @Test
-    fun testShouldTickKick() {
-        assertTrue(SyncWorker.shouldTickKick(1, true, true, false))
-        assertFalse(SyncWorker.shouldTickKick(0, true, true, false))
-        assertFalse(SyncWorker.shouldTickKick(1, false, true, false))
-        assertFalse(SyncWorker.shouldTickKick(1, true, false, false))
-        assertFalse(SyncWorker.shouldTickKick(1, true, true, true))
-    }
+
 
     @Test
     fun testIsNetworkErrorTimeout() {

@@ -299,7 +299,7 @@ class AuthManager(
     suspend fun switchClinic(uid: String, targetClinicId: String, clinicName: String = "", inviteCode: String = "") {
         sessionManager?.switchClinic(targetClinicId)
     }
-    suspend fun linkStaffByEmail(email: String, clinicId: String, role: UserRole) {}
+
     suspend fun unlinkStaff(uid: String): AppResult<Unit> {
         val cid = sessionManager?.session?.value?.activeClinicId.orEmpty().ifBlank {
             userProfile.value?.clinicId.orEmpty()

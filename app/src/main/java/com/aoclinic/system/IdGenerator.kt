@@ -38,7 +38,7 @@ object IdGenerator {
     fun transaction() = generate(PREFIX_TRANSACTION)
     fun audit() = generate(PREFIX_AUDIT)
     fun record() = generate(PREFIX_RECORD)
-    fun clinicalEvent() = generate(PREFIX_EVENT)
+
     fun lab() = generate(PREFIX_LAB)
     fun expense() = generate(PREFIX_EXPENSE)
     fun memo() = generate(PREFIX_MEMO)
@@ -50,17 +50,4 @@ object IdGenerator {
     fun recommendation() = generate(PREFIX_RECOMMENDATION)
     fun session(procedureId: String, visitId: String): String = "SESS_${procedureId}_${visitId}"
 
-    /**
-     * Validates if a given ID follows the standardized format.
-     * Useful for diagnostics and tracing legacy vs new IDs.
-     */
-    fun isStandardized(id: String): Boolean {
-        val prefixes = listOf(
-            PREFIX_PATIENT, PREFIX_VISIT, PREFIX_TRANSACTION,
-            PREFIX_AUDIT, PREFIX_RECORD, PREFIX_APPOINTMENT, PREFIX_LAB,
-            PREFIX_EXPENSE, PREFIX_MEMO, PREFIX_PRICE, PREFIX_MEDIA,
-            PREFIX_CASE, PREFIX_RECOMMENDATION
-        )
-        return prefixes.any { id.startsWith(it) }
-    }
 }

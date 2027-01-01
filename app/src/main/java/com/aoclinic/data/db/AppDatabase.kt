@@ -38,7 +38,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CanonicalOptionGroupEntity::class,
         CanonicalPlanPhaseEntity::class,
         CanonicalPlannedTreatmentEntity::class,
-        SyncIntentV2Entity::class,
+
         TreatmentRecommendationEntity::class,
         TreatmentCaseEntity::class,
         ClinicSettingsEntity::class,
@@ -102,7 +102,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun canalDao(): CanalDao
     abstract fun canonicalProcedureDao(): CanonicalClinicalProcedureDao
     abstract fun canonicalCrownProcedureDao(): CanonicalCrownProcedureDao
-    abstract fun syncIntentV2Dao(): SyncIntentV2Dao
+
     abstract fun treatmentCaseDao(): TreatmentCaseDao
     abstract fun treatmentRecommendationDao(): TreatmentRecommendationDao
     abstract fun clinicSettingsDao(): ClinicSettingsDao

@@ -73,27 +73,7 @@ fun SyncStatusBanner(
     }
 }
 
-@Composable
-fun OfflineBanner(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = LocalAppColors.current.danger.copy(alpha = 0.08f)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Rounded.WifiOff, null, tint = LocalAppColors.current.danger, modifier = Modifier.size(16.dp))
-            Text(
-                text = "Offline Mode — Local changes saved",
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalAppColors.current.danger,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
+
 
 @Composable
 fun GlobalLoadingState(message: String = "Loading...", modifier: Modifier = Modifier) {
@@ -105,17 +85,7 @@ fun GlobalLoadingState(message: String = "Loading...", modifier: Modifier = Modi
     }
 }
 
-@Composable
-fun GlobalEmptyState(title: String, subtitle: String = "", modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(LocalAppColors.current.background), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(32.dp)) {
-            Text(title, color = LocalAppColors.current.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, color = LocalAppColors.current.textMuted, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
+
 
 @Composable
 fun SessionErrorState(message: String = "Session resolution failed. Please re-authenticate.", onRetry: () -> Unit, modifier: Modifier = Modifier) {

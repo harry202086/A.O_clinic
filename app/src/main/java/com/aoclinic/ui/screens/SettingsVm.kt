@@ -114,14 +114,7 @@ class SettingsVm @Inject constructor(
         return mediaManager.saveProfileImage(uri, uid)
     }
 
-    fun runMaintenance() {
-        if (!hasFinancialAccess()) return
-        viewModelScope.launch {
-            _status.value = "Running maintenance..."
-            maintenanceRepo.performMaintenance()
-            _status.value = "Maintenance complete. Check audit logs for details."
-        }
-    }
+
     private val _status = MutableStateFlow<String?>(null)
     val status: StateFlow<String?> = _status
 
@@ -492,38 +485,13 @@ class SettingsVm @Inject constructor(
         restoreV2Data(context, uri, password.toCharArray()) {}
     }
 
-    fun syncNow(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                _status.value = "Starting Backup..."
-                _status.value = "Backup successful."
-            } catch (e: Exception) {
-                _status.value = "Error: ${e.message}"
-            }
-        }
-    }
+
 
     fun restore(uri: Uri, password: CharArray) {
         restoreV2Data(context, uri, password) {}
     }
 
-    fun linkBackupFile(context: Context, uri: Uri, password: String) {
-        viewModelScope.launch {
-            try {
-                security.setAutoBackupSettings(true, uri.toString(), password)
-                _status.value = "File Linked."
-            } catch (e: Exception) {
-                _status.value = "Failed to link file."
-            }
-        }
-    }
 
-    fun disableAutoBackup(context: Context) {
-        viewModelScope.launch {
-            security.setAutoBackupSettings(false, null, null)
-            _status.value = "Backup disabled."
-        }
-    }
 
     fun clearStatus() { _status.value = null }
 }

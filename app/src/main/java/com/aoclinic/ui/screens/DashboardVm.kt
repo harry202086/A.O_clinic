@@ -220,9 +220,7 @@ class DashboardVm @Inject constructor(
         }
     }
 
-    fun onSearchQueryChange(query: String) {
-        _searchQuery.value = query
-    }
+
 
     fun deleteVisit(visitId: String) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -234,25 +232,7 @@ class DashboardVm @Inject constructor(
         }
     }
 
-    fun handleCapturedImage(uri: Uri, visitId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val fileName = mediaManager.saveImageToVisit(visitId, uri)
-                if (fileName.isNotEmpty()) {
-                    val media = MediaEntity(
-                        id = IdGenerator.media(),
-                        visitId = visitId,
-                        fileName = fileName,
-                        category = "Clinical",
-                        createdAt = System.currentTimeMillis()
-                    )
-                    upsertMediaUseCase(media)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
+
 
     fun clearError() {
         _errorMessage.value = null

@@ -106,8 +106,4 @@ class PriceListVm @Inject constructor(
         }
     }
 
-    fun deleteVariant(id: String) {
-        if (!hasOwnerAccess()) return
-        viewModelScope.launch { priceRepo.deletePrice(id) }
-    }
 }

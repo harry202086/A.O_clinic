@@ -19,11 +19,7 @@ data class SourceBreakdownDto(
     val total: Double
 )
 
-data class ProcedureStatDto(
-    val procedureType: ProcedureType,
-    val count: Int,
-    val totalRevenue: Double
-)
+
 
 data class IncomeEntryDto(
     val date: Long,
@@ -65,21 +61,6 @@ data class WalletSummaryDto(
 
 data class ToothCountDto(
     val toothNumber: Int,
-    val count: Int
-)
-
-data class CaseStatusCountDto(
-    val status: TreatmentCaseStatus,
-    val count: Int
-)
-
-data class RecStatusCountDto(
-    val status: TreatmentRecommendationStatus,
-    val count: Int
-)
-
-data class LabStatusCountDto(
-    val status: String,
     val count: Int
 )
 

@@ -206,12 +206,7 @@ class CanonicalLabLifecycleContractTest {
         assertEquals("RETURNED_TO_LAB", rejectedOrder.status)
         assertEquals("REJECTED", rejectedOrder.doctorReviewStatus)
 
-        // createRemakeLabOrder creates remake as DRAFT
-        val remakeRes = labRepo.createRemakeLabOrder(order.id, 3000L, rejectedOrder.version)
-        assertTrue(remakeRes is AppResult.Success)
-        val remakeOrder = (remakeRes as AppResult.Success).data
-        assertEquals("DRAFT", remakeOrder.status)
-        assertEquals(1, remakeOrder.remakeCount)
+
     }
 
     @Test
@@ -220,7 +215,6 @@ class CanonicalLabLifecycleContractTest {
         val createRes = labRepo.createLabOrder("P1", "REC_1", "Lab", "123", "Crown", 1, "14", "A2", 2000L)
         val order = (createRes as AppResult.Success).data
         labRepo.updateLabFee(order.id, 500.0, "DOC_1")
-        labRepo.markPaid(order.id, 1500L)
 
         // Switch to Assistant session
         every { sessionManager.session } returns MutableStateFlow(
@@ -364,32 +358,7 @@ class CanonicalLabLifecycleContractTest {
         assertTrue(db.pendingPushDao().getAll().none { it.id == "REC_FAIL" })
     }
 
-    @Test
-    fun testLabsSyncAndDeleteAndPermissions() = runBlocking {
-        // Owner inserts lab
-        val labRes = labRepo.insertLab("Techno Lab", "Bob", "555-001", "Fast turnaround")
-        assertTrue(labRes is AppResult.Success)
-        val lab = (labRes as AppResult.Success).data
-        assertEquals("Techno Lab", lab.name)
 
-        // Soft delete lab queues delete push
-        val deleteRes = labRepo.softDeleteLab(lab.id)
-        assertTrue(deleteRes is AppResult.Success)
-        val softDeleted = db.labDao().getByIdAnyOnce(lab.id)
-        assertNotNull(softDeleted)
-        assertTrue(softDeleted!!.isDeleted)
-        assertTrue(db.pendingPushDao().getAll().any { it.id == lab.id && it.isDelete })
-
-        // Assistant permissions check for labs
-        every { sessionManager.session } returns MutableStateFlow(
-            ClinicSession(uid = "ASST_1", email = "asst@clinic.com", activeClinicId = "clinic-A", role = UserRole.ASSISTANT, membershipStatus = MembershipStatus.ACTIVE, sessionState = SessionState.SESSION_READY)
-        )
-        val asstInsert = labRepo.insertLab("Asst Lab", "Sam", "555-002", "")
-        assertTrue(asstInsert is AppResult.Error)
-
-        val asstDelete = labRepo.softDeleteLab(lab.id)
-        assertTrue(asstDelete is AppResult.Error)
-    }
 
 
 

@@ -488,7 +488,6 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-data class DrawerItem(val label: String, val icon: ImageVector, val route: String)
 
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.SYSTEM }
 val LocalLanguageSetter = staticCompositionLocalOf<(AppLanguage) -> Unit> { {} }

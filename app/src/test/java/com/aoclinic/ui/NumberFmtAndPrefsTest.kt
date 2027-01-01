@@ -3,7 +3,7 @@ package com.aoclinic.ui
 import com.aoclinic.ui.theme.v2.AppLanguage
 import com.aoclinic.ui.theme.v2.formatCount
 import com.aoclinic.ui.theme.v2.formatMoney
-import com.aoclinic.ui.theme.v2.parseWholeAmount
+
 import com.aoclinic.ui.theme.v2.resolveIsArabic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,27 +28,7 @@ class NumberFmtAndPrefsTest {
         assertEquals("٦", formatCount(6, true))
     }
 
-    @Test
-    fun testParseWholeAmountArabicDigits() {
-        assertEquals(500L, parseWholeAmount("٥٠٠"))
-    }
 
-    @Test
-    fun testParseWholeAmountArabicDigitsWithSeparator() {
-        assertEquals(1200L, parseWholeAmount("١٬٢٠٠"))
-    }
-
-    @Test
-    fun testParseWholeAmountMixedDigits() {
-        assertEquals(120L, parseWholeAmount("١2٠"))
-    }
-
-    @Test
-    fun testParseWholeAmountInvalidInputs() {
-        assertNull(parseWholeAmount("12.5"))
-        assertNull(parseWholeAmount("abc"))
-        assertNull(parseWholeAmount(""))
-    }
 
     @Test
     fun testResolveIsArabicSystem() {

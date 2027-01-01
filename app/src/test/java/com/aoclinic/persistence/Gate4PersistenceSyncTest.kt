@@ -50,34 +50,7 @@ class Gate4PersistenceSyncTest {
         assertEquals("John Doe", fetched.name)
     }
 
-    @Test
-    fun testSyncIntentV2StateMachine() = runBlocking<Unit> {
-        val intent = SyncIntentV2Entity(
-            id = "intent-1",
-            clinicId = "clinic-A",
-            collection = "patients",
-            documentId = "p-1",
-            isDelete = false,
-            status = SyncIntentStatus.PENDING,
-            attempts = 0,
-            lastAttemptTimestamp = System.currentTimeMillis(),
-            errorMessage = null
-        )
-        db.syncIntentV2Dao().upsert(intent)
 
-        val pendingList = db.syncIntentV2Dao().getPendingOrRetryable()
-        assertEquals(1, pendingList.size)
-        assertEquals(SyncIntentStatus.PENDING, pendingList[0].status)
-
-        // Transition to PROCESSING then COMPLETED
-        db.syncIntentV2Dao().upsert(pendingList[0].copy(status = SyncIntentStatus.PROCESSING))
-        val processingItem = db.syncIntentV2Dao().getById("intent-1")
-        assertNotNull(processingItem)
-        assertEquals(SyncIntentStatus.PROCESSING, processingItem!!.status)
-
-        db.syncIntentV2Dao().delete("intent-1")
-        assertTrue(db.syncIntentV2Dao().getPendingOrRetryable().isEmpty())
-    }
 
     @Test
     fun testFinancialLedgerIntegrity() = runBlocking<Unit> {

@@ -55,12 +55,7 @@ class ExpenseRepository @Inject constructor(
         AppResult.Error(AppError.DatabaseError("Upsert expense failed", e))
     }
 
-    suspend fun upsertExpenseLocallyOnly(expense: ExpenseEntity): AppResult<Unit> = try {
-        expenseDao.upsert(expense)
-        AppResult.Success(Unit)
-    } catch (e: Exception) {
-        AppResult.Error(AppError.DatabaseError("Local upsert expense failed", e))
-    }
+
 
     suspend fun deleteExpense(id: String): AppResult<Unit> = try {
         val sessionClinicId = (try { sessionManager.session.value } catch (_: Exception) { null } as? ClinicSession)?.activeClinicId

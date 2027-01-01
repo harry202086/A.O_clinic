@@ -234,7 +234,4 @@ class LabVm @Inject constructor(
         }
     }
 
-    fun deleteOrder(id: String) {
-        viewModelScope.launch { deleteLabOrderUseCase(id) }
-    }
 }

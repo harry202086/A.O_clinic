@@ -37,8 +37,4 @@ fun normalizeDigits(s: String): String {
     return sb.toString()
 }
 
-fun parseWholeAmount(s: String): Long? {
-    val normalized = normalizeDigits(s)
-    if (normalized.isEmpty()) return null
-    return if (normalized.all { it in '0'..'9' }) normalized.toLongOrNull() else null
-}
+

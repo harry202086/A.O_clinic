@@ -77,14 +77,8 @@ class LabOrderRepository @Inject constructor(
         else flowOf(emptyList())
     }
 
-    fun allLabOrdersFlow(): Flow<List<LabOrderEntity>> = sessionManager.session.flatMapLatest { session ->
-        if (session.isAuthorized) labDao.allFlowForClinic(session.activeClinicId).map { list: List<LabOrderEntity> -> list.map { e -> sanitizeForSession(e) } }
-        else flowOf(emptyList())
-    }
-
     suspend fun getAllLabOrdersOnce(): List<LabOrderEntity> = labDao.getAllOnce().map { e -> sanitizeForSession(e) }
     suspend fun getLabOrderByIdOnce(id: String): LabOrderEntity? = labDao.getByIdOnce(id)?.let { e -> sanitizeForSession(e) }
-    suspend fun getLabOrdersByPatientOnce(patientId: String): List<LabOrderEntity> = labDao.forPatientOnce(patientId).map { e -> sanitizeForSession(e) }
     suspend fun getLabOrdersForProcedureOnce(clinicId: String, procedureId: String): List<LabOrderEntity> =
         labDao.labOrdersForProcedureOnce(clinicId, procedureId).map { sanitizeForSession(it) }
 
@@ -93,181 +87,7 @@ class LabOrderRepository @Inject constructor(
         else flowOf(emptyList())
     }
 
-    // Lab CRUD
-    fun observeLabsForClinic(clinicId: String): Flow<List<LabEntity>> = sessionManager.session.flatMapLatest { session ->
-        if (session.isAuthorized && session.activeClinicId == clinicId) db.labDao().labsForClinic(clinicId)
-        else flowOf(emptyList())
-    }
-
     suspend fun labsForClinicOnce(clinicId: String): List<LabEntity> = db.labDao().labsForClinicOnce(clinicId)
-
-    suspend fun getLabByIdOnce(id: String): LabEntity? = db.labDao().getByIdOnce(id)
-
-    suspend fun insertLab(name: String, repName: String, repPhone: String, notes: String): AppResult<LabEntity> {
-        val session = sessionManager.session.value
-        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-            return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-        }
-        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
-            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can insert labs."))
-        }
-        val clinicId = session.activeClinicId
-        val now = clock.now()
-        val lab = LabEntity(
-            id = IdGenerator.generate("LAB_"),
-            clinicId = clinicId,
-            name = name,
-            repName = repName,
-            repPhone = repPhone,
-            notes = notes,
-            updatedAt = now,
-            lastModifiedBy = syncManager.deviceId
-        )
-        try {
-            db.withTransaction {
-                db.labDao().upsert(lab)
-                db.pendingPushDao().insert(
-                    PendingPushEntity(
-                        id = lab.id,
-                        collection = "labs",
-                        documentId = lab.id,
-                        clinicId = clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
-                    )
-                )
-            }
-            syncManager.pushToCloud("labs", lab.id, lab)
-            db.pendingPushDao().updateStatus(lab.id, PendingPushStatus.SYNCED)
-            return AppResult.Success(lab)
-        } catch (e: Exception) {
-            return AppResult.Error(AppError.DatabaseError("Insert Lab failed", e))
-        }
-    }
-
-    suspend fun updateLab(labId: String, name: String, repName: String, repPhone: String, notes: String, isActive: Boolean): AppResult<LabEntity> {
-        val session = sessionManager.session.value
-        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-            return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-        }
-        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
-            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can update labs."))
-        }
-        val existing = db.labDao().getByIdOnce(labId)
-            ?: return AppResult.Error(AppError.DatabaseError("Lab not found."))
-        val now = clock.now()
-        val updated = existing.copy(
-            name = name,
-            repName = repName,
-            repPhone = repPhone,
-            notes = notes,
-            isActive = isActive,
-            updatedAt = now,
-            version = existing.version + 1,
-            lastModifiedBy = syncManager.deviceId
-        )
-        try {
-            db.withTransaction {
-                db.labDao().upsert(updated)
-                db.pendingPushDao().insert(
-                    PendingPushEntity(
-                        id = updated.id,
-                        collection = "labs",
-                        documentId = updated.id,
-                        clinicId = updated.clinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
-                    )
-                )
-            }
-            syncManager.pushToCloud("labs", updated.id, updated)
-            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
-            return AppResult.Success(updated)
-        } catch (e: Exception) {
-            return AppResult.Error(AppError.DatabaseError("Update Lab failed", e))
-        }
-    }
-
-    suspend fun softDeleteLab(labId: String): AppResult<Unit> {
-        val session = sessionManager.session.value
-        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-            return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-        }
-        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
-            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can delete labs."))
-        }
-        val now = clock.now()
-        try {
-            withContext(NonCancellable) {
-                db.withTransaction {
-                    db.labDao().softDelete(labId, now)
-                    val deletedLab = db.labDao().getByIdAnyOnce(labId)
-                    if (deletedLab != null) {
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = deletedLab.id,
-                                collection = "labs",
-                                documentId = deletedLab.id,
-                                clinicId = deletedLab.clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = true
-                            )
-                        )
-                    }
-                }
-            }
-            syncManager.pushToCloud("labs", labId, Any(), isDelete = true)
-            db.pendingPushDao().updateStatus(labId, PendingPushStatus.SYNCED)
-            return AppResult.Success(Unit)
-        } catch (e: Exception) {
-            return AppResult.Error(AppError.DatabaseError("Soft delete Lab failed", e))
-        }
-    }
-
-    suspend fun markPaid(labOrderId: String, paidAtTime: Long = clock.now()): AppResult<LabOrderEntity> {
-        val session = sessionManager.session.value
-        if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-            return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-        }
-        if (session.role != UserRole.OWNER && session.role != UserRole.SPECIALIST) {
-            return AppResult.Error(AppError.AuthError("PERMISSION_DENIED: Only owner and specialist can mark lab orders paid."))
-        }
-        val existing = labDao.getByIdOnce(labOrderId)
-            ?: return AppResult.Error(AppError.DatabaseError("Lab order $labOrderId not found."))
-        val now = clock.now()
-        val updated = existing.copy(
-            paidAt = paidAtTime,
-            updatedAt = now,
-            version = existing.version + 1,
-            lastModifiedBy = syncManager.deviceId
-        )
-        try {
-            withContext(NonCancellable) {
-                db.withTransaction {
-                    labDao.upsert(updated)
-                    db.pendingPushDao().insert(
-                        PendingPushEntity(
-                            id = updated.id,
-                            collection = "lab_orders",
-                            documentId = updated.id,
-                            clinicId = updated.clinicId,
-                            dataJson = "",
-                            createdAt = now,
-                            isDelete = false
-                        )
-                    )
-                }
-            }
-            syncManager.pushLabOrder(updated)
-            db.pendingPushDao().updateStatus(updated.id, PendingPushStatus.SYNCED)
-            return AppResult.Success(sanitizeForSession(updated))
-        } catch (e: Exception) {
-            return AppResult.Error(AppError.DatabaseError("Mark paid failed", e))
-        }
-    }
 
     /**
      * Canonical creation for NEW Lab Order.
@@ -737,115 +557,7 @@ class LabOrderRepository @Inject constructor(
         }
     }
 
-    suspend fun createRemakeLabOrder(labOrderId: String, newExpectedDate: Long = 0L, expectedVersion: Long): AppResult<LabOrderEntity> {
-        return try {
-            val session = sessionManager.session.value
-            if (!session.isAuthorized || session.activeClinicId.isBlank()) {
-                return AppResult.Error(AppError.DatabaseError("SECURITY_VIOLATION: No active authorized session."))
-            }
-            if (!accessPolicy.can(Capability.LAB_ORDER_CREATE, session)) {
-                return AppResult.Error(AppError.DatabaseError("RBAC_VIOLATION: User lacks capability to create remake Lab Orders."))
-            }
 
-            val requestHistoryId = "LOH_REM_${labOrderId}_v$expectedVersion"
-            var remakeOrder: LabOrderEntity? = null
-            withContext(NonCancellable) {
-                db.withTransaction {
-                    val existingRequest = db.labOrderHistoryDao().getByIdOnce(requestHistoryId)
-                    if (existingRequest != null) {
-                        remakeOrder = labDao.getByIdOnce(labOrderId)
-                            ?: throw IllegalStateException("Lab order $labOrderId missing for committed Remake request")
-                    } else {
-                        val original = labDao.getByIdOnce(labOrderId)
-                            ?: throw IllegalStateException("Lab order $labOrderId not found.")
-                        val validation = validateStatusTransition(original.status, "DRAFT")
-                        if (validation is AppResult.Error) {
-                            throw IllegalStateException((validation.error as? AppError.ValidationError)?.message ?: "Invalid transition to DRAFT")
-                        }
-                        if (original.version != expectedVersion) {
-                            throw IllegalStateException("Stale Remake request for Lab order $labOrderId (expected version $expectedVersion, current ${original.version}).")
-                        }
-                        val now = clock.now()
-                        val newRemakeCount = original.remakeCount + 1
-                        val updatedOrder = original.copy(
-                            status = "DRAFT",
-                            cost = null,
-                            sentDate = 0L,
-                            receivedDate = null,
-                            deliveredDate = null,
-                            remakeCount = newRemakeCount,
-                            doctorReviewStatus = "PENDING",
-                            rejectionReason = null,
-                            expectedDate = if (newExpectedDate == 0L) now + (7 * 24 * 60 * 60 * 1000L) else newExpectedDate,
-                            lastModifiedBy = syncManager.deviceId,
-                            updatedAt = now,
-                            version = original.version + 1
-                        )
-                        val history = LabOrderHistoryEntity(
-                            id = requestHistoryId,
-                            labOrderId = updatedOrder.id,
-                            clinicId = updatedOrder.clinicId,
-                            eventType = "REMAKE_REQUESTED",
-                            cycleNumber = updatedOrder.remakeCount,
-                            fieldChanged = "remakeCount",
-                            oldValue = "Cycle ${original.remakeCount} (${original.status})",
-                            newValue = "Cycle ${updatedOrder.remakeCount} (DRAFT)",
-                            actorId = session.uid,
-                            actorName = session.actorName,
-                            timestamp = now,
-                            notes = "Remake requested for cycle #${updatedOrder.remakeCount} for LabOrder #${original.id}"
-                        )
-                        insertLabHistoryAndOutbox(history)
-                        labDao.upsert(updatedOrder)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = updatedOrder.id,
-                                collection = "lab_orders",
-                                documentId = updatedOrder.id,
-                                clinicId = updatedOrder.clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = false
-                            )
-                        )
-                        val audit = AuditLogEntity(
-                            id = IdGenerator.audit(),
-                            clinicId = updatedOrder.clinicId,
-                            doctorId = session.uid,
-                            doctorName = session.actorName,
-                            patientId = updatedOrder.patientId,
-                            action = AuditActions.LAB_REMAKE_CREATED,
-                            entityType = "LAB_ORDER",
-                            entityId = updatedOrder.id,
-                            timestamp = now
-                        )
-                        db.auditLogDao().insert(audit)
-                        db.pendingPushDao().insert(
-                            PendingPushEntity(
-                                id = audit.id,
-                                collection = "audit_logs",
-                                documentId = audit.id,
-                                clinicId = updatedOrder.clinicId,
-                                dataJson = "",
-                                createdAt = now,
-                                isDelete = false
-                            )
-                        )
-                        remakeOrder = updatedOrder
-                    }
-                }
-            }
-
-            val resultOrder = remakeOrder ?: return AppResult.Error(AppError.DatabaseError("Remake request failed."))
-
-            syncManager.pushLabOrder(resultOrder)
-            db.pendingPushDao().updateStatus(resultOrder.id, PendingPushStatus.SYNCED)
-
-            AppResult.Success(resultOrder)
-        } catch (e: Exception) {
-            AppResult.Error(AppError.DatabaseError("Create Remake Lab Order failed", e))
-        }
-    }
 
     suspend fun resendRemake(labOrderId: String, newExpectedDate: Long, expectedVersion: Long): AppResult<LabOrderEntity> {
         return try {
@@ -1207,16 +919,7 @@ class LabOrderRepository @Inject constructor(
         }
     }
 
-    /**
-     * Returns cumulative actual clinic expense for a LabOrder across all manufacturing cycles.
-     */
-    suspend fun getCumulativeLabExpense(labOrderId: String): Double {
-        val session = sessionManager.session.value
-        val cid = if (session.isAuthorized) session.activeClinicId else ""
-        val expenses = if (cid.isNotBlank()) db.expenseDao().getExpensesForLabOrderOnce(cid, labOrderId)
-                       else db.expenseDao().getExpensesForLabOrderOnce(labOrderId)
-        return expenses.sumOf { it.amount }
-    }
+
 
     /**
      * Canonical Lab Fee mutation path for a Lab Order.
@@ -1358,12 +1061,7 @@ class LabOrderRepository @Inject constructor(
         }
     }
 
-    suspend fun upsertLabOrderLocallyOnly(order: LabOrderEntity): AppResult<Unit> = try {
-        labDao.upsert(order)
-        AppResult.Success(Unit)
-    } catch (e: Exception) {
-        AppResult.Error(AppError.DatabaseError("Local upsert lab order failed", e))
-    }
+
 
     suspend fun deleteLabOrder(id: String): AppResult<Unit> {
         return try {

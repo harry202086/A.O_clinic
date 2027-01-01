@@ -7,9 +7,7 @@ import com.google.firebase.firestore.PropertyName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Contextual
 
-enum class TransactionType {
-    PAYMENT, DISCOUNT, REFUND, CHARGE, WALLET_WITHDRAWAL, WALLET_DEPOSIT
-}
+
 
 @Serializable
 enum class TransactionSource {

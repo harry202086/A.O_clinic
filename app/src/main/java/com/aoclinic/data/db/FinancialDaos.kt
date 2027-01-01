@@ -12,8 +12,7 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE isDeleted = 0 ORDER BY date DESC")
     fun allExpensesFlow(): Flow<List<ExpenseEntity>> = allExpensesFlow("DEFAULT_CLINIC")
     
-    @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND date >= :since AND isDeleted = 0 ORDER BY date DESC")
-    fun allSince(clinicId: String, since: Long): Flow<List<ExpenseEntity>>
+
 
     @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdOnce(clinicId: String, id: String): ExpenseEntity?
@@ -42,14 +41,10 @@ interface ExpenseDao {
     @Query("SELECT SUM(amount) FROM expenses WHERE clinicId = :clinicId AND date >= :since AND (date < :until OR :until IS NULL) AND isDeleted = 0")
     fun getTotalExpensesFlow(clinicId: String, since: Long, until: Long?): Flow<Double>
 
-    @Query("SELECT SUM(amount) FROM expenses WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0")
-    suspend fun getTotalExpensesOnce(clinicId: String, start: Long, end: Long): Double
-
     @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0 ORDER BY date DESC")
     fun getExpensesForPeriod(clinicId: String, start: Long, end: Long): Flow<List<ExpenseEntity>>
 
-    @Query("SELECT category, SUM(amount) as totalAmount FROM expenses WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0 GROUP BY category")
-    suspend fun getExpensesByCategoryOnce(clinicId: String, start: Long, end: Long): List<ExpenseCategoryStatDto>
+
 
     @Query("SELECT * FROM expenses WHERE clinicId = :clinicId AND (labOrderId = :labOrderId OR id LIKE '%_' || :labOrderId || '%') AND isDeleted = 0")
     suspend fun getExpensesForLabOrderOnce(clinicId: String, labOrderId: String): List<ExpenseEntity>
@@ -139,8 +134,7 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0 ORDER BY date DESC")
     fun forPatientFlow(clinicId: String, patientId: String): Flow<List<LedgerEntry>>
 
-    @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND patientId = :patientId ORDER BY date DESC")
-    fun forPatientIncludingDeletedFlow(clinicId: String, patientId: String): Flow<List<LedgerEntry>>
+
 
     @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND patientId = :patientId AND isDeleted = 0 ORDER BY date DESC")
     suspend fun forPatientOnce(clinicId: String, patientId: String): List<LedgerEntry>
@@ -154,6 +148,12 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND isDeleted = 0 ORDER BY date DESC")
     suspend fun forClinicOnce(clinicId: String): List<LedgerEntry>
 
+    @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0 ORDER BY date DESC")
+    fun getEntriesForPeriod(clinicId: String, start: Long, end: Long): Flow<List<LedgerEntry>>
+
+    @Query("SELECT * FROM ledger_entries WHERE recordId = :recordId AND isDeleted = 0")
+    suspend fun forRecordOnce(recordId: String): List<LedgerEntry>
+
     @Query("SELECT * FROM ledger_entries WHERE isDeleted = 0")
     suspend fun getAllOnce(): List<LedgerEntry>
 
@@ -163,26 +163,7 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND id = :id LIMIT 1")
     suspend fun getAnyByIdOnce(clinicId: String, id: String): LedgerEntry?
 
-    @Query("SELECT * FROM ledger_entries WHERE visitId = :visitId AND isDeleted = 0")
-    suspend fun forVisitOnce(visitId: String): List<LedgerEntry>
 
-    @Query("SELECT * FROM ledger_entries WHERE recordId = :recordId AND isDeleted = 0")
-    suspend fun forRecordOnce(recordId: String): List<LedgerEntry>
-
-    @Query("SELECT * FROM ledger_entries WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0 ORDER BY date DESC")
-    fun getEntriesForPeriod(clinicId: String, start: Long, end: Long): Flow<List<LedgerEntry>>
-
-    @Query("""
-        SELECT 
-            SUM(CASE WHEN type IN ('PAYMENT', 'WALLET_IN') THEN amount ELSE 0 END) as totalIn,
-            SUM(CASE WHEN type IN ('REFUND', 'WALLET_OUT') THEN amount ELSE 0 END) as totalOut
-        FROM ledger_entries 
-        WHERE clinicId = :clinicId AND date >= :start AND date < :end AND isDeleted = 0 AND source = 'WALLET'
-    """)
-    suspend fun getWalletSummaryOnce(clinicId: String, start: Long, end: Long): WalletSummaryDto
-
-    @Query("SELECT * FROM ledger_entries WHERE updatedAt > :since AND clinicId = :clinicId")
-    suspend fun updatedSince(clinicId: String, since: Long): List<LedgerEntry>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: LedgerEntry)

@@ -81,28 +81,11 @@ class MediaStoreManager(val context: Context) {
         }
     }
 
-    suspend fun downloadProfileImage(uid: String, targetFileName: String): String? {
-        // Since we are not uploading, we cannot download. 
-        // Returning null as the file won't exist in cloud.
-        return null
-    }
+
 
     fun getProfileFile(fileName: String): File = File(profileMediaDir(), fileName)
 
-    fun saveImageToInternalStorage(uri: Uri): String? {
-        return try {
-            val fileName = "lab_${UUID.randomUUID()}.jpg"
-            val dest = File(labMediaDir(), fileName)
-            context.contentResolver.openInputStream(uri).use { input ->
-                val originalBitmap = BitmapFactory.decodeStream(input) ?: return null
-                saveBitmap(originalBitmap, dest, quality = 85, maxWidth = 1200)
-                originalBitmap.recycle()
-            }
-            fileName
-        } catch (e: Exception) {
-            null
-        }
-    }
+
 
     fun getFile(name: String): File {
         val labFile = File(labMediaDir(), name)
@@ -263,98 +246,7 @@ class MediaStoreManager(val context: Context) {
         return privateFile
     }
 
-    fun getAllLocalVisitIds(clinicId: String): Set<String> {
-        val visitsDir = File(clinicMediaRoot(clinicId), "visits")
-        if (!visitsDir.exists() || !visitsDir.isDirectory) return emptySet()
-        return visitsDir.listFiles()?.filter { it.isDirectory }?.map { it.name }?.toSet() ?: emptySet()
-    }
 
-    fun createStagingDir(): File = File(context.cacheDir, "media_staging_${UUID.randomUUID()}").apply { mkdirs() }
-    fun createRollbackDir(): File = File(context.cacheDir, "media_rollback_${UUID.randomUUID()}").apply { mkdirs() }
-
-    fun stageMediaFile(stagingDir: File, path: String, bytes: ByteArray) {
-        val parts = path.split("/")
-        if (parts.size >= 3) {
-            val visitId = parts[parts.size - 2]
-            val fileName = parts[parts.size - 1]
-            val visitDir = File(stagingDir, "visits/$visitId")
-            if (!visitDir.exists()) visitDir.mkdirs()
-            val destFile = File(visitDir, fileName)
-            destFile.writeBytes(bytes)
-        }
-    }
-
-    fun backupExistingMedia(visitIds: Set<String>, clinicId: String, rollbackDir: File) {
-        visitIds.forEach { visitId ->
-            val liveDir = visitMediaDir(visitId, clinicId)
-            val backupVisitDir = File(rollbackDir, "visits/$visitId")
-            backupVisitDir.mkdirs()
-            if (liveDir.exists() && liveDir.isDirectory) {
-                liveDir.listFiles()?.forEach { file ->
-                    if (file.isFile) {
-                        file.copyTo(File(backupVisitDir, file.name), overwrite = true)
-                    }
-                }
-            }
-        }
-    }
-
-    fun commitStagedMedia(stagingDir: File, clinicId: String, visitIds: Set<String>) {
-        visitIds.forEach { visitId ->
-            val liveDir = visitMediaDir(visitId, clinicId)
-            if (!liveDir.exists()) liveDir.mkdirs()
-
-            val stagedVisitDir = File(stagingDir, "visits/$visitId")
-            val stagedFileNames = if (stagedVisitDir.exists() && stagedVisitDir.isDirectory) {
-                stagedVisitDir.listFiles()?.filter { it.isFile }?.map { it.name }?.toSet() ?: emptySet()
-            } else {
-                emptySet()
-            }
-
-            // 1. Remove stale/orphan live files not present in staging
-            liveDir.listFiles()?.forEach { liveFile ->
-                if (liveFile.isFile && !stagedFileNames.contains(liveFile.name)) {
-                    liveFile.delete()
-                }
-            }
-
-            // 2. Copy staged files to live
-            if (stagedVisitDir.exists() && stagedVisitDir.isDirectory) {
-                stagedVisitDir.listFiles()?.forEach { stagedFile ->
-                    if (stagedFile.isFile) {
-                        stagedFile.copyTo(File(liveDir, stagedFile.name), overwrite = true)
-                    }
-                }
-            }
-        }
-    }
-
-    fun rollbackMedia(rollbackDir: File, clinicId: String, visitIds: Set<String>) {
-        visitIds.forEach { visitId ->
-            val liveDir = visitMediaDir(visitId, clinicId)
-            if (liveDir.exists()) {
-                liveDir.deleteRecursively()
-            }
-            liveDir.mkdirs()
-
-            val backupVisitDir = File(rollbackDir, "visits/$visitId")
-            if (backupVisitDir.exists() && backupVisitDir.isDirectory) {
-                backupVisitDir.listFiles()?.forEach { file ->
-                    if (file.isFile) {
-                        file.copyTo(File(liveDir, file.name), overwrite = true)
-                    }
-                }
-            }
-        }
-    }
-
-    fun deleteDir(dir: File) {
-        try {
-            if (dir.exists()) dir.deleteRecursively()
-        } catch (e: Exception) {
-            Log.e("MediaStoreManager", "Failed to delete temp dir", e)
-        }
-    }
 
     suspend fun recoverOrphanedMedia(mediaDao: MediaDao, visitDao: VisitDao, clinicId: String) {
         try {

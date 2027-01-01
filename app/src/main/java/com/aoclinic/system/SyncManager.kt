@@ -1454,22 +1454,7 @@ class SyncManager @Inject constructor(
         }
     }
 
-    suspend fun recordPendingPush(collection: String, id: String, clinicId: String, isDelete: Boolean = false) {
-        try {
-            val pending = PendingPushEntity(
-                id = id,
-                collection = collection,
-                documentId = id,
-                clinicId = clinicId,
-                dataJson = "",
-                createdAt = System.currentTimeMillis(),
-                isDelete = isDelete
-            )
-            dbInstance.pendingPushDao().insert(pending)
-        } catch (e: Exception) {
-            Log.e("SyncManager", "Failed to record transactional pending push: ${e.message}")
-        }
-    }
+
 
     suspend fun deletePatient(id: String, targetClinicId: String? = null) = deleteFromCloud("patients", id, targetClinicId)
     suspend fun deleteAppointment(id: String, targetClinicId: String? = null) = deleteFromCloud("appointments", id, targetClinicId)
@@ -1479,7 +1464,7 @@ class SyncManager @Inject constructor(
     suspend fun deleteExpense(id: String, targetClinicId: String? = null) = deleteFromCloud("expenses", id, targetClinicId)
     suspend fun deleteMemo(id: String, targetClinicId: String? = null) = deleteFromCloud("memos", id, targetClinicId)
     suspend fun deletePrice(id: String, targetClinicId: String? = null) = deleteFromCloud("price_list", id, targetClinicId)
-    suspend fun deleteLedgerEntry(id: String, targetClinicId: String? = null) = deleteFromCloud("ledger_entries", id, targetClinicId)
+
     suspend fun deleteMedicalReport(id: String, targetClinicId: String? = null) = deleteFromCloud("medical_reports", id, targetClinicId)
     suspend fun deleteMedia(id: String, targetClinicId: String? = null) = deleteFromCloud("media", id, targetClinicId)
 

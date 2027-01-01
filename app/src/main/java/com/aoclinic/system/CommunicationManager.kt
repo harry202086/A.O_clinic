@@ -45,49 +45,7 @@ class CommunicationManager(private val context: Context) {
         sendWhatsApp(phone, msg)
     }
 
-    /**
-     * قالب: تذكير بمديونية
-     */
-    fun sendDebtReminder(phone: String, patientName: String, remainingAmount: Double) {
-        val msg = L.whatsapp_debt_reminder
-            .replace("{name}", patientName)
-            .replace("{amount}", remainingAmount.toInt().toString())
-        sendWhatsApp(phone, msg)
-    }
 
-    /**
-     * قالب: تعليمات بعد العملية (خلع مثلاً)
-     */
-    fun sendPostOpInstructions(phone: String, patientName: String, instructions: String) {
-        val msg = L.whatsapp_post_op
-            .replace("{name}", patientName)
-            .replace("{instructions}", instructions)
-        sendWhatsApp(phone, msg)
-    }
-
-    /**
-     * قالب: إيصال استلام نقدية للواتساب
-     */
-    fun sendPaymentReceipt(
-        phone: String,
-        patientName: String,
-        paidAmount: Double,
-        methodStr: String,
-        remainingDebt: Double,
-        clinicName: String = "عيادة AO Clinic للأسنان"
-    ) {
-        val msg = """
-            🧾 *إيصال استلام نقدية - $clinicName*
-            
-            المريض: *$patientName*
-            المبلغ المدفوع: *${paidAmount.toInt()} ج.م*
-            طريقة الدفع: *$methodStr*
-            المتبقي في الحساب: *${remainingDebt.toInt()} ج.م*
-            
-            شكراً لزيارتكم وثقتكم بنا! 🦷✨
-        """.trimIndent()
-        sendWhatsApp(phone, msg)
-    }
 
     /**
      * رسالة مخصصة

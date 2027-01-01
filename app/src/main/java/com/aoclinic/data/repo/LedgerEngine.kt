@@ -35,7 +35,6 @@ class LedgerEngine @Inject constructor(
 
     private fun p(v: Double): Long = Math.round(v * 100)
     private fun entryAmountP(e: LedgerEntry): Long = if (e.amountPiastres != 0L || e.amount == 0.0) e.amountPiastres else Math.round(e.amount * 100)
-    private fun entryLabFeeP(e: LedgerEntry): Long = if (e.labFeePiastres != 0L || e.labFee == 0.0) e.labFeePiastres else Math.round(e.labFee * 100)
 
     private fun getAuthenticatedClinicId(): String {
         val session = try { sessionManager.session.value } catch (_: Exception) { null }
@@ -862,77 +861,7 @@ class LedgerEngine @Inject constructor(
         }
     }
 
-    suspend fun walletDeposit(depositId: String, patientId: String, amount: Double, source: TransactionSource = TransactionSource.CASH) {
-        if (p(amount) <= 0L) return
-        val targetClinicId = getAuthenticatedClinicId()
-        db.withTransaction {
-            val entry = LedgerEntry(
-                id = "WIN_$depositId",
-                clinicId = targetClinicId, patientId = patientId,
-                type = LedgerEntryType.WALLET_IN, amount = amount,
-                amountPiastres = p(amount),
-                source = source,
-                note = "Wallet deposit", date = System.currentTimeMillis(),
-                updatedAt = System.currentTimeMillis(), deviceId = deviceId
-            )
-            db.ledgerDao().upsert(entry)
-            db.pendingPushDao().insert(
-                PendingPushEntity(
-                    id = entry.id,
-                    collection = "ledger_entries",
-                    documentId = entry.id,
-                    clinicId = targetClinicId,
-                    dataJson = "",
-                    createdAt = entry.date,
-                    isDelete = false
-                )
-            )
-        }
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                db.ledgerDao().getById("WIN_$depositId")?.let { push(it) }
-            } catch (e: Exception) {
-                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
-            }
-        }
-    }
 
-    suspend fun updateSettlementEntry(
-        entryId: String,
-        doctorShare: Double,
-        labFee: Double
-    ) {
-        val targetClinicId = getAuthenticatedClinicId()
-        db.withTransaction {
-            val existing = db.ledgerDao().getById(entryId) ?: return@withTransaction
-            val updated = existing.copy(
-                doctorShare = doctorShare,
-                labFee = labFee,
-                labFeePiastres = p(labFee),
-                updatedAt = System.currentTimeMillis(),
-                version = existing.version + 1
-            )
-            db.ledgerDao().upsert(updated)
-            db.pendingPushDao().insert(
-                PendingPushEntity(
-                    id = updated.id,
-                    collection = "ledger_entries",
-                    documentId = updated.id,
-                    clinicId = targetClinicId,
-                    dataJson = "",
-                    createdAt = updated.updatedAt,
-                    isDelete = false
-                )
-            )
-        }
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                db.ledgerDao().getById(entryId)?.let { push(it) }
-            } catch (e: Exception) {
-                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
-            }
-        }
-    }
 
     suspend fun reverseEntry(entryId: String) {
         val targetClinicId = getAuthenticatedClinicId()
@@ -987,44 +916,7 @@ class LedgerEngine @Inject constructor(
         }
     }
 
-    suspend fun reverseAllForPatient(patientId: String) {
-        val targetClinicId = getAuthenticatedClinicId()
-        db.withTransaction {
-            val now = System.currentTimeMillis()
-            val entries = db.ledgerDao().forPatientOnce(targetClinicId, patientId)
-            if (entries.isEmpty()) return@withTransaction
-            
-            val updated = entries.map {
-                it.copy(
-                    isDeleted = true,
-                    deletedAt = now,
-                    updatedAt = now,
-                    version = it.version + 1
-                )
-            }
-            db.ledgerDao().upsertAll(updated)
-            updated.forEach { entry ->
-                db.pendingPushDao().insert(
-                    PendingPushEntity(
-                        id = entry.id,
-                        collection = "ledger_entries",
-                        documentId = entry.id,
-                        clinicId = targetClinicId,
-                        dataJson = "",
-                        createdAt = now,
-                        isDelete = false
-                    )
-                )
-            }
-        }
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                db.ledgerDao().forPatientOnce(targetClinicId, patientId).forEach { push(it) }
-            } catch (e: Exception) {
-                Log.w("LedgerEngine", "post-commit push deferred: ${e.javaClass.simpleName}")
-            }
-        }
-    }
+
 
     // ══════════════════════════════
     // READ operations

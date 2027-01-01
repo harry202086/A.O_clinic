@@ -24,38 +24,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-@Composable
-fun NextAppointmentPromptDialog(
-    isSaveSuccess: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    onBack: () -> Unit
-) {
-    val strings = LocalStrings.current.appointmentGroup
-    AlertDialog(
-        onDismissRequest = { 
-            onDismiss()
-            if (isSaveSuccess) onBack() 
-        },
-        containerColor = LocalAppColors.current.surface,
-        title = { AOClinicText(strings.next_appointment_reminder_title, isTitle = true) },
-        text = { AOClinicText(strings.schedule_next_prompt_message) },
-        confirmButton = {
-            AOClinicButton(
-                onClick = onConfirm,
-                text = strings.schedule_next_confirm_btn
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = { 
-                onDismiss()
-                onBack() 
-            }) {
-                Text(strings.not_now, color = LocalAppColors.current.textMuted)
-            }
-        }
-    )
-}
+
 
 @Composable
 fun ScheduleNextAppointmentDialog(

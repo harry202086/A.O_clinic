@@ -14,8 +14,7 @@ sealed class AppError(val message: String, val throwable: Throwable? = null) {
     class DatabaseError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
     class NetworkError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
     class AuthError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
-    class SyncError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
-    class FinanceError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
+
     class ValidationError(msg: String) : AppError(msg)
     class ConflictError(msg: String, val candidates: List<TreatmentCaseEntity> = emptyList()) : AppError(msg)
     class UnknownError(msg: String, cause: Throwable? = null) : AppError(msg, cause)
