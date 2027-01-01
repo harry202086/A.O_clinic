@@ -112,6 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val CURRENT_VERSION = 150
+        const val MIN_SUPPORTED_VERSION = 149
 
         val MIGRATION_149_150 = object : Migration(149, 150) {
             override fun migrate(db: SupportSQLiteDatabase) {

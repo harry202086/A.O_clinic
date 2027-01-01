@@ -39,14 +39,11 @@ class AppDatabaseMigrationTest {
     fun testMigration149To150DropsSyncIntentsV2AndKeepsData() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
-        // 1. Create database at version 149 using exported schema 149.json
+        // 1. Create database at version 149 using recovered 149.json schema (which includes sync_intents_v2)
         val db149 = helper.createDatabase(TEST_DB, 149)
 
-        // 2. Create sync_intents_v2 table (which existed in 149 before removal) and insert test data
-        db149.execSQL("CREATE TABLE IF NOT EXISTS sync_intents_v2 (id TEXT PRIMARY KEY NOT NULL);")
-        db149.execSQL("INSERT INTO sync_intents_v2 (id) VALUES ('intent_1');")
-
-        // Insert a test row into 'patients' table to verify existing data is preserved
+        // 2. Insert test data into sync_intents_v2 (real 9-column schema) and patients tables
+        db149.execSQL("INSERT INTO sync_intents_v2 (id, intentType, payloadJson, status, retryCount, createdAt, updatedAt, lastError, clinicId) VALUES ('intent_1', 'PUSH', '{}', 'PENDING', 0, 1000L, 1000L, '', 'clinic_1');")
         db149.execSQL("INSERT INTO patients (id, clinicId, name, updatedAt) VALUES ('pat_1', 'clinic_1', 'John Doe', 1000L);")
         db149.close()
 

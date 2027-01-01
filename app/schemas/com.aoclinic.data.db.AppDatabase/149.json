@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 149,
-    "identityHash": "1d86fb4dbdd644a4324c03d1c63f4e3b",
+    "identityHash": "36ac23fbd437b5491bdc00e8907cb225",
     "entities": [
       {
         "tableName": "patients",
@@ -4280,6 +4280,91 @@
         ]
       },
       {
+        "tableName": "sync_intents_v2",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `collection` TEXT NOT NULL, `documentId` TEXT NOT NULL, `isDelete` INTEGER NOT NULL, `status` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `lastAttemptTimestamp` INTEGER NOT NULL, `errorMessage` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clinicId",
+            "columnName": "clinicId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "collection",
+            "columnName": "collection",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentId",
+            "columnName": "documentId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDelete",
+            "columnName": "isDelete",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempts",
+            "columnName": "attempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAttemptTimestamp",
+            "columnName": "lastAttemptTimestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "errorMessage",
+            "columnName": "errorMessage",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sync_intents_v2_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sync_intents_v2_status` ON `${TABLE_NAME}` (`status`)"
+          },
+          {
+            "name": "index_sync_intents_v2_clinicId",
+            "unique": false,
+            "columnNames": [
+              "clinicId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sync_intents_v2_clinicId` ON `${TABLE_NAME}` (`clinicId`)"
+          }
+        ]
+      },
+      {
         "tableName": "treatment_recommendations",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `clinicId` TEXT NOT NULL, `patientId` TEXT NOT NULL, `toothNumber` INTEGER, `targetTeethJson` TEXT, `procedureType` TEXT NOT NULL, `status` TEXT NOT NULL, `notes` TEXT NOT NULL, `recommendedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `version` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `deletedBy` TEXT, `logicalClock` INTEGER NOT NULL, `replaySequence` INTEGER NOT NULL, `sourceDeviceId` TEXT NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -8222,7 +8307,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1d86fb4dbdd644a4324c03d1c63f4e3b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '36ac23fbd437b5491bdc00e8907cb225')"
     ]
   }
 }

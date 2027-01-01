@@ -45,11 +45,21 @@ object DatabaseModule {
                 } catch (_: Exception) {}
                 val currentVersion = sqliteDb.version
                 sqliteDb.close()
-                if (currentVersion < targetVersion) {
-                    val errorMsg = context.getString(com.aoclinic.R.string.db_below_baseline_error, currentVersion)
-                    vaultResolver.setLastMigrationError(errorMsg)
-                    Log.e("DatabaseModule", errorMsg)
-                    throw IllegalStateException(errorMsg)
+                val decision = DatabaseGate.decide(currentVersion, AppDatabase.MIN_SUPPORTED_VERSION, targetVersion)
+                when (decision) {
+                    DatabaseDecision.BELOW -> {
+                        val errorMsg = context.getString(com.aoclinic.R.string.db_below_baseline_error, currentVersion)
+                        vaultResolver.setLastMigrationError(errorMsg)
+                        Log.e("DatabaseModule", errorMsg)
+                        throw IllegalStateException(errorMsg)
+                    }
+                    DatabaseDecision.ABOVE -> {
+                        val errorMsg = context.getString(com.aoclinic.R.string.db_above_baseline_error, currentVersion)
+                        vaultResolver.setLastMigrationError(errorMsg)
+                        Log.e("DatabaseModule", errorMsg)
+                        throw IllegalStateException(errorMsg)
+                    }
+                    DatabaseDecision.OK -> {}
                 }
                 val backupFile = java.io.File(dbFile.parentFile, "${dbFile.name}.pre-migration-$currentVersion")
                 if (!backupFile.exists()) {
