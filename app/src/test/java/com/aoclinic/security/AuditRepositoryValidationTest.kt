@@ -54,7 +54,7 @@ class AuditRepositoryValidationTest {
         every { authManager.userProfile } returns MutableStateFlow(null)
 
         repository.logAction(AuditActions.PATIENT_VIEWED, "TYPE", "ID")
-        assertTrue(true)
+        coVerify { auditLogDao.insert(any()) }
     }
 
     @Test
