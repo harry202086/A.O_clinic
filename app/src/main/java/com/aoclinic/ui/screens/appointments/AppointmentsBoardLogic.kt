@@ -270,6 +270,15 @@ object AppointmentsBoardLogic {
         return statusOf(contactStatus) == BoardStatus.BOOKED
     }
 
+    fun canDeleteAppointment(appt: AppointmentEntity?, openVisits: List<VisitEntity>): Boolean {
+        if (appt == null) return false
+        if (appt.contactStatus == "SEATED" || appt.contactStatus == "COMPLETED" || appt.isCompleted) {
+            return false
+        }
+        val hasOpenVisit = openVisits.any { !it.isClosed && (it.objectiveId == appt.id || it.patientId == appt.patientId) }
+        return !hasOpenVisit
+    }
+
     fun counters(day: List<AppointmentEntity>): BoardCounters {
         var booked = 0
         var arrived = 0

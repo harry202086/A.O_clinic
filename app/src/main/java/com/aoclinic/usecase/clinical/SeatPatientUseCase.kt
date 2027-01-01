@@ -59,7 +59,7 @@ class SeatPatientUseCase @Inject constructor(
         }
     }
 
-    suspend fun seatInternal(appointmentId: String): SeatResult {
+    suspend fun seatInternal(appointmentId: String, bypassStaleCheck: Boolean = false): SeatResult {
         return try {
             if (appointmentId.isBlank()) {
                 return SeatResult.Error(SeatFailureReason.SeatFailed)
@@ -72,9 +72,11 @@ class SeatPatientUseCase @Inject constructor(
             if (appt.isDeleted || appt.contactStatus == "CANCELLED" || appt.contactStatus == "NO_SHOW" || apptDayStart != todayStart) {
                 return SeatResult.Error(SeatFailureReason.SeatFailed)
             }
-            val staleRes = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
-            if (staleRes is AppResult.Error) {
-                return SeatResult.Error(mapErrorToReason(staleRes.error.message))
+            if (!bypassStaleCheck) {
+                val staleRes = encounterRepo.checkNoStaleOpenVisit(appt.patientId)
+                if (staleRes is AppResult.Error) {
+                    return SeatResult.Error(mapErrorToReason(staleRes.error.message))
+                }
             }
             appointmentRepo.upsertAppointment(
                 appt.copy(

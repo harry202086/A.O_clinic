@@ -1714,7 +1714,8 @@ fun AppointmentsBoardScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    if (appt.contactStatus != "SEATED" && appt.contactStatus != "COMPLETED" && !appt.isCompleted) {
+                    val openVisitsList = visitById.values.filter { !it.isClosed }
+                    if (AppointmentsBoardLogic.canDeleteAppointment(appt, openVisitsList)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -414,7 +414,12 @@ class AppointmentsBoardVm @Inject constructor(
         _staleOpenVisitPrompt.value = null
         if (appointmentId.isNotBlank()) {
             viewModelScope.launch(Dispatchers.IO) {
-                seatPatientUseCase.seatInternal(appointmentId)
+                val res = seatPatientUseCase.seatInternal(appointmentId, bypassStaleCheck = true)
+                if (res is SeatResult.Error) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = mapErrorMessage(res.reason)
+                    }
+                }
             }
         }
     }
@@ -483,14 +488,8 @@ class AppointmentsBoardVm @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(id) ?: return@launch
-                if (appt.contactStatus == "SEATED" || appt.contactStatus == "COMPLETED" || appt.isCompleted) {
-                    withContext(Dispatchers.Main) {
-                        _errorMessage.value = currentAppointmentStrings.error_status_blocked
-                    }
-                    return@launch
-                }
-                val openVisit = encounterRepo.getAllVisitsOnce().find { (it.objectiveId == id || it.patientId == appt.patientId) && !it.isClosed }
-                if (openVisit != null) {
+                val allVisits = encounterRepo.getAllVisitsOnce()
+                if (!AppointmentsBoardLogic.canDeleteAppointment(appt, allVisits)) {
                     withContext(Dispatchers.Main) {
                         _errorMessage.value = currentAppointmentStrings.error_status_blocked
                     }
@@ -660,11 +659,6 @@ class AppointmentsBoardVm @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(updated)
-                // Fix 8: Move open visit to new day when rescheduling across days
-                val openVisit = encounterRepo.getAllVisitsOnce().find { it.objectiveId == id && !it.isClosed }
-                if (openVisit != null) {
-                    encounterRepo.upsertVisit(openVisit.copy(visitDate = startAt, updatedAt = System.currentTimeMillis()))
-                }
                 withContext(Dispatchers.Main) {
                     onResult(true)
                 }

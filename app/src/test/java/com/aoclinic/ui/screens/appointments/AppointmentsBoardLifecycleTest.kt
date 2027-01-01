@@ -833,14 +833,28 @@ class AppointmentsBoardLifecycleTest {
     @Test
     fun testDismissingStaleSheetSeatsPatient() = runBlocking {
         val now = System.currentTimeMillis()
+        val staleVisit = VisitEntity(
+            id = "VISIT_REAL_STALE",
+            clinicId = "clinic-A",
+            patientId = "PAT_STALE_REAL",
+            visitDate = now - 86400000L,
+            isClosed = false
+        )
+        db.visitDao().upsert(staleVisit)
+
         val appt = AppointmentEntity(
             id = "APT_STALE_DISMISS",
             clinicId = "clinic-A",
-            patientId = "PAT_STALE",
+            patientId = "PAT_STALE_REAL",
             date = now,
             contactStatus = "ARRIVED"
         )
         appointmentRepo.upsertAppointment(appt)
+
+        vm.markSeated("APT_STALE_DISMISS")
+        pumpEvents()
+
+        assertNotNull(vm.staleOpenVisitPrompt.value)
 
         vm.dismissStaleOpenVisitPromptAndSeat("APT_STALE_DISMISS")
         pumpEvents()
@@ -901,5 +915,69 @@ class AppointmentsBoardLifecycleTest {
         pumpEvents()
 
         composeTestRule.onNodeWithText(ArabicStrings.appointmentGroup.delete_appointment).assertDoesNotExist()
+    }
+
+    @Test
+    fun testSameDayRescheduleLeavesVisitDateUntouched() = runBlocking {
+        val now = System.currentTimeMillis()
+        val oldDate = AppointmentsBoardLogic.dayStartOf(now) + 10 * 3600_000L
+        val newDate = oldDate + 2 * 3600_000L
+
+        val appt = AppointmentEntity(
+            id = "APT_SAME_DAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_SAME_DAY",
+            date = oldDate,
+            contactStatus = "BOOKED"
+        )
+        val visit = VisitEntity(
+            id = "VISIT_SAME_DAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_SAME_DAY",
+            objectiveId = "APT_SAME_DAY",
+            visitDate = oldDate,
+            isClosed = false
+        )
+        appointmentRepo.upsertAppointment(appt)
+        db.visitDao().upsert(visit)
+
+        vm.rescheduleAppointment("APT_SAME_DAY", newDate, 30) { }
+        pumpEvents()
+
+        val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_SAME_DAY")
+        assertNotNull(visitAfter)
+        assertEquals(oldDate, visitAfter!!.visitDate)
+    }
+
+    @Test
+    fun testCrossDayRescheduleMovesVisitDateOnceInTransaction() = runBlocking {
+        val now = System.currentTimeMillis()
+        val oldDate = AppointmentsBoardLogic.dayStartOf(now) + 10 * 3600_000L
+        val newDate = oldDate + 86_400_000L
+
+        val appt = AppointmentEntity(
+            id = "APT_CROSS_DAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_CROSS_DAY",
+            date = oldDate,
+            contactStatus = "BOOKED"
+        )
+        val visit = VisitEntity(
+            id = "VISIT_CROSS_DAY",
+            clinicId = "clinic-A",
+            patientId = "PAT_CROSS_DAY",
+            objectiveId = "APT_CROSS_DAY",
+            visitDate = oldDate,
+            isClosed = false
+        )
+        appointmentRepo.upsertAppointment(appt)
+        db.visitDao().upsert(visit)
+
+        vm.rescheduleAppointment("APT_CROSS_DAY", newDate, 30) { }
+        pumpEvents()
+
+        val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_CROSS_DAY")
+        assertNotNull(visitAfter)
+        assertEquals(newDate, visitAfter!!.visitDate)
     }
 }
