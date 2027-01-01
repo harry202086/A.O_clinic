@@ -246,8 +246,9 @@ class AppointmentsBoardActionsTest {
             procedureType = ProcedureType.FILLING,
             status = RecordStatus.PROPOSED
         )
+        db.toothRecordDao().upsert(record)
 
-        var successResult = false
+        var successResult: Boolean? = null
         vm.bookAppointment(
             patientId = "PAT_1",
             patientName = "Mona",
@@ -259,16 +260,16 @@ class AppointmentsBoardActionsTest {
             successResult = res
         }
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        kotlinx.coroutines.delay(100)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
-        var allApps = emptyList<AppointmentEntity>()
-        for (i in 0 until 50) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            allApps = appointmentRepo.getAllAppointmentsOnce()
-            if (allApps.isNotEmpty()) break
-            kotlinx.coroutines.delay(20)
+        if (successResult != true) {
+            val err = vm.errorMessage.value
+            org.junit.Assert.fail("Booking failed with result $successResult and error: $err")
         }
+        assertTrue(successResult == true)
 
-        assertTrue(successResult)
+        val allApps = appointmentRepo.getAllAppointmentsOnce()
         assertEquals(1, allApps.size)
         val stored = allApps[0]
         assertEquals(dayStart, stored.date)
@@ -291,7 +292,7 @@ class AppointmentsBoardActionsTest {
         }
         val dayStart = cal.timeInMillis
 
-        var successResult = false
+        var successResult: Boolean? = null
         vm.bookAppointment(
             patientId = "PAT_2",
             patientName = "Ali",
@@ -303,16 +304,16 @@ class AppointmentsBoardActionsTest {
             successResult = res
         }
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        kotlinx.coroutines.delay(100)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
-        var allApps = emptyList<AppointmentEntity>()
-        for (i in 0 until 50) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            allApps = appointmentRepo.getAllAppointmentsOnce()
-            if (allApps.isNotEmpty()) break
-            kotlinx.coroutines.delay(20)
+        if (successResult != true) {
+            val err = vm.errorMessage.value
+            org.junit.Assert.fail("Booking failed with result $successResult and error: $err")
         }
+        assertTrue(successResult == true)
 
-        assertTrue(successResult)
+        val allApps = appointmentRepo.getAllAppointmentsOnce()
         assertEquals(1, allApps.size)
         assertEquals("كشف", allApps[0].nextStep)
         assertNull(allApps[0].procedureId)
