@@ -3,4 +3,7 @@
     <string name="prescription_pdf_default_clinic">عيادة AO</string>
     <string name="prescription_pdf_header">روشتة</string>
     <string name="db_below_baseline_error">Database version %d is below baseline 149. Please update or restore.</string>
+    <string name="db_above_baseline_error">Database version %d is newer than baseline 149. Please update the application.</string>
+    <string name="db_read_error">Failed to read database version. The database file may be corrupt or encrypted with a different key.</string>
+    <string name="db_error_close">Close</string>
 </resources>

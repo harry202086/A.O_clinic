@@ -3,4 +3,7 @@
     <string name="prescription_pdf_default_clinic">عيادة AO</string>
     <string name="prescription_pdf_header">روشتة</string>
     <string name="db_below_baseline_error">إصدار قاعدة البيانات %d أقل من الحد الأدنى 149. يرجى التحديث أو الاستعادة.</string>
+    <string name="db_above_baseline_error">إصدار قاعدة البيانات %d أحدث من الحد الأدنى 149. يرجى تحديث التطبيق.</string>
+    <string name="db_read_error">تعذر قراءة إصدار قاعدة البيانات. قد يكون ملف القاعدة التالف أو مشفر بمفتاح مختلف.</string>
+    <string name="db_error_close">إغلاق</string>
 </resources>

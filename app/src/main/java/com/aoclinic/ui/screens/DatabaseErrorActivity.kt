@@ -13,7 +13,7 @@ import com.aoclinic.R
 class DatabaseErrorActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val errorMessage = intent.getStringExtra("ERROR_MESSAGE") ?: getString(R.string.db_below_baseline_error, 0)
+        val errorMessage = intent.getStringExtra("ERROR_MESSAGE") ?: getString(R.string.db_read_error)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -34,7 +34,7 @@ class DatabaseErrorActivity : ComponentActivity() {
                             finishAffinity()
                             System.exit(0)
                         }) {
-                            Text("Close / Exit")
+                            Text(getString(R.string.db_error_close))
                         }
                     }
                 }
