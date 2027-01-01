@@ -38,17 +38,18 @@ class AppDatabaseMigrationTest {
     @Test
     fun testMigration149To150DropsSyncIntentsV2AndKeepsData() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbPath = context.getDatabasePath(TEST_DB).absolutePath
 
         // 1. Create database at version 149 using recovered 149.json schema (which includes sync_intents_v2)
-        val db149 = helper.createDatabase(TEST_DB, 149)
+        val db149 = helper.createDatabase(dbPath, 149)
 
-        // 2. Insert test data into sync_intents_v2 (real 9-column schema) and patients tables
-        db149.execSQL("INSERT INTO sync_intents_v2 (id, intentType, payloadJson, status, retryCount, createdAt, updatedAt, lastError, clinicId) VALUES ('intent_1', 'PUSH', '{}', 'PENDING', 0, 1000L, 1000L, '', 'clinic_1');")
-        db149.execSQL("INSERT INTO patients (id, clinicId, name, updatedAt) VALUES ('pat_1', 'clinic_1', 'John Doe', 1000L);")
+        // 2. Insert test data into sync_intents_v2 (real 9-column schema) and patients tables with valid SQL literals
+        db149.execSQL("INSERT INTO sync_intents_v2 (id, clinicId, collection, documentId, isDelete, status, attempts, lastAttemptTimestamp, errorMessage) VALUES ('intent_1', 'clinic_1', 'patients', 'pat_1', 0, 'PENDING', 0, 1000, '');")
+        db149.execSQL("INSERT INTO patients (id, clinicId, name, age, phone, phoneOwner, medicalHistory, address, assignedDoctorId, isTransferred, createdAt, gender, tags, chronicMeds, surgicalHistory, forbiddenDrugs, hasHeartDisease, hasAllergy, isOnBloodThinners, hasDiabetes, hasHepatitis, hasPregnancy, otherChronicConditions, hasActiveCase, lastVisitDate, syncStatus, lastModifiedBy, financialFingerprint, generation, updatedAt, version, isDeleted, replaySequence, ingestionSequence, logicalClock, sourceDeviceId) VALUES ('pat_1', 'clinic_1', 'John Doe', 30, '123456', 'Self', '', '', '', 0, 1000, 'M', '', '', '', '', 0, 0, 0, 0, 0, 0, '', 0, 1000, 'SYNCED', 'device_1', '', 1, 1000, 1, 0, 0, 0, 0, 'device_1');")
         db149.close()
 
         // 3. Run migration from 149 to 150
-        val db150 = helper.runMigrationsAndValidate(TEST_DB, 150, true, AppDatabase.MIGRATION_149_150)
+        val db150 = helper.runMigrationsAndValidate(dbPath, 150, true, AppDatabase.MIGRATION_149_150)
 
         // 4. Assert sync_intents_v2 table is gone
         var tableCount = 0
@@ -75,7 +76,7 @@ class AppDatabaseMigrationTest {
             .addMigrations(AppDatabase.MIGRATION_149_150)
             .allowMainThreadQueries()
             .build()
-
+        
         val count = openedDb.patientDao().getAllOnce("clinic_1").size
         assertTrue("Database opens at 150 and reads data successfully", count > 0)
         openedDb.close()
