@@ -118,7 +118,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun upsertAppointment(a: AppointmentEntity) {
+    override suspend fun upsertAppointment(a: AppointmentEntity, allowOverlap: Boolean) {
         val clinicId = resolveActiveClinicId()
         val existing = appointmentDao.getByIdOnce(clinicId, a.id)
 
@@ -149,6 +149,34 @@ class AppointmentRepositoryImpl @Inject constructor(
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
 
         db.withTransaction {
+            val isExempt = allowOverlap ||
+                           normalized.contactStatus == "ARRIVED" ||
+                           normalized.contactStatus == "SEATED" ||
+                           normalized.nextStep == "Walk-in" ||
+                           normalized.notes.contains("Walk-in")
+
+            if (!isExempt && !normalized.isDeleted && normalized.contactStatus != "CANCELLED" && normalized.contactStatus != "NO_SHOW") {
+                val duration = if (normalized.durationMinutes > 0) normalized.durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val endAt = normalized.date + duration * 60_000L
+                val overlaps = appointmentDao.overlapping(
+                    clinicId,
+                    AppointmentSchedule.floorToMinute(normalized.date),
+                    AppointmentSchedule.floorToMinute(endAt),
+                    normalized.id,
+                    duration
+                )
+                val conflicting = overlaps.filter {
+                    it.id != normalized.id &&
+                    !it.isDeleted &&
+                    it.contactStatus != "CANCELLED" &&
+                    it.contactStatus != "NO_SHOW" &&
+                    it.contactStatus != "COMPLETED"
+                }
+                if (conflicting.isNotEmpty()) {
+                    throw IllegalStateException("APPOINTMENT_CONFLICT")
+                }
+            }
+
             val rowId = appointmentDao.upsert(normalized)
             if (existing != null) {
                 val oldDay = AppointmentsBoardLogic.dayStartOf(existing.date)
@@ -180,7 +208,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         } catch (_: Exception) {}
     }
 
-    override suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity) {
+    override suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity, allowOverlap: Boolean) {
         val clinicId = resolveActiveClinicId()
         val existing = appointmentDao.getByIdOnce(clinicId, a.id)
         val resolvedArrivedAt = when {
@@ -193,7 +221,36 @@ class AppointmentRepositoryImpl @Inject constructor(
             a.copy(arrivedAt = resolvedArrivedAt)
         }
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
-        appointmentDao.upsert(normalized)
+        db.withTransaction {
+            val isExempt = allowOverlap ||
+                           normalized.contactStatus == "ARRIVED" ||
+                           normalized.contactStatus == "SEATED" ||
+                           normalized.nextStep == "Walk-in" ||
+                           normalized.notes.contains("Walk-in")
+
+            if (!isExempt && !normalized.isDeleted && normalized.contactStatus != "CANCELLED" && normalized.contactStatus != "NO_SHOW") {
+                val duration = if (normalized.durationMinutes > 0) normalized.durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
+                val endAt = normalized.date + duration * 60_000L
+                val overlaps = appointmentDao.overlapping(
+                    clinicId,
+                    AppointmentSchedule.floorToMinute(normalized.date),
+                    AppointmentSchedule.floorToMinute(endAt),
+                    normalized.id,
+                    duration
+                )
+                val conflicting = overlaps.filter {
+                    it.id != normalized.id &&
+                    !it.isDeleted &&
+                    it.contactStatus != "CANCELLED" &&
+                    it.contactStatus != "NO_SHOW" &&
+                    it.contactStatus != "COMPLETED"
+                }
+                if (conflicting.isNotEmpty()) {
+                    throw IllegalStateException("APPOINTMENT_CONFLICT")
+                }
+            }
+            appointmentDao.upsert(normalized)
+        }
     }
 
     override suspend fun deleteAppointment(id: String) {

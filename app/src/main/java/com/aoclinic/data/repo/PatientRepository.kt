@@ -20,6 +20,7 @@ import javax.inject.Singleton
 import com.aoclinic.system.SessionManager
 import com.aoclinic.system.AccessPolicy
 import com.aoclinic.system.Capability
+import com.aoclinic.system.LogicalClockProvider
 import kotlinx.coroutines.flow.flatMapLatest
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,8 +40,11 @@ class PatientRepository @Inject constructor(
     private val mediaRepoLazy: Lazy<ClinicalMediaRepository>,
     private val clinicalRepoLazy: Lazy<ClinicalRepository>,
     private val accessPolicy: AccessPolicy,
-    private val auditRepo: AuditRepository
+    private val auditRepo: AuditRepository = NoOpAuditRepository
 ) {
+    private val encounterRepository: EncounterRepository by lazy {
+        EncounterRepository(db, visitDao, appointmentDao, sessionManager, clock, LogicalClockProvider(db), syncManagerLazy, accessPolicy)
+    }
     constructor(
         db: AppDatabase,
         patientDao: PatientDao,
@@ -457,7 +461,7 @@ class PatientRepository @Inject constructor(
                         v.copy(isDeleted = false, deletedAt = null, version = v.version + 1, updatedAt = now)
                     }
                     restoredVisits.forEach { v ->
-                        visitDao.upsert(v)
+                        encounterRepository.upsertVisit(v)
                         db.pendingPushDao().insert(
                             PendingPushEntity(
                                 id = v.id,

@@ -84,7 +84,8 @@ class SeatPatientUseCase @Inject constructor(
                     arrivedAt = appt.arrivedAt ?: now,
                     seatedAt = now,
                     updatedAt = now
-                )
+                ),
+                allowOverlap = true
             )
             val res = encounterRepo.resolveOrCreateActiveVisit(appt.patientId, appointmentId)
             if (res is AppResult.Error) {
@@ -103,38 +104,27 @@ class SeatPatientUseCase @Inject constructor(
         visitId: String,
         explicitAppointmentId: String? = null
     ): SeatResult {
-        if (patientId.isBlank() || visitId.isBlank()) {
-            return SeatResult.Error(SeatFailureReason.SeatFailed)
-        }
-        if (savedStatus == RecordStatus.PROPOSED) {
-            return SeatResult.Success
-        }
-        val visit = encounterRepo.getVisitById(visitId) ?: return SeatResult.Success
-        if (visit.isClosed || visit.status == EncounterStatus.COMPLETED) {
-            return SeatResult.Success
-        }
-        val now = System.currentTimeMillis()
-        val todayStart = AppointmentsBoardLogic.dayStartOf(now)
-        val visitDayStart = AppointmentsBoardLogic.dayStartOf(visit.visitDate)
-        if (visitDayStart != todayStart) {
-            return SeatResult.Success
-        }
+        return try {
+            if (patientId.isBlank() || visitId.isBlank()) {
+                return SeatResult.Error(SeatFailureReason.SeatFailed)
+            }
+            if (savedStatus == RecordStatus.PROPOSED) {
+                return SeatResult.Success
+            }
+            val visit = encounterRepo.getVisitById(visitId) ?: return SeatResult.Success
+            if (visit.isClosed || visit.status == EncounterStatus.COMPLETED) {
+                return SeatResult.Success
+            }
+            val now = System.currentTimeMillis()
+            val todayStart = AppointmentsBoardLogic.dayStartOf(now)
+            val visitDayStart = AppointmentsBoardLogic.dayStartOf(visit.visitDate)
+            if (visitDayStart != todayStart) {
+                return SeatResult.Success
+            }
 
-        val allAppts = appointmentRepo.getAllAppointmentsOnce()
-        val todayAppts = allAppts.filter {
-            it.clinicId == visit.clinicId &&
-            it.patientId == patientId &&
-            !it.isDeleted &&
-            !it.isCompleted &&
-            it.contactStatus != "COMPLETED" &&
-            it.contactStatus != "CANCELLED" &&
-            it.contactStatus != "NO_SHOW" &&
-            AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
-        }
-
-        val explicitAppt = if (!explicitAppointmentId.isNullOrBlank()) {
-            allAppts.find {
-                it.id == explicitAppointmentId &&
+            val allAppts = appointmentRepo.getAllAppointmentsOnce()
+            val todayAppts = allAppts.filter {
+                it.clinicId == visit.clinicId &&
                 it.patientId == patientId &&
                 !it.isDeleted &&
                 !it.isCompleted &&
@@ -143,23 +133,39 @@ class SeatPatientUseCase @Inject constructor(
                 it.contactStatus != "NO_SHOW" &&
                 AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
             }
-        } else null
 
-        val targetAppt = if (explicitAppt != null) {
-            explicitAppt
-        } else if (todayAppts.size == 1) {
-            todayAppts.first()
-        } else if (todayAppts.size > 1) {
-            return SeatResult.Error(SeatFailureReason.AmbiguousArrivedAppointments)
-        } else {
-            null
+            val explicitAppt = if (!explicitAppointmentId.isNullOrBlank()) {
+                allAppts.find {
+                    it.id == explicitAppointmentId &&
+                    it.patientId == patientId &&
+                    !it.isDeleted &&
+                    !it.isCompleted &&
+                    it.contactStatus != "COMPLETED" &&
+                    it.contactStatus != "CANCELLED" &&
+                    it.contactStatus != "NO_SHOW" &&
+                    AppointmentsBoardLogic.dayStartOf(it.date) == todayStart
+                }
+            } else null
+
+            val targetAppt = if (explicitAppt != null) {
+                explicitAppt
+            } else if (todayAppts.size == 1) {
+                todayAppts.first()
+            } else if (todayAppts.size > 1) {
+                return SeatResult.Error(SeatFailureReason.AmbiguousArrivedAppointments)
+            } else {
+                null
+            }
+
+            completeSeatingAfterPrompt(
+                promptAppointmentId = targetAppt?.id.orEmpty(),
+                patientId = patientId,
+                visitId = visitId
+            )
+        } catch (e: Exception) {
+            Log.e("SeatPatientUseCase", "Failed to seat for procedure save: ${e.message}", e)
+            SeatResult.Error(mapErrorToReason(e.message))
         }
-
-        return completeSeatingAfterPrompt(
-            promptAppointmentId = targetAppt?.id.orEmpty(),
-            patientId = patientId,
-            visitId = visitId
-        )
     }
 
     suspend fun completeSeatingAfterPrompt(

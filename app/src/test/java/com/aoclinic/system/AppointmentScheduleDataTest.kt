@@ -121,12 +121,12 @@ class AppointmentScheduleDataTest {
         assertEquals(30, saved0.durationMinutes)
         assertEquals(date + 1_800_000L, saved0.scheduledEnd())
 
-        val apptNeg = AppointmentEntity(id = "APT_NEG", clinicId = "clinic-A", patientId = "PAT_1", date = date, durationMinutes = -15)
+        val apptNeg = AppointmentEntity(id = "APT_NEG", clinicId = "clinic-A", patientId = "PAT_1", date = date + 3600_000L, durationMinutes = -15)
         repo.upsertAppointment(apptNeg)
 
         val savedNeg = repo.getAppointmentByIdOnce("APT_NEG")!!
         assertEquals(30, savedNeg.durationMinutes)
-        assertEquals(date + 1_800_000L, savedNeg.scheduledEnd())
+        assertEquals(date + 3600_000L + 1_800_000L, savedNeg.scheduledEnd())
     }
 
     @Test
@@ -159,9 +159,14 @@ class AppointmentScheduleDataTest {
         assertEquals(1, conflictsOverlap.size)
         assertEquals("APT_A", conflictsOverlap[0].id)
 
-        repo.upsertAppointment(apptB_conflict)
+        try {
+            repo.upsertAppointment(apptB_conflict)
+            org.junit.Assert.fail("Expected APPOINTMENT_CONFLICT")
+        } catch (e: IllegalStateException) {
+            assertEquals("APPOINTMENT_CONFLICT", e.message)
+        }
         val savedB = repo.getAppointmentByIdOnce("APT_B")
-        assertNotNull(savedB)
+        assertNull(savedB)
     }
 
     @Test

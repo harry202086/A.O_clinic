@@ -44,7 +44,10 @@ class MaintenanceRepositoryImpl @Inject constructor(
     private val clinicalRepo: ClinicalRepository,
     private val toothRecordRepo: ToothRecordRepository,
     private val labOrderRepo: LabOrderRepository,
-    private val appointmentRepo: AppointmentRepository
+    private val appointmentRepo: AppointmentRepository,
+    private val encounterRepository: EncounterRepository = EncounterRepository(
+        db, visitDao, appointmentDao, sessionManager, com.aoclinic.system.SystemClockProvider(), com.aoclinic.system.LogicalClockProvider(db), syncManagerLazy, com.aoclinic.system.DefaultAccessPolicy()
+    )
 ) : MaintenanceRepository {
 
     private val syncManager get() = syncManagerLazy.get()
@@ -128,7 +131,21 @@ class MaintenanceRepositoryImpl @Inject constructor(
         db.withTransaction {
             patients.map { it.clinicId }.filter { it.isNotBlank() }.distinct().forEach { patientDao.deleteAllForClinic(it) }
             patients.forEach { patientDao.upsert(it) }
-            visitDao.deleteAll(); visits.forEach { visitDao.upsert(it) }
+            visitDao.deleteAll()
+            visits.forEach { v ->
+                if (!v.isClosed && v.status != com.aoclinic.domain.EncounterStatus.COMPLETED) {
+                    val existingInDb = visitDao.getByIdOnce(v.clinicId, v.id)
+                    if (existingInDb == null) {
+                        val existingOpen = visitDao.getByPatientIdOnce(v.patientId).find {
+                            it.clinicId == v.clinicId && !it.isClosed && it.status != com.aoclinic.domain.EncounterStatus.COMPLETED && it.status != com.aoclinic.domain.EncounterStatus.UNKNOWN && !it.isDeleted && it.id != v.id
+                        }
+                        if (existingOpen != null) {
+                            return@forEach
+                        }
+                    }
+                }
+                encounterRepository.upsertVisit(v)
+            }
             toothDao.deleteAll(); toothRecords.forEach { toothDao.upsert(it) }
             mediaDao.deleteAll(); media.forEach { mediaDao.upsert(it) }
             appointmentDao.deleteAll(); appointments.forEach { appointmentDao.upsert(it.withEffectiveDuration()) }

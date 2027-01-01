@@ -10,8 +10,8 @@ interface AppointmentRepository {
     fun waitingRoomQueueFlow(): Flow<List<AppointmentEntity>>
     suspend fun getAllAppointmentsOnce(): List<AppointmentEntity>
     suspend fun getAppointmentByIdOnce(id: String): AppointmentEntity?
-    suspend fun upsertAppointment(a: AppointmentEntity)
-    suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity)
+    suspend fun upsertAppointment(a: AppointmentEntity, allowOverlap: Boolean = false)
+    suspend fun upsertAppointmentLocallyOnly(a: AppointmentEntity, allowOverlap: Boolean = false)
     suspend fun deleteAppointment(id: String)
     suspend fun deleteAppointmentLocallyOnly(id: String)
     suspend fun conflictingAppointments(startAt: Long, endAt: Long, excludeId: String = ""): List<AppointmentEntity>

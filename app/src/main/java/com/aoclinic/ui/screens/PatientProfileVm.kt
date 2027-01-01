@@ -1178,59 +1178,57 @@ class PatientProfileVm @Inject constructor(
                     val cId = sessionManager.session.value.activeClinicId
                     if (cId.isBlank()) return@launch
                     withContext(Dispatchers.IO) {
-                        val startMs = com.aoclinic.domain.AppointmentSchedule.floorToMinute(event.date)
-                        val clashes = appointmentRepo.checkAppointmentOverlap(cId, startMs, 30)
-                        if (clashes.isNotEmpty()) {
-                            val firstClash = clashes.first()
-                            val clashTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(firstClash.date))
-                            val pName = firstClash.patientName
+                        try {
+                            val existingAppts = appointmentRepo.getAllAppointmentsOnce()
+                            val existing = existingAppts.find { appt ->
+                                !appt.isDeleted &&
+                                appt.patientId == patientId &&
+                                appt.contactStatus != "CANCELLED" &&
+                                appt.contactStatus != "NO_SHOW" &&
+                                (appt.date == event.date || Math.abs(appt.date - event.date) < 60_000L)
+                            }
+                            if (existing != null) {
+                                appointmentRepo.upsertAppointment(
+                                    existing.copy(
+                                        date = event.date,
+                                        notes = event.note.ifBlank { existing.notes },
+                                        updatedAt = System.currentTimeMillis()
+                                    )
+                                )
+                            } else {
+                                val nowMs = System.currentTimeMillis()
+                                val actionablePlanItems = uiState.value.records.filter { record ->
+                                    record.status == RecordStatus.PROPOSED && !record.isDeleted &&
+                                    uiState.value.visitsWithFinance.find { it.visit.id == record.visitId }?.visit?.isClosed != true &&
+                                    uiState.value.appointments.none { appt ->
+                                        !appt.isDeleted && appt.date >= nowMs &&
+                                        appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
+                                        appt.procedureId == record.id
+                                    }
+                                }
+                                val autoProcedureId = if (actionablePlanItems.size == 1) actionablePlanItems.first().id else null
+
+                                val appt = AppointmentEntity(
+                                    id = IdGenerator.appointment(),
+                                    clinicId = cId,
+                                    patientId = patientId,
+                                    patientName = uiState.value.patient?.name ?: "",
+                                    date = event.date,
+                                    procedureId = autoProcedureId,
+                                    notes = event.note,
+                                    updatedAt = nowMs
+                                )
+                                appointmentRepo.upsertAppointment(appt)
+                            }
+                        } catch (e: Exception) {
                             val isArabic = java.util.Locale.getDefault().language == "ar"
                             val currentAppointmentStrings = if (isArabic) com.aoclinic.ui.theme.ArabicStrings.appointmentGroup else com.aoclinic.ui.theme.EnglishStrings.appointmentGroup
-                            val msg = String.format(java.util.Locale.getDefault(), currentAppointmentStrings.clash_format, pName, clashTime)
-                            _error.value = AppError.DatabaseError(msg)
-                            return@withContext
-                        }
-
-                        val existingAppts = appointmentRepo.getAllAppointmentsOnce()
-                        val existing = existingAppts.find { appt ->
-                            !appt.isDeleted &&
-                            appt.patientId == patientId &&
-                            appt.contactStatus != "CANCELLED" &&
-                            appt.contactStatus != "NO_SHOW" &&
-                            (appt.date == event.date || Math.abs(appt.date - event.date) < 60_000L)
-                        }
-                        if (existing != null) {
-                            appointmentRepo.upsertAppointment(
-                                existing.copy(
-                                    date = event.date,
-                                    notes = event.note.ifBlank { existing.notes },
-                                    updatedAt = System.currentTimeMillis()
-                                )
-                            )
-                        } else {
-                            val nowMs = System.currentTimeMillis()
-                            val actionablePlanItems = uiState.value.records.filter { record ->
-                                record.status == RecordStatus.PROPOSED && !record.isDeleted &&
-                                uiState.value.visitsWithFinance.find { it.visit.id == record.visitId }?.visit?.isClosed != true &&
-                                uiState.value.appointments.none { appt ->
-                                    !appt.isDeleted && appt.date >= nowMs &&
-                                    appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
-                                    appt.procedureId == record.id
-                                }
+                            val msg = if (e.message?.contains("APPOINTMENT_CONFLICT") == true) {
+                                currentAppointmentStrings.error_slot_conflict
+                            } else {
+                                e.message ?: currentAppointmentStrings.error_book_failed
                             }
-                            val autoProcedureId = if (actionablePlanItems.size == 1) actionablePlanItems.first().id else null
-
-                            val appt = AppointmentEntity(
-                                id = IdGenerator.appointment(),
-                                clinicId = cId,
-                                patientId = patientId,
-                                patientName = uiState.value.patient?.name ?: "",
-                                date = event.date,
-                                procedureId = autoProcedureId,
-                                notes = event.note,
-                                updatedAt = nowMs
-                            )
-                            appointmentRepo.upsertAppointment(appt)
+                            _error.value = AppError.DatabaseError(msg)
                         }
                     }
                 }

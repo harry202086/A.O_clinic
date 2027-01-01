@@ -312,7 +312,7 @@ class AppointmentsBoardVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to record payment: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: "Failed to record payment"
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
                 }
             } finally {
                 isRecordingQuick.set(false)
@@ -388,7 +388,8 @@ class AppointmentsBoardVm @Inject constructor(
                         contactStatus = "ARRIVED",
                         arrivedAt = appt.arrivedAt ?: now,
                         updatedAt = now
-                    )
+                    ),
+                    allowOverlap = true
                 )
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to mark arrived: ${e.message}", e)
@@ -546,14 +547,6 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
-                val conflicts = appointmentRepo.checkAppointmentOverlap(clinicId, startAt, duration)
-                if (conflicts.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        _errorMessage.value = currentAppointmentStrings.error_slot_conflict
-                        onResult(false)
-                    }
-                    return@launch
-                }
                 val newAppt = AppointmentEntity(
                     id = IdGenerator.appointment(),
                     clinicId = clinicId,
@@ -573,7 +566,12 @@ class AppointmentsBoardVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to book appointment: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_book_failed
+                    val msg = if (e.message?.contains("APPOINTMENT_CONFLICT") == true) {
+                        currentAppointmentStrings.error_slot_conflict
+                    } else {
+                        e.message ?: currentAppointmentStrings.error_book_failed
+                    }
+                    _errorMessage.value = msg
                     onResult(false)
                 }
             }
@@ -682,14 +680,6 @@ class AppointmentsBoardVm @Inject constructor(
                     return@launch
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
-                val conflicts = appointmentRepo.checkAppointmentOverlap(appt.clinicId, startAt, duration, id)
-                if (conflicts.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        _errorMessage.value = currentAppointmentStrings.error_slot_conflict
-                        onResult(false)
-                    }
-                    return@launch
-                }
                 val isCancelled = appt.contactStatus == "CANCELLED"
                 val dateOrTimeChanged = appt.date != startAt
                 val wasSeatedOrArrived = appt.contactStatus == "SEATED" || appt.contactStatus == "ARRIVED"
@@ -714,7 +704,12 @@ class AppointmentsBoardVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to reschedule appointment: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_reschedule_failed
+                    val msg = if (e.message?.contains("APPOINTMENT_CONFLICT") == true) {
+                        currentAppointmentStrings.error_slot_conflict
+                    } else {
+                        e.message ?: currentAppointmentStrings.error_reschedule_failed
+                    }
+                    _errorMessage.value = msg
                     onResult(false)
                 }
             }
@@ -732,7 +727,7 @@ class AppointmentsBoardVm @Inject constructor(
             try {
                 if (patientId.isBlank()) {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "Cannot close visit without patient context"
+                        _errorMessage.value = currentAppointmentStrings.error_missing_patient_context
                         onResult(false)
                     }
                     return@launch
@@ -744,7 +739,7 @@ class AppointmentsBoardVm @Inject constructor(
                         }
                     }
                     is AppResult.Error -> {
-                        val msg = result.error.message ?: "Failed to close visit"
+                        val msg = result.error.message ?: currentAppointmentStrings.error_status_failed
                         withContext(Dispatchers.Main) {
                             _errorMessage.value = msg
                             onResult(false)
@@ -754,7 +749,7 @@ class AppointmentsBoardVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to close visit: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: "Failed to close visit"
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
                     onResult(false)
                 }
             }
@@ -767,23 +762,32 @@ class AppointmentsBoardVm @Inject constructor(
                 val visit = encounterRepo.getVisitById(visitId)
                 if (visit == null) {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "Visit not found"
+                        _errorMessage.value = currentAppointmentStrings.error_visit_not_found
                         onResult(false)
                     }
                     return@launch
                 }
                 val objectiveId = visit.objectiveId
-                val appt = if (!objectiveId.isNullOrBlank()) appointmentRepo.getAppointmentByIdOnce(objectiveId) else null
-                val independentPatientId = appt?.patientId ?: appointmentRepo.getAllAppointmentsOnce().find {
-                    it.clinicId == visit.clinicId &&
-                    AppointmentsBoardLogic.dayStartOf(it.date) == AppointmentsBoardLogic.dayStartOf(visit.visitDate) &&
-                    (it.contactStatus == "ARRIVED" || it.contactStatus == "SEATED") &&
-                    it.patientId == visit.patientId
-                }?.patientId
-
-                if (independentPatientId.isNullOrBlank()) {
+                if (objectiveId.isNullOrBlank()) {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "Cannot determine independent patient context for visit"
+                        _errorMessage.value = currentAppointmentStrings.error_cannot_determine_patient_context
+                        onResult(false)
+                    }
+                    return@launch
+                }
+                val appt = appointmentRepo.getAppointmentByIdOnce(objectiveId)
+                if (appt == null) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_visit_not_found
+                        onResult(false)
+                    }
+                    return@launch
+                }
+                val independentPatientId = appt.patientId
+
+                if (independentPatientId.isBlank()) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_cannot_determine_patient_context
                         onResult(false)
                     }
                     return@launch
@@ -796,7 +800,7 @@ class AppointmentsBoardVm @Inject constructor(
                         }
                     }
                     is AppResult.Error -> {
-                        val msg = result.error.message ?: "Failed to close visit"
+                        val msg = result.error.message ?: currentAppointmentStrings.error_status_failed
                         withContext(Dispatchers.Main) {
                             _errorMessage.value = msg
                             onResult(false)
@@ -806,7 +810,7 @@ class AppointmentsBoardVm @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AppointmentsBoardVm", "Failed to close visit from assistant: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = e.message ?: "Failed to close visit"
+                    _errorMessage.value = e.message ?: currentAppointmentStrings.error_status_failed
                     onResult(false)
                 }
             }

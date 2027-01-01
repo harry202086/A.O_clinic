@@ -319,7 +319,7 @@ class AppointmentsBoardActionsTest {
     }
 
     @Test
-    fun testBookAppointmentClashSucceeds() = runBlocking {
+    fun testBookAppointmentClashRefused() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 13)
             set(Calendar.MINUTE, 45)
@@ -355,10 +355,14 @@ class AppointmentsBoardActionsTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertFalse(successResult)
         assertEquals(com.aoclinic.ui.theme.EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
+        val untouched = appointmentRepo.getAppointmentByIdOnce("EXISTING_1")!!
+        assertEquals(t1345, untouched.date)
+        assertEquals(45, untouched.durationMinutes)
+        assertEquals("Alice", untouched.patientName)
     }
 
     @Test
-    fun testRescheduleAppointmentClashSucceeds() = runBlocking {
+    fun testRescheduleAppointmentClashRefused() = runBlocking {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 13)
             set(Calendar.MINUTE, 45)
@@ -441,7 +445,7 @@ class AppointmentsBoardActionsTest {
             durationMinutes = 60,
             contactStatus = "PENDING"
         )
-        appointmentRepo.upsertAppointment(appt2)
+        appointmentRepo.upsertAppointment(appt2, allowOverlap = true)
 
         val conflicts2 = appointmentRepo.conflictingAppointments(t1100 + 60 * 60_000L, t1100 + 120 * 60_000L, "")
         assertEquals(1, conflicts2.size)

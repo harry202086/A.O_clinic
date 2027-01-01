@@ -40,7 +40,7 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
                 arrivedAt = existing.arrivedAt ?: System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis()
             )
-            appointmentRepo.upsertAppointment(updated)
+            appointmentRepo.upsertAppointment(updated, allowOverlap = true)
             return AppResult.Success(updated)
         }
 
@@ -55,7 +55,7 @@ class CreateWalkinAppointmentUseCase @Inject constructor(
             contactStatus = "ARRIVED",
             nextStep = "Walk-in"
         )
-        appointmentRepo.upsertAppointment(walkin)
+        appointmentRepo.upsertAppointment(walkin, allowOverlap = true)
         return AppResult.Success(walkin)
     }
 }

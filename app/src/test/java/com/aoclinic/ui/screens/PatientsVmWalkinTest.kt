@@ -74,7 +74,7 @@ class PatientsVmWalkinTest {
     fun testNewPatientSaveCreatesWalkinAppointment() = runTest {
         coEvery { appointmentRepo.getAllAppointmentsOnce() } returns emptyList()
         val slot = slot<AppointmentEntity>()
-        coEvery { appointmentRepo.upsertAppointment(capture(slot)) } returns Unit
+        coEvery { appointmentRepo.upsertAppointment(capture(slot), any()) } returns Unit
         coEvery { upsertPatientUseCase(any()) } returns com.aoclinic.domain.AppResult.Success(Unit)
 
         vm.savePatient(
@@ -91,7 +91,7 @@ class PatientsVmWalkinTest {
 
         advanceUntilIdle()
 
-        coVerify { appointmentRepo.upsertAppointment(any()) }
+        coVerify { appointmentRepo.upsertAppointment(any(), any()) }
         assertEquals("ARRIVED", slot.captured.contactStatus)
         assertEquals("Walk-in", slot.captured.nextStep)
         assertEquals("Test Patient", slot.captured.patientName)
