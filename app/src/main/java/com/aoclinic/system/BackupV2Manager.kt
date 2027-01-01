@@ -607,11 +607,6 @@ class BackupV2Manager @Inject constructor(
                 outboxHelper = h
 
                 restoredDb.execSQL("DELETE FROM pending_pushes;")
-                try {
-                    restoredDb.execSQL("DELETE FROM sync_intents_v2;")
-                } catch (e: Exception) {
-                    if (BuildConfig.DEBUG) Log.d("BACKUP_V2", "Table sync_intents_v2 not present: ${e.message}")
-                }
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.e("BACKUP_V2", "Failed clearing outbox in restored database, executing rollback!", e)
                 restoreDbFilesFromRollback(rollbackDbDir, liveCorePath, liveSystemPath)

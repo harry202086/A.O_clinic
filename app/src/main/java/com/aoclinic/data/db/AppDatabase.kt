@@ -111,8 +111,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalFactDao(): ClinicalFactDao
 
     companion object {
-        const val CURRENT_VERSION = 149
+        const val CURRENT_VERSION = 150
 
-        val ALL_MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATION_149_150 = object : Migration(149, 150) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS sync_intents_v2")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_149_150)
     }
 }
