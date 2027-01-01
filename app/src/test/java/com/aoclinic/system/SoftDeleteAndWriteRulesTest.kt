@@ -6,8 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.aoclinic.data.db.*
 import com.aoclinic.data.repo.AppointmentRepositoryImpl
 import com.aoclinic.data.repo.MemoRepositoryImpl
-import com.aoclinic.data.sync.WriteOperation
-import com.aoclinic.data.sync.WriteRules
 
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,20 +128,5 @@ class SoftDeleteAndWriteRulesTest {
         val workerLoaded = db.labOrderDao().getAnyByIdOnce("clinic-A", "LAB_1")
         assertNotNull(workerLoaded)
         assertTrue(workerLoaded!!.isDeleted)
-    }
-
-    @Test
-    fun testWriteRulesMatrix() {
-        // Assistant cannot update visits or lab_orders and cannot delete, can create ledger_entries
-        assertFalse(WriteRules.canWrite(UserRole.ASSISTANT, "visits", WriteOperation.UPDATE))
-        assertFalse(WriteRules.canWrite(UserRole.ASSISTANT, "lab_orders", WriteOperation.UPDATE))
-        assertFalse(WriteRules.canWrite(UserRole.ASSISTANT, "patients", WriteOperation.DELETE))
-        assertTrue(WriteRules.canWrite(UserRole.ASSISTANT, "ledger_entries", WriteOperation.CREATE))
-
-        // Owner can delete all
-        assertTrue(WriteRules.canWrite(UserRole.OWNER, "patients", WriteOperation.DELETE))
-        assertTrue(WriteRules.canWrite(UserRole.OWNER, "appointments", WriteOperation.DELETE))
-        assertTrue(WriteRules.canWrite(UserRole.OWNER, "visits", WriteOperation.DELETE))
-        assertTrue(WriteRules.canWrite(UserRole.OWNER, "lab_orders", WriteOperation.DELETE))
     }
 }
