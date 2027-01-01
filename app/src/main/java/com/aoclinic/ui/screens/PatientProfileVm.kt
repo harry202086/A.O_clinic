@@ -1216,7 +1216,7 @@ class PatientProfileVm @Inject constructor(
                                 uiState.value.appointments.none { appt ->
                                     !appt.isDeleted && appt.date >= nowMs &&
                                     appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
-                                    (appt.procedureId == record.id || appt.procedureId.isNullOrBlank())
+                                    appt.procedureId == record.id
                                 }
                             }
                             val autoProcedureId = if (actionablePlanItems.size == 1) actionablePlanItems.first().id else null

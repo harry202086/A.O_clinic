@@ -401,7 +401,7 @@ object AppointmentsBoardLogic {
             val isBooked = activeAppts.any { appt ->
                 appt.date >= now &&
                 appt.contactStatus != "CANCELLED" && appt.contactStatus != "NO_SHOW" &&
-                (appt.procedureId == record.id || (appt.procedureId.isNullOrBlank() && pid.isNotBlank() && appt.patientId == pid))
+                appt.procedureId == record.id
             }
 
             !isBooked

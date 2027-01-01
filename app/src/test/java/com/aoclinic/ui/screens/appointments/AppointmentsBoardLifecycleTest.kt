@@ -12,6 +12,7 @@ import com.aoclinic.ui.screens.PatientProfileUiEvent
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
+import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +105,14 @@ class AppointmentsBoardLifecycleTest {
             accessPolicy = accessPolicy
         )
 
+        val realLedgerEngine = LedgerEngine(
+            db = db,
+            syncManagerLazy = dagger.Lazy { syncManager },
+            authManager = authManager,
+            sessionManager = sessionManager
+        )
+        val recordPaymentUseCase = RecordPaymentUseCase(realLedgerEngine)
+
         clinicalRepo = ClinicalRepository(
             db = db,
             visitDao = db.visitDao(),
@@ -114,7 +123,7 @@ class AppointmentsBoardLifecycleTest {
             syncManagerLazy = dagger.Lazy { syncManager },
             clock = mockk(relaxed = true) { every { now() } returns System.currentTimeMillis() },
             logicalClockProvider = mockk(relaxed = true),
-            ledgerEngine = mockk(relaxed = true),
+            ledgerEngine = realLedgerEngine,
             appointmentDao = db.appointmentDao(),
             sessionManager = sessionManager,
             accessPolicy = accessPolicy
@@ -134,9 +143,9 @@ class AppointmentsBoardLifecycleTest {
             appointmentRepo = appointmentRepo,
             patientRepo = mockk(relaxed = true),
             memoRepo = mockk(relaxed = true),
-            ledgerEngine = mockk(relaxed = true),
+            ledgerEngine = realLedgerEngine,
             communicationManager = mockk(relaxed = true),
-            recordPaymentUseCase = mockk(relaxed = true),
+            recordPaymentUseCase = recordPaymentUseCase,
             encounterRepo = encounterRepo,
             toothRecordRepo = mockk(relaxed = true),
             treatmentCaseRepo = mockk(relaxed = true),
@@ -979,5 +988,155 @@ class AppointmentsBoardLifecycleTest {
         val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_CROSS_DAY")
         assertNotNull(visitAfter)
         assertEquals(newDate, visitAfter!!.visitDate)
+    }
+
+    @Test
+    fun testRecordPaymentLinksToOpenVisit() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit = VisitEntity(
+            id = "VISIT_PAYMENT_LINK",
+            clinicId = "clinic-A",
+            patientId = "PAT_PAYMENT",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        vm.recordQuickPayment("PAT_PAYMENT", 150.0, "Test Payment") { }
+        pumpEvents()
+
+        val txs = db.ledgerDao().getAllOnce()
+        assertTrue(txs.isNotEmpty())
+        val tx = txs.find { it.patientId == "PAT_PAYMENT" }
+        assertNotNull(tx)
+        assertEquals("VISIT_PAYMENT_LINK", tx!!.visitId)
+        assertEquals(150.0, tx.amount, 0.01)
+    }
+
+    @Test
+    fun testUndoCancelRestoresUnchangedAndRefusesRebooked() = runBlocking {
+        val now = System.currentTimeMillis()
+        val appt = AppointmentEntity(
+            id = "APT_UNDO_REBOOK",
+            clinicId = "clinic-A",
+            patientId = "PAT_UNDO_GUARD",
+            date = now,
+            contactStatus = "CANCELLED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+        val storedAppt = appointmentRepo.getAppointmentByIdOnce("APT_UNDO_REBOOK")!!
+
+        vm.undoCancel("APT_UNDO_REBOOK", "BOOKED", originalDate = storedAppt.date)
+        pumpEvents()
+
+        val restored = appointmentRepo.getAppointmentByIdOnce("APT_UNDO_REBOOK")
+        assertNotNull(restored)
+        assertEquals("BOOKED", restored!!.contactStatus)
+
+        val newDate = storedAppt.date + 86400000L
+        appointmentRepo.upsertAppointment(restored.copy(date = newDate, contactStatus = "CANCELLED"))
+
+        vm.undoCancel("APT_UNDO_REBOOK", "BOOKED", originalDate = storedAppt.date)
+        pumpEvents()
+
+        val afterRefusal = appointmentRepo.getAppointmentByIdOnce("APT_UNDO_REBOOK")
+        assertNotNull(afterRefusal)
+        assertEquals("CANCELLED", afterRefusal!!.contactStatus)
+        assertNotNull(vm.errorMessage.value)
+    }
+
+    @Test
+    fun testBookingNoProcedureLeavesOtherPlanItemsInNeedsBooking() = runBlocking {
+        val now = System.currentTimeMillis()
+        val rec1 = ToothRecordEntity(
+            id = "REC_PLAN_1",
+            clinicId = "clinic-A",
+            visitId = "VISIT_PLAN",
+            toothNumber = 16,
+            procedureType = ProcedureType.FILLING,
+            status = RecordStatus.PROPOSED
+        )
+        db.toothRecordDao().upsert(rec1)
+
+        val visit = VisitEntity(
+            id = "VISIT_PLAN",
+            clinicId = "clinic-A",
+            patientId = "PAT_BLANK_PROC",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        val blankProcAppt = AppointmentEntity(
+            id = "APT_BLANK_PROC",
+            clinicId = "clinic-A",
+            patientId = "PAT_BLANK_PROC",
+            procedureId = null,
+            date = now + 3600_000L,
+            contactStatus = "PENDING"
+        )
+        appointmentRepo.upsertAppointment(blankProcAppt)
+
+        val needsBooking = AppointmentsBoardLogic.needsBooking(
+            listOf(blankProcAppt),
+            listOf(rec1),
+            now,
+            mapOf("VISIT_PLAN" to visit)
+        )
+        assertEquals(1, needsBooking.size)
+        assertEquals("REC_PLAN_1", needsBooking[0].procedureId)
+    }
+
+    @Test
+    fun testReschedulingSeatedAppointmentClearsSeatTimeAndFreesOldSlot() = runBlocking {
+        val now = System.currentTimeMillis()
+        val oldDate = AppointmentsBoardLogic.dayStartOf(now) + 10 * 3600_000L
+        val newDate = oldDate + 2 * 3600_000L
+
+        val appt = AppointmentEntity(
+            id = "APT_SEATED_MOVE",
+            clinicId = "clinic-A",
+            patientId = "PAT_SEATED_MOVE",
+            date = oldDate,
+            seatedAt = oldDate + 5 * 60_000L,
+            arrivedAt = oldDate - 10 * 60_000L,
+            contactStatus = "SEATED"
+        )
+        appointmentRepo.upsertAppointment(appt)
+
+        vm.rescheduleAppointment("APT_SEATED_MOVE", newDate, 30) { }
+        pumpEvents()
+
+        val moved = appointmentRepo.getAppointmentByIdOnce("APT_SEATED_MOVE")
+        assertNotNull(moved)
+        assertEquals(newDate, moved!!.date)
+        assertNull(moved.seatedAt)
+        assertNull(moved.arrivedAt)
+        assertEquals("PENDING", moved.contactStatus)
+    }
+
+    @Test
+    fun testCloseVisitPatientMismatchReturnsErrorAndWritesNothing() = runBlocking {
+        val now = System.currentTimeMillis()
+        val visit = VisitEntity(
+            id = "VISIT_MISMATCH",
+            clinicId = "clinic-A",
+            patientId = "PAT_OWNER",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        var resultSuccess = true
+        vm.closeVisit("VISIT_MISMATCH", "PAT_WRONG") { success ->
+            resultSuccess = success
+        }
+        pumpEvents()
+
+        assertFalse(resultSuccess)
+        val visitAfter = db.visitDao().getByIdOnce("clinic-A", "VISIT_MISMATCH")
+        assertNotNull(visitAfter)
+        assertFalse(visitAfter!!.isClosed)
+        assertNotNull(vm.errorMessage.value)
     }
 }

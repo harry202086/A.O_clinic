@@ -265,12 +265,13 @@ class AppointmentsBoardVm @Inject constructor(
     private val isRecordingSession = AtomicBoolean(false)
     fun recordSessionPayment(patientId: String, amount: Double) {
         if (!isRecordingSession.compareAndSet(false, true)) return
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
+                val openVisit = encounterRepo.getAllVisitsOnce().find { it.patientId == patientId && !it.isClosed }
                 ledgerEngine.recordPayment(
                     paymentId = IdGenerator.transaction(),
                     patientId = patientId,
-                    visitId = null,
+                    visitId = openVisit?.id,
                     amount = amount,
                     discount = 0.0,
                     doctorId = "",
@@ -288,6 +289,7 @@ class AppointmentsBoardVm @Inject constructor(
         if (!isRecordingQuick.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val openVisit = encounterRepo.getAllVisitsOnce().find { it.patientId == patientId && !it.isClosed }
                 recordPaymentUseCase(
                     patientId = patientId,
                     amount = amount,
@@ -295,7 +297,7 @@ class AppointmentsBoardVm @Inject constructor(
                     note = note.ifBlank { "Quick Payment" },
                     doctorId = "",
                     source = TransactionSource.CASH,
-                    visitId = null
+                    visitId = openVisit?.id
                 )
                 withContext(Dispatchers.Main) {
                     _errorMessage.value = null
@@ -615,10 +617,16 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun undoCancel(appointmentId: String, previousStatus: String) {
+    fun undoCancel(appointmentId: String, previousStatus: String, originalDate: Long = 0L) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val appt = appointmentRepo.getAppointmentByIdOnce(appointmentId) ?: return@launch
+                if (appt.contactStatus != "CANCELLED" || (originalDate > 0L && appt.date != originalDate)) {
+                    withContext(Dispatchers.Main) {
+                        _errorMessage.value = currentAppointmentStrings.error_status_blocked
+                    }
+                    return@launch
+                }
                 val restored = appt.copy(
                     contactStatus = previousStatus,
                     cancelReason = null,
@@ -651,11 +659,15 @@ class AppointmentsBoardVm @Inject constructor(
                 }
                 val duration = if (durationMinutes > 0) durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
                 val isCancelled = appt.contactStatus == "CANCELLED"
+                val dateOrTimeChanged = appt.date != startAt
+                val shouldResetSeatArrive = dateOrTimeChanged && (appt.contactStatus == "SEATED" || appt.contactStatus == "ARRIVED")
                 val updated = appt.copy(
                     date = startAt,
                     durationMinutes = duration,
-                    contactStatus = if (isCancelled) "PENDING" else appt.contactStatus,
+                    contactStatus = if (isCancelled || shouldResetSeatArrive) "PENDING" else appt.contactStatus,
                     cancelReason = if (isCancelled) null else appt.cancelReason,
+                    arrivedAt = if (shouldResetSeatArrive) null else appt.arrivedAt,
+                    seatedAt = if (shouldResetSeatArrive) null else appt.seatedAt,
                     updatedAt = System.currentTimeMillis()
                 )
                 appointmentRepo.upsertAppointment(updated)
@@ -678,10 +690,11 @@ class AppointmentsBoardVm @Inject constructor(
         }
     }
 
-    fun closeVisit(visitId: String, onResult: (Boolean) -> Unit) {
+    fun closeVisit(visitId: String, expectedPatientId: String? = null, onResult: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                when (val result = closeVisitUseCase(visitId)) {
+                val patientId = expectedPatientId ?: encounterRepo.getVisitById(visitId)?.patientId
+                when (val result = closeVisitUseCase(visitId, patientId)) {
                     is AppResult.Success -> {
                         withContext(Dispatchers.Main) {
                             onResult(true)
