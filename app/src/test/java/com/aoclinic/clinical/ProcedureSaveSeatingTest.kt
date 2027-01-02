@@ -176,7 +176,7 @@ class ProcedureSaveSeatingTest {
         )
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_TODAY" && it.contactStatus == "SEATED" }, any()) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_TODAY" && it.contactStatus == "SEATED" }, allowOverlap = true) }
         coVerify { encounterRepo.upsertVisit(match { it.id == "VISIT_1" && it.objectiveId == "APPT_TODAY" }) }
     }
 
@@ -242,7 +242,7 @@ class ProcedureSaveSeatingTest {
 
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1", explicitAppointmentId = "APPT_2")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_2" && it.contactStatus == "SEATED" }, any()) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_2" && it.contactStatus == "SEATED" }, allowOverlap = true) }
         coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_1" && it.contactStatus == "SEATED" }, any()) }
     }
 

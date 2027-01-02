@@ -62,21 +62,31 @@ class BoardGeometryAndMarkerTest {
 
     @Test
     fun testNowTopDp() {
-        val window = DayWindow(8 * 60, 20 * 60) // 8:00 to 20:00
+        val window = DayWindow(10 * 60, 22 * 60) // 10:00 to 22:00
 
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 11)
-            set(Calendar.MINUTE, 30)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+        val cal0900 = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
+        assertNull(AppointmentsBoardLogic.nowTopDp(cal0900.timeInMillis, window))
 
-        val topDp = AppointmentsBoardLogic.nowTopDp(cal.timeInMillis, window)
-        assertEquals(364f, topDp, 0.001f)
+        val cal1000 = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 10); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val top1000 = AppointmentsBoardLogic.nowTopDp(cal1000.timeInMillis, window)
+        assertNotNull(top1000)
+        assertEquals(0f, top1000!!, 0.001f)
 
-        val beforeCal = (cal.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 7) }
-        val beforeTopDp = AppointmentsBoardLogic.nowTopDp(beforeCal.timeInMillis, window)
-        assertEquals(0f, beforeTopDp, 0.001f)
+        val cal2200 = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 22); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        assertNull(AppointmentsBoardLogic.nowTopDp(cal2200.timeInMillis, window))
+
+        val cal1500 = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 15); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val top1500 = AppointmentsBoardLogic.nowTopDp(cal1500.timeInMillis, window)
+        assertNotNull(top1500)
+        assertEquals(520f, top1500!!, 0.001f)
     }
 
     @Test

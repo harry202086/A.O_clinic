@@ -452,12 +452,13 @@ object AppointmentsBoardLogic {
         return if (mins <= 0) 1 else mins
     }
 
-    fun nowTopDp(now: Long, window: DayWindow): Float {
+    fun nowTopDp(now: Long, window: DayWindow): Float? {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val raw = (minute - window.startMinute) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
-        val totalHeight = window.slotCount * SLOT_HEIGHT_DP.toFloat()
-        return raw.coerceIn(0f, totalHeight)
+        if (minute < window.startMinute || minute >= window.endMinute) {
+            return null
+        }
+        return (minute - window.startMinute) / SLOT_MINUTES.toFloat() * SLOT_HEIGHT_DP.toFloat()
     }
 
     fun openVisitAppointmentIds(visits: List<VisitEntity>): Set<String> {

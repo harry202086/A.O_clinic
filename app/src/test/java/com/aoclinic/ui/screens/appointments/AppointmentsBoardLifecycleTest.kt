@@ -1380,7 +1380,7 @@ class AppointmentsBoardLifecycleTest {
 
     @Test
     fun testSecondBookingForDifferentPatientInTakenSlotRefusedAndWalkInSucceeds() = runBlocking {
-        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 14 * 3600_000L
+        val now = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
         val appt1 = AppointmentEntity(
             id = "APT_DIFF_1",
             clinicId = "clinic-A",
@@ -1478,7 +1478,7 @@ class AppointmentsBoardLifecycleTest {
 
     @Test
     fun testWalkinOnOccupiedSlotSucceeds() = runBlocking {
-        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 12 * 3600_000L
+        val now = AppointmentSchedule.floorToMinute(System.currentTimeMillis())
         val appt1 = AppointmentEntity(
             id = "APT_OCCUPIED_WALKIN_1",
             clinicId = "clinic-A",
