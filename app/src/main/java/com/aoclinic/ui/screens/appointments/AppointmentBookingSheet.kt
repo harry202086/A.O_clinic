@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -158,8 +159,12 @@ fun AppointmentBookingSheet(
         }
     }
 
+    val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
         containerColor = colors.surface
     ) {
@@ -185,304 +190,313 @@ fun AppointmentBookingSheet(
                 color = colors.text
             )
 
-            // Patient Selection
-            if (selectedPatientId.isNotBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = selectedPatientName,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.text
-                        )
-                    }
-
-                    TextButton(
-                        onClick = {
-                            selectedPatientId = ""
-                            selectedPatientName = ""
-                            selectedProcedureId = null
-                            onClearError()
-                        }
-                    ) {
-                        Text(generalStrings.edit, fontSize = 12.sp, color = colors.primary)
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = {
-                            searchQuery = it
-                            isSearchFocused = true
-                            onClearError()
-                        },
-                        label = { Text(appointmentStrings.search_patient) },
+            // Scrollable Content Column
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Patient Selection
+                if (selectedPatientId.isNotBlank()) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp)
-                    )
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = selectedPatientName,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.text
+                            )
+                        }
 
-                    if (filteredPatients.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colors.surfaceAlt,
-                            border = BorderStroke(0.5.dp, colors.outline),
-                            modifier = Modifier.fillMaxWidth()
+                        TextButton(
+                            onClick = {
+                                selectedPatientId = ""
+                                selectedPatientName = ""
+                                selectedProcedureId = null
+                                onClearError()
+                            }
                         ) {
-                            Column {
-                                filteredPatients.forEach { patient ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                selectedPatientId = patient.id
-                                                selectedPatientName = patient.name
-                                                patientPickedManually = true
-                                                searchQuery = ""
-                                                isSearchFocused = false
-                                                onClearError()
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(patient.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.text)
-                                        Text(patient.phone, fontSize = 12.sp, color = colors.textMuted)
+                            Text(generalStrings.edit, fontSize = 12.sp, color = colors.primary)
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = {
+                                searchQuery = it
+                                isSearchFocused = true
+                                onClearError()
+                            },
+                            label = { Text(appointmentStrings.search_patient) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+
+                        if (filteredPatients.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.surfaceAlt,
+                                border = BorderStroke(0.5.dp, colors.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column {
+                                    filteredPatients.forEach { patient ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    selectedPatientId = patient.id
+                                                    selectedPatientName = patient.name
+                                                    patientPickedManually = true
+                                                    searchQuery = ""
+                                                    isSearchFocused = false
+                                                    onClearError()
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(patient.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.text)
+                                            Text(patient.phone, fontSize = 12.sp, color = colors.textMuted)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // Plan Items Row (if patient selected)
-            if (selectedPatientId.isNotBlank()) {
-                if (patientPlanItems.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = appointmentStrings.plan_item,
-                            fontSize = 11.sp,
-                            color = colors.textMuted
-                        )
+                // Plan Items Row (if patient selected)
+                if (selectedPatientId.isNotBlank()) {
+                    if (patientPlanItems.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = appointmentStrings.plan_item,
+                                fontSize = 11.sp,
+                                color = colors.textMuted
+                            )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            patientPlanItems.forEach { item ->
-                                val isSelected = selectedProcedureId == item.id
-                                val procName = getLocalizedProcedureName(item.procedureType, strings)
-                                val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, procName, appointmentStrings)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                patientPlanItems.forEach { item ->
+                                    val isSelected = selectedProcedureId == item.id
+                                    val procName = getLocalizedProcedureName(item.procedureType, strings)
+                                    val lineText = AppointmentsBoardLogic.formatSessionLine(item, null, procName, appointmentStrings)
 
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = {
-                                        selectedProcedureId = item.id
-                                        onClearError()
-                                    },
-                                    label = { Text(lineText, fontSize = 12.sp) }
-                                )
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = {
+                                            selectedProcedureId = item.id
+                                            onClearError()
+                                        },
+                                        label = { Text(lineText, fontSize = 12.sp) }
+                                    )
+                                }
                             }
                         }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val isNoPlanSelected = selectedProcedureId == null
-                        FilterChip(
-                            selected = isNoPlanSelected,
-                            onClick = {
-                                selectedProcedureId = null
-                                onClearError()
-                            },
-                            label = { Text(appointmentStrings.no_plan_item, fontSize = 12.sp) }
-                        )
-                    }
-                }
-            }
-
-            // Reason Field (only when no plan item is chosen and patient has no plan items)
-            if (selectedProcedureId == null && patientPlanItems.isEmpty()) {
-                OutlinedTextField(
-                    value = reasonText,
-                    onValueChange = {
-                        reasonText = it
-                        onClearError()
-                    },
-                    label = { Text(appointmentStrings.reason_label) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp)
-                )
-            }
-
-            // Time & Day Selection
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Day Row (7 chips) - drawn unconditionally
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    days.forEach { dayStart ->
-                        val isSelected = dayStart == selectedDayStart
-                        val isToday = dayStart == todayStart
-
-                        AppointmentDayChip(
-                            dayStart = dayStart,
-                            isSelected = isSelected,
-                            isToday = isToday,
-                            todayLabel = appointmentStrings.today,
-                            locale = locale,
-                            onClick = {
-                                selectedDayStart = dayStart
-                                selectedStartAt = null
-                                onClearError()
-                            }
-                        )
-                    }
-                }
-
-                Text(
-                    text = appointmentStrings.time_label,
-                    fontSize = 11.sp,
-                    color = colors.textMuted
-                )
-
-                if (freeSlotStarts.isEmpty()) {
-                    val emptyMsg = when (dayState) {
-                        AppointmentsBoardLogic.BookingDayState.OVER -> appointmentStrings.booking_day_over
-                        AppointmentsBoardLogic.BookingDayState.FULL -> appointmentStrings.booking_day_full
-                        AppointmentsBoardLogic.BookingDayState.OPEN -> appointmentStrings.no_free_slots
-                    }
-                    val emptyColor = when (dayState) {
-                        AppointmentsBoardLogic.BookingDayState.OVER -> colors.textMuted
-                        AppointmentsBoardLogic.BookingDayState.FULL -> colors.warning
-                        AppointmentsBoardLogic.BookingDayState.OPEN -> colors.textMuted
-                    }
-                    Text(
-                        text = emptyMsg,
-                        fontSize = 12.sp,
-                        color = emptyColor
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        freeSlotStarts.forEach { slotTime ->
-                            val isSelected = selectedStartAt == slotTime
-                            val timeLabel = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotTime))
-
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val isNoPlanSelected = selectedProcedureId == null
                             FilterChip(
-                                selected = isSelected,
+                                selected = isNoPlanSelected,
                                 onClick = {
-                                    selectedStartAt = slotTime
+                                    selectedProcedureId = null
                                     onClearError()
                                 },
-                                label = { Text(timeLabel, fontSize = 12.sp) }
+                                label = { Text(appointmentStrings.no_plan_item, fontSize = 12.sp) }
                             )
                         }
                     }
                 }
-            }
 
-            // Duration Choices (four options: 30, 60, 90, 120 minutes)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = appointmentStrings.duration_label,
-                    fontSize = 11.sp,
-                    color = colors.textMuted
-                )
+                // Reason Field (only when no plan item is chosen and patient has no plan items)
+                if (selectedProcedureId == null && patientPlanItems.isEmpty()) {
+                    OutlinedTextField(
+                        value = reasonText,
+                        onValueChange = {
+                            reasonText = it
+                            onClearError()
+                        },
+                        label = { Text(appointmentStrings.reason_label) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
 
-                val durationOptions = listOf(
-                    30 to appointmentStrings.duration_30,
-                    60 to appointmentStrings.duration_60,
-                    90 to appointmentStrings.duration_90,
-                    120 to appointmentStrings.duration_120
-                )
+                // Time & Day Selection
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Day Row (7 chips) - drawn unconditionally
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        days.forEach { dayStart ->
+                            val isSelected = dayStart == selectedDayStart
+                            val isToday = dayStart == todayStart
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    durationOptions.forEach { (mins, label) ->
-                        val isSelected = selectedDurationMinutes == mins
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                selectedDurationMinutes = mins
-                                onClearError()
-                            },
-                            label = { Text(label, fontSize = 12.sp) }
+                            AppointmentDayChip(
+                                dayStart = dayStart,
+                                isSelected = isSelected,
+                                isToday = isToday,
+                                todayLabel = appointmentStrings.today,
+                                locale = locale,
+                                onClick = {
+                                    selectedDayStart = dayStart
+                                    selectedStartAt = null
+                                    onClearError()
+                                }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = appointmentStrings.time_label,
+                        fontSize = 11.sp,
+                        color = colors.textMuted
+                    )
+
+                    if (freeSlotStarts.isEmpty()) {
+                        val emptyMsg = when (dayState) {
+                            AppointmentsBoardLogic.BookingDayState.OVER -> appointmentStrings.booking_day_over
+                            AppointmentsBoardLogic.BookingDayState.FULL -> appointmentStrings.booking_day_full
+                            AppointmentsBoardLogic.BookingDayState.OPEN -> appointmentStrings.no_free_slots
+                        }
+                        val emptyColor = when (dayState) {
+                            AppointmentsBoardLogic.BookingDayState.OVER -> colors.textMuted
+                            AppointmentsBoardLogic.BookingDayState.FULL -> colors.warning
+                            AppointmentsBoardLogic.BookingDayState.OPEN -> colors.textMuted
+                        }
+                        Text(
+                            text = emptyMsg,
+                            fontSize = 12.sp,
+                            color = emptyColor
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            freeSlotStarts.forEach { slotTime ->
+                                val isSelected = selectedStartAt == slotTime
+                                val timeLabel = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(slotTime))
+
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedStartAt = slotTime
+                                        onClearError()
+                                    },
+                                    label = { Text(timeLabel, fontSize = 12.sp) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Duration Choices (four options: 30, 60, 90, 120 minutes)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = appointmentStrings.duration_label,
+                        fontSize = 11.sp,
+                        color = colors.textMuted
+                    )
+
+                    val durationOptions = listOf(
+                        30 to appointmentStrings.duration_30,
+                        60 to appointmentStrings.duration_60,
+                        90 to appointmentStrings.duration_90,
+                        120 to appointmentStrings.duration_120
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        durationOptions.forEach { (mins, label) ->
+                            val isSelected = selectedDurationMinutes == mins
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedDurationMinutes = mins
+                                    onClearError()
+                                },
+                                label = { Text(label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+
+                // End Time Display
+                if (effectiveStartAt != null) {
+                    val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(effectiveStartAt + selectedDurationMinutes * 60_000L))
+                    Text(
+                        text = String.format(Locale.getDefault(), appointmentStrings.end_at_format, endStr),
+                        fontSize = 12.sp,
+                        color = colors.textMuted
+                    )
+                }
+
+                // Clash Warning
+                if (clashes.isNotEmpty()) {
+                    val firstClash = clashes.first()
+                    val clashTime = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(firstClash.date))
+                    Text(
+                        text = String.format(Locale.getDefault(), appointmentStrings.clash_format, firstClash.patientName, clashTime),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.danger
+                    )
+                }
+
+                // Silent Disabled Confirm Hint
+                if (!canConfirm && clashes.isEmpty()) {
+                    val missingMsg = if (selectedPatientId.isBlank()) {
+                        appointmentStrings.need_patient
+                    } else if (selectedStartAt == null) {
+                        appointmentStrings.need_time
+                    } else ""
+                    if (missingMsg.isNotBlank()) {
+                        Text(
+                            text = missingMsg,
+                            fontSize = 12.sp,
+                            color = colors.textMuted
+                        )
+                    }
+                }
+
+                if (errorMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.danger.copy(alpha = 0.08f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            fontSize = 12.sp,
+                            color = colors.danger,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
                 }
             }
 
-            // End Time Display
-            if (effectiveStartAt != null) {
-                val endStr = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(effectiveStartAt + selectedDurationMinutes * 60_000L))
-                Text(
-                    text = String.format(Locale.getDefault(), appointmentStrings.end_at_format, endStr),
-                    fontSize = 12.sp,
-                    color = colors.textMuted
-                )
-            }
-
-            // Clash Warning
-            if (clashes.isNotEmpty()) {
-                val firstClash = clashes.first()
-                val clashTime = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(firstClash.date))
-                Text(
-                    text = String.format(Locale.getDefault(), appointmentStrings.clash_format, firstClash.patientName, clashTime),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.danger
-                )
-            }
-
-            val canConfirm = selectedPatientId.isNotBlank() && selectedStartAt != null && clashes.isEmpty()
-
-            // Silent Disabled Confirm Hint
-            if (!canConfirm && clashes.isEmpty()) {
-                val missingMsg = if (selectedPatientId.isBlank()) {
-                    appointmentStrings.need_patient
-                } else if (selectedStartAt == null) {
-                    appointmentStrings.need_time
-                } else ""
-                if (missingMsg.isNotBlank()) {
-                    Text(
-                        text = missingMsg,
-                        fontSize = 12.sp,
-                        color = colors.textMuted
-                    )
-                }
-            }
-
-            if (errorMessage != null) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.danger.copy(alpha = 0.08f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = errorMessage,
-                        fontSize = 12.sp,
-                        color = colors.danger,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            // Actions
+            // Actions Pinned at Bottom
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(

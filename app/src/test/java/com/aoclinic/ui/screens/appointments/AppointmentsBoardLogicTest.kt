@@ -70,8 +70,8 @@ class AppointmentsBoardLogicTest {
     @Test
     fun testWindowForAndTopDp() {
         val emptyWindow = AppointmentsBoardLogic.windowFor(emptyList())
-        assertEquals(480, emptyWindow.startMinute)
-        assertEquals(1200, emptyWindow.endMinute)
+        assertEquals(600, emptyWindow.startMinute)
+        assertEquals(1320, emptyWindow.endMinute)
         assertEquals(24, emptyWindow.slotCount)
 
         val cal = Calendar.getInstance().apply {
@@ -88,10 +88,10 @@ class AppointmentsBoardLogicTest {
         }
         val appt1000 = AppointmentEntity(id = "1", patientId = "p1", date = cal1000.timeInMillis, durationMinutes = 30, contactStatus = "PENDING")
         val window1000 = AppointmentsBoardLogic.windowFor(listOf(appt1000))
-        assertEquals(480, window1000.startMinute)
-        assertEquals(1200, window1000.endMinute)
+        assertEquals(600, window1000.startMinute)
+        assertEquals(1320, window1000.endMinute)
         val top1000 = AppointmentsBoardLogic.topDp(cal1000.timeInMillis, dayStart, window1000)
-        assertEquals(208f, top1000, 0.001f)
+        assertEquals(0f, top1000, 0.001f)
 
         val cal1930 = (cal.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 19)
@@ -99,17 +99,10 @@ class AppointmentsBoardLogicTest {
         }
         val appt1930 = AppointmentEntity(id = "2", patientId = "p2", date = cal1930.timeInMillis, durationMinutes = 45, contactStatus = "PENDING")
         val window1930 = AppointmentsBoardLogic.windowFor(listOf(appt1930))
-        assertEquals(1230, window1930.endMinute)
-        assertEquals(25, window1930.slotCount)
+        assertEquals(1320, window1930.endMinute)
+        assertEquals(24, window1930.slotCount)
         val top1930 = AppointmentsBoardLogic.topDp(cal1930.timeInMillis, dayStart, window1930)
-        assertEquals(1196f, top1930, 0.001f)
-
-        val cal0915 = (cal.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 9)
-            set(Calendar.MINUTE, 15)
-        }
-        val top0915 = AppointmentsBoardLogic.topDp(cal0915.timeInMillis, dayStart, window1000)
-        assertEquals(130f, top0915, 0.001f)
+        assertEquals((1170 - 600) / 30f * 52f, top1930, 0.001f)
     }
 
     @Test
@@ -893,5 +886,26 @@ class AppointmentsBoardLogicTest {
         assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("SEATED"))
         assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("COMPLETED"))
         assertFalse(AppointmentsBoardLogic.isShortcutMenuAllowed("CANCELLED"))
+    }
+
+    @Test
+    fun testWorkingDay10to22AndSlotLimits() {
+        val window = AppointmentsBoardLogic.windowFor(emptyList())
+        assertEquals(10 * 60, window.startMinute)
+        assertEquals(22 * 60, window.endMinute)
+
+        val cal = Calendar.getInstance().apply { set(12, 0); set(Calendar.MILLISECOND, 0); set(Calendar.SECOND, 0); set(Calendar.MINUTE, 0); set(Calendar.HOUR_OF_DAY, 0) }
+        val dayStart = cal.timeInMillis
+        val now = dayStart + 11 * 3600_000L
+        val freeIndexes = AppointmentsBoardLogic.freeSlotIndexes(emptyList(), window)
+        val bookable = AppointmentsBoardLogic.bookableIndexes(freeIndexes, dayStart, window, now, true)
+        val slotStarts = bookable.map { AppointmentsBoardLogic.slotStartMillis(dayStart, it, window) }
+
+        for (slotTime in slotStarts) {
+            val c = Calendar.getInstance().apply { timeInMillis = slotTime }
+            val min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+            assertTrue(min >= 10 * 60)
+            assertTrue(min <= 21 * 60 + 30)
+        }
     }
 }

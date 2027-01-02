@@ -71,8 +71,8 @@ data class NeedsBookingEntry(
 )
 
 object AppointmentsBoardLogic {
-    const val BASE_START_MINUTE = 8 * 60
-    const val BASE_END_MINUTE = 20 * 60
+    const val BASE_START_MINUTE = 10 * 60
+    const val BASE_END_MINUTE = 22 * 60
     const val SLOT_MINUTES = 30
     const val SLOT_HEIGHT_DP = 52
     const val NOW_DOT_DP = 6

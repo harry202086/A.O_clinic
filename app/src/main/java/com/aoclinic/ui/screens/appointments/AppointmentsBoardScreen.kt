@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -64,6 +66,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.*
 import java.text.SimpleDateFormat
 import java.util.*
+
+fun getResolvedTextDirection(text: String): TextDirection {
+    for (char in text) {
+        when (Character.getDirectionality(char)) {
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+            Character.DIRECTIONALITY_ARABIC_NUMBER -> return TextDirection.Rtl
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return TextDirection.Ltr
+        }
+    }
+    return TextDirection.Content
+}
 
 fun statusColor(status: BoardStatus, colors: AppColors): Color {
     return when (status) {
@@ -1049,22 +1063,7 @@ fun AppointmentsBoardScreen(
                             .padding(end = 12.dp)
                     ) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            Box(modifier = Modifier.height(14.dp)) {
-                                if (selectedDayStart == todayStart) {
-                                    Surface(
-                                        modifier = Modifier.offset(x = 2.dp, y = (-2).dp),
-                                        color = colors.surface,
-                                        shape = RoundedCornerShape(2.dp)
-                                    ) {
-                                        Text(
-                                            text = appointmentStrings.now_label,
-                                            fontSize = 10.sp,
-                                            color = colors.danger,
-                                            modifier = Modifier.padding(horizontal = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            Box(modifier = Modifier.height(14.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1115,23 +1114,42 @@ fun AppointmentsBoardScreen(
                                     }
                                 }
 
-                                // 9. Now Line (Only when selected day is today)
+                                // 9. Now Line & Now Label (Only when selected day is today and within visible range)
                                 if (selectedDayStart == todayStart) {
-                                    val nowY = AppointmentsBoardLogic.nowTopDp(now, window)
-                                    Box(
-                                        modifier = Modifier
-                                            .offset(y = nowY.dp)
-                                            .fillMaxWidth()
-                                            .height(1.dp)
-                                            .background(colors.danger)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .offset(x = (-AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp)
-                                            .size(AppointmentsBoardLogic.NOW_DOT_DP.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.danger)
-                                    )
+                                    val cal = Calendar.getInstance().apply { timeInMillis = now }
+                                    val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                                    val raw = (minute - window.startMinute) / AppointmentsBoardLogic.SLOT_MINUTES.toFloat() * AppointmentsBoardLogic.SLOT_HEIGHT_DP.toFloat()
+                                    val totalHeight = (window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP).toFloat()
+                                    if (raw >= 0f && raw <= totalHeight) {
+                                        val nowY = raw
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(y = nowY.dp)
+                                                .fillMaxWidth()
+                                                .height(1.dp)
+                                                .background(colors.danger)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = (-AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp, y = (nowY - AppointmentsBoardLogic.NOW_DOT_DP / 2f).dp)
+                                                .size(AppointmentsBoardLogic.NOW_DOT_DP.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.danger)
+                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .offset(x = 4.dp, y = (nowY - 8).dp),
+                                            color = colors.surface,
+                                            shape = RoundedCornerShape(2.dp)
+                                        ) {
+                                            Text(
+                                                text = appointmentStrings.now_label,
+                                                fontSize = 10.sp,
+                                                color = colors.danger,
+                                                modifier = Modifier.padding(horizontal = 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
 
                                 // Empty day indicator
@@ -1382,25 +1400,27 @@ fun AppointmentsBoardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.End
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = pName,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.text,
-                    textAlign = TextAlign.End,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(textDirection = getResolvedTextDirection(pName)),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val locale = if (isArabic) Locale("ar", "EG") else Locale.ENGLISH
                 val headerDateStr = SimpleDateFormat("EEEE d MMMM", locale).format(Date(appt.date))
-                val dayTimeStr = "${appointmentStrings.board_title} · $headerDateStr · $startStr–$endStr"
+                val dayTimeStr = "$headerDateStr · $startStr–$endStr"
                 Text(
                     text = dayTimeStr,
                     fontSize = 13.sp,
                     color = colors.textMuted,
-                    textAlign = TextAlign.End,
+                    textAlign = TextAlign.Start,
+                    style = TextStyle(textDirection = getResolvedTextDirection(dayTimeStr)),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1432,7 +1452,8 @@ fun AppointmentsBoardScreen(
                             text = tagLabel,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = pillTextColor
+                            color = pillTextColor,
+                            style = TextStyle(textDirection = getResolvedTextDirection(tagLabel))
                         )
                     }
                 }
@@ -1454,7 +1475,8 @@ fun AppointmentsBoardScreen(
                         text = detailLine,
                         fontSize = 13.sp,
                         color = colors.textMuted,
-                        textAlign = TextAlign.End,
+                        textAlign = TextAlign.Start,
+                        style = TextStyle(textDirection = getResolvedTextDirection(detailLine)),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

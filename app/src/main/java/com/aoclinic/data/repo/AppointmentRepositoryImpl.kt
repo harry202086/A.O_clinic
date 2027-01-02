@@ -149,11 +149,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
 
         db.withTransaction {
-            val isExempt = allowOverlap ||
-                           normalized.contactStatus == "ARRIVED" ||
-                           normalized.contactStatus == "SEATED" ||
-                           normalized.nextStep == "Walk-in" ||
-                           normalized.notes.contains("Walk-in")
+            val isExempt = allowOverlap
 
             if (!isExempt && !normalized.isDeleted && normalized.contactStatus != "CANCELLED" && normalized.contactStatus != "NO_SHOW") {
                 val duration = if (normalized.durationMinutes > 0) normalized.durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES
@@ -222,11 +218,7 @@ class AppointmentRepositoryImpl @Inject constructor(
         }
         val normalized = entityToSave.withEffectiveDuration().withMinuteAlignedDate()
         db.withTransaction {
-            val isExempt = allowOverlap ||
-                           normalized.contactStatus == "ARRIVED" ||
-                           normalized.contactStatus == "SEATED" ||
-                           normalized.nextStep == "Walk-in" ||
-                           normalized.notes.contains("Walk-in")
+            val isExempt = allowOverlap
 
             if (!isExempt && !normalized.isDeleted && normalized.contactStatus != "CANCELLED" && normalized.contactStatus != "NO_SHOW") {
                 val duration = if (normalized.durationMinutes > 0) normalized.durationMinutes else AppointmentSchedule.DEFAULT_DURATION_MINUTES

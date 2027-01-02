@@ -1407,4 +1407,38 @@ class AppointmentsBoardLifecycleTest {
         val walkinRes = createWalkinUseCase("PAT_WALKIN", "Walkin Patient")
         assertTrue(walkinRes is AppResult.Success)
     }
+
+    @Test
+    fun testRescheduledArrivedAppointmentIntoOccupiedSlotRefused() = runBlocking {
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 12 * 3600_000L
+        val appt1 = AppointmentEntity(
+            id = "APT_OCCUPIED",
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            patientName = "Patient 1",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        val apptArrived = AppointmentEntity(
+            id = "APT_ARRIVED_RESCHEDULE",
+            clinicId = "clinic-A",
+            patientId = "PAT_2",
+            patientName = "Patient 2",
+            date = now + 86_400_000L,
+            durationMinutes = 30,
+            contactStatus = "ARRIVED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+        appointmentRepo.upsertAppointment(apptArrived, allowOverlap = true)
+
+        var rescheduleSuccess = true
+        vm.rescheduleAppointment("APT_ARRIVED_RESCHEDULE", now, 30) { success ->
+            rescheduleSuccess = success
+        }
+        pumpEvents()
+
+        assertFalse(rescheduleSuccess)
+        assertEquals(EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
+    }
 }
