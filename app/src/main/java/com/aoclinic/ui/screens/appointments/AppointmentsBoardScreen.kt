@@ -712,7 +712,7 @@ fun AppointmentsBoardScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         if (seatedApps.isEmpty()) {
                             Text(
@@ -726,21 +726,18 @@ fun AppointmentsBoardScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 seatedApps.forEach { appt ->
-                                    val pName = patients.find { it.id == appt.patientId }?.name ?: appt.patientName
-                                    val seatTimeStr = appt.seatedAt?.let { SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(it)) } ?: ""
-                                    val elapsedMs = appt.seatedAt?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) } ?: 0L
-                                    val elapsedMins = (elapsedMs / 60_000L).toInt()
-                                    WaitingRoomRowItem(
-                                        name = pName,
-                                        subtitle = seatTimeStr,
-                                        waitNumber = elapsedMins.toString(),
-                                        waitUnit = appointmentStrings.short_minute_unit,
-                                        edgeColor = colors.primary,
+                                    ChairCard(
+                                        appt = appt,
+                                        patients = patients,
+                                        toothRecords = toothRecords,
+                                        visitById = visitById,
+                                        caseById = caseById,
                                         appointmentStrings = appointmentStrings,
-                                        onStart = {},
+                                        strings = strings,
+                                        now = now,
                                         onClick = { activeApptForSheet = appt }
                                     )
                                 }
