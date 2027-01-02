@@ -66,8 +66,12 @@ class AppointmentsBoardLifecycleTest {
     private lateinit var vm: AppointmentsBoardVm
     private lateinit var patientProfileVm: PatientProfileVm
 
+    private val baseNow: Long
+        get() = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 12 * 3600_000L
+
     @Before
     fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .setQueryExecutor { it.run() }
@@ -787,16 +791,18 @@ class AppointmentsBoardLifecycleTest {
 
     @Test
     fun testChairSectionShowsInChairTimeAndAdvances() {
-        val now = System.currentTimeMillis()
+        val todayStart = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis())
+        val dateToday = todayStart + 12 * 3600_000L
+        val seatedAtTime = todayStart + 9 * 3600_000L
         val seatedAppt = AppointmentEntity(
             id = "APT_CHAIR_TIMER",
             clinicId = "clinic-A",
             patientId = "PAT_CHAIR",
             patientName = "Seated Patient",
-            seatedAt = now - 5 * 60_000L,
+            seatedAt = seatedAtTime,
             durationMinutes = 30,
             contactStatus = "SEATED",
-            date = now - 10 * 60_000L
+            date = dateToday
         )
         runBlocking {
             appointmentRepo.upsertAppointment(seatedAppt)
@@ -817,7 +823,7 @@ class AppointmentsBoardLifecycleTest {
         pumpEvents()
 
         composeTestRule.onAllNodesWithText("Seated Patient").onFirst().assertExists()
-        composeTestRule.onAllNodesWithText("5").onFirst().assertExists()
+        composeTestRule.onAllNodesWithText("09:00").onFirst().assertExists()
     }
 
     @Test
@@ -844,7 +850,7 @@ class AppointmentsBoardLifecycleTest {
 
     @Test
     fun testDismissingStaleSheetSeatsPatient() = runBlocking {
-        val now = System.currentTimeMillis()
+        val now = baseNow
         val staleVisit = VisitEntity(
             id = "VISIT_REAL_STALE",
             clinicId = "clinic-A",
@@ -883,7 +889,7 @@ class AppointmentsBoardLifecycleTest {
             id = "VISIT_STALE_OPEN",
             clinicId = "clinic-A",
             patientId = "PAT_WALKIN_STALE",
-            visitDate = System.currentTimeMillis() - 86400000L,
+            visitDate = baseNow - 86400000L,
             isClosed = false
         )
         db.visitDao().upsert(staleVisit)
@@ -902,7 +908,7 @@ class AppointmentsBoardLifecycleTest {
             clinicId = "clinic-A",
             patientId = "PAT_SEATED_NO_DEL",
             patientName = "Seated No Delete",
-            date = System.currentTimeMillis(),
+            date = baseNow,
             contactStatus = "SEATED"
         )
         runBlocking {

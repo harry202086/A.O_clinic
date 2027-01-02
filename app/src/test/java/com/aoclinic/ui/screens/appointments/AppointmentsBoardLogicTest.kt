@@ -17,12 +17,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
 class AppointmentsBoardLogicTest {
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
 
     @Test
     fun testStatusOf() {
@@ -506,16 +512,9 @@ class AppointmentsBoardLogicTest {
 
     @Test
     fun testDayStateFullAndDayStateText() {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            add(Calendar.DAY_OF_MONTH, 1)
-        }
-        val futureDayStart = cal.timeInMillis
-        val todayStart = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis())
         val now = System.currentTimeMillis()
+        val todayStart = AppointmentsBoardLogic.dayStartOf(now)
+        val futureDayStart = todayStart + 86_400_000L
 
         val window = DayWindow(AppointmentsBoardLogic.BASE_START_MINUTE, AppointmentsBoardLogic.BASE_END_MINUTE)
         val apps = mutableListOf<AppointmentEntity>()

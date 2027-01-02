@@ -1,8 +1,8 @@
 #!/bin/sh
-# Pre-commit hook: Run guard tests before commit is accepted
-echo "Running pre-commit guard tests..."
-./gradlew :app:testDebugUnitTest --tests "com.aoclinic.migration.AppDatabaseSchemaHashGuardTest" --tests "com.aoclinic.system.TrivialAssertionGuardTest" -q
+# Pre-commit hook: Run full unit test suite before commit is accepted
+echo "Running pre-commit unit tests..."
+./gradlew :app:testDebugUnitTest
 if [ $? -ne 0 ]; then
-    echo "Pre-commit guard tests failed! Fix violations before committing."
+    echo "Pre-commit unit tests failed! Fix violations before committing."
     exit 1
 fi
