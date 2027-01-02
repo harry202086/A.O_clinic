@@ -12,6 +12,8 @@ import com.aoclinic.ui.screens.PatientProfileUiEvent
 import com.aoclinic.ui.screens.PatientProfileVm
 import com.aoclinic.usecase.appointment.CreateWalkinAppointmentUseCase
 import com.aoclinic.usecase.clinical.CloseVisitUseCase
+import com.aoclinic.usecase.clinical.SeatPatientUseCase
+import com.aoclinic.usecase.clinical.SeatResult
 import com.aoclinic.usecase.finance.RecordPaymentUseCase
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1440,5 +1442,107 @@ class AppointmentsBoardLifecycleTest {
 
         assertFalse(rescheduleSuccess)
         assertEquals(EnglishStrings.appointmentGroup.error_slot_conflict, vm.errorMessage.value)
+    }
+
+    @Test
+    fun testMarkArrivedOnOccupiedSlotSucceeds() = runBlocking {
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 11 * 3600_000L
+        val appt1 = AppointmentEntity(
+            id = "APT_OCCUPIED_BASE_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            patientName = "Patient One",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        val appt2 = AppointmentEntity(
+            id = "APT_ARRIVE_OVERLAP_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_2",
+            patientName = "Patient Two",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+        appointmentRepo.upsertAppointment(appt2, allowOverlap = true)
+
+        vm.markArrived("APT_ARRIVE_OVERLAP_1")
+        pumpEvents()
+
+        val updated = appointmentRepo.getAppointmentByIdOnce("APT_ARRIVE_OVERLAP_1")
+        assertNotNull(updated)
+        assertEquals("ARRIVED", updated!!.contactStatus)
+    }
+
+    @Test
+    fun testWalkinOnOccupiedSlotSucceeds() = runBlocking {
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 12 * 3600_000L
+        val appt1 = AppointmentEntity(
+            id = "APT_OCCUPIED_WALKIN_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            patientName = "Patient One",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+
+        val res = createWalkinUseCase("PAT_WALKIN_OCCUPIED_1", "Walkin Occupied Patient")
+        assertTrue(res is AppResult.Success)
+        val walkin = (res as AppResult.Success).data
+        assertEquals("ARRIVED", walkin.contactStatus)
+    }
+
+    @Test
+    fun testProcedureSaveForSeatedPatientOnOccupiedSlotSucceeds() = runBlocking {
+        val now = AppointmentsBoardLogic.dayStartOf(System.currentTimeMillis()) + 15 * 3600_000L
+        val appt1 = AppointmentEntity(
+            id = "APT_OCCUPIED_PROC_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_1",
+            patientName = "Patient One",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "BOOKED"
+        )
+        val apptSeated = AppointmentEntity(
+            id = "APT_SEATED_PROC_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_2",
+            patientName = "Patient Two",
+            date = now,
+            durationMinutes = 30,
+            contactStatus = "ARRIVED"
+        )
+        appointmentRepo.upsertAppointment(appt1)
+        appointmentRepo.upsertAppointment(apptSeated, allowOverlap = true)
+
+        val visit = VisitEntity(
+            id = "VISIT_PROC_SEATED_1",
+            clinicId = "clinic-A",
+            patientId = "PAT_2",
+            visitDate = now,
+            isClosed = false
+        )
+        db.visitDao().upsert(visit)
+
+        val seatUseCase = SeatPatientUseCase(
+            appointmentRepo = appointmentRepo,
+            encounterRepo = encounterRepo,
+            patientRepo = mockk(relaxed = true) {
+                coEvery { getPatientByIdOnce("PAT_2") } returns PatientEntity(id = "PAT_2", clinicId = "clinic-A", name = "Patient Two")
+            },
+            createWalkinAppointmentUseCase = createWalkinUseCase
+        )
+
+        val res = seatUseCase.executeSeatingAndLinkVisit("APT_SEATED_PROC_1", "VISIT_PROC_SEATED_1")
+        assertTrue(res is SeatResult.Success)
+
+        val updatedAppt = appointmentRepo.getAppointmentByIdOnce("APT_SEATED_PROC_1")
+        assertNotNull(updatedAppt)
+        assertEquals("SEATED", updatedAppt!!.contactStatus)
     }
 }

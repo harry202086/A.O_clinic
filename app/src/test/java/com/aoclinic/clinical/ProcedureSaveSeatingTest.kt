@@ -127,7 +127,7 @@ class ProcedureSaveSeatingTest {
         coEvery { encounterRepo.getVisitById("VISIT_2") } returns visit
         coEvery { encounterRepo.resolveOrCreateActiveVisit(any(), any()) } returns AppResult.Success(visit)
         val upsertedList = mutableListOf(completedAppt)
-        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList), any()) } just Runs
         coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
         coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
             val id = firstArg<String>()
@@ -176,7 +176,7 @@ class ProcedureSaveSeatingTest {
         )
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_TODAY" && it.contactStatus == "SEATED" }) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_TODAY" && it.contactStatus == "SEATED" }, any()) }
         coVerify { encounterRepo.upsertVisit(match { it.id == "VISIT_1" && it.objectiveId == "APPT_TODAY" }) }
     }
 
@@ -203,7 +203,7 @@ class ProcedureSaveSeatingTest {
         )
         coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
         val upsertedList = mutableListOf<AppointmentEntity>(tomorrowAppt)
-        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList), any()) } just Runs
         coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
         coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
             val id = firstArg<String>()
@@ -214,12 +214,12 @@ class ProcedureSaveSeatingTest {
         assertEquals(SeatResult.Success, res)
 
         // Tomorrow's booking is unchanged
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_TOMORROW" }) }
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_TOMORROW" }, any()) }
         // Created seated row is dated today
         coVerify {
             appointmentRepo.upsertAppointment(match {
                 it.id != "APPT_TOMORROW" && it.contactStatus == "SEATED" && it.date >= todayStart && it.date < todayEnd
-            })
+            }, any())
         }
     }
 
@@ -242,8 +242,8 @@ class ProcedureSaveSeatingTest {
 
         val res = seatPatientUseCase.seatForProcedureSave("PAT_1", RecordStatus.ACTIVE, "VISIT_1", explicitAppointmentId = "APPT_2")
         assertEquals(SeatResult.Success, res)
-        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_2" && it.contactStatus == "SEATED" }) }
-        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_1" && it.contactStatus == "SEATED" }) }
+        coVerify { appointmentRepo.upsertAppointment(match { it.id == "APPT_2" && it.contactStatus == "SEATED" }, any()) }
+        coVerify(exactly = 0) { appointmentRepo.upsertAppointment(match { it.id == "APPT_1" && it.contactStatus == "SEATED" }, any()) }
     }
 
     @Test
@@ -259,7 +259,7 @@ class ProcedureSaveSeatingTest {
         )
         coEvery { encounterRepo.getVisitById("VISIT_1") } returns visit
         val upsertedList = mutableListOf<AppointmentEntity>()
-        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList)) } just Runs
+        coEvery { appointmentRepo.upsertAppointment(capture(upsertedList), any()) } just Runs
         coEvery { appointmentRepo.getAllAppointmentsOnce() } answers { upsertedList.toList() }
         coEvery { appointmentRepo.getAppointmentByIdOnce(any()) } answers {
             val id = firstArg<String>()
@@ -270,8 +270,8 @@ class ProcedureSaveSeatingTest {
         assertEquals(SeatResult.Success, res)
 
         coVerifyOrder {
-            appointmentRepo.upsertAppointment(match { it.contactStatus == "ARRIVED" })
-            appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" })
+            appointmentRepo.upsertAppointment(match { it.contactStatus == "ARRIVED" }, any())
+            appointmentRepo.upsertAppointment(match { it.contactStatus == "SEATED" }, any())
         }
     }
 

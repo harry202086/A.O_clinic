@@ -1116,12 +1116,9 @@ fun AppointmentsBoardScreen(
 
                                 // 9. Now Line & Now Label (Only when selected day is today and within visible range)
                                 if (selectedDayStart == todayStart) {
-                                    val cal = Calendar.getInstance().apply { timeInMillis = now }
-                                    val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-                                    val raw = (minute - window.startMinute) / AppointmentsBoardLogic.SLOT_MINUTES.toFloat() * AppointmentsBoardLogic.SLOT_HEIGHT_DP.toFloat()
+                                    val nowY = AppointmentsBoardLogic.nowTopDp(now, window)
                                     val totalHeight = (window.slotCount * AppointmentsBoardLogic.SLOT_HEIGHT_DP).toFloat()
-                                    if (raw >= 0f && raw <= totalHeight) {
-                                        val nowY = raw
+                                    if (nowY >= 0f && nowY <= totalHeight) {
                                         Box(
                                             modifier = Modifier
                                                 .offset(y = nowY.dp)

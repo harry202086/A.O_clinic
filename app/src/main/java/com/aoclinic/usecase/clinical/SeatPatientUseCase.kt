@@ -215,7 +215,8 @@ class SeatPatientUseCase @Inject constructor(
                     arrivedAt = appt.arrivedAt ?: now,
                     seatedAt = now,
                     updatedAt = now
-                )
+                ),
+                allowOverlap = true
             )
             val visit = encounterRepo.getVisitById(visitId)
             if (visit != null) {

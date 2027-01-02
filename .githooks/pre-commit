@@ -1,8 +1,8 @@
 #!/bin/sh
 # Pre-commit hook: Run full unit test suite before commit is accepted
-echo "Running pre-commit unit tests..."
+echo "pre-commit: running unit tests"
 ./gradlew :app:testDebugUnitTest
 if [ $? -ne 0 ]; then
-    echo "Pre-commit unit tests failed! Fix violations before committing."
+    echo "pre-commit: unit tests failed"
     exit 1
 fi
